@@ -67,6 +67,32 @@ const ITEMS := {
 		"desc": "늪턱 구렁의 등에서 떨어진 두꺼운 비늘판. 무기 공방에서 상위 강화에 쓴다."},
 	&"maw_core": {"name": "늪턱 구렁의 핵", "value": 260, "color": Color(0.95, 0.35, 0.3), "trophy": true, "core": true,
 		"desc": "늪턱 구렁의 목 아래에서 꺼낸 붉은 핵. 아직도 느리게 뛴다. 보스를 쓰러뜨린 증표로, 값을 매기기 어려운 표본이다."},
+	# --- 2지역 세디아의 재료 ---
+	&"cactus_spine": {"name": "선인장 가시", "value": 10, "color": Color(0.85, 0.82, 0.6),
+		"desc": "바늘처럼 곧은 가시 다발. 화살촉이나 바늘로 쓴다."},
+	&"cactus_flesh": {"name": "선인장 속살", "value": 14, "color": Color(0.55, 0.8, 0.45),
+		"desc": "물기가 많은 초록 속살. 사막에서는 귀한 물이다."},
+	&"giant_heartbloom": {"name": "거인의 심장꽃", "value": 80, "color": Color(1.0, 0.35, 0.4),
+		"desc": "선인장 거인의 가슴에 피어 있던 붉은 꽃. 시들지 않는다. 공명 연구소가 탐낸다."},
+	&"scorpion_carapace": {"name": "전갈 등딱지", "value": 18, "color": Color(0.4, 0.3, 0.22),
+		"desc": "가볍고 단단한 등딱지 조각. 방패를 덧대는 데 쓴다."},
+	&"venom_gland": {"name": "전갈 독주머니", "value": 26, "color": Color(0.55, 0.95, 0.3),
+		"desc": "꼬리 끝의 독주머니. 해독제를 만드는 데 쓴다."},
+	&"sphinx_whisker": {"name": "아기 스핑크스 수염", "value": 30, "color": Color(0.95, 0.85, 0.55),
+		"desc": "습힝킁승의 금빛 수염. 만지면 간질간질하다."},
+	&"worm_tooth": {"name": "모래굴 벌레 이빨", "value": 22, "color": Color(0.92, 0.88, 0.8),
+		"desc": "둥근 입에 빙 둘러 나 있던 이빨. 톱니처럼 깔쭉하다."},
+	&"vulture_feather": {"name": "독수리 깃털", "value": 12, "color": Color(0.35, 0.28, 0.22),
+		"desc": "길고 단단한 깃털. 깃펜이나 화살 깃으로 쓴다."},
+	&"old_bandage": {"name": "낡은 붕대", "value": 9, "color": Color(0.85, 0.8, 0.66),
+		"desc": "미라가 감고 있던 붕대. 바싹 말라 불이 잘 붙는다."},
+	&"cursed_amulet": {"name": "저주받은 부적", "value": 45, "color": Color(0.35, 0.75, 0.85),
+		"desc": "미라의 목에 걸려 있던 푸른 부적. 밤이면 희미하게 빛난다."},
+	# 2지역 보스 재료
+	&"sphinx_mane": {"name": "스핑크스의 금빛 갈기", "value": 60, "color": Color(1.0, 0.8, 0.35),
+		"desc": "스핑크스의 갈기 한 줌. 햇빛처럼 따뜻하다. 무기 공방에서 상위 강화에 쓴다."},
+	&"sphinx_core": {"name": "스핑크스의 핵", "value": 380, "color": Color(1.0, 0.7, 0.25), "trophy": true, "core": true,
+		"desc": "스핑크스의 이마 보석 뒤에서 꺼낸 금빛 핵. 들여다보면 문제가 하나 떠오른다. 보스를 쓰러뜨린 증표다."},
 }
 
 ## 몬스터별 재료 드롭: [아이템, 확률, 최소, 최대]
@@ -96,6 +122,15 @@ const DROPS := {
 	&"bloat_pod": [[&"fire_spore", 0.5, 1, 2]],
 	&"spore_mother": [[&"mother_core", 1.0, 1, 1], [&"spore_sac", 1.0, 2, 3], [&"fire_spore", 1.0, 3, 5]],
 	&"mire_maw": [[&"maw_scale", 1.0, 3, 4]],
+	&"needle_cactus": [[&"cactus_spine", 0.8, 1, 3], [&"cactus_flesh", 0.35, 1, 1]],
+	&"barrel_cactus": [[&"cactus_flesh", 0.7, 1, 2], [&"cactus_spine", 0.5, 1, 2]],
+	&"cactus_giant": [[&"giant_heartbloom", 1.0, 1, 1], [&"cactus_spine", 1.0, 3, 5], [&"cactus_flesh", 1.0, 2, 3]],
+	&"venom_scorpion": [[&"scorpion_carapace", 0.6, 1, 1], [&"venom_gland", 0.4, 1, 1]],
+	&"baby_sphinx": [[&"sphinx_whisker", 0.8, 1, 2]],
+	&"sand_worm": [[&"worm_tooth", 0.7, 1, 2]],
+	&"dune_vulture": [[&"vulture_feather", 0.8, 1, 3]],
+	&"bandage_mummy": [[&"old_bandage", 0.9, 1, 3], [&"cursed_amulet", 0.15, 1, 1]],
+	&"sphinx": [[&"sphinx_mane", 1.0, 2, 3]],
 }
 ## 몬스터별 은화 범위
 const SILVER := {
@@ -124,6 +159,15 @@ const SILVER := {
 	&"bloat_pod": [0, 2],
 	&"spore_mother": [40, 60],
 	&"mire_maw": [180, 240],
+	&"needle_cactus": [6, 11],
+	&"barrel_cactus": [6, 10],
+	&"cactus_giant": [60, 90],
+	&"venom_scorpion": [8, 14],
+	&"baby_sphinx": [14, 22],
+	&"sand_worm": [9, 15],
+	&"dune_vulture": [5, 9],
+	&"bandage_mummy": [10, 16],
+	&"sphinx": [260, 340],
 }
 
 

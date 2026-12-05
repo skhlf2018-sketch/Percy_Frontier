@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"roll_charge"
+display_name = "굴러 들이받기"
+kind = 2
+parryable = false
+min_range = 4.0
+max_range = 15.0
+windup = 0.9
+active_time = 1.3
+recovery = 1.0
+cooldown = 4.0
+damage = 18
+reach = 1.3
+hit_angle_deg = 60
+move_speed = 11
+knockback = 8
+wall_stun = 2.2
+bleed_buildup = 25
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"spine_burst"
+display_name = "가시 세우기"
+kind = 0
+parryable = false
+max_range = 3.0
+windup = 1.0
+active_time = 0.2
+recovery = 0.9
+cooldown = 5.0
+damage = 14
+reach = 3.2
+hit_angle_deg = 360
+knockback = 5
+bleed_buildup = 35
+
+[resource]
+script = ExtResource("2_data")
+id = &"barrel_cactus"
+display_name = "통선인장"
+family = "선인장 괴물"
+threat_tier = 0
+combat_role = "매복·돌격"
+description = "둥글고 땅딸막한 통 모양 선인장. 가까이 가면 뿌리를 끊고 데굴데굴 굴러와 들이받는다. 굴러오다 바위나 기둥에 부딪히면 뒤집혀 잠시 정신을 잃는다. 곁에 붙으면 온몸의 가시를 한꺼번에 세운다."
+model_id = &"barrel_cactus"
+max_hp = 95
+defense = 0.1
+walk_speed = 1.5
+run_speed = 3.0
+turn_speed_deg = 300
+poise = 30
+stagger_duration = 0.9
+mass_kg = 70
+sight_range = 22
+sight_fov_deg = 360
+proximity_sense = 5.5
+hearing_mult = 0.6
+leash_radius = 28
+burn_mult = 1.5
+bleed_mult = 0.6
+poison_mult = 0.8
+level = 10
+xp_reward = 50
+resonance_on_kill = 6
+ammo_drop_chance = 0.4
+heal_drop_chance = 0.08
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"ground_slam"
+display_name = "땅 내리치기"
+kind = 0
+parryable = false
+max_range = 4.5
+windup = 1.2
+active_time = 0.25
+recovery = 1.2
+cooldown = 5.0
+damage = 30
+reach = 5.0
+hit_angle_deg = 360
+knockback = 10
+bleed_buildup = 30
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"arm_sweep"
+display_name = "팔 휩쓸기"
+kind = 0
+max_range = 3.8
+windup = 0.75
+active_time = 0.2
+recovery = 0.9
+cooldown = 2.4
+damage = 22
+reach = 3.8
+hit_angle_deg = 140
+knockback = 6
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"needle_storm"
+display_name = "가시 폭풍"
+kind = 3
+parryable = false
+min_range = 6.0
+max_range = 28.0
+windup = 1.1
+active_time = 0.1
+recovery = 1.0
+cooldown = 6.0
+damage = 12
+weight = 0.8
+token_group = 2
+projectile_speed = 24
+projectile_gravity = 4
+projectile_blast_radius = 1.6
+bleed_buildup = 25
+
+[resource]
+script = ExtResource("2_data")
+id = &"cactus_giant"
+display_name = "선인장 거인"
+family = "선인장 괴물"
+threat_tier = 3
+combat_role = "매복·근접"
+description = "골짜기 한가운데 우뚝 선 거대한 선인장. 팔을 하늘로 쳐든 채 서 있다가 다가오면 두 다리로 걸어 나온다. 두 팔을 들어 땅을 내리치면 둘레에 가시가 솟는다. 팔을 쳐드는 순간 가슴의 붉은 꽃이 드러난다. 쓰러뜨리면 몸에 박혀 있던 탐사대의 손도끼를 떨어뜨리기도 한다."
+model_id = &"cactus_giant"
+max_hp = 760
+defense = 0.15
+walk_speed = 1.8
+run_speed = 3.6
+turn_speed_deg = 140
+poise = 140
+stagger_duration = 1.4
+mass_kg = 600
+sight_range = 30
+sight_fov_deg = 360
+proximity_sense = 8.0
+hearing_mult = 0.6
+leash_radius = 40
+burn_mult = 1.4
+bleed_mult = 0.5
+poison_mult = 0.8
+level = 13
+xp_reward = 300
+resonance_on_kill = 18
+ammo_drop_chance = 0.9
+heal_drop_chance = 0.4
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

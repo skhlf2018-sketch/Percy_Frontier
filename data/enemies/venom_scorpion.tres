@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"pincer"
+display_name = "집게 찝기"
+kind = 0
+max_range = 2.1
+windup = 0.5
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.6
+damage = 12
+reach = 1.9
+hit_angle_deg = 80
+knockback = 3
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"tail_sting"
+display_name = "독침 찌르기"
+kind = 0
+parryable = false
+max_range = 2.6
+windup = 0.85
+active_time = 0.2
+recovery = 0.8
+cooldown = 3.0
+damage = 10
+reach = 2.6
+hit_angle_deg = 60
+knockback = 2
+poison_buildup = 60
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"venom_spit"
+display_name = "독 뱉기"
+kind = 3
+parryable = false
+min_range = 4.0
+max_range = 16.0
+windup = 0.9
+active_time = 0.1
+recovery = 0.7
+cooldown = 5.5
+damage = 6
+weight = 0.7
+token_group = 2
+projectile_speed = 15
+projectile_gravity = 9
+projectile_blast_radius = 2.2
+poison_buildup = 40
+
+[resource]
+script = ExtResource("2_data")
+id = &"venom_scorpion"
+display_name = "독전갈"
+family = "전갈류"
+threat_tier = 0
+combat_role = "견제"
+description = "바위 그늘에 숨어 사는 커다란 전갈. 집게로 붙잡고 등 위로 치켜든 꼬리의 독침으로 찌른다. 독침이 꽂히면 독이 오른다(시간이 지나며 HP가 준다 · 정화 앰플로 푼다). 꼬리 끝 독주머니가 약점이고, 등딱지는 단단하다. 독을 뱉어 웅덩이를 만들기도 한다."
+model_id = &"venom_scorpion"
+max_hp = 120
+defense = 0.12
+walk_speed = 2.6
+run_speed = 6.0
+turn_speed_deg = 360
+poise = 35
+stagger_duration = 0.8
+mass_kg = 50
+sight_range = 22
+sight_fov_deg = 160
+proximity_sense = 3.5
+hearing_mult = 1.2
+leash_radius = 35
+pack_alert_radius = 12
+chill_mult = 1.3
+poison_mult = 0.2
+level = 11
+xp_reward = 60
+resonance_on_kill = 7
+ammo_drop_chance = 0.4
+heal_drop_chance = 0.1
+analysis_skill = &"venom_sting"
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

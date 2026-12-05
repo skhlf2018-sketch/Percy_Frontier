@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"venom_sting"
+display_name = "독침 쏘기"
+short_name = "독침"
+description = "독전갈의 독침을 재현해 날린다. 맞은 자리 둘레의 적에게 독을 크게 누적시킨다(독: 시간이 지나며 피해). 독에 강한 전갈·미라에게는 잘 듣지 않는다."
+source_enemy = &"venom_scorpion"
+kind = 3
+role = 0
+resonance_cost = 25.0
+cooldown = 6.0
+color = Color(0.5, 0.95, 0.3, 1)
+damage = 16.0
+radius = 2.6
+speed = 32.0
+gravity = 6.0
+stagger = 12.0
+poison_buildup = 80.0

@@ -428,11 +428,198 @@ SPECIES += [
     ),
 ]
 
+SPECIES += [
+    # --- 2지역 세디아: 선인장 괴물(사막의 선인장은 모두 몬스터다) ---
+    dict(
+        id="needle_cactus", display_name="가시 선인장", family="선인장 괴물", threat_tier=NORMAL, combat_role="매복·사격",
+        description="팔을 든 키 큰 선인장. 가만히 서 있으면 여느 선인장과 똑같지만, 가까이 가면 뿌리를 뽑고 일어나 "
+        "가시를 부채꼴로 쏜다. 머리 위의 꽃봉오리가 약점이다. 불에 잘 타고, 질긴 섬유라 출혈은 잘 들지 않는다.",
+        level=10, max_hp=110, defense=0.05, walk_speed=1.2, run_speed=2.0, turn_speed_deg=200, poise=40,
+        stagger_duration=0.9, mass_kg=80, sight_range=26, sight_fov_deg=360, proximity_sense=6.0, hearing_mult=0.6,
+        leash_radius=25,
+        attacks=[
+            atk("needle_volley", "가시 쏘기", PROJECTILE, parryable=False, min_range=4.0, max_range=24.0, windup=0.9,
+                active_time=0.1, recovery=0.8, cooldown=3.2, damage=9, projectile_speed=26, projectile_gravity=3,
+                projectile_blast_radius=1.2, bleed_buildup=22, token_group=TOKEN_RANGED),
+            atk("arm_slap", "팔 후려치기", STRIKE, max_range=2.4, windup=0.6, active_time=0.15, recovery=0.7, cooldown=2.0,
+                damage=13, reach=2.2, hit_angle_deg=100, knockback=4, bleed_buildup=15),
+        ],
+        burn_mult=1.5, bleed_mult=0.6, poison_mult=0.8, xp_reward=55, resonance_on_kill=6, ammo_drop_chance=0.4,
+        heal_drop_chance=0.08, model_id="needle_cactus", analysis_skill="needle_burst",
+    ),
+    dict(
+        id="barrel_cactus", display_name="통선인장", family="선인장 괴물", threat_tier=NORMAL, combat_role="매복·돌격",
+        description="둥글고 땅딸막한 통 모양 선인장. 가까이 가면 뿌리를 끊고 데굴데굴 굴러와 들이받는다. "
+        "굴러오다 바위나 기둥에 부딪히면 뒤집혀 잠시 정신을 잃는다. 곁에 붙으면 온몸의 가시를 한꺼번에 세운다.",
+        level=10, max_hp=95, defense=0.1, walk_speed=1.5, run_speed=3.0, turn_speed_deg=300, poise=30,
+        stagger_duration=0.9, mass_kg=70, sight_range=22, sight_fov_deg=360, proximity_sense=5.5, hearing_mult=0.6,
+        leash_radius=28,
+        attacks=[
+            atk("roll_charge", "굴러 들이받기", CHARGE, parryable=False, min_range=4.0, max_range=15.0, windup=0.9,
+                active_time=1.3, recovery=1.0, cooldown=4.0, damage=18, reach=1.3, hit_angle_deg=60, move_speed=11,
+                knockback=8, wall_stun=2.2, bleed_buildup=25),
+            atk("spine_burst", "가시 세우기", STRIKE, parryable=False, max_range=3.0, windup=1.0, active_time=0.2,
+                recovery=0.9, cooldown=5.0, damage=14, reach=3.2, hit_angle_deg=360, knockback=5, bleed_buildup=35),
+        ],
+        burn_mult=1.5, bleed_mult=0.6, poison_mult=0.8, xp_reward=50, resonance_on_kill=6, ammo_drop_chance=0.4,
+        heal_drop_chance=0.08, model_id="barrel_cactus",
+    ),
+    dict(
+        id="cactus_giant", display_name="선인장 거인", family="선인장 괴물", threat_tier=ELITE, combat_role="매복·근접",
+        description="골짜기 한가운데 우뚝 선 거대한 선인장. 팔을 하늘로 쳐든 채 서 있다가 다가오면 두 다리로 걸어 나온다. "
+        "두 팔을 들어 땅을 내리치면 둘레에 가시가 솟는다. 팔을 쳐드는 순간 가슴의 붉은 꽃이 드러난다. "
+        "쓰러뜨리면 몸에 박혀 있던 탐사대의 손도끼를 떨어뜨리기도 한다.",
+        level=13, max_hp=760, defense=0.15, walk_speed=1.8, run_speed=3.6, turn_speed_deg=140, poise=140,
+        stagger_duration=1.4, mass_kg=600, sight_range=30, sight_fov_deg=360, proximity_sense=8.0, hearing_mult=0.6,
+        leash_radius=40,
+        attacks=[
+            atk("ground_slam", "땅 내리치기", STRIKE, parryable=False, max_range=4.5, windup=1.2, active_time=0.25,
+                recovery=1.2, cooldown=5.0, damage=30, reach=5.0, hit_angle_deg=360, knockback=10, bleed_buildup=30),
+            atk("arm_sweep", "팔 휩쓸기", STRIKE, max_range=3.8, windup=0.75, active_time=0.2, recovery=0.9, cooldown=2.4,
+                damage=22, reach=3.8, hit_angle_deg=140, knockback=6),
+            atk("needle_storm", "가시 폭풍", PROJECTILE, parryable=False, min_range=6.0, max_range=28.0, windup=1.1,
+                active_time=0.1, recovery=1.0, cooldown=6.0, damage=12, projectile_speed=24, projectile_gravity=4,
+                projectile_blast_radius=1.6, bleed_buildup=25, weight=0.8, token_group=TOKEN_RANGED),
+        ],
+        burn_mult=1.4, bleed_mult=0.5, poison_mult=0.8, xp_reward=300, resonance_on_kill=18, ammo_drop_chance=0.9,
+        heal_drop_chance=0.4, model_id="cactus_giant",
+    ),
+    # --- 2지역 세디아: 전갈·벌레·새·미라·아기 스핑크스 ---
+    dict(
+        id="venom_scorpion", display_name="독전갈", family="전갈류", threat_tier=NORMAL, combat_role="견제",
+        description="바위 그늘에 숨어 사는 커다란 전갈. 집게로 붙잡고 등 위로 치켜든 꼬리의 독침으로 찌른다. "
+        "독침이 꽂히면 독이 오른다(시간이 지나며 HP가 준다 · 정화 앰플로 푼다). 꼬리 끝 독주머니가 약점이고, "
+        "등딱지는 단단하다. 독을 뱉어 웅덩이를 만들기도 한다.",
+        level=11, max_hp=120, defense=0.12, walk_speed=2.6, run_speed=6.0, turn_speed_deg=360, poise=35,
+        stagger_duration=0.8, mass_kg=50, sight_range=22, sight_fov_deg=160, proximity_sense=3.5, hearing_mult=1.2,
+        leash_radius=35, pack_alert_radius=12,
+        attacks=[
+            atk("pincer", "집게 찝기", STRIKE, max_range=2.1, windup=0.5, active_time=0.15, recovery=0.6, cooldown=1.6,
+                damage=12, reach=1.9, hit_angle_deg=80, knockback=3),
+            atk("tail_sting", "독침 찌르기", STRIKE, parryable=False, max_range=2.6, windup=0.85, active_time=0.2,
+                recovery=0.8, cooldown=3.0, damage=10, reach=2.6, hit_angle_deg=60, knockback=2, poison_buildup=60),
+            atk("venom_spit", "독 뱉기", PROJECTILE, parryable=False, min_range=4.0, max_range=16.0, windup=0.9,
+                active_time=0.1, recovery=0.7, cooldown=5.5, damage=6, projectile_speed=15, projectile_gravity=9,
+                projectile_blast_radius=2.2, poison_buildup=40, weight=0.7, token_group=TOKEN_RANGED),
+        ],
+        chill_mult=1.3, poison_mult=0.2, xp_reward=60, resonance_on_kill=7, ammo_drop_chance=0.4, heal_drop_chance=0.1,
+        model_id="venom_scorpion", analysis_skill="venom_sting",
+    ),
+    dict(
+        id="baby_sphinx", display_name="습힝킁승", family="스핑크스", threat_tier=ENHANCED, combat_role="퀴즈",
+        description="신전 둘레를 뛰어다니는 아기 스핑크스. 싸우다 말고 갑자기 아주 쉬운 덧셈·뺄셈 문제를 낸다"
+        "(숫자 키 1·2·3 또는 보기를 눌러 답한다). 맞히면 어지러워 비틀거리고, 틀리면 깔깔 웃으며 모래를 끼얹는다. "
+        "문제를 내는 동안에는 아무것도 맞지 않는다.",
+        level=12, max_hp=160, defense=0.05, walk_speed=2.4, run_speed=6.5, turn_speed_deg=400, poise=40,
+        stagger_duration=1.0, mass_kg=30, sight_range=26, sight_fov_deg=160, proximity_sense=4.0, hearing_mult=1.1,
+        leash_radius=30,
+        attacks=[
+            atk("paw_swat", "앞발 톡톡", STRIKE, max_range=1.9, windup=0.55, active_time=0.15, recovery=0.6, cooldown=1.8,
+                damage=11, reach=1.7, hit_angle_deg=90, knockback=3),
+            atk("hop_pounce", "폴짝 덮치기", LUNGE, parryable=False, min_range=2.5, max_range=6.5, windup=0.85,
+                active_time=0.45, recovery=0.8, cooldown=3.5, damage=14, reach=1.4, hit_angle_deg=70, move_speed=11,
+                knockback=5),
+            atk("riddle", "수수께끼", SPECIAL, min_range=0.0, max_range=40.0, windup=0.8, active_time=0.4, recovery=0.4,
+                cooldown=99.0, weight=0.0, token_group=TOKEN_NONE),
+        ],
+        xp_reward=90, resonance_on_kill=10, ammo_drop_chance=0.6, heal_drop_chance=0.2, model_id="baby_sphinx",
+    ),
+    dict(
+        id="sand_worm", display_name="모래굴 벌레", family="모래벌레", threat_tier=NORMAL, combat_role="매복",
+        description="울리는 모래밭 밑을 헤엄치는 둥근 입의 벌레. 모래 위에 물결만 보이다가 발밑에 붉은 고리가 생기면 "
+        "솟구쳐 문다. 솟은 뒤에는 한동안 몸을 드러내고 모래를 뱉는다. 둥근 입 안이 약점이다. 진동을 느끼므로 "
+        "앉아서 걸으면 늦게 알아챈다.",
+        level=12, max_hp=140, defense=0.08, walk_speed=0.0, run_speed=0.0, turn_speed_deg=240, poise=50,
+        stagger_duration=1.0, mass_kg=200, sight_range=30, sight_fov_deg=360, proximity_sense=6.0, hearing_mult=1.5,
+        leash_radius=30,
+        attacks=[
+            atk("burrow_strike", "솟구쳐 물기", SPECIAL, parryable=False, min_range=0.0, max_range=30.0, windup=0.9,
+                active_time=2.4, recovery=0.1, cooldown=7.0, damage=20, knockback=8, token_group=TOKEN_NONE),
+            atk("sand_spit", "모래 뱉기", PROJECTILE, parryable=False, min_range=4.0, max_range=22.0, windup=0.8,
+                active_time=0.1, recovery=0.7, cooldown=3.0, damage=10, projectile_speed=18, projectile_gravity=9,
+                projectile_blast_radius=2.0, token_group=TOKEN_RANGED),
+            atk("head_slam", "머리 내리치기", STRIKE, max_range=2.6, windup=0.6, active_time=0.2, recovery=0.8,
+                cooldown=2.2, damage=15, reach=2.6, hit_angle_deg=70, knockback=5),
+        ],
+        burn_mult=1.1, chill_mult=1.2, xp_reward=65, resonance_on_kill=7, ammo_drop_chance=0.45, heal_drop_chance=0.1,
+        model_id="sand_worm", analysis_skill="sand_dive",
+    ),
+    dict(
+        id="dune_vulture", display_name="모래 독수리", family="맹금류", threat_tier=NORMAL, combat_role="교란",
+        description="모래 언덕 위를 높이 맴도는 커다란 독수리. 머리 위에서 돌을 떨어뜨리고, 틈이 보이면 내리꽂혀 "
+        "발톱으로 할퀸다. 내리꽂힐 때는 가슴 높이까지 내려오니 그때 맞혀라. 둥지에 물어 간 물건을 떨어뜨리기도 한다.",
+        level=11, max_hp=70, walk_speed=4.0, run_speed=8.0, turn_speed_deg=500, poise=18, stagger_duration=0.8,
+        mass_kg=8, sight_range=40, sight_fov_deg=360, proximity_sense=6.0, hearing_mult=1.2, leash_radius=45,
+        pack_alert_radius=20,
+        attacks=[
+            atk("dive_rake", "내리꽂혀 할퀴기", LUNGE, min_range=2.0, max_range=7.0, windup=0.6, active_time=0.5,
+                recovery=0.9, cooldown=2.8, damage=11, reach=1.4, hit_angle_deg=80, move_speed=13, knockback=3,
+                bleed_buildup=20),
+            atk("stone_drop", "돌 떨어뜨리기", PROJECTILE, parryable=False, min_range=3.0, max_range=20.0, windup=0.9,
+                active_time=0.1, recovery=0.6, cooldown=4.5, damage=14, projectile_speed=10, projectile_gravity=14,
+                projectile_blast_radius=1.8, token_group=TOKEN_RANGED),
+        ],
+        xp_reward=40, resonance_on_kill=5, ammo_drop_chance=0.35, heal_drop_chance=0.06, model_id="dune_vulture",
+    ),
+    dict(
+        id="bandage_mummy", display_name="붕대 미라", family="언데드", threat_tier=NORMAL, combat_role="근접·끌어당김",
+        description="밤이 되면 무너진 신전에서 깨어나는 붕대 감은 미라. 느리지만 붕대를 길게 뻗어 사람을 끌어당긴 뒤 "
+        "두 손으로 움켜쥔다. 숨을 크게 들이쉬면 독이 섞인 저주 숨결을 내뿜는다. 마른 붕대라 불에 아주 약하다.",
+        level=12, max_hp=150, defense=0.1, walk_speed=1.6, run_speed=3.2, turn_speed_deg=220, poise=60,
+        stagger_duration=1.1, mass_kg=70, sight_range=24, sight_fov_deg=140, proximity_sense=3.0, hearing_mult=1.0,
+        leash_radius=35, pack_alert_radius=15,
+        attacks=[
+            atk("bandage_lash", "붕대 감아 당기기", STRIKE, min_range=2.5, max_range=8.0, windup=0.7, active_time=0.25,
+                recovery=0.8, cooldown=3.5, damage=8, reach=8.0, hit_angle_deg=18, knockback=-7, weight=1.2),
+            atk("crushing_grab", "움켜쥐기", STRIKE, max_range=2.1, windup=0.65, active_time=0.2, recovery=0.9,
+                cooldown=2.0, damage=16, reach=2.0, hit_angle_deg=90, knockback=4),
+            atk("curse_breath", "저주 숨결", PROJECTILE, parryable=False, min_range=3.0, max_range=14.0, windup=1.0,
+                active_time=0.1, recovery=0.8, cooldown=7.0, damage=6, projectile_speed=9, projectile_gravity=2,
+                projectile_blast_radius=3.0, poison_buildup=45, weight=0.6, token_group=TOKEN_RANGED),
+        ],
+        burn_mult=2.0, bleed_mult=0.3, poison_mult=0.0, xp_reward=70, resonance_on_kill=8, ammo_drop_chance=0.45,
+        heal_drop_chance=0.12, model_id="bandage_mummy", appears="night", analysis_skill="bandage_bind",
+    ),
+    # --- 2지역 보스 ---
+    dict(
+        id="sphinx", display_name="스핑크스", family="스핑크스", threat_tier=BOSS, combat_role="보스",
+        description="세디아 북쪽 끝 「스핑크스의 뜰」을 지키는 사자 몸의 수호자. 사람의 얼굴에 줄무늬 머릿수건을 쓰고, "
+        "등에 금빛 날개를 접고 있다. 싸우는 동안 30초마다 「퀴즈타임」을 열어 수학 문제를 낸다. 맞히면 크게 흔들리며 "
+        "이마의 보석이 드러나고, 틀리면 모래 번개를 내린다. 덮치다 오벨리스크에 부딪히면 정신을 잃는다. "
+        "다치면 날갯바람과 모래 구슬을, 크게 다치면 이마의 보석에서 햇빛 광선을 쏜다.",
+        level=15, max_hp=3600, defense=0.18, walk_speed=2.6, run_speed=6.5, turn_speed_deg=120, poise=380,
+        stagger_duration=1.6, mass_kg=2800, sight_range=50, sight_fov_deg=220, proximity_sense=8.0, hearing_mult=1.0,
+        leash_radius=40, boss_status_rules=True,
+        attacks=[
+            atk("claw_swipe", "앞발 할퀴기", STRIKE, max_range=4.6, windup=0.75, active_time=0.2, recovery=0.9,
+                cooldown=2.2, damage=28, reach=4.6, hit_angle_deg=100, knockback=6),
+            atk("pounce", "덮치기", CHARGE, parryable=False, min_range=6.0, max_range=18.0, windup=1.1, active_time=0.8,
+                recovery=1.3, cooldown=5.5, damage=40, reach=3.6, hit_angle_deg=60, move_speed=18, knockback=11,
+                wall_stun=3.4),
+            atk("tail_whip", "꼬리 채찍", STRIKE, parryable=False, max_range=7.0, windup=0.9, active_time=0.3,
+                recovery=1.0, cooldown=4.0, damage=22, reach=7.0, hit_angle_deg=360, knockback=9, weight=1.2),
+            atk("sand_orbs", "모래 구슬", PROJECTILE, parryable=False, min_range=6.0, max_range=34.0, windup=1.0,
+                active_time=0.1, recovery=0.8, cooldown=5.0, damage=16, projectile_speed=17, projectile_gravity=7,
+                projectile_blast_radius=3.0, token_group=TOKEN_RANGED),
+            atk("wing_gust", "날갯바람", SPECIAL, parryable=False, min_range=0.0, max_range=14.0, windup=1.1,
+                active_time=0.6, recovery=0.8, cooldown=9.0, damage=12, knockback=14, token_group=TOKEN_NONE),
+            atk("sun_beam", "햇빛 광선", SHOT, parryable=False, min_range=6.0, max_range=40.0, windup=1.6,
+                active_time=0.1, recovery=1.0, cooldown=6.0, damage=30, knockback=5, token_group=TOKEN_RANGED),
+            atk("roar", "포효", SPECIAL, parryable=False, min_range=0.0, max_range=60.0, windup=1.2, active_time=0.8,
+                recovery=0.5, cooldown=99.0, weight=0.0, token_group=TOKEN_NONE),
+            atk("quiz_time", "퀴즈타임", SPECIAL, parryable=False, min_range=0.0, max_range=80.0, windup=1.4,
+                active_time=0.3, recovery=0.4, cooldown=99.0, weight=0.0, token_group=TOKEN_NONE),
+        ],
+        burn_mult=0.8, chill_mult=0.9, shock_mult=1.1, bleed_mult=0.9, poison_mult=0.7, xp_reward=1400,
+        resonance_on_kill=50, ammo_drop_chance=1.0, heal_drop_chance=1.0, model_id="sphinx",
+    ),
+]
+
 DATA_FIELDS = [
     "id", "display_name", "family", "threat_tier", "combat_role", "description", "model_id", "appears",
     "max_hp", "defense", "walk_speed", "run_speed", "turn_speed_deg", "poise", "stagger_duration", "mass_kg",
     "sight_range", "sight_fov_deg", "proximity_sense", "hearing_mult", "leash_radius", "pack_alert_radius",
-    "burn_mult", "chill_mult", "shock_mult", "bleed_mult", "boss_status_rules",
+    "burn_mult", "chill_mult", "shock_mult", "bleed_mult", "poison_mult", "boss_status_rules",
     "level", "xp_reward", "resonance_on_kill", "ammo_drop_chance", "heal_drop_chance",
     "analysis_skill", "core_drop_chance",
 ]
@@ -440,7 +627,7 @@ ATTACK_FIELDS = [
     "id", "display_name", "kind", "parryable", "min_range", "max_range", "windup", "active_time", "recovery", "cooldown",
     "damage", "reach", "hit_angle_deg", "move_speed", "knockback", "weight", "token_group", "wall_stun",
     "projectile_speed", "projectile_gravity", "projectile_blast_radius",
-    "burn_buildup", "chill_buildup", "shock_buildup", "bleed_buildup",
+    "burn_buildup", "chill_buildup", "shock_buildup", "bleed_buildup", "poison_buildup",
 ]
 STRING_NAMES = {"id", "model_id", "analysis_skill"}
 

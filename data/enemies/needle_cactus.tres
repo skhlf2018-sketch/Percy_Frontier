@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"needle_volley"
+display_name = "가시 쏘기"
+kind = 3
+parryable = false
+min_range = 4.0
+max_range = 24.0
+windup = 0.9
+active_time = 0.1
+recovery = 0.8
+cooldown = 3.2
+damage = 9
+token_group = 2
+projectile_speed = 26
+projectile_gravity = 3
+projectile_blast_radius = 1.2
+bleed_buildup = 22
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"arm_slap"
+display_name = "팔 후려치기"
+kind = 0
+max_range = 2.4
+windup = 0.6
+active_time = 0.15
+recovery = 0.7
+cooldown = 2.0
+damage = 13
+reach = 2.2
+hit_angle_deg = 100
+knockback = 4
+bleed_buildup = 15
+
+[resource]
+script = ExtResource("2_data")
+id = &"needle_cactus"
+display_name = "가시 선인장"
+family = "선인장 괴물"
+threat_tier = 0
+combat_role = "매복·사격"
+description = "팔을 든 키 큰 선인장. 가만히 서 있으면 여느 선인장과 똑같지만, 가까이 가면 뿌리를 뽑고 일어나 가시를 부채꼴로 쏜다. 머리 위의 꽃봉오리가 약점이다. 불에 잘 타고, 질긴 섬유라 출혈은 잘 들지 않는다."
+model_id = &"needle_cactus"
+max_hp = 110
+defense = 0.05
+walk_speed = 1.2
+run_speed = 2.0
+turn_speed_deg = 200
+poise = 40
+stagger_duration = 0.9
+mass_kg = 80
+sight_range = 26
+sight_fov_deg = 360
+proximity_sense = 6.0
+hearing_mult = 0.6
+leash_radius = 25
+burn_mult = 1.5
+bleed_mult = 0.6
+poison_mult = 0.8
+level = 10
+xp_reward = 55
+resonance_on_kill = 6
+ammo_drop_chance = 0.4
+heal_drop_chance = 0.08
+analysis_skill = &"needle_burst"
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

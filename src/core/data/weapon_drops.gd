@@ -27,6 +27,11 @@ const NAMED := {
 		"perks": [&"keen", &"serrated", &"last_rounds"], "source": &"mire_maw"},
 	&"maw_fang": {"base": &"maw_fang", "tier": ItemRarity.Tier.UNIQUE, "name": "늪턱 이빨",
 		"perks": [&"butcher", &"serrated", &"heavy_blow"], "source": &"mire_maw"},
+	# 2지역 세디아 보스 스핑크스
+	&"riddle_eye": {"base": &"bolt_rifle", "tier": ItemRarity.Tier.UNIQUE, "name": "수수께끼의 눈",
+		"perks": [&"one_eye", &"keen", &"chain_weak"], "source": &"sphinx"},
+	&"sand_king_claw": {"base": &"twin_moon", "tier": ItemRarity.Tier.UNIQUE, "name": "모래왕의 발톱",
+		"perks": [&"counter_edge", &"venomous", &"quick_hands"], "source": &"sphinx"},
 }
 
 ## 몬스터별 무기 드롭. base: 기본 무기(희귀도를 굴린다) 또는 named: 이름 있는 무기,
@@ -44,12 +49,19 @@ const TABLE := {
 	&"silvermane": [{"named": &"silver_half_moon", "chance": 0.2, "first": true}],
 	&"goldhorn_charger": [{"named": &"goldhorn_logger", "chance": 0.2, "first": true}],
 	&"oneeye_sniper": [{"named": &"oneeye_l14", "chance": 0.2, "first": true}],
+	# 2지역 세디아: 탐사대가 남긴 무기(먹잇감의 유품, 둥지에 물어 간 것, 몸에 박힌 것)
+	&"venom_scorpion": [{"base": &"karambit_hook", "chance": 0.06}],
+	&"cactus_giant": [{"base": &"hand_axe", "chance": 0.3, "tiers": TIERS_ELITE}],
+	&"sand_worm": [{"base": &"rifle_bfa3", "chance": 0.05}],
+	&"dune_vulture": [{"base": &"scrap_smg", "chance": 0.05}],
+	&"bandage_mummy": [{"base": &"sword_survey", "chance": 0.08}],
+	&"baby_sphinx": [{"base": &"bolt_rifle", "chance": 0.06}],
 }
 
 ## 보스를 처음 쓰러뜨릴 때 그 자리에 놓는 이름 있는 무기(바닥의 무기: 같은 칸 무기를 내려놓고 줍는다)
-const BOSS_FIRST_KILL := {&"mire_maw": &"maw_awl"}
+const BOSS_FIRST_KILL := {&"mire_maw": &"maw_awl", &"sphinx": &"riddle_eye"}
 ## 보스를 처음 쓰러뜨릴 때 공방 창고로 바로 보내는 확정 보상(기획서 §16.2)
-const BOSS_STORED := {&"mire_maw": &"maw_fang"}
+const BOSS_STORED := {&"mire_maw": &"maw_fang", &"sphinx": &"sand_king_claw"}
 ## 두 자루가 모여 합쳐지는 무기: 합쳐진 무기 → 재료 무기
 const MERGED_FROM := {&"blood_dagger_twin": &"blood_dagger"}
 

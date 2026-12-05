@@ -942,10 +942,33 @@ func _try_hit_target(a: EnemyAttackData) -> bool:
 func _fire_projectile(a: EnemyAttackData) -> void:
 	if target == null:
 		return
-	var origin := global_position + Vector3.UP * (eye_height + 0.3)
+	var origin := _projectile_origin()
 	var aim_point := target.global_position + Vector3.UP * 0.9
 	var flight := origin.distance_to(aim_point) / maxf(a.projectile_speed, 1.0)
 	aim_point += Vector3(target.velocity.x, 0.0, target.velocity.z) * flight * 0.5
+	_launch_projectile(a, origin, aim_point)
+
+
+## 같은 공격으로 투사체 여러 개를 부채꼴로 던진다(선인장 가시, 스핑크스의 모래 구슬). 가운데 한 발은 대상을 노린다.
+func _fire_projectile_fan(a: EnemyAttackData, count: int, spread_deg: float) -> void:
+	if target == null:
+		return
+	var origin := _projectile_origin()
+	var aim_point := target.global_position + Vector3.UP * 0.9
+	var flight := origin.distance_to(aim_point) / maxf(a.projectile_speed, 1.0)
+	aim_point += Vector3(target.velocity.x, 0.0, target.velocity.z) * flight * 0.5
+	var rel := aim_point - origin
+	for i in count:
+		var ang := deg_to_rad(spread_deg) * (float(i) - float(count - 1) * 0.5)
+		_launch_projectile(a, origin, origin + rel.rotated(Vector3.UP, ang))
+
+
+## 투사체가 나가는 자리(종별로 입·손 등)
+func _projectile_origin() -> Vector3:
+	return global_position + Vector3.UP * (eye_height + 0.3)
+
+
+func _launch_projectile(a: EnemyAttackData, origin: Vector3, aim_point: Vector3) -> void:
 	var vel := ballistic_velocity(origin, aim_point, a.projectile_speed, a.projectile_gravity)
 	var color := _projectile_color()
 	var p := Projectile.create(color, 0.16 * _projectile_size(), 1.0)

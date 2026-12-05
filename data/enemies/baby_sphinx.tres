@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"paw_swat"
+display_name = "앞발 톡톡"
+kind = 0
+max_range = 1.9
+windup = 0.55
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.8
+damage = 11
+reach = 1.7
+hit_angle_deg = 90
+knockback = 3
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"hop_pounce"
+display_name = "폴짝 덮치기"
+kind = 1
+parryable = false
+min_range = 2.5
+max_range = 6.5
+windup = 0.85
+active_time = 0.45
+recovery = 0.8
+cooldown = 3.5
+damage = 14
+reach = 1.4
+hit_angle_deg = 70
+move_speed = 11
+knockback = 5
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"riddle"
+display_name = "수수께끼"
+kind = 5
+min_range = 0.0
+max_range = 40.0
+windup = 0.8
+active_time = 0.4
+recovery = 0.4
+cooldown = 99.0
+weight = 0.0
+token_group = 0
+
+[resource]
+script = ExtResource("2_data")
+id = &"baby_sphinx"
+display_name = "습힝킁승"
+family = "스핑크스"
+threat_tier = 1
+combat_role = "퀴즈"
+description = "신전 둘레를 뛰어다니는 아기 스핑크스. 싸우다 말고 갑자기 아주 쉬운 덧셈·뺄셈 문제를 낸다(숫자 키 1·2·3 또는 보기를 눌러 답한다). 맞히면 어지러워 비틀거리고, 틀리면 깔깔 웃으며 모래를 끼얹는다. 문제를 내는 동안에는 아무것도 맞지 않는다."
+model_id = &"baby_sphinx"
+max_hp = 160
+defense = 0.05
+walk_speed = 2.4
+run_speed = 6.5
+turn_speed_deg = 400
+poise = 40
+stagger_duration = 1.0
+mass_kg = 30
+sight_range = 26
+sight_fov_deg = 160
+proximity_sense = 4.0
+hearing_mult = 1.1
+leash_radius = 30
+level = 12
+xp_reward = 90
+resonance_on_kill = 10
+ammo_drop_chance = 0.6
+heal_drop_chance = 0.2
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

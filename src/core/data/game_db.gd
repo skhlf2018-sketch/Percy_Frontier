@@ -38,6 +38,11 @@ const SKILLS := [
 	preload("res://data/skills/spore_mine.tres"),
 	preload("res://data/skills/moss_regen.tres"),
 	preload("res://data/skills/mantis_scythe.tres"),
+	# 2지역 세디아
+	preload("res://data/skills/needle_burst.tres"),
+	preload("res://data/skills/venom_sting.tres"),
+	preload("res://data/skills/sand_dive.tres"),
+	preload("res://data/skills/bandage_bind.tres"),
 ]
 const ENEMIES := [
 	preload("res://data/enemies/killer_rabbit.tres"),
@@ -66,6 +71,16 @@ const ENEMIES := [
 	preload("res://data/enemies/bloat_pod.tres"),
 	preload("res://data/enemies/spore_mother.tres"),
 	preload("res://data/enemies/mire_maw.tres"),
+	# 2지역 세디아
+	preload("res://data/enemies/needle_cactus.tres"),
+	preload("res://data/enemies/barrel_cactus.tres"),
+	preload("res://data/enemies/cactus_giant.tres"),
+	preload("res://data/enemies/venom_scorpion.tres"),
+	preload("res://data/enemies/baby_sphinx.tres"),
+	preload("res://data/enemies/sand_worm.tres"),
+	preload("res://data/enemies/dune_vulture.tres"),
+	preload("res://data/enemies/bandage_mummy.tres"),
+	preload("res://data/enemies/sphinx.tres"),
 ]
 const CONSUMABLES := [
 	preload("res://data/consumables/field_suture.tres"),
