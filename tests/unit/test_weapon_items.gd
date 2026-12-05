@@ -86,17 +86,52 @@ func test_equip_returns_previous_item_of_same_slot() -> void:
 	assert_eq(GameState.primary_weapon, &"rifle_bfa3", "다른 칸은 그대로")
 
 
-func test_warehouse_swaps_and_limits() -> void:
+func test_warehouse_and_bag_move_and_limits() -> void:
 	var shotgun := WeaponItem.create(&"shotgun_logger")
 	assert_true(GameState.store_item(shotgun))
 	var rifle := GameState.equipped_item(WeaponItem.Slot.PRIMARY)
-	assert_true(GameState.take_from_warehouse(0))
+	assert_true(GameState.take_from_warehouse(0), "창고 → 가방")
+	assert_true(GameState.bag[0] == shotgun)
+	assert_true(GameState.warehouse.is_empty())
+	assert_true(GameState.equipped_item(WeaponItem.Slot.PRIMARY) == rifle, "꺼내기만 하고 바꿔 들지는 않는다")
+	assert_true(GameState.equip_from_bag(0), "가방에서 든다")
 	assert_true(GameState.equipped_item(WeaponItem.Slot.PRIMARY) == shotgun)
-	assert_true(GameState.warehouse[0] == rifle, "들던 무기가 그 자리에 들어간다")
+	assert_true(GameState.bag[0] == rifle, "들던 무기가 그 가방 자리에 들어간다")
+	assert_true(GameState.bag_to_warehouse(0), "가방 → 창고")
+	assert_true(GameState.warehouse[0] == rifle)
 	while not GameState.warehouse_full():
 		GameState.store_item(WeaponItem.create(&"pistol_bf9"))
 	assert_false(GameState.store_item(WeaponItem.create(&"pistol_bf9")), "가득 차면 더 맡기지 못한다")
 	assert_eq(GameState.warehouse.size(), GameState.WAREHOUSE_SIZE)
+	GameState.add_to_bag(WeaponItem.create(&"hand_axe"))
+	assert_false(GameState.bag_to_warehouse(0), "창고가 가득 차면 맡기지 못한다")
+
+
+func test_bag_holds_thirty_and_refuses_more() -> void:
+	for i in GameState.BAG_SIZE:
+		assert_true(GameState.add_to_bag(WeaponItem.create(&"hand_axe")))
+	assert_true(GameState.bag_full())
+	assert_false(GameState.add_to_bag(WeaponItem.create(&"hand_axe")), "31번째는 들어가지 않는다")
+	GameState.store_item(WeaponItem.create(&"bone_spear"))
+	assert_false(GameState.take_from_warehouse(0), "가방이 가득 차면 창고에서 꺼내지 못한다")
+	var it := GameState.take_from_bag(3)
+	assert_not_null(it, "버리기(가방에서 꺼낸다)")
+	assert_eq(GameState.bag.size(), GameState.BAG_SIZE - 1)
+
+
+func test_bag_saves_and_old_saves_load_with_empty_bag() -> void:
+	var epic := WeaponItem.create(&"twin_moon", ItemRarity.Tier.EPIC, [&"keen", &"resonant", &"counter_edge"] as Array[StringName])
+	GameState.add_to_bag(epic)
+	var doc := GameState.to_dict()
+	GameState.reset_session()
+	GameState.from_dict(doc)
+	assert_eq(GameState.bag.size(), 1)
+	assert_eq(GameState.bag[0].base_id, &"twin_moon")
+	assert_eq(GameState.bag[0].rarity, ItemRarity.Tier.EPIC)
+	assert_true(GameState.bag[0].has_perk(&"counter_edge"))
+	doc.erase("bag")
+	GameState.from_dict(doc)
+	assert_true(GameState.bag.is_empty(), "가방이 없던 예전 저장은 빈 가방")
 
 
 func test_save_round_trip_keeps_items() -> void:

@@ -139,11 +139,11 @@ func test_first_kill_drops_maw_awl_and_it_waits_until_picked() -> void:
 	assert_eq(loot.size(), 1, "줍지 않은 보스 무기는 사라지지 않는다")
 	if loot.is_empty():
 		return
-	var pistol := GameState.equipped_item(WeaponItem.Slot.SECONDARY)
-	assert_true(loot[0].get_prompt(game.player).contains(pistol.display_name()), "같은 칸 무기를 버려야 줍는다")
+	assert_true(loot[0].get_prompt(game.player).contains("가방으로"), "주우면 가방으로")
 	loot[0].interact(game.player)
 	await wait_physics_frames(2)
-	assert_eq(GameState.equipped_item(WeaponItem.Slot.SECONDARY).display_name(), "늪턱의 송곳")
+	assert_eq(GameState.bag.size(), 1)
+	assert_eq(GameState.bag[0].display_name(), "늪턱의 송곳", "가방에 들어간다")
 	assert_false(GameState.boss_loot_pending(&"mire_maw"), "주우면 기록이 지워진다")
 	# 주운 뒤 저장하면 다시 놓이지 않는다.
 	doc = {"game": {"state": GameState.to_dict()}}

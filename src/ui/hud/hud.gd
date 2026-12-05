@@ -640,6 +640,16 @@ static func compare_text(new_it: WeaponItem, cur: WeaponItem) -> String:
 	if cur == null:
 		return text
 	text += "\n\n" + _item_block(cur, "지금 든 무기")
+	text += "\n\n" + compare_deltas(new_it, cur)
+	text += "\n[color=#9fb6bf]주우면 가방에 들어갑니다(가방 %d/%d). 공명 장치(Tab) → 가방에서 바꿔 듭니다.[/color]" % [
+		GameState.bag.size(), GameState.BAG_SIZE]
+	return text
+
+
+## 두 무기의 차이(BBCode 한 줄): 오르면 초록 ▲, 내리면 빨강 ▼. 가방 창의 비교에도 쓴다.
+static func compare_deltas(new_it: WeaponItem, cur: WeaponItem) -> String:
+	if cur == null or new_it == null:
+		return ""
 	var parts: Array[String] = []
 	var ng := new_it.gun_data()
 	var cg := cur.gun_data()
@@ -655,6 +665,4 @@ static func compare_text(new_it: WeaponItem, cur: WeaponItem) -> String:
 			parts.append(_delta("약공격", nm.light_damage * new_it.damage_mult(), cm.light_damage * cur.damage_mult()))
 			parts.append(_delta("강공격", nm.heavy_damage * new_it.damage_mult(), cm.heavy_damage * cur.damage_mult()))
 			parts.append(_delta("사거리", nm.reach, cm.reach, "%.1fm"))
-	text += "\n\n" + " · ".join(parts)
-	text += "\n[color=#9fb6bf]주우면 지금 든 무기를 이 자리에 내려놓습니다.[/color]"
-	return text
+	return " · ".join(parts)

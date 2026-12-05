@@ -180,7 +180,7 @@ func _play_field() -> void:
 		if p.skills.cast_slot(0):
 			cast += 1
 		await _frames(30)
-	# 무기는 드롭으로만 얻는다: 피의 단검 두 자루를 차례로 주우면 쌍검으로 합쳐진다.
+	# 무기는 드롭으로만 얻는다: 주운 무기는 가방으로 가고, 피의 단검 두 자루를 차례로 주우면 쌍검으로 합쳐진다.
 	var item_script: GDScript = load("res://src/core/data/weapon_item.gd")
 	var pickup_script: GDScript = load("res://src/world/pickups/weapon_pickup.gd")
 	for i in 2:
@@ -189,12 +189,47 @@ func _play_field() -> void:
 		if pk:
 			pk.interact(p)
 		await _frames(2)
-	if game_state.melee_weapon != &"blood_dagger_twin":
+	var twin := game_state.melee_weapon == &"blood_dagger_twin"
+	for it: Object in game_state.bag:
+		if it.get("base_id") == &"blood_dagger_twin":
+			twin = true
+	if not twin:
 		_failures.append("피의 단검 두 자루가 합쳐지지 않았습니다")
 	elif cast < 8:
 		_failures.append("몬스터 스킬을 %d종밖에 시전하지 못했습니다" % cast)
 	else:
 		print("필드 점검: 주민 %d명, 몬스터 스킬 %d종 시전, 피의 단검 합치기" % [field.npcs.size(), cast])
+	# 2지역 세디아: 늪턱 구렁을 쓰러뜨린 캐릭터로 포탈을 타고 건너가 스핑크스의 퀴즈타임에 답해 본다.
+	game_state.record_boss(&"mire_maw", "defeated")
+	game.change_region(&"sedia")
+	await _frames(30)
+	var desert: Node = game.desert
+	if desert == null:
+		_failures.append("세디아로 옮기지 못했습니다")
+	else:
+		for tab in 7:
+			game.menus.open_status(tab)
+			await _frames(2)
+		game.menus.close_all()
+		var arena: Node = desert.arena
+		p.global_position = desert.terrain.point_at(Vector2(-4, -100)) + Vector3.UP * 0.2
+		for i in 60:
+			await _frames(1)
+			p.stats.hp = p.stats.max_hp
+		var answered := false
+		if arena.boss:
+			arena.boss._quiz_clock = 30.0
+			for i in 400:
+				await _frames(1)
+				p.stats.hp = p.stats.max_hp
+				if p.is_answering_quiz():
+					game.hud.quiz_panel.choose(p.quiz.problem.answer_index)
+					answered = true
+					break
+		if not answered:
+			_failures.append("스핑크스의 퀴즈타임이 열리지 않았습니다")
+		else:
+			print("세디아 점검: 지역 이동, 공명 장치 창, 퀴즈타임")
 	game.queue_free()
 	await _frames(2)
 

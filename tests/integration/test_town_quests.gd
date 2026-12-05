@@ -172,13 +172,20 @@ func test_workshop_sells_no_weapons_but_stores_and_upgrades() -> void:
 	assert_true(_press_choice("무기를 어디서 구하나"), "대장장이가 무기 출처를 알려 준다")
 	game.menus.close_all()
 	assert_eq(GameState.silver, 1000)
-	# 창고(보스 보상 등으로 들어온 무기)에서 꺼내면 맞바꾼다.
+	# 창고(보스 보상 등으로 들어온 무기)에서 꺼내면 가방으로, 가방에서 들면 맞바꾼다. 가방의 무기는 창고에 맡긴다.
 	var old_primary := GameState.equipped_item(WeaponItem.Slot.PRIMARY)
 	GameState.store_item(WeaponItem.create(&"shotgun_logger"))
 	game.services.open_warehouse(_npc(&"smith"))
 	assert_true(_press_choice("벌목꾼"), "창고에서 꺼낸다")
+	assert_eq(GameState.bag.size(), 1, "가방으로 꺼낸다")
+	assert_true(GameState.warehouse.is_empty())
+	assert_true(GameState.equip_from_bag(0))
 	assert_eq(GameState.primary_weapon, &"shotgun_logger")
-	assert_true(GameState.warehouse[0] == old_primary, "든 무기가 창고에 들어간다")
+	assert_true(GameState.bag[0] == old_primary, "든 무기는 가방에 들어간다")
+	game.services.open_warehouse(_npc(&"smith"))
+	assert_true(_press_choice(old_primary.display_name()), "가방의 무기를 창고에 맡긴다")
+	assert_true(GameState.warehouse[0] == old_primary)
+	assert_true(GameState.bag.is_empty())
 	var before := GameState.silver
 	assert_true(game.services.apply_upgrade(WeaponItem.Slot.PRIMARY), "재료가 있으면 강화한다")
 	var gun := GameState.equipped_item(WeaponItem.Slot.PRIMARY)

@@ -121,9 +121,9 @@ func _smith(npc: TownNpc, progressed: Array[StringName]) -> void:
 		if game.field:
 			game.field.town.fix_tower()
 	var entries: Array = [
-		{"text": "창고를 연다", "detail": "맡긴 무기를 꺼내 들거나 바꿔 듭니다.", "keep_open": true,
+		{"text": "창고를 연다", "detail": "가방의 무기를 맡기거나, 맡긴 무기를 가방으로 꺼냅니다.", "keep_open": true,
 			"action": func() -> void: open_warehouse(npc)},
-		{"text": "무기를 판다", "detail": "창고에 맡긴 무기를 팝니다.", "keep_open": true,
+		{"text": "무기를 판다", "detail": "가방에 넣었거나 창고에 맡긴 무기를 팝니다.", "keep_open": true,
 			"action": func() -> void: open_sell_weapons(npc)},
 		{"text": "무기를 강화한다", "keep_open": true, "action": func() -> void: open_upgrade(npc)},
 		{"text": "무기를 어디서 구하나", "detail": "무기를 떨어뜨리는 몬스터를 묻습니다.", "keep_open": true,
@@ -248,7 +248,8 @@ func open_sell(npc: TownNpc) -> void:
 
 
 # --- 무기 공방 ---
-# 무기는 칸마다 한 자루씩 든다(기획서 §11.5). 여분은 공방 창고에 맡기고, 창고는 모든 지역이 함께 쓴다.
+# 무기는 칸마다 한 자루씩 든다(기획서 §11.5). 주운 무기는 가방(30칸)에 들어가고, 넘치는 무기는 공방 창고에 맡긴다.
+# 창고는 모든 지역이 함께 쓴다. 가방 ↔ 창고는 여기서 옮긴다.
 # 무기는 팔지 않는다. 몬스터가 떨어뜨린 것을 주워서만 얻는다(WeaponDrops). 공방은 맡기기·팔기·강화만 한다.
 
 ## 대장장이가 들려주는 무기 출처(드롭 표 WeaponDrops·Goblin.WEAPONS와 맞춘다)
@@ -257,7 +258,9 @@ const WEAPON_SOURCES_TALK := "고블린은 쥐고 있던 걸 떨어뜨려. 척�
 	+ "짐승들 쪽은 탐사대 유품이야. 가시등 멧돼지 등에 박힌 탐사 도검, 늪 두꺼비가 삼킨 BF-9 권총, 동굴 거미 고치 속의 RE-2, " \
 	+ "잿빛 늑대가 물어 간 반달 단검, 사마귀 낫 사이에 걸린 갈고리 단검. 늑대 우두머리 굴에선 BF-A3 소총, 바위등 돌격수한테선 벌목꾼 산탄총이 나와. " \
 	+ "희귀한 놈들, 그러니까 연쇄살인범토끼·은갈기 늑대·황금뿔 돌격수는 저마다 이름 있는 무기를 지녔고, 늪턱 구렁은 「늪턱의 송곳」을 품고 있지. " \
-	+ "아, 살인토끼가 가끔 피에 젖은 단검을 물고 있는데… 두 자루를 모으면 이상하게도 하나로 붙어 버린다더군."
+	+ "아, 살인토끼가 가끔 피에 젖은 단검을 물고 있는데… 두 자루를 모으면 이상하게도 하나로 붙어 버린다더군. " \
+	+ "구렁 너머 사막 세디아에선 독전갈이 갈고리 단검을, 선인장 거인이 몸에 박힌 손도끼를, 모래굴 벌레가 삼킨 BF-A3를 내놓는다지. " \
+	+ "스핑크스는 「수수께끼의 눈」과 「모래왕의 발톱」을 지켰다고 하고."
 
 
 ## 선택 메뉴 한 줄: 이름(희귀도 색) · 분류 · 희귀도
@@ -282,50 +285,62 @@ func open_warehouse(npc: TownNpc) -> void:
 		if cur:
 			entries.append({"text": "%s — %s" % [WeaponItem.SLOT_NAMES[s], item_label(cur)], "detail": item_detail(cur),
 				"color": cur.color(), "enabled": false})
-	entries.append({"header": true, "text": "창고 (%d/%d)" % [GameState.warehouse.size(), GameState.WAREHOUSE_SIZE]})
+	entries.append({"header": true, "text": "창고 (%d/%d) — 누르면 가방으로 꺼낸다" % [GameState.warehouse.size(), GameState.WAREHOUSE_SIZE]})
 	if GameState.warehouse.is_empty():
 		entries.append({"text": "맡긴 무기가 없습니다.", "enabled": false})
 	for i in GameState.warehouse.size():
 		var it: WeaponItem = GameState.warehouse[i]
 		var idx := i
 		entries.append({"text": "%s  ·  %s" % [item_label(it), WeaponItem.SLOT_NAMES[it.slot()]],
-			"detail": item_detail(it, GameState.equipped_item(it.slot())) + "\n누르면 꺼내 들고, 지금 든 무기를 대신 맡깁니다.",
+			"detail": item_detail(it, GameState.equipped_item(it.slot())) + "\n누르면 가방으로 꺼냅니다(가방 %d/%d)." % [
+				GameState.bag.size(), GameState.BAG_SIZE],
 			"color": it.color(), "keep_open": true,
 			"action": func() -> void:
 				if GameState.take_from_warehouse(idx):
-					Sfx.play_ui(&"unlock")
-					_select_slot_of(it)
+					Sfx.play_ui(&"pickup")
+				else:
+					game.hud.notify("가방이 가득 찼습니다.", GameEvents.NoticeKind.WARNING)
+				open_warehouse(npc)})
+	entries.append({"header": true, "text": "가방 (%d/%d) — 누르면 창고에 맡긴다" % [GameState.bag.size(), GameState.BAG_SIZE]})
+	if GameState.bag.is_empty():
+		entries.append({"text": "가방에 무기가 없습니다.", "enabled": false})
+	for i in GameState.bag.size():
+		var it: WeaponItem = GameState.bag[i]
+		var idx := i
+		entries.append({"text": "%s  ·  %s" % [item_label(it), WeaponItem.SLOT_NAMES[it.slot()]],
+			"detail": item_detail(it, GameState.equipped_item(it.slot())) + "\n누르면 창고에 맡깁니다.",
+			"color": it.color(), "keep_open": true, "enabled": not GameState.warehouse_full(),
+			"action": func() -> void:
+				if GameState.bag_to_warehouse(idx):
+					Sfx.play_ui(&"pickup")
 				open_warehouse(npc)})
 	_menus().open_choice("무기 공방 · 창고",
-		"무기는 주무기·보조 총기·근접 무기를 한 자루씩만 듭니다. 여분은 여기 맡기고, 창고는 모든 거점이 함께 씁니다.", entries)
-
-
-func _select_slot_of(it: WeaponItem) -> void:
-	if game.player == null:
-		return
-	match it.slot():
-		WeaponItem.Slot.PRIMARY:
-			game.player.weapons.select_slot(WeaponManager.Slot.PRIMARY)
-		WeaponItem.Slot.SECONDARY:
-			game.player.weapons.select_slot(WeaponManager.Slot.SECONDARY)
+		"주운 무기는 가방에 들어갑니다. 넘치는 무기는 여기 맡기고, 창고는 모든 거점·지역이 함께 씁니다. 바꿔 들기는 공명 장치(Tab) → 가방.",
+		entries)
 
 
 func open_sell_weapons(npc: TownNpc) -> void:
 	var entries: Array = []
-	for i in GameState.warehouse.size():
-		var it: WeaponItem = GameState.warehouse[i]
-		var idx := i
-		var value := it.sell_value()
-		entries.append({"text": "%s  ·  은화 %d" % [item_label(it), value], "detail": item_detail(it) + "\n누르면 팝니다.",
-			"color": it.color(), "keep_open": true,
-			"action": func() -> void:
-				var sold := GameState.remove_from_warehouse(idx)
-				if sold:
-					GameState.add_silver(value)
-					Sfx.play_ui(&"pickup")
-				open_sell_weapons(npc)})
+	for pair in [["가방", GameState.bag], ["창고", GameState.warehouse]]:
+		var list: Array[WeaponItem] = pair[1]
+		if list.is_empty():
+			continue
+		entries.append({"header": true, "text": String(pair[0])})
+		var in_bag: bool = pair[0] == "가방"
+		for i in list.size():
+			var it: WeaponItem = list[i]
+			var idx := i
+			var value := it.sell_value()
+			entries.append({"text": "%s  ·  은화 %d" % [item_label(it), value], "detail": item_detail(it) + "\n누르면 팝니다.",
+				"color": it.color(), "keep_open": true,
+				"action": func() -> void:
+					var sold := GameState.take_from_bag(idx) if in_bag else GameState.remove_from_warehouse(idx)
+					if sold:
+						GameState.add_silver(value)
+						Sfx.play_ui(&"pickup")
+					open_sell_weapons(npc)})
 	if entries.is_empty():
-		_menus().open_choice("무기 공방 · 팔기", "창고에 맡긴 무기만 팔 수 있습니다. 들고 있는 무기는 창고에 맡긴 뒤 파세요.", [])
+		_menus().open_choice("무기 공방 · 팔기", "가방이나 창고에 있는 무기만 팔 수 있습니다. 들고 있는 무기는 가방에서 다른 무기로 바꿔 든 뒤 파세요.", [])
 		return
 	_menus().open_choice("무기 공방 · 팔기", "가진 은화: %d. 희귀할수록, 강화할수록 값을 더 쳐 줍니다." % GameState.silver, entries)
 

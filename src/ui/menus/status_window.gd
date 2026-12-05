@@ -1,6 +1,6 @@
 class_name StatusWindow
 extends MenuPanel
-## 공명 장치 창(기본 키 Tab·M·J): 사용자 정보·능력치 분배, 장비, 소지품, 스킬 배치, 몬스터 도감,
+## 공명 장치 창(기본 키 Tab·M·J): 사용자 정보·능력치 분배, 장비, 가방(무기·재료·소모품), 스킬 배치, 몬스터 도감,
 ## 의뢰와 탐사 기록, 지도. VRMMO식 상태창을 세계관 안의 탐사 장비(공명 장치) 화면으로 보여 준다.
 
 const ACCENT := Color(0.45, 0.88, 0.98)
@@ -42,7 +42,7 @@ func _init() -> void:
 	body.add_child(_tabs)
 	_status_box = _tab("상태")
 	_gear_box = _tab("장비")
-	_items_box = _tab("소지품")
+	_items_box = _tab("가방")
 	_skills_box = _tab("스킬")
 	_bestiary_box = _tab("도감")
 	_quests_box = _tab("의뢰 · 탐사")
@@ -287,6 +287,7 @@ func _build_gear() -> void:
 			_text(_gear_box, "없음", 19, MUTED)
 			continue
 		_weapon_rows(_gear_box, it, true)
+	_text(_gear_box, "가방의 무기 %d/%d — 「가방」 탭에서 바꿔 들거나 버립니다." % [GameState.bag.size(), GameState.BAG_SIZE], 18, GOLD)
 	_section(_gear_box, "퍼시 공방 창고 (%d/%d)" % [GameState.warehouse.size(), GameState.WAREHOUSE_SIZE])
 	if GameState.warehouse.is_empty():
 		_text(_gear_box, "맡긴 무기가 없습니다.", 18, MUTED)
@@ -303,9 +304,9 @@ func _build_gear() -> void:
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		legend.add_child(chip)
 		_text(legend, ItemRarity.tier_name(t), 18, ItemRarity.tier_color(t))
-	_text(_gear_box, "무기는 몬스터가 떨어뜨린 것을 주워서만 얻습니다. 칸마다 한 자루만 들어서, 주우면 같은 칸의 무기를 그 자리에 "
-		+ "내려놓습니다(피의 단검 두 자루는 합쳐집니다). 여분은 퍼시 무기 공방 창고에 맡기고, 공방에서 팔고 강화합니다"
-		+ "(단계마다 피해 +8%, 최대 +3).", 17, MUTED)
+	_text(_gear_box, "무기는 몬스터가 떨어뜨린 것을 주워서만 얻습니다. 주운 무기는 가방(%d칸)에 들어가고, 가방에서 골라 "
+		% GameState.BAG_SIZE + "주무기·보조 총기·근접 무기 칸에 바꿔 듭니다(피의 단검 두 자루는 합쳐집니다). 가방이 넘치면 퍼시 무기 공방 "
+		+ "창고에 맡기고, 공방에서 팔고 강화합니다(단계마다 피해 +8%, 최대 +3).", 17, MUTED)
 
 
 ## 무기 한 자루: 희귀도 색 이름, 핵심 수치, 특성
@@ -331,10 +332,87 @@ func _weapon_rows(box: Node, it: WeaponItem, full: bool) -> void:
 			_text(box, "   " + desc, 16, MUTED)
 
 
+# --- 가방(인벤토리) ---
+
+## 가방의 무기: 희귀도 색 이름·특성·지금 든 같은 칸 무기와의 비교, 장착·버리기 버튼.
+## 전투 중에는 바꿔 들거나 버릴 수 없다(창을 열면 게임이 멈추므로, 싸우다 멈춘 채 무기를 바꾸는 일을 막는다).
+func _build_bag_weapons() -> void:
+	_section(_items_box, "무기 (%d/%d)" % [GameState.bag.size(), GameState.BAG_SIZE])
+	var locked := player != null and player.is_in_combat()
+	if locked:
+		_text(_items_box, "전투 중에는 가방의 무기를 바꿔 들거나 버릴 수 없습니다.", 18, Color(1.0, 0.6, 0.45))
+	if GameState.bag.is_empty():
+		_text(_items_box, "가방에 무기가 없습니다. 몬스터가 떨어뜨린 무기를 주우면(E) 여기에 들어갑니다.", 18, MUTED)
+	for i in GameState.bag.size():
+		var it: WeaponItem = GameState.bag[i]
+		var idx := i
+		_weapon_rows(_items_box, it, false)
+		var cur := GameState.equipped_item(it.slot())
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		_items_box.add_child(row)
+		var cmp := RichTextLabel.new()
+		cmp.bbcode_enabled = true
+		cmp.fit_content = true
+		cmp.scroll_active = false
+		cmp.custom_minimum_size = Vector2(760, 0)
+		cmp.add_theme_font_size_override("normal_font_size", 16)
+		cmp.text = "[color=#9fb6bf]%s 칸 · 지금 든 「%s」 대비:[/color] %s" % [WeaponItem.SLOT_NAMES[it.slot()],
+			cur.display_name() if cur else "없음", Hud.compare_deltas(it, cur)]
+		row.add_child(cmp)
+		var eq := add_button(row, "장착", func() -> void: equip_bag_item(idx))
+		eq.disabled = locked
+		var dr := add_button(row, "버리기", func() -> void: drop_bag_item(idx))
+		dr.disabled = locked
+
+
+## 가방의 무기를 든다(같은 칸에 들던 무기는 그 가방 자리로).
+func equip_bag_item(index: int) -> bool:
+	if player and player.is_in_combat():
+		GameEvents.notify("전투 중에는 무기를 바꿔 들 수 없습니다.", GameEvents.NoticeKind.WARNING)
+		return false
+	if index < 0 or index >= GameState.bag.size():
+		return false
+	var it: WeaponItem = GameState.bag[index]
+	if not GameState.equip_from_bag(index):
+		return false
+	Sfx.play_ui(&"unlock")
+	if player:
+		match it.slot():
+			WeaponItem.Slot.PRIMARY:
+				player.weapons.select_slot(WeaponManager.Slot.PRIMARY)
+			WeaponItem.Slot.SECONDARY:
+				player.weapons.select_slot(WeaponManager.Slot.SECONDARY)
+			WeaponItem.Slot.MELEE:
+				player.weapons.select_slot(WeaponManager.Slot.MELEE)
+	GameEvents.notify("%s [%s]을(를) 들었다." % [it.display_name(), it.rarity_name()], GameEvents.NoticeKind.PICKUP)
+	_build_items()
+	return true
+
+
+## 가방의 무기를 버린다: 플레이어 앞 바닥에 떨어진다(다시 주울 수 있다).
+func drop_bag_item(index: int) -> WeaponPickup:
+	if player and player.is_in_combat():
+		GameEvents.notify("전투 중에는 무기를 버릴 수 없습니다.", GameEvents.NoticeKind.WARNING)
+		return null
+	var it := GameState.take_from_bag(index)
+	if it == null:
+		return null
+	var pickup: WeaponPickup = null
+	if player and player.is_inside_tree():
+		var fwd := player.look_basis() * Vector3(0.0, 0.0, -1.3)
+		fwd.y = 0.0
+		pickup = WeaponPickup.drop(player, it, player.global_position + fwd)
+	GameEvents.notify("%s을(를) 버렸다(그 자리에 떨어졌다)." % it.display_name(), GameEvents.NoticeKind.INFO)
+	_build_items()
+	return pickup
+
+
 # --- 소지품 ---
 
 func _build_items() -> void:
 	_clear(_items_box)
+	_build_bag_weapons()
 	_section(_items_box, "은화")
 	_text(_items_box, "%d" % GameState.silver, 26, Color(0.88, 0.9, 0.97))
 	_section(_items_box, "재료 (보관함에는 무게 제한이 없습니다)")

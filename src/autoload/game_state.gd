@@ -25,7 +25,9 @@ var unlocked_skills: Array[StringName] = []
 var skill_slots: Array[StringName] = []
 ## 든 무기(기획서 §9.1·§11.5): WeaponItem.Slot → WeaponItem. 칸마다 한 자루씩만 든다.
 var equipped: Dictionary = {}
-## 퍼시 창고(§11.5, 지역 간 공유)
+## 가방(인벤토리, VRMMO식 아이템 상자): 주운 무기가 들어간다. 어디서든 공명 장치(Tab)로 꺼내 들거나 버린다.
+var bag: Array[WeaponItem] = []
+## 퍼시 창고(§11.5, 지역 간 공유): 가방에 넘치는 무기를 맡겨 둔다.
 var warehouse: Array[WeaponItem] = []
 ## 칸별 기본 무기 id(읽기 전용)
 var primary_weapon: StringName:
@@ -98,6 +100,7 @@ func reset_session() -> void:
 		WeaponItem.Slot.MELEE: WeaponItem.create(&"sword_survey"),
 	}
 	warehouse = []
+	bag = []
 	appearance = HumanoidModel.default_appearance()
 	play_time = 0.0
 	inventory = {}
@@ -155,6 +158,7 @@ func to_dict() -> Dictionary:
 		"skill_slots": slots,
 		"equipped": _equipped_dict(),
 		"warehouse": warehouse.map(func(it: WeaponItem) -> Dictionary: return it.to_dict()),
+		"bag": bag.map(func(it: WeaponItem) -> Dictionary: return it.to_dict()),
 		"areas": areas,
 		"play_time": play_time,
 		"inventory": _string_keys(inventory),
@@ -391,15 +395,16 @@ func set_boss_loot(boss_id: StringName, pending: bool) -> void:
 	bosses[boss_id] = rec
 
 
-## 이 이름(고유 이름)의 무기를 들고 있거나 창고에 맡겼는지
+## 이 이름(고유 이름)의 무기를 들고 있거나 가방에 넣었거나 창고에 맡겼는지
 func owns_named(item_name: String) -> bool:
 	for s in equipped:
 		var it: WeaponItem = equipped[s]
 		if it and it.custom_name == item_name:
 			return true
-	for it in warehouse:
-		if it.custom_name == item_name:
-			return true
+	for list: Array[WeaponItem] in [bag, warehouse]:
+		for it in list:
+			if it.custom_name == item_name:
+				return true
 	return false
 
 
@@ -495,6 +500,8 @@ func spend_silver(amount: int) -> bool:
 
 const MAX_UPGRADE := 3
 const WAREHOUSE_SIZE := 12
+## 가방 무기 칸 수
+const BAG_SIZE := 30
 ## 확정 보상이 들어가는 여유 칸(창고가 가득 찼을 때)
 const REWARD_OVERFLOW := 6
 
@@ -508,7 +515,7 @@ func equipped_item(slot: int) -> WeaponItem:
 	return equipped.get(slot)
 
 
-## 무기를 든다. 같은 칸에 들고 있던 무기를 돌려준다(부르는 쪽이 바닥에 내려놓거나 창고에 넣는다).
+## 무기를 든다. 같은 칸에 들고 있던 무기를 돌려준다(부르는 쪽이 가방·창고에 넣는다).
 func equip_item(item: WeaponItem) -> WeaponItem:
 	if item == null or not item.is_valid():
 		return null
@@ -549,18 +556,70 @@ func store_item(item: WeaponItem) -> bool:
 	return true
 
 
-## 창고의 무기를 꺼내 든다. 같은 칸에 들고 있던 무기는 그 자리에 들어간다.
-## 피의 단검을 피의 단검을 든 채로 꺼내면 바꿔 들지 않고 둘이 합쳐진다.
+## 창고의 무기를 가방으로 꺼낸다(가방이 가득 차면 false). 피의 단검은 들고 있거나 가방에 있는 짝과 합쳐진다.
 func take_from_warehouse(index: int) -> bool:
 	if index < 0 or index >= warehouse.size():
 		return false
 	var it := warehouse[index]
+	var src := blood_merge_source(it)
+	if src.is_empty() and bag_full():
+		return false
 	warehouse.remove_at(index)
+	if merge_blood_dagger(it):
+		return true
+	bag.append(it)
+	loadout_changed.emit()
+	return true
+
+
+# --- 가방(인벤토리) ---
+
+func bag_full() -> bool:
+	return bag.size() >= BAG_SIZE
+
+
+## 가방에 넣는다. 가득 차면 false.
+func add_to_bag(item: WeaponItem) -> bool:
+	if item == null or not item.is_valid() or bag_full() or bag.has(item):
+		return false
+	bag.append(item)
+	loadout_changed.emit()
+	return true
+
+
+## 가방의 무기를 든다: 같은 칸에 들던 무기는 그 가방 자리로 들어간다(맞바꾸기).
+## 피의 단검을 피의 단검을 든 채로 들면 바꿔 들지 않고 둘이 합쳐진다.
+func equip_from_bag(index: int) -> bool:
+	if index < 0 or index >= bag.size():
+		return false
+	var it := bag[index]
+	bag.remove_at(index)
 	if merge_blood_dagger(it):
 		return true
 	var old := equip_item(it)
 	if old:
-		warehouse.insert(mini(index, warehouse.size()), old)
+		bag.insert(mini(index, bag.size()), old)
+	loadout_changed.emit()
+	return true
+
+
+## 가방에서 꺼낸다(버리기: 부르는 쪽이 바닥에 내려놓는다).
+func take_from_bag(index: int) -> WeaponItem:
+	if index < 0 or index >= bag.size():
+		return null
+	var it := bag[index]
+	bag.remove_at(index)
+	loadout_changed.emit()
+	return it
+
+
+## 가방의 무기를 창고에 맡긴다(창고가 가득 차면 false).
+func bag_to_warehouse(index: int) -> bool:
+	if index < 0 or index >= bag.size() or warehouse_full():
+		return false
+	var it := bag[index]
+	bag.remove_at(index)
+	warehouse.append(it)
 	loadout_changed.emit()
 	return true
 
@@ -572,40 +631,72 @@ const BLOOD_TWIN := &"blood_dagger_twin"
 ## blood_merge_partner: 짝이 없다 / 들고 있는 단검이 짝이다(0 이상이면 창고의 그 칸)
 const MERGE_NONE := -2
 const MERGE_HELD := -1
+const MERGE_IN_BAG := -3
 
 
-## 새로 얻은 피의 단검과 합쳐질 짝을 찾는다. 들고 있는 근접 무기가 먼저, 없으면 창고.
+## 새로 얻은 피의 단검과 합쳐질 짝을 찾는다. 들고 있는 근접 무기가 먼저, 그다음 가방, 그다음 창고.
+## 돌려주는 값: MERGE_HELD(들고 있다) · MERGE_IN_BAG(가방, 자리는 blood_merge_source) · 0 이상(창고의 그 칸) · MERGE_NONE
 func blood_merge_partner(picked: WeaponItem) -> int:
-	if picked == null or picked.base_id != BLOOD_DAGGER:
+	var src := blood_merge_source(picked)
+	if src.is_empty():
 		return MERGE_NONE
+	match src.place:
+		&"held":
+			return MERGE_HELD
+		&"bag":
+			return MERGE_IN_BAG
+	return int(src.index)
+
+
+## 피의 단검의 짝이 있는 곳: {"place": &"held"|&"bag"|&"warehouse", "index": 칸}. 없으면 빈 사전.
+func blood_merge_source(picked: WeaponItem) -> Dictionary:
+	if picked == null or picked.base_id != BLOOD_DAGGER:
+		return {}
 	var held := equipped_item(WeaponItem.Slot.MELEE)
 	if held and held != picked and held.base_id == BLOOD_DAGGER:
-		return MERGE_HELD
+		return {"place": &"held", "index": -1}
+	for i in bag.size():
+		if bag[i] != picked and bag[i].base_id == BLOOD_DAGGER:
+			return {"place": &"bag", "index": i}
 	for i in warehouse.size():
 		if warehouse[i] != picked and warehouse[i].base_id == BLOOD_DAGGER:
-			return i
-	return MERGE_NONE
+			return {"place": &"warehouse", "index": i}
+	return {}
 
 
-## 피의 단검 두 자루가 모이면(들고 있는 것 또는 창고에 맡긴 것 + 새로 얻은 것) 하나로 합쳐져
-## 「[양손] 많은 피의 단검」이 되고 근접 칸에 들린다. 버리는 무기는 없다: 짝을 창고에서 꺼냈으면
-## 들고 있던 근접 무기가 그 창고 자리에 들어간다. 합쳤으면 새 무기, 짝이 없으면 null.
+## 피의 단검 두 자루가 모이면(들고 있는 것·가방에 있는 것·창고에 맡긴 것 + 새로 얻은 것) 하나로 합쳐져
+## 「[양손] 많은 피의 단검」이 된다. 버리는 무기는 없다. 합쳐진 쌍검은 짝이 있던 곳에 남는다:
+## 들고 있던 짝이면 근접 칸, 가방의 짝이면 그 가방 칸, 창고의 짝이면 가방(가방이 가득 차면 그 창고 칸).
+## 합쳤으면 새 무기, 짝이 없으면 null.
 func merge_blood_dagger(picked: WeaponItem) -> WeaponItem:
-	var where := blood_merge_partner(picked)
-	if where == MERGE_NONE:
+	var src := blood_merge_source(picked)
+	if src.is_empty():
 		return null
-	var held := equipped_item(WeaponItem.Slot.MELEE)
-	var partner: WeaponItem = held
-	if where >= 0:
-		partner = warehouse[where]
-		warehouse.remove_at(where)
-		if held:
-			warehouse.insert(where, held)
-	var twin := make_blood_twin(picked, partner)
-	equipped[WeaponItem.Slot.MELEE] = twin
+	var twin: WeaponItem
+	var where := ""
+	var i := int(src.index)
+	match src.place:
+		&"held":
+			twin = make_blood_twin(picked, equipped_item(WeaponItem.Slot.MELEE))
+			equipped[WeaponItem.Slot.MELEE] = twin
+			where = "근접 무기 칸에 들었다"
+		&"bag":
+			twin = make_blood_twin(picked, bag[i])
+			bag[i] = twin
+			where = "가방에 들어 있다"
+		_:
+			var partner := warehouse[i]
+			warehouse.remove_at(i)
+			twin = make_blood_twin(picked, partner)
+			if bag_full():
+				warehouse.insert(i, twin)
+				where = "퍼시 공방 창고에 있다(가방이 가득 찼다)"
+			else:
+				bag.append(twin)
+				where = "가방에 들어 있다"
 	loadout_changed.emit()
 	GameEvents.announce("무기 합성 · %s" % twin.display_name(),
-		"피의 단검 두 자루가 서로를 알아보고 엉겨 붙었다 — 근접 무기 칸에 들었다", GameEvents.AnnounceKind.DISCOVERY)
+		"피의 단검 두 자루가 서로를 알아보고 엉겨 붙었다 — %s" % where, GameEvents.AnnounceKind.DISCOVERY)
 	return twin
 
 
@@ -652,6 +743,12 @@ func _load_weapons(d: Dictionary) -> void:
 			var it := WeaponItem.from_dict(w)
 			if it and warehouse.size() < WAREHOUSE_SIZE + REWARD_OVERFLOW:
 				warehouse.append(it)
+		# 가방(인벤토리)이 생기기 전 저장에는 없다(빈 가방).
+		bag = []
+		for w in d.get("bag", []):
+			var it := WeaponItem.from_dict(w)
+			if it and bag.size() < BAG_SIZE:
+				bag.append(it)
 		return
 	# v0.3 이전: 칸별 id와 강화 단계, 가진 무기 목록
 	var up: Dictionary = d.get("upgrades", {})
