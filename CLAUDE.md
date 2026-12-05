@@ -33,6 +33,13 @@ PC 1인칭 오픈월드 액션 RPG. Godot 4.7.2 / GDScript(정적 타입) / Forw
 - 코드에 적는 색은 sRGB다. 정점 색(COLOR)을 읽는 직접 만든 셰이더는 `srgb_to_linear(COLOR.rgb)`로 바꿔 쓰고,
   StandardMaterial3D는 `vertex_color_is_srgb = true`를 켠다(그대로 쓰면 허옇게 바래 보인다).
 
+## 구조 메모
+
+- 지역은 `RegionWorld`(퍼시 외곽권 `FieldWorld`, 세디아 `DesertWorld`), 목록은 `RegionDB`. 지역 이동은 `Game.change_region`, 저장에 `region`이 남는다.
+- 보스 포탈은 보이는지·탈 수 있는지를 `RegionPortal.is_open_for(플레이어)` 한 함수로만 묻는다(그 보스를 깬 캐릭터만).
+- 수학 퀴즈는 `MathQuiz`/`QuizSession`(화면 없이 테스트), 화면은 `src/ui/hud/quiz_panel.gd`. 가방은 `GameState.bag`(무기 30칸).
+- 스크린샷은 `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`을 줘야 Forward+로 찍힌다(없으면 OpenGL로 떨어져 색이 틀린다). 사막 장면은 `--only=desert`.
+
 ## 명령
 
 - 테스트: `tools/run_tests.sh [이름일부,이름일부]` (헤드리스, `--fixed-fps 60`)
