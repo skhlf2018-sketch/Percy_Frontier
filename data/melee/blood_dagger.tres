@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="MeleeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/melee_data.gd" id="1_m"]
+
+[resource]
+script = ExtResource("1_m")
+id = &"blood_dagger"
+display_name = "피의 단검"
+manufacturer = "알 수 없음"
+description = "살인토끼가 가끔 물고 다니는 붉은 단검. 날이 늘 젖어 있다. 짧고 가벼워 빠르게 연달아 찌르며 출혈을 크게 쌓지만, 막는 힘은 약하다. 두 자루가 만나면 하나로 엉겨 붙는다."
+price = 150
+viewmodel_style = &"dagger"
+body_color = Color(0.62, 0.07, 0.09, 1)
+accent_color = Color(0.22, 0.05, 0.06, 1)
+light_damage = 13.0
+light_windup = 0.05
+light_recovery = 0.18
+light_stagger = 6.0
+light_stamina = 3.5
+combo_finisher_mult = 1.5
+heavy_charge_time = 0.32
+heavy_damage = 32.0
+heavy_windup = 0.11
+heavy_recovery = 0.42
+heavy_stagger = 18.0
+heavy_stamina = 14.0
+reach = 2.0
+hit_radius = 0.65
+armor_damage_mult = 0.9
+bleed_buildup = 32.0
+heavy_bleed_buildup = 70.0
+block_reduction = 0.4
+unparryable_block_reduction = 0.1
+block_stamina_per_damage = 1.8
+parry_window = 0.22
+block_move_mult = 0.85
+quick_damage = 14.0
+quick_stagger = 8.0
+quick_time = 0.3

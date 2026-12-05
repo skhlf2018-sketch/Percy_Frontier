@@ -782,6 +782,13 @@ func is_healing() -> bool:
 	return not _heals.is_empty()
 
 
+## 시간에 걸쳐 HP를 회복한다(회복약과 같은 방식, 화상 중에는 효율이 준다). 스킬 「이끼 재생」 등.
+func start_regen(amount: float, duration: float) -> void:
+	if amount <= 0.0:
+		return
+	_heals.append({"rate": amount / maxf(duration, 0.01), "left": maxf(duration, 0.01)})
+
+
 # --- 피격 ---
 
 ## 적의 공격을 받는다. 결과: { "evaded", "parried", "blocked", "damage" }

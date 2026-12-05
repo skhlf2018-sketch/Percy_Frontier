@@ -281,7 +281,7 @@ static func build_melee(data: MeleeData, rarity: int = 0) -> Dictionary:
 	var extra := {}
 	match data.viewmodel_style:
 		&"twin":
-			# 쌍월: 초승달 날 한 쌍. 오른손은 흰 달, 왼손은 거울에 비춘 검은 달. 볼록한 날이 바깥을 보고,
+			# 반달 단검: 반달 날 한 쌍. 오른손은 노란 달, 왼손은 거울에 비춘 검은 달. 볼록한 날이 바깥을 보고,
 			# 오목한 안쪽이 서로 마주 봐서 두 날을 맞대면 둥근 달 모양이 된다.
 			var right := Node3D.new()
 			right.name = "Right"
@@ -357,14 +357,14 @@ static func build_melee(data: MeleeData, rarity: int = 0) -> Dictionary:
 	return extra
 
 
-## 쌍월의 초승달 칼 한 자루. 손잡이 가운데가 원점이고 날은 +Y로 선다. dark면 검은 달(검게 그을린 강철, 보랏빛 날).
+## 반달 단검의 반달 칼 한 자루(오른손 노랑, 왼손 검정). 손잡이 가운데가 원점이고 날은 +Y로 선다. dark면 검은 달(검게 그을린 강철, 보랏빛 날).
 static func _moon_knife(data: MeleeData, rarity: int, dark: bool) -> Node3D:
 	var knife := Node3D.new()
 	knife.name = "MoonKnife"
-	var steel_col := Color(0.14, 0.14, 0.18) if dark else data.body_color.lerp(Color(0.95, 0.97, 1.0), 0.55)
-	var glow := Color(0.62, 0.42, 1.0) if dark else Color(0.6, 0.8, 1.0)
-	var body := _mat(steel_col, 0.26 if dark else 0.2, 0.88, glow, 0.0 if dark else 0.05, &"metal")
-	var edge := _mat(Color(0.34, 0.3, 0.5) if dark else Color(0.94, 0.97, 1.0), 0.1, 1.0, glow, 0.9, &"metal")
+	var steel_col := Color(0.035, 0.035, 0.04) if dark else Color(1.0, 0.8, 0.12)
+	var glow := Color(0.45, 0.45, 0.5) if dark else Color(1.0, 0.85, 0.3)
+	var body := _mat(steel_col, 0.3 if dark else 0.22, 0.8, glow, 0.0 if dark else 0.25, &"metal")
+	var edge := _mat(Color(0.16, 0.16, 0.18) if dark else Color(1.0, 0.95, 0.6), 0.12, 1.0, glow, 0.15 if dark else 0.9, &"metal")
 	var grip := _mat(Color(0.07, 0.06, 0.09) if dark else data.accent_color, 0.8, 0.05, Color.BLACK, 0.0, &"leather")
 	var fitting := _accent(Color(0.2, 0.19, 0.25) if dark else Color(0.76, 0.79, 0.86), rarity, 0.35, 0.85, &"metal")
 	var stone := _mat(glow.lerp(Color.WHITE, 0.35), 0.1, 0.0, glow, 1.8)
@@ -387,8 +387,9 @@ static func _moon_knife(data: MeleeData, rarity: int, dark: bool) -> Node3D:
 ## 잘린 밑동의 가운데가 원점이고, 날은 +Y로 서서 바깥(+X)으로 부풀었다가 끝이 손잡이 위로 돌아온다.
 static func _crescent_meshes() -> Dictionary:
 	var chord := 0.25
-	var bulge_out := 0.088
-	var bulge_in := 0.038
+	# 반달: 안쪽은 거의 곧고 바깥쪽만 둥글게 부푼다.
+	var bulge_out := 0.1
+	var bulge_in := 0.007
 	var ro := (chord * chord * 0.25 + bulge_out * bulge_out) / (2.0 * bulge_out)
 	var ri := (chord * chord * 0.25 + bulge_in * bulge_in) / (2.0 * bulge_in)
 	var co := Vector2(-(ro - bulge_out), chord * 0.5)

@@ -65,4 +65,5 @@ xp_reward = 45
 resonance_on_kill = 8
 ammo_drop_chance = 0.45
 heal_drop_chance = 0.1
+analysis_skill = &"mantis_scythe"
 attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

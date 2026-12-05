@@ -79,4 +79,5 @@ xp_reward = 140
 resonance_on_kill = 12
 ammo_drop_chance = 0.8
 heal_drop_chance = 0.25
+analysis_skill = &"wolf_howl"
 attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

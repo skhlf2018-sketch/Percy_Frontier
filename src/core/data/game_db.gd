@@ -22,19 +22,28 @@ const MELEE := [
 	preload("res://data/melee/hand_axe.tres"),
 	preload("res://data/melee/chief_greatblade.tres"),
 	preload("res://data/melee/maw_fang.tres"),
+	preload("res://data/melee/blood_dagger.tres"),
+	preload("res://data/melee/blood_dagger_twin.tres"),
 ]
 const SKILLS := [
 	preload("res://data/skills/frost_pulse.tres"),
 	preload("res://data/skills/ambush_leap.tres"),
 	preload("res://data/skills/carapace_guard.tres"),
 	preload("res://data/skills/fire_spore.tres"),
+	preload("res://data/skills/wolf_howl.tres"),
+	preload("res://data/skills/tongue_pull.tres"),
+	preload("res://data/skills/web_snare.tres"),
+	preload("res://data/skills/boar_rush.tres"),
+	preload("res://data/skills/echo_sonar.tres"),
+	preload("res://data/skills/spore_mine.tres"),
+	preload("res://data/skills/moss_regen.tres"),
+	preload("res://data/skills/mantis_scythe.tres"),
 ]
 const ENEMIES := [
 	preload("res://data/enemies/killer_rabbit.tres"),
 	preload("res://data/enemies/rock_charger.tres"),
 	preload("res://data/enemies/spore_spitter.tres"),
 	preload("res://data/enemies/training_dummy.tres"),
-	preload("res://data/enemies/night_predator.tres"),
 	preload("res://data/enemies/horn_rabbit.tres"),
 	preload("res://data/enemies/serial_rabbit.tres"),
 	preload("res://data/enemies/ash_wolf.tres"),
@@ -105,13 +114,6 @@ static func all_melee() -> Array[MeleeData]:
 		out.append(m)
 	return out
 
-
-static func unique_enemies() -> Array[EnemyData]:
-	var out: Array[EnemyData] = []
-	for e: EnemyData in ENEMIES:
-		if e.threat_tier == EnemyData.ThreatTier.UNIQUE:
-			out.append(e)
-	return out
 
 
 static func analyzable_enemies() -> Array[EnemyData]:

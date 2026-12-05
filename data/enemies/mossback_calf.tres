@@ -47,4 +47,5 @@ xp_reward = 16
 resonance_on_kill = 4
 ammo_drop_chance = 0.3
 heal_drop_chance = 0.05
+analysis_skill = &"moss_regen"
 attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0")])

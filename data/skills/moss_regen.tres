@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"moss_regen"
+display_name = "이끼 재생"
+short_name = "재생"
+description = "이끼등 새끼의 등이끼처럼 상처를 덮는다. 출혈을 바로 멎게 하고, 8초 동안 HP 45를 서서히 회복한다(화상 중에는 덜 회복한다)."
+source_enemy = &"mossback_calf"
+kind = 10
+role = 3
+resonance_cost = 30.0
+cooldown = 22.0
+color = Color(0.52, 0.86, 0.42, 1)
+damage = 0.0
+duration = 8.0
+stagger = 0.0
+knockback = 0.0
+heal_amount = 45.0

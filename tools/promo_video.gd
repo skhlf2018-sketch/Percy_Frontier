@@ -5,7 +5,7 @@ extends Node
 ## 창 크기(=영상 크기)는 프로젝트 설정의 창 크기를 따르므로 찍을 때만 override.cfg로 바꾼다(tools/promo_render.sh).
 ## 장면 번호:
 ##   오프닝 0 타이틀·캐릭터 만들기·공명 장치 기동, 1 강하선에서 깨어나 걷기, 2 첫 전투(살인토끼)
-##   소개 3 제목, 4 이어진 세계, 5 낮과 밤, 6 총격, 7 쌍월, 8 무기, 9 몬스터, 10 보스, 11 마을, 12 성장, 13 유니크
+##   소개 3 제목, 4 이어진 세계, 5 낮과 밤, 6 총격, 7 쌍월, 8 무기, 9 몬스터, 10 보스, 11 마을, 12 성장, 13 몬스터 스킬
 ##   14 끝(다음 편 예고)
 ## 장면이 시작하는 프레임을 "PROMO_SCENE 번호 프레임"으로 남긴다(음악·편집이 맞춘다).
 
@@ -65,7 +65,7 @@ func _process(_delta: float) -> void:
 func _run() -> void:
 	var scenes: Array[Callable] = [_s_opening, _s_wake, _s_first_fight,
 		_s_title, _s_drop_site, _s_day_night, _s_gunfight, _s_twin_moon, _s_weapons,
-		_s_monsters, _s_boss, _s_town, _s_growth, _s_unique, _s_end]
+		_s_monsters, _s_boss, _s_town, _s_growth, _s_skills, _s_end]
 	for i in scenes.size():
 		if not only.is_empty() and not only.has(i):
 			continue
@@ -311,7 +311,7 @@ func _s_monsters() -> void:
 		[&"silvermane", Vector2(-128, -108), 19.2, 4.0],
 	]
 	_cinematic(true)
-	_caption("1지역에만 몬스터 26종", "목표: 일반 250종 · 희귀 50종 · 보스 12종 · 유니크 8종", 9.6)
+	_caption("1지역에만 몬스터 25종", "목표: 일반 250종 · 희귀 50종 · 보스 12종", 9.6)
 	for s: Array in shots:
 		var at: Vector2 = s[1]
 		f.day_night.advance_to(s[2])
@@ -397,38 +397,23 @@ func _s_growth() -> void:
 	game.menus.close_all()
 
 
-func _s_unique() -> void:
+func _s_skills() -> void:
 	var f := game.field
-	var ev := f.predator_event
-	f.day_night.advance_to(23.2)
-	GameState.add_clue(&"claw_marks")
-	GameState.add_clue(&"explorer_journal")
-	var stand := FieldLayout.SHADE_CENTER + Vector2(4, 6)
-	var pl := _place_player(stand, FieldLayout.SHADE_CENTER + Vector2(-20, -10))
-	pl.weapons.select_slot(WeaponManager.Slot.MELEE)
-	ev.player = pl
-	_caption("유니크 「밤의 포식자」", "흔적을 모아 출현 조건을 추리하고 — 살아남아라", 8.6)
-	await _seconds(3.0, func(_t: float) -> void:
-		pass)
-	if ev.state == NightPredatorEvent.State.OMEN:
-		ev._timer = 0.05
-	var placed := {"done": false}
-	await _seconds(5.4, func(_t: float) -> void:
-		var pred := ev.predator
-		if pred and is_instance_valid(pred):
-			if not placed.done:
-				# 플레이어 앞쪽 몇 걸음에 두어 어둠 속에서도 모습이 보이게 한다.
-				placed.done = true
-				var fwd := -Basis(Vector3.UP, pl.yaw).z
-				pred.global_position = f.terrain.point_at(Vector2(pl.global_position.x, pl.global_position.z) + Vector2(fwd.x, fwd.z) * 8.5)
-				pred.look_at(pl.global_position, Vector3.UP, true)
-				pred.reset_physics_interpolation()
-			f.day_night.eerie = minf(f.day_night.eerie, 0.6)
-			_aim_point(pred.global_position + Vector3.UP * 1.0, 0.1))
-	if ev.predator and is_instance_valid(ev.predator):
-		ev.predator.interest = NightPredator.MAX_INTEREST
-		ev.predator.retreat(NightPredator.RetreatReason.INTEREST)
-	await _wait(0.3)
+	var at := Vector2(108, -90)
+	f.day_night.advance_to(17.4)
+	var pl := _place_player(at, at + Vector2(-20, 4))
+	GameState.complete_all_analysis()
+	for i in 4:
+		_spawn(&"ash_wolf", at + Vector2(-13.0, -6.0 + 4.0 * i))
+	await _wait(0.4)
+	_caption("몬스터 스킬 12종", "분석한 몬스터의 법칙을 재현한다 — 울음 · 혀 · 거미줄 · 돌진 · 음파 · 포자낭 · 이끼 · 낫", 9.0)
+	for sid: StringName in [&"echo_sonar", &"web_snare", &"tongue_pull", &"wolf_howl", &"mantis_scythe", &"boar_rush"]:
+		GameState.assign_skill(sid, 0)
+		pl.skills.reset_cooldowns()
+		pl.stats.add_resonance(100.0)
+		await _combat(0.5, func(_t: float, target: Enemy) -> void: _aim(target, 0.6, 0.35))
+		pl.skills.cast_slot(0)
+		await _combat(1.0, func(_t: float, target: Enemy) -> void: _aim(target, 0.6, 0.15))
 
 
 func _s_end() -> void:
@@ -437,7 +422,7 @@ func _s_end() -> void:
 	_park_player(FieldLayout.TOWN_CENTER)
 	var tc := FieldLayout.TOWN_CENTER
 	_card.color = Color(0, 0, 0, 0.5)
-	_card_show(0.0, "다음 편 · 퍼시에 도착하다", "구조 신호를 따라 첫 마을로 — 통신탑을 고치고, 밤의 숲에 남은 흔적을 쫓는다",
+	_card_show(0.0, "다음 편 · 퍼시에 도착하다", "구조 신호를 따라 첫 마을로 — 통신탑을 고치고, 늪의 구렁에 도전한다",
 		"PERCY FRONTIER · 퍼시 외곽권 개발 빌드 v%s" % ProjectSettings.get_setting("application/config/version"))
 	_card_title.label_settings.font_size = 72
 	var tw := create_tween()

@@ -46,4 +46,5 @@ xp_reward = 8
 resonance_on_kill = 2
 ammo_drop_chance = 0.1
 heal_drop_chance = 0.0
+analysis_skill = &"spore_mine"
 attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0")])

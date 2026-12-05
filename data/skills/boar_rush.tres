@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"boar_rush"
+display_name = "멧돼지 돌진"
+short_name = "돌진"
+description = "가시등 멧돼지의 돌진을 재현해 앞으로 길게 내달린다. 길을 막는 적은 튕겨 나가며 크게 경직되고, 장갑에 큰 피해를 입는다. 돌진하는 동안 밀려나지 않지만 무적은 아니다."
+source_enemy = &"thorn_boar"
+kind = 7
+role = 1
+resonance_cost = 25.0
+cooldown = 8.0
+color = Color(0.86, 0.62, 0.36, 1)
+damage = 26.0
+radius = 1.2
+distance = 11.0
+duration = 0.5
+stagger = 60.0
+knockback = 9.0
+armor_damage_mult = 2.5

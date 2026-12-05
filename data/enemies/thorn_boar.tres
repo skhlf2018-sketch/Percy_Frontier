@@ -67,4 +67,5 @@ xp_reward = 30
 resonance_on_kill = 6
 ammo_drop_chance = 0.35
 heal_drop_chance = 0.08
+analysis_skill = &"boar_rush"
 attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

@@ -479,16 +479,77 @@ func store_item(item: WeaponItem) -> bool:
 
 
 ## 창고의 무기를 꺼내 든다. 같은 칸에 들고 있던 무기는 그 자리에 들어간다.
+## 피의 단검을 피의 단검을 든 채로 꺼내면 바꿔 들지 않고 둘이 합쳐진다.
 func take_from_warehouse(index: int) -> bool:
 	if index < 0 or index >= warehouse.size():
 		return false
 	var it := warehouse[index]
 	warehouse.remove_at(index)
+	if merge_blood_dagger(it):
+		return true
 	var old := equip_item(it)
 	if old:
 		warehouse.insert(mini(index, warehouse.size()), old)
 	loadout_changed.emit()
 	return true
+
+
+# --- 피의 단검 합치기 ---
+
+const BLOOD_DAGGER := &"blood_dagger"
+const BLOOD_TWIN := &"blood_dagger_twin"
+## blood_merge_partner: 짝이 없다 / 들고 있는 단검이 짝이다(0 이상이면 창고의 그 칸)
+const MERGE_NONE := -2
+const MERGE_HELD := -1
+
+
+## 새로 얻은 피의 단검과 합쳐질 짝을 찾는다. 들고 있는 근접 무기가 먼저, 없으면 창고.
+func blood_merge_partner(picked: WeaponItem) -> int:
+	if picked == null or picked.base_id != BLOOD_DAGGER:
+		return MERGE_NONE
+	var held := equipped_item(WeaponItem.Slot.MELEE)
+	if held and held != picked and held.base_id == BLOOD_DAGGER:
+		return MERGE_HELD
+	for i in warehouse.size():
+		if warehouse[i] != picked and warehouse[i].base_id == BLOOD_DAGGER:
+			return i
+	return MERGE_NONE
+
+
+## 피의 단검 두 자루가 모이면(들고 있는 것 또는 창고에 맡긴 것 + 새로 얻은 것) 하나로 합쳐져
+## 「[양손] 많은 피의 단검」이 되고 근접 칸에 들린다. 버리는 무기는 없다: 짝을 창고에서 꺼냈으면
+## 들고 있던 근접 무기가 그 창고 자리에 들어간다. 합쳤으면 새 무기, 짝이 없으면 null.
+func merge_blood_dagger(picked: WeaponItem) -> WeaponItem:
+	var where := blood_merge_partner(picked)
+	if where == MERGE_NONE:
+		return null
+	var held := equipped_item(WeaponItem.Slot.MELEE)
+	var partner: WeaponItem = held
+	if where >= 0:
+		partner = warehouse[where]
+		warehouse.remove_at(where)
+		if held:
+			warehouse.insert(where, held)
+	var twin := make_blood_twin(picked, partner)
+	equipped[WeaponItem.Slot.MELEE] = twin
+	loadout_changed.emit()
+	GameEvents.announce("무기 합성 · %s" % twin.display_name(),
+		"피의 단검 두 자루가 서로를 알아보고 엉겨 붙었다 — 근접 무기 칸에 들었다", GameEvents.AnnounceKind.DISCOVERY)
+	return twin
+
+
+## 두 피의 단검으로 쌍검을 만든다: 더 높은 희귀도, 두 자루의 특성(최대 셋, 희귀한 쪽 먼저), 더 높은 강화 단계.
+static func make_blood_twin(a: WeaponItem, b: WeaponItem) -> WeaponItem:
+	var first := a if a.rarity >= b.rarity else b
+	var second := b if first == a else a
+	var perks: Array[StringName] = []
+	for src: WeaponItem in [first, second]:
+		for p in src.perks:
+			if not perks.has(p) and perks.size() < 3:
+				perks.append(p)
+	var twin := WeaponItem.create(BLOOD_TWIN, maxi(a.rarity, b.rarity), perks)
+	twin.upgrade = maxi(a.upgrade, b.upgrade)
+	return twin
 
 
 func remove_from_warehouse(index: int) -> WeaponItem:

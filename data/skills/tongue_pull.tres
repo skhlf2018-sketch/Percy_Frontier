@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"tongue_pull"
+display_name = "혀 당기기"
+short_name = "혀"
+description = "늪 두꺼비의 혀를 재현해 조준한 적(18m 안)을 휘감아 눈앞으로 끌어온다. 끌려온 적은 잠시 굳는다. 너무 무거운 적에게는 혀를 걸고 내가 끌려간다."
+source_enemy = &"bog_toad"
+kind = 5
+role = 2
+resonance_cost = 20.0
+cooldown = 6.0
+color = Color(0.95, 0.55, 0.62, 1)
+damage = 10.0
+distance = 18.0
+duration = 0.3
+stagger = 20.0
+knockback = 0.0

@@ -101,3 +101,112 @@ func test_rarity_beam_and_label_show_tier() -> void:
 	assert_gt(pickup._light.light_energy, common._light.light_energy, "희귀할수록 빛이 강하다")
 	assert_ne(pickup._beam_mat.albedo_color.to_rgba32() & 0xFFFFFF00, common._beam_mat.albedo_color.to_rgba32() & 0xFFFFFF00,
 		"희귀도마다 빛 색이 다르다")
+
+
+# --- 드롭으로만 얻는 무기 ---
+
+func test_rare_monster_first_kill_drops_named_weapon() -> void:
+	var p := game.player
+	var e := EnemyBody.create(&"serial_rabbit")
+	game.field.add_child(e)
+	e.global_position = p.global_position + p.look_basis() * Vector3(0, 0, -4.0)
+	await wait_physics_frames(3)
+	var held := GameState.equipped_item(WeaponItem.Slot.MELEE)
+	e.receive_hit(DamageInfo.create(99999.0, DamageInfo.Kind.GUN, p), null)
+	await wait_physics_frames(3)
+	var named: WeaponPickup = null
+	for pk in _pickups():
+		if pk.item and pk.item.display_name() == "연쇄의 앞니":
+			named = pk
+	assert_not_null(named, "연쇄살인범토끼를 처음 쓰러뜨리면 「연쇄의 앞니」를 떨어뜨린다")
+	if named == null:
+		return
+	assert_eq(named.item.rarity, ItemRarity.Tier.EPIC)
+	assert_true(named.get_prompt(p).contains("내려놓는다"), "드롭 무기도 같은 칸 무기를 버려야 줍는다")
+	named.interact(p)
+	await wait_physics_frames(3)
+	assert_eq(GameState.equipped_item(WeaponItem.Slot.MELEE).display_name(), "연쇄의 앞니")
+	var dropped := false
+	for pk in _pickups():
+		if pk.item == held:
+			dropped = true
+	assert_true(dropped, "들던 근접 무기는 그 자리에 떨어진다")
+
+
+# --- 피의 단검 ---
+
+func test_two_blood_daggers_merge_into_twin_without_dropping() -> void:
+	var p := game.player
+	var a := WeaponItem.create(&"blood_dagger", ItemRarity.Tier.IMPROVED, [&"keen"] as Array[StringName])
+	var first := _drop_ahead(a)
+	await wait_physics_frames(2)
+	first.interact(p)
+	await wait_physics_frames(3)
+	assert_eq(GameState.melee_weapon, &"blood_dagger", "첫 자루는 보통 줍기(검을 내려놓는다)")
+	var b := WeaponItem.create(&"blood_dagger", ItemRarity.Tier.RARE, [&"balanced", &"serrated"] as Array[StringName])
+	var second := _drop_ahead(b, 2.4)
+	await wait_physics_frames(2)
+	var before := _pickups().size()
+	assert_true(second.get_prompt(p).contains("합쳐진다"), "합쳐진다고 알려 준다")
+	var banners: Array[String] = []
+	var cb := func(title: String, _sub: String, _kind: int) -> void: banners.append(title)
+	GameEvents.announcement.connect(cb)
+	second.interact(p)
+	GameEvents.announcement.disconnect(cb)
+	await wait_physics_frames(3)
+	var twin := GameState.equipped_item(WeaponItem.Slot.MELEE)
+	assert_eq(twin.base_id, &"blood_dagger_twin", "둘이 합쳐져 [양손] 많은 피의 단검이 된다")
+	assert_eq(twin.display_name(), "[양손] 많은 피의 단검")
+	assert_true(twin.melee_data().dual, "쌍검처럼 두 손에 쥔다")
+	assert_eq(twin.rarity, ItemRarity.Tier.RARE, "더 높은 희귀도를 잇는다")
+	assert_true(twin.has_perk(&"serrated") and twin.has_perk(&"keen"), "두 자루의 특성을 잇는다")
+	assert_true(game.player.weapons.melee_item == twin, "근접 칸에 바로 든다")
+	assert_eq(_pickups().size(), before - 1, "버리는 무기가 없다(바닥에 새로 떨어지지 않는다)")
+	assert_true(GameState.warehouse.is_empty())
+	var announced := false
+	for t in banners:
+		if t.contains("많은 피의 단검"):
+			announced = true
+	assert_true(announced, "합쳐졌다는 알림")
+
+
+func test_blood_dagger_merges_with_one_in_warehouse() -> void:
+	var p := game.player
+	var sword := GameState.equipped_item(WeaponItem.Slot.MELEE)
+	GameState.store_item(WeaponItem.create(&"hand_axe"))
+	GameState.store_item(WeaponItem.create(&"blood_dagger"))
+	var pickup := _drop_ahead(WeaponItem.create(&"blood_dagger"))
+	await wait_physics_frames(2)
+	assert_true(pickup.get_prompt(p).contains("창고"), "창고의 단검과 합쳐진다고 알려 준다")
+	pickup.interact(p)
+	await wait_physics_frames(3)
+	assert_eq(GameState.melee_weapon, &"blood_dagger_twin", "근접 칸에 자동으로 든다")
+	assert_eq(GameState.warehouse.size(), 2)
+	assert_true(GameState.warehouse[1] == sword, "들던 검은 단검이 있던 창고 자리에 들어간다(버리지 않는다)")
+	for pk in _pickups():
+		assert_false(pk.item == sword, "검은 바닥에 떨어지지 않는다")
+
+
+func test_blood_dagger_without_partner_follows_normal_rule() -> void:
+	var p := game.player
+	var sword := GameState.equipped_item(WeaponItem.Slot.MELEE)
+	var pickup := _drop_ahead(WeaponItem.create(&"blood_dagger"))
+	await wait_physics_frames(2)
+	assert_true(pickup.get_prompt(p).contains("내려놓는다"))
+	pickup.interact(p)
+	await wait_physics_frames(3)
+	assert_eq(GameState.melee_weapon, &"blood_dagger")
+	var dropped := false
+	for pk in _pickups():
+		if pk.item == sword:
+			dropped = true
+	assert_true(dropped, "짝이 없으면 같은 칸 무기를 내려놓는다")
+
+
+func test_taking_blood_dagger_from_warehouse_merges() -> void:
+	GameState.equip_item(WeaponItem.create(&"blood_dagger"))
+	GameState.store_item(WeaponItem.create(&"blood_dagger", ItemRarity.Tier.EPIC))
+	assert_true(GameState.take_from_warehouse(0))
+	assert_eq(GameState.melee_weapon, &"blood_dagger_twin", "든 단검과 창고의 단검이 합쳐진다")
+	assert_eq(GameState.equipped_item(WeaponItem.Slot.MELEE).rarity, ItemRarity.Tier.EPIC)
+	assert_true(GameState.warehouse.is_empty(), "두 자루 모두 쓰인다")

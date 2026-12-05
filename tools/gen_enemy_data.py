@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """몬스터 데이터 생성기.
 
-몬스터 수가 많아지므로(목표: 일반 250 · 희귀 50 · 보스 12 · 유니크 8) 능력치와 공격 패턴을 이 표 한 곳에서 관리하고
+몬스터 수가 많아지므로(목표: 일반 250 · 희귀 50 · 보스 12) 능력치와 공격 패턴을 이 표 한 곳에서 관리하고
 data/enemies/<id>.tres를 만든다. 표를 고친 뒤 다시 실행한다:
 
     python3 tools/gen_enemy_data.py
 
-손으로 만든 예전 데이터(살인토끼, 바위등 돌격수, 포자 사수, 밤의 포식자, 훈련용 표적)는 건드리지 않는다.
+손으로 만든 예전 데이터(살인토끼, 바위등 돌격수, 포자 사수, 훈련용 표적)는 건드리지 않는다.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "enemies")
 
 # 위협 등급(EnemyData.ThreatTier)
-NORMAL, ENHANCED, RARE, ELITE, BOSS, UNIQUE = range(6)
+NORMAL, ENHANCED, RARE, ELITE, BOSS = range(5)
 # 공격 종류(EnemyAttackData.Kind)
 STRIKE, LUNGE, CHARGE, PROJECTILE, SHOT, SPECIAL = range(6)
 # 공격권 그룹(EnemyAttackData.TokenGroup)
@@ -98,7 +98,7 @@ SPECIES: list[dict] = [
                 cooldown=1.8, damage=16, reach=1.9, hit_angle_deg=90, knockback=3, bleed_buildup=25),
         ],
         xp_reward=140, resonance_on_kill=12, ammo_drop_chance=0.8, heal_drop_chance=0.25,
-        model_id="wolf_alpha",
+        model_id="wolf_alpha", analysis_skill="wolf_howl",
     ),
     dict(
         id="silvermane", display_name="은갈기 늑대", family="늑대 계열", threat_tier=RARE, combat_role="기습",
@@ -247,7 +247,7 @@ SPECIES += [
                 damage=9, reach=1.9, hit_angle_deg=80, knockback=4),
         ],
         burn_mult=0.9, chill_mult=0.8, bleed_mult=0.7, xp_reward=16, resonance_on_kill=4, ammo_drop_chance=0.3,
-        heal_drop_chance=0.05, model_id="mossback_calf",
+        heal_drop_chance=0.05, model_id="mossback_calf", analysis_skill="moss_regen",
     ),
     dict(
         id="goldhorn_charger", display_name="황금뿔 돌격수", family="갑각 짐승", threat_tier=RARE, combat_role="돌격",
@@ -284,7 +284,7 @@ SPECIES += [
                 damage=11, reach=1.7, hit_angle_deg=90, knockback=4, bleed_buildup=18),
         ],
         burn_mult=1.1, xp_reward=30, resonance_on_kill=6, ammo_drop_chance=0.35, heal_drop_chance=0.08,
-        model_id="thorn_boar",
+        model_id="thorn_boar", analysis_skill="boar_rush",
     ),
     # --- 늪 ---
     dict(
@@ -304,7 +304,7 @@ SPECIES += [
                 projectile_blast_radius=2.0, burn_buildup=30, token_group=TOKEN_RANGED),
         ],
         burn_mult=0.6, shock_mult=1.5, xp_reward=28, resonance_on_kill=5, ammo_drop_chance=0.35, heal_drop_chance=0.08,
-        model_id="bog_toad",
+        model_id="bog_toad", analysis_skill="tongue_pull",
     ),
     # --- 곤충·거미·박쥐 ---
     dict(
@@ -322,7 +322,7 @@ SPECIES += [
                 bleed_buildup=20),
         ],
         burn_mult=1.4, xp_reward=45, resonance_on_kill=8, ammo_drop_chance=0.45, heal_drop_chance=0.1,
-        model_id="bark_mantis",
+        model_id="bark_mantis", analysis_skill="mantis_scythe",
     ),
     dict(
         id="cave_spider", display_name="동굴 거미", family="거미류", threat_tier=NORMAL, combat_role="매복·견제",
@@ -340,7 +340,7 @@ SPECIES += [
                 bleed_buildup=20),
         ],
         burn_mult=1.5, xp_reward=32, resonance_on_kill=6, ammo_drop_chance=0.4, heal_drop_chance=0.08,
-        model_id="cave_spider",
+        model_id="cave_spider", analysis_skill="web_snare",
     ),
     dict(
         id="cave_bat", display_name="동굴 박쥐", family="박쥐류", threat_tier=NORMAL, combat_role="교란",
@@ -355,7 +355,7 @@ SPECIES += [
                 bleed_buildup=15),
         ],
         xp_reward=14, resonance_on_kill=3, ammo_drop_chance=0.25, heal_drop_chance=0.04,
-        model_id="cave_bat",
+        model_id="cave_bat", analysis_skill="echo_sonar",
     ),
     # --- 포자 식생체 ---
     dict(
@@ -370,7 +370,7 @@ SPECIES += [
                 token_group=TOKEN_NONE),
         ],
         burn_mult=1.6, xp_reward=8, resonance_on_kill=2, ammo_drop_chance=0.1, heal_drop_chance=0.0,
-        model_id="bloat_pod",
+        model_id="bloat_pod", analysis_skill="spore_mine",
     ),
     dict(
         id="spore_mother", display_name="포자 모체", family="포자 식생체", threat_tier=ELITE, combat_role="소환",

@@ -590,10 +590,6 @@ func _on_died() -> void:
 	var chance: float = float(WEAPONS.get(role, {}).get("drop", 0.0))
 	if randf() >= chance:
 		return
-	var at := global_position + global_basis.x * 0.6
 	if _weapon_node and is_instance_valid(_weapon_node):
 		_weapon_node.visible = false
-	var p := WeaponPickup.drop(self, weapon, at)
-	if p and weapon.rarity >= ItemRarity.Tier.RARE:
-		GameEvents.notify("%s이(가) %s [%s]을(를) 떨어뜨렸다" % [data.display_name, weapon.display_name(), weapon.rarity_name()],
-			GameEvents.NoticeKind.PICKUP)
+	_drop_weapon(weapon, global_position + global_basis.x * 0.6)

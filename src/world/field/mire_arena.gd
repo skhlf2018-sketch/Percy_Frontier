@@ -5,7 +5,8 @@ extends Node3D
 ## - 돌기둥 넷: 뛰어들어 물기·몸 굴리기를 여기에 부딪히게 하면 보스가 한참 정신을 잃는다(핵심 질문: 지형 활용).
 ## - 구렁 동쪽 둔덕에 보스전 직전 거점(휴식·보급·부활, §16.2 재도전 거점과 최소 보급, §19.2)이 있다.
 ## - 상대가 싸움터를 떠나거나 쓰러지면 싸움이 처음으로 돌아간다. 처치 기록은 저장되고 다시 나타나지 않는다(§19.3).
-## - 처음 쓰러뜨리면 전용 보상(유니크 대검 「늪턱 이빨」, 핵, 칭호)을 확정으로 준다(§11.1, §16.2).
+## - 처음 쓰러뜨리면 전용 보상(유니크 대검 「늪턱 이빨」은 공방 창고로, 핵, 칭호)을 확정으로 주고,
+##   그 자리에 유니크 권총 「늪턱의 송곳」을 떨어뜨린다(§11.1, §16.2). 줍지 않고 떠나도 다시 오면 구렁 가운데에 놓여 있다.
 
 signal fight_started
 signal fight_reset
@@ -56,6 +57,8 @@ func _ready() -> void:
 	_place_supply()
 	if not GameState.boss_defeated(BOSS_ID):
 		spawn_boss()
+	elif GameState.boss_loot_pending(BOSS_ID):
+		_place_loot.call_deferred(Vector2(center.x, center.z))
 
 
 ## 보스를 가운데 진흙 속에 잠든 채로 둔다(이미 쓰러뜨렸으면 두지 않는다).
@@ -143,12 +146,28 @@ func _on_boss_died(_e: Enemy) -> void:
 	var first := GameState.record_boss(BOSS_ID, "defeated")
 	if first:
 		_grant_first_kill()
+		var at := boss.global_position if is_instance_valid(boss) else center
+		GameState.set_boss_loot(BOSS_ID, true)
+		_place_loot(Vector2(at.x, at.z))
 	boss_defeated.emit(first)
 
 
-## 최초 처치 확정 보상(기획서 §16.2): 유니크 대검, 핵, 비늘판, 은화, 칭호
+## 처음 쓰러뜨릴 때 떨어뜨리는 이름 있는 무기(「늪턱의 송곳」)를 바닥에 놓는다.
+func _place_loot(at: Vector2) -> WeaponPickup:
+	var item := WeaponDrops.boss_first_kill(BOSS_ID)
+	if item == null or field == null or not is_inside_tree():
+		return null
+	var p := WeaponPickup.drop(self, item, field.terrain.point_at(at) + Vector3.UP * 0.05)
+	if p:
+		p.boss_loot = BOSS_ID
+		GameEvents.notify("늪턱 구렁이 %s [%s]을(를) 떨어뜨렸다" % [item.display_name(), item.rarity_name()],
+			GameEvents.NoticeKind.PICKUP)
+	return p
+
+
+## 최초 처치 확정 보상(기획서 §16.2): 유니크 대검(창고), 핵, 비늘판, 은화, 칭호
 func _grant_first_kill() -> void:
-	var fang := WeaponItem.create(&"maw_fang", ItemRarity.Tier.UNIQUE, [&"butcher", &"serrated", &"heavy_blow"], "늪턱 이빨")
+	var fang := WeaponDrops.named_item(WeaponDrops.BOSS_STORED[BOSS_ID])
 	GameState.store_reward(fang)
 	GameState.add_item(&"maw_core", 1)
 	GameState.add_item(&"maw_scale", 3)
@@ -156,7 +175,7 @@ func _grant_first_kill() -> void:
 	GameState.grant_title(&"maw_hunter")
 	GameEvents.announce("보스 처치 · 늪턱 구렁",
 		"유니크 대검 「늪턱 이빨」(무기 공방 창고) · 늪턱 구렁의 핵 · 비늘판 3 · 은화 %d · 칭호 「%s」" % [FIRST_KILL_SILVER,
-			UniqueDB.title_name(&"maw_hunter")], GameEvents.AnnounceKind.DISCOVERY)
+			TitleDB.title_name(&"maw_hunter")], GameEvents.AnnounceKind.DISCOVERY)
 	Sfx.play_ui(&"unlock")
 
 

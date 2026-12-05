@@ -37,29 +37,21 @@ func test_wrong_kill_target_does_not_count() -> void:
 	assert_eq(q.count_of(&"rabbit_trouble"), 1)
 
 
-func test_clue_step_counts_found_clues() -> void:
+func test_unique_tracking_quest_is_gone() -> void:
+	assert_false(QuestDB.has(&"night_silence"), "유니크 추적 의뢰는 없앴다")
 	var q := GameState.quests
-	assert_true(GameState.add_clue(&"claw_marks"), "의뢰를 받기 전에 찾은 단서도 센다")
-	assert_false(GameState.add_clue(&"claw_marks"), "같은 단서는 한 번만")
-	assert_false(GameState.add_clue(&"no_such_clue"))
-	q.start(&"night_silence")
-	assert_eq(q.count_of(&"night_silence"), 1)
-	GameState.add_clue(&"explorer_journal")
-	assert_eq(q.step_of(&"night_silence"), 1, "단서 두 개면 다음 단계")
-	q.notify(&"unique", &"night_predator")
-	assert_eq(q.step_of(&"night_silence"), 1, "살아남기 전에는 넘어가지 않는다")
-	GameState.record_unique(&"night_predator", "survived")
-	q.notify(&"unique", &"night_predator")
-	assert_eq(q.step_of(&"night_silence"), 2, "살아남으면 보고 단계")
+	assert_false(q.start(&"night_silence"))
+	for id: StringName in QuestDB.QUESTS:
+		for step: Dictionary in QuestDB.steps(id):
+			assert_true(step.type in [&"area", &"talk", &"kill", &"item", &"boss"], "%s: 단계 종류 %s" % [id, step.type])
 
 
-func test_survival_before_accepting_counts() -> void:
-	GameState.add_clue(&"claw_marks")
-	GameState.add_clue(&"night_glimpse")
-	GameState.record_unique(&"night_predator", "survived")
+func test_boss_step_counts_defeat_before_accepting() -> void:
+	GameState.record_boss(&"mire_maw", "defeated")
 	var q := GameState.quests
-	q.start(&"night_silence")
-	assert_eq(q.step_of(&"night_silence"), 2, "이미 이룬 단서·생존은 의뢰를 받자마자 인정한다")
+	q.start(&"mire_maw_hunt")
+	assert_true(q.try_talk_step(&"mire_maw_hunt", &"hunter"))
+	assert_eq(q.step_of(&"mire_maw_hunt"), 2, "먼저 쓰러뜨린 보스는 단계에 들어서자마자 인정한다")
 
 
 func test_completion_grants_rewards_once() -> void:
@@ -83,10 +75,7 @@ func test_quest_log_round_trip() -> void:
 	GameState.add_item(&"rabbit_fur", 4)
 	GameState.add_silver(33)
 	GameState.reveal_map(Vector2(10, 10), 30.0)
-	GameState.add_clue(&"night_tracks")
-	GameState.record_unique(&"night_predator", "sighted")
-	GameState.grant_mark(&"predator_mark")
-	GameState.grant_title(&"night_survivor")
+	GameState.grant_title(&"maw_hunter")
 	var d := GameState.to_dict()
 	var json := JSON.stringify(d)
 	GameState.reset_session()
@@ -100,11 +89,33 @@ func test_quest_log_round_trip() -> void:
 	assert_eq(GameState.silver, 33)
 	assert_true(GameState.is_map_revealed(Vector2(10, 10)), "지도 기록이 저장된다")
 	assert_false(GameState.is_map_revealed(Vector2(200, -200)))
-	assert_true(GameState.clues.has(&"night_tracks"), "단서가 저장된다")
-	assert_true(GameState.unique_record(&"night_predator").sighted, "유니크 기록이 저장된다")
-	assert_false(GameState.unique_record(&"night_predator").survived)
-	assert_true(GameState.has_mark(&"predator_mark"), "각인이 저장된다")
-	assert_true(GameState.titles.has(&"night_survivor"))
+	assert_true(GameState.titles.has(&"maw_hunter"), "칭호가 저장된다")
+	assert_false(d.has("clues") or d.has("unique_log") or d.has("marks"), "유니크 기록은 더 저장하지 않는다")
+
+
+func test_old_save_with_unique_records_loads_cleanly() -> void:
+	# 유니크 사건이 있던 시절의 저장: 단서·유니크 기록·각인·없어진 칭호·추적 의뢰가 들어 있다.
+	var old := GameState.to_dict()
+	old["clues"] = ["claw_marks", "explorer_journal", "night_glimpse"]
+	old["unique_log"] = {"night_predator": {"sighted": true, "survived": true, "defeated": false, "encounters": 3}}
+	old["marks"] = ["predator_mark"]
+	old["titles"] = ["night_survivor", "maw_hunter"]
+	old["quests"] = {"quests": {"night_silence": {"state": 1, "step": 1, "count": 0},
+		"rabbit_trouble": {"state": 1, "step": 0, "count": 2}}, "tracked": "night_silence"}
+	old["bestiary"] = {"night_predator": {"discovered": true, "kills": 0, "analysis": 0.0, "skill": false, "events": {}},
+		"killer_rabbit": {"discovered": true, "kills": 4, "analysis": 30.0, "skill": false, "events": {}}}
+	var json := JSON.stringify(old)
+	GameState.reset_session()
+	GameState.from_dict(JSON.parse_string(json))
+	assert_eq(GameState.titles, [&"maw_hunter"] as Array[StringName], "없어진 칭호는 버리고 보스 칭호는 남긴다")
+	var q := GameState.quests
+	assert_false(q.is_active(&"night_silence"), "없어진 의뢰는 읽지 않는다")
+	assert_true(q.is_active(&"rabbit_trouble"))
+	assert_eq(q.tracked, &"rabbit_trouble", "추적하던 의뢰가 없어졌으면 다른 의뢰를 추적한다")
+	assert_false(GameState.bestiary.is_discovered(&"night_predator"))
+	assert_true(GameState.bestiary.is_discovered(&"killer_rabbit"))
+	var again := GameState.to_dict()
+	assert_false(again.has("clues") or again.has("unique_log") or again.has("marks"), "다시 저장하면 옛 기록이 사라진다")
 
 
 func test_charger_always_drops_stone_scales() -> void:

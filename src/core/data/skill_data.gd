@@ -3,10 +3,14 @@ extends Resource
 ## 몬스터 스킬 정의(기획서 §8.5). 공명 장치가 몬스터의 법칙을 분석해 재현한 능력이다.
 ## 공명을 소모하고 짧은 재사용 시간을 가진다.
 
-enum Kind { PULSE, DASH, SHIELD, PROJECTILE }
-enum Role { DAMAGE, MOBILITY, CONTROL, DEFENSE }
+## PULSE 주변 파동, DASH 무적 도약, SHIELD 보호막, PROJECTILE 곡사 폭발탄,
+## HOWL 주변 적 경직, PULL 조준한 적 끌어오기(무거우면 내가 끌려간다), TRAP 거미줄 덫(속박 지대),
+## CHARGE 밀려나지 않는 돌진(부딪힌 적을 튕겨 냄), SONAR 주변 적 노출, MINE 밟으면 터지는 포자낭,
+## REGEN 지혈과 지속 회복, SLASH 전방 부채꼴 연속 베기
+enum Kind { PULSE, DASH, SHIELD, PROJECTILE, HOWL, PULL, TRAP, CHARGE, SONAR, MINE, REGEN, SLASH }
+enum Role { DAMAGE, MOBILITY, CONTROL, DEFENSE, SUPPORT }
 
-const ROLE_NAMES := ["피해", "이동", "제어", "방어"]
+const ROLE_NAMES := ["피해", "이동", "제어", "방어", "탐지"]
 
 @export var id: StringName
 @export var display_name: String = ""
@@ -33,6 +37,17 @@ const ROLE_NAMES := ["피해", "이동", "제어", "방어"]
 @export var shield_amount: float = 60.0
 @export var stagger: float = 20.0
 @export var knockback: float = 5.0
+## 장갑 내구에 주는 피해 배율
+@export var armor_damage_mult: float = 1.0
+## 지속 회복량(REGEN)
+@export var heal_amount: float = 0.0
+## 속박 이동 배율(TRAP)
+@export var slow_mult: float = 1.0
+## 부채꼴 반각(도, SLASH)과 베는 횟수
+@export var arc_deg: float = 50.0
+@export var hits: int = 1
+## 남아 있는 시간(TRAP 덫, MINE 포자낭), 효과 지속 시간(HOWL 경직, SONAR 노출)
+@export var linger: float = 0.0
 
 @export_group("상태이상 축적")
 @export var burn_buildup: float = 0.0

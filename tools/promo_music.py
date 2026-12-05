@@ -34,7 +34,7 @@ PROG_DARK = [("D", ["D", "F", "A"]), ("D", ["D", "F", "A"]), ("A#", ["A#", "D", 
 
 # 장면 번호 → 분위기(tools/promo_video.gd의 장면 순서)
 MOODS = {0: "intro", 1: "calm", 2: "action", 3: "calm", 4: "calm", 5: "calm", 6: "action", 7: "action",
-         8: "action", 9: "action", 10: "boss", 11: "town", 12: "town", 13: "dark", 14: "end"}
+         8: "action", 9: "action", 10: "boss", 11: "town", 12: "town", 13: "action", 14: "end"}
 MOOD_SETTINGS = {
     "intro": ({"pad": 0.8, "bass": 0.0, "kick": 0.0, "hat": 0.0, "drone": 0.25}, PROG_MAIN),
     "calm": ({"pad": 1.0, "bass": 0.4, "kick": 0.0, "hat": 0.0, "drone": 0.0}, PROG_MAIN),

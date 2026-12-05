@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"wolf_howl"
+display_name = "늑대의 울음"
+short_name = "울음"
+description = "늑대 우두머리의 울부짖음을 재현한다. 주변 9m 안의 적이 겁에 질려 한동안 굳는다(경직). 소리라서 벽 너머까지 닿는다. 보스는 굳지 않고 경직 누적만 받는다."
+source_enemy = &"wolf_alpha"
+kind = 4
+role = 2
+resonance_cost = 30.0
+cooldown = 14.0
+color = Color(0.72, 0.8, 1, 1)
+damage = 6.0
+radius = 9.0
+stagger = 30.0
+knockback = 2.0
+linger = 1.8

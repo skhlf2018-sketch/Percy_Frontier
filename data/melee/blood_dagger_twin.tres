@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MeleeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/melee_data.gd" id="1_m"]
+
+[resource]
+script = ExtResource("1_m")
+id = &"blood_dagger_twin"
+display_name = "[양손] 많은 피의 단검"
+manufacturer = "알 수 없음"
+description = "피의 단검 두 자루가 서로를 알아보고 엉겨 붙어, 두 손에 하나씩 쥐는 한 벌이 되었다. 좌우를 번갈아 찌를 때마다 피가 튀고, 강공격은 몸을 돌려 주위를 모두 벤다. 출혈을 쌓는 데는 이만한 것이 없지만 막는 힘은 약하다."
+price = 420
+viewmodel_style = &"twin"
+body_color = Color(0.62, 0.07, 0.09, 1)
+accent_color = Color(0.22, 0.05, 0.06, 1)
+light_damage = 14.0
+light_windup = 0.05
+light_recovery = 0.13
+light_stagger = 6.0
+light_stamina = 3.5
+combo_finisher_mult = 1.6
+heavy_charge_time = 0.32
+heavy_damage = 34.0
+heavy_windup = 0.13
+heavy_recovery = 0.4
+heavy_stagger = 26.0
+heavy_stamina = 18.0
+reach = 2.2
+hit_radius = 0.9
+armor_damage_mult = 0.9
+bleed_buildup = 30.0
+heavy_bleed_buildup = 65.0
+block_reduction = 0.45
+unparryable_block_reduction = 0.1
+block_stamina_per_damage = 1.8
+parry_window = 0.2
+block_move_mult = 0.85
+quick_damage = 16.0
+quick_stagger = 8.0
+quick_time = 0.3
+dual = true
+spin_heavy = true

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"spore_mine"
+display_name = "포자낭 심기"
+short_name = "포자낭"
+description = "부푼 포자낭을 조준한 땅(8m 안)에 심는다. 잠시 뒤 부풀어 오르고, 적이 가까이 오면(또는 12초가 지나면) 터져 넓게 피해를 주고 적을 날려 보낸다. 덫을 놓고 끌어들이는 데 쓴다."
+source_enemy = &"bloat_pod"
+kind = 9
+resonance_cost = 25.0
+cooldown = 7.0
+color = Color(0.95, 0.74, 0.3, 1)
+damage = 45.0
+radius = 4.5
+distance = 8.0
+stagger = 45.0
+knockback = 8.0
+linger = 12.0
+burn_buildup = 35.0

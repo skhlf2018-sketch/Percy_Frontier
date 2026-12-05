@@ -1,11 +1,11 @@
 class_name MonsterCatalog
 extends RefCounted
-## 몬스터 카탈로그 목표(기획서 §14.1: 일반 250 · 희귀 50, §16.1: 지역 보스 12, §15.3: 유니크 8).
+## 몬스터 카탈로그 목표(기획서 §14.1: 일반 250 · 희귀 50, §16.1: 지역 보스 12). 유니크 몬스터는 없앴다.
 ## 도감의 수집 현황과 문서(docs/design/몬스터_카탈로그.md)가 같은 목표를 쓴다.
 
-const CATEGORIES: Array[StringName] = [&"normal", &"rare", &"boss", &"unique"]
-const TARGETS := {&"normal": 250, &"rare": 50, &"boss": 12, &"unique": 8}
-const NAMES := {&"normal": "일반", &"rare": "희귀", &"boss": "보스", &"unique": "유니크"}
+const CATEGORIES: Array[StringName] = [&"normal", &"rare", &"boss"]
+const TARGETS := {&"normal": 250, &"rare": 50, &"boss": 12}
+const NAMES := {&"normal": "일반", &"rare": "희귀", &"boss": "보스"}
 
 
 ## 위협 등급으로 카탈로그 구분을 정한다(일반·강화·정예는 일반 카탈로그).
@@ -15,8 +15,6 @@ static func category_of(data: EnemyData) -> StringName:
 			return &"rare"
 		EnemyData.ThreatTier.BOSS:
 			return &"boss"
-		EnemyData.ThreatTier.UNIQUE:
-			return &"unique"
 	return &"normal"
 
 
@@ -36,6 +34,4 @@ static func progress() -> Dictionary:
 
 
 static func is_found(data: EnemyData) -> bool:
-	if data.threat_tier == EnemyData.ThreatTier.UNIQUE:
-		return bool(GameState.unique_record(data.id).sighted)
 	return GameState.bestiary.is_discovered(data.id)

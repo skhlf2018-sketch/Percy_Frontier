@@ -1,5 +1,5 @@
 extends TestCase
-## 퍼시 주민과 시설, 의뢰 흐름, 지도: 주민 배치, 메인·지역·인물 의뢰 진행, 잡화점과 공방, 공명 이동.
+## 퍼시 주민과 시설, 의뢰 흐름, 지도: 주민 배치, 메인·지역·인물 의뢰 진행, 잡화점과 공방(맡기기·팔기·강화), 공명 이동.
 
 const GAME := preload("res://src/main/game.tscn")
 const RABBIT := preload("res://src/enemies/killer_rabbit.tscn")
@@ -163,47 +163,38 @@ func test_shop_buy_and_sell() -> void:
 	assert_eq(GameState.item_count(&"rabbit_fur"), 0)
 
 
-func test_workshop_buys_and_upgrades_weapons() -> void:
+func test_workshop_sells_no_weapons_but_stores_and_upgrades() -> void:
 	GameState.add_silver(1000)
 	GameState.add_item(&"stone_scale", 5)
+	game.services.talk(_npc(&"smith"))
+	assert_false(_press_choice("무기를 산다"), "무기는 팔지 않는다")
+	assert_false(_press_choice("전리품으로 무기를 벼린다"), "전리품 제작도 없다")
+	assert_true(_press_choice("무기를 어디서 구하나"), "대장장이가 무기 출처를 알려 준다")
+	game.menus.close_all()
+	assert_eq(GameState.silver, 1000)
+	# 창고(보스 보상 등으로 들어온 무기)에서 꺼내면 맞바꾼다.
 	var old_primary := GameState.equipped_item(WeaponItem.Slot.PRIMARY)
-	game.services.open_buy_weapons(_npc(&"smith"))
-	assert_true(_press_choice("벌목꾼"), "산탄총을 산다")
-	assert_eq(GameState.primary_weapon, &"shotgun_logger", "산 무기를 바로 든다")
-	assert_eq(GameState.warehouse.size(), 1, "들던 무기는 창고로 간다")
-	assert_true(GameState.warehouse[0] == old_primary)
-	assert_eq(GameState.silver, 1000 - GameDB.weapon(&"shotgun_logger").price)
-	# 창고에서 다시 꺼내면 맞바꾼다.
+	GameState.store_item(WeaponItem.create(&"shotgun_logger"))
 	game.services.open_warehouse(_npc(&"smith"))
-	assert_true(_press_choice(old_primary.display_name()), "창고에서 꺼낸다")
-	assert_eq(GameState.primary_weapon, &"rifle_bfa3")
-	assert_eq(GameState.warehouse[0].base_id, &"shotgun_logger", "든 무기가 창고에 들어간다")
+	assert_true(_press_choice("벌목꾼"), "창고에서 꺼낸다")
+	assert_eq(GameState.primary_weapon, &"shotgun_logger")
+	assert_true(GameState.warehouse[0] == old_primary, "든 무기가 창고에 들어간다")
 	var before := GameState.silver
 	assert_true(game.services.apply_upgrade(WeaponItem.Slot.PRIMARY), "재료가 있으면 강화한다")
-	var rifle := GameState.equipped_item(WeaponItem.Slot.PRIMARY)
-	assert_eq(rifle.upgrade, 1)
+	var gun := GameState.equipped_item(WeaponItem.Slot.PRIMARY)
+	assert_eq(gun.upgrade, 1)
 	assert_eq(GameState.silver, before - TownServices.UPGRADE_SILVER[0])
 	assert_eq(GameState.item_count(&"stone_scale"), 3)
-	assert_near(rifle.damage_mult(), 1.08, 0.001)
+	assert_near(gun.damage_mult(), 1.08, 0.001)
 	GameState.remove_item(&"stone_scale", 3)
 	assert_false(game.services.apply_upgrade(WeaponItem.Slot.PRIMARY), "재료가 없으면 강화하지 못한다")
 	# 창고의 무기를 판다.
 	before = GameState.silver
 	var value: int = GameState.warehouse[0].sell_value()
 	game.services.open_sell_weapons(_npc(&"smith"))
-	assert_true(_press_choice("벌목꾼"))
+	assert_true(_press_choice(old_primary.display_name()))
 	assert_true(GameState.warehouse.is_empty())
 	assert_eq(GameState.silver, before + value)
-
-
-func test_workshop_refuses_purchase_when_warehouse_full() -> void:
-	GameState.add_silver(5000)
-	for i in GameState.WAREHOUSE_SIZE:
-		GameState.store_item(WeaponItem.create(&"pistol_bf9"))
-	assert_true(GameState.warehouse_full())
-	assert_false(game.services.buy_weapon(&"shotgun_logger"), "맡길 자리가 없으면 사지 못한다")
-	assert_eq(GameState.silver, 5000, "값을 치르지 않는다")
-	assert_eq(GameState.primary_weapon, &"rifle_bfa3")
 
 
 func test_travel_after_tower_fixed() -> void:
@@ -251,25 +242,6 @@ func test_hud_tracks_main_quest() -> void:
 	assert_lt(absf(wrapf(bearing - to_town, -180.0, 180.0)), 3.0, "퍼시 정문 쪽을 가리킨다")
 
 
-func test_trophy_crafting_makes_named_weapon() -> void:
-	GameState.add_silver(150)
-	GameState.add_item(&"serial_fang", 1)
-	GameState.add_item(&"rabbit_fang", 4)
-	var old_melee := GameState.equipped_item(WeaponItem.Slot.MELEE)
-	game.services.open_trophy_craft(_npc(&"smith"))
-	assert_false(_press_choice("황금뿔 벌목꾼"), "전리품이 없으면 벼릴 수 없다")
-	assert_true(_press_choice("연쇄의 앞니"), "전리품으로 벼린다")
-	var it := GameState.equipped_item(WeaponItem.Slot.MELEE)
-	assert_eq(it.base_id, &"karambit_hook", "만든 무기를 바로 든다")
-	assert_eq(it.rarity, ItemRarity.Tier.EPIC)
-	assert_eq(it.display_name(), "연쇄의 앞니")
-	assert_true(it.has_perk(&"chain_weak") and it.has_perk(&"serrated"), "정해진 특성")
-	assert_eq(GameState.item_count(&"serial_fang"), 0, "전리품을 쓴다")
-	assert_eq(GameState.item_count(&"rabbit_fang"), 0)
-	assert_eq(GameState.silver, 0)
-	assert_true(GameState.warehouse.has(old_melee), "들던 무기는 창고로 간다")
-
-
 func test_main_quest_continues_to_swamp_boss() -> void:
 	var q := GameState.quests
 	q.quests[&"main_signal"] = {"state": QuestLog.State.ACTIVE, "step": 3, "count": 0}
@@ -282,9 +254,7 @@ func test_main_quest_continues_to_swamp_boss() -> void:
 	assert_eq(q.step_of(&"mire_maw_hunt"), 1, "사냥꾼이 늪턱 구렁과 공략법을 알려 준다")
 	game.menus.close_all()
 	assert_not_null(game.field.supply_point_by_name("Supply_maw"), "보스전 직전 거점")
-	assert_false(TownServices.shop_weapons().has(&"bolt_rifle"), "보스를 쓰러뜨리기 전에는 늪길 물건이 없다")
 	GameState.record_boss(&"mire_maw", "defeated")
 	assert_eq(q.step_of(&"mire_maw_hunt"), 2)
-	assert_true(TownServices.shop_weapons().has(&"bolt_rifle"), "늪길이 열려 새 무기가 들어온다")
 	game.services.talk(_npc(&"clerk"))
 	assert_true(q.is_done(&"mire_maw_hunt"))

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"echo_sonar"
+display_name = "음파 탐지"
+short_name = "음파"
+description = "동굴 박쥐의 음파를 퍼뜨린다. 주변 35m 안의 적이 10초 동안 벽과 풀숲 너머로도 윤곽이 보이고(숨어 있는 적 포함), 받는 피해가 15% 늘어난다."
+source_enemy = &"cave_bat"
+kind = 8
+role = 4
+resonance_cost = 15.0
+cooldown = 16.0
+color = Color(0.45, 0.95, 1, 1)
+damage = 0.0
+radius = 35.0
+stagger = 0.0
+knockback = 0.0
+linger = 10.0

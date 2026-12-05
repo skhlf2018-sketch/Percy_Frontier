@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"web_snare"
+display_name = "거미줄 덫"
+short_name = "거미줄"
+description = "동굴 거미의 거미줄 뭉치를 던진다. 떨어진 자리에 6초 동안 끈적한 거미줄이 깔리고, 그 위의 적은 거의 움직이지 못한다(이동 속도 25%). 보스는 덜 묶인다."
+source_enemy = &"cave_spider"
+kind = 6
+role = 2
+resonance_cost = 25.0
+cooldown = 10.0
+color = Color(0.92, 0.93, 0.96, 1)
+damage = 0.0
+radius = 3.5
+speed = 22.0
+gravity = 14.0
+stagger = 0.0
+knockback = 0.0
+slow_mult = 0.25
+linger = 6.0

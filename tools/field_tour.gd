@@ -110,8 +110,8 @@ func _run() -> void:
 	if only == "town" or only.begins_with("town:"):
 		await _town_shots()
 		return
-	if only == "unique":
-		await _unique_shots()
+	if only == "skills":
+		await _skill_shots()
 		return
 	if only == "boss":
 		await _boss_shots()
@@ -194,7 +194,7 @@ func _menu_shot(shot_name: String, frames: int = 6) -> void:
 	await _frames(2)
 
 
-## 근접 무기 1인칭(쌍월 단검의 초승달 한 쌍과 방어 자세, 카람빗)과 바닥에 떨어진 모습
+## 근접 무기 1인칭(쌍월 단검의 초승달 한 쌍과 방어 자세, 카람빗, 피의 단검과 합쳐진 쌍검)과 바닥에 떨어진 모습
 func _melee_shots() -> void:
 	only = ""
 	var t := game.field.landmarks.spots["new_game"] as Transform3D
@@ -216,6 +216,16 @@ func _melee_shots() -> void:
 	pl.weapons.select_slot(WeaponManager.Slot.MELEE)
 	await _frames(40)
 	await _shot("72_melee_karambit")
+	GameState.equip_item(WeaponItem.create(&"blood_dagger"))
+	await _frames(3)
+	pl.weapons.select_slot(WeaponManager.Slot.MELEE)
+	await _frames(40)
+	await _shot("74_melee_blood_dagger")
+	GameState.equip_item(WeaponItem.create(&"blood_dagger_twin"))
+	await _frames(3)
+	pl.weapons.select_slot(WeaponManager.Slot.MELEE)
+	await _frames(40)
+	await _shot("75_melee_blood_twin")
 	# 바닥에 떨어진 무기(희귀도 빛기둥과 함께)
 	var fwd := pl.look_basis() * Vector3.FORWARD
 	var base := pl.global_position + Vector3(fwd.x, 0.0, fwd.z).normalized() * 2.2
@@ -286,99 +296,49 @@ func _town_shots() -> void:
 	await _view("54_tower_fixed_night", tc + Vector2(-20, 8), tc + Vector2(31, -2), 22.5, 14.0)
 
 
-## 유니크 사건 「밤의 포식자」: 단서, 전조, 조우, 단서판과 각인
-func _unique_shots() -> void:
+## 몬스터 스킬(1지역 분석 스킬): 스킬 칸, 거미줄 덫과 포자낭, 음파 탐지로 드러난 적, 스킬 창
+func _skill_shots() -> void:
 	only = ""
 	var f := game.field
-	var ev := f.predator_event
-	f.day_night.paused = true
-	for spot in f.clue_spots:
-		var at := Vector2(spot.global_position.x, spot.global_position.z)
-		var from := at + Vector2(0, 0)
-		match spot.clue_id:
-			&"claw_marks":
-				var out := (at - FieldLayout.SHADE_CENTER).normalized()
-				await _view("60_claw_tree", at + out * 5.5, at, 15.0, 8.0)
-			&"explorer_journal":
-				await _view("61_journal_camp", at + Vector2(-1.6, 1.8), at, 16.0, -28.0)
-			&"night_tracks":
-				var out := (at - FieldLayout.SHADE_CENTER).normalized()
-				await _view("62_night_tracks", at + out * 4.0, FieldLayout.SHADE_CENTER, 23.5, -22.0)
-	# 흘끗 보기
-	game.hud.visible = true
-	await _view("63a_night_forest_calm", FieldLayout.SHADE_CENTER + Vector2(40, 30), FieldLayout.SHADE_CENTER, 23.0, 2.0)
-	f.day_night.eerie = 0.0
-	ev.player = game.player
-	ev._start_glimpse()
-	ev._timer = NightPredatorEvent.GLIMPSE_TIME - 3.2
-	ev._spawn_eyes()
-	for m in ev._eye_materials:
-		m.emission_energy_multiplier = 5.0
-	f.day_night.eerie = 0.55
-	await _frames(8)
-	await _shot("63b_glimpse_eyes")
-	ev._timer = 0.01
-	await _frames(4)
-	# 전조와 조우
-	GameState.add_clue(&"claw_marks")
-	GameState.add_clue(&"explorer_journal")
-	var stand := FieldLayout.SHADE_CENTER + Vector2(4, 6)
-	await _view("64_omen", stand, FieldLayout.SHADE_CENTER + Vector2(-20, -10), 23.2, 3.0)
-	f.day_night.eerie = 0.85
-	await _frames(8)
-	await _shot("64_omen")
-	ev._timer = 0.01
-	for i in 20:
-		await get_tree().physics_frame
-		if ev.state == NightPredatorEvent.State.ENCOUNTER:
-			break
-	var pred := ev.predator
-	if pred == null:
-		push_warning("포식자가 나타나지 않았습니다")
-		return
-	f.day_night.eerie = 1.0
 	var pl := game.player
-	var fwd := -Basis(Vector3.UP, pl.yaw).z
-	pred.global_position = f.terrain.point_at(Vector2(pl.global_position.x, pl.global_position.z) + Vector2(fwd.x, fwd.z) * 11.0)
-	pred.look_at(pl.global_position, Vector3.UP, true)
-	pred.reset_physics_interpolation()
-	await _frames(3)
-	pred.process_mode = Node.PROCESS_MODE_DISABLED
-	await _frames(6)
-	await _shot("65_predator_stalk")
-	pred.process_mode = Node.PROCESS_MODE_INHERIT
-	pred.global_position = f.terrain.point_at(Vector2(pl.global_position.x, pl.global_position.z) + Vector2(fwd.x, fwd.z) * 5.0)
-	pred.look_at(pl.global_position, Vector3.UP, true)
-	pred.reset_physics_interpolation()
-	pred.interest = 42.0
-	pred._start_phase(NightPredator.Phase.ASSAULT)
-	for i in 120:
-		await get_tree().physics_frame
-		if not pred.telegraph_info().is_empty():
-			break
-	await _frames(4)
-	await _shot("66_predator_windup")
-	pred._fade = 0.45
-	pred._fade_target = 0.45
-	pred._apply_fade()
-	pred.process_mode = Node.PROCESS_MODE_DISABLED
-	await _frames(4)
-	await _shot("67_predator_vanishing")
-	pred.process_mode = Node.PROCESS_MODE_INHERIT
-	pred.interest = NightPredator.MAX_INTEREST
-	pred.retreat(NightPredator.RetreatReason.INTEREST)
-	for i in 400:
-		await get_tree().physics_frame
-		if ev.state != NightPredatorEvent.State.ENCOUNTER:
-			break
-	await _frames(20)
-	await _shot("68_survived_banner")
-	game.menus.open_status(StatusWindow.TAB_QUESTS)
-	await _menu_shot("69_clue_board")
-	game.menus.open_status(StatusWindow.TAB_STATUS)
-	await _menu_shot("70_status_mark")
-	game.menus.open_status(StatusWindow.TAB_BESTIARY)
-	await _menu_shot("71_bestiary_unique")
+	GameState.complete_all_analysis()
+	game.hud.visible = true
+	var t := f.landmarks.spots["new_game"] as Transform3D
+	var start := Vector2(t.origin.x, t.origin.z)
+	var look := start + Vector2(30, 6)
+	await _view("80_skills_hud", start, look, 10.0, -2.0)
+	var fwd := pl.look_basis() * Vector3.FORWARD
+	var flat := Vector3(fwd.x, 0.0, fwd.z).normalized()
+	var side := Vector3(-flat.z, 0.0, flat.x)
+	pl.skills.place_zone(SkillZone.Mode.WEB, GameDB.skill(&"web_snare"), pl.global_position + flat * 6.0)
+	var mine := pl.skills.place_zone(SkillZone.Mode.MINE, GameDB.skill(&"spore_mine"), pl.global_position + flat * 3.0 + side * 1.6)
+	pl.pitch = deg_to_rad(-24.0)
+	pl.reset_physics_interpolation()
+	await _frames(50)
+	await _shot("81_skill_web_and_mine")
+	if mine and is_instance_valid(mine):
+		mine.queue_free()
+	# 음파 탐지: 바위 너머(멀리) 늑대 무리를 드러낸다.
+	pl.pitch = deg_to_rad(-2.0)
+	var wolves: Array[Enemy] = []
+	for i in 3:
+		var w := EnemyBody.create(&"ash_wolf")
+		f.add_child(w)
+		var at := pl.global_position + flat * (16.0 + 2.0 * i) + side * (-3.0 + 3.0 * i)
+		w.global_position = f.terrain.point_at(Vector2(at.x, at.z)) + Vector3.UP * 0.1
+		w.reset_physics_interpolation()
+		wolves.append(w)
+	await _frames(10)
+	for w in wolves:
+		w.status.expose(30.0)
+		w.process_mode = Node.PROCESS_MODE_DISABLED
+	await _frames(8)
+	await _shot("82_skill_sonar_exposed")
+	for w in wolves:
+		w.queue_free()
+	game.hud.visible = false
+	game.menus.open_status(StatusWindow.TAB_SKILLS)
+	await _menu_shot("83_skill_window")
 
 
 ## 보스 전장 「늪턱 구렁」: 둔덕의 거점에서 내려다본 구렁, 잠든 보스의 거품, 깨어난 보스와 보스 체력바, 기절한 보스

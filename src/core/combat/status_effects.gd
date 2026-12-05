@@ -7,6 +7,9 @@ extends RefCounted
 ## - 냉각·빙결: 축적 50 이상이면 둔화, 100이면 빙결(행동 정지). 보스 규칙이면 빙결 대신 강한 둔화
 ## - 감전: 발동 순간 추가 피해와 짧은 행동 중단, 지속 중 장갑 피해 증가, 주변 전이는 소유자가 처리
 ## - 출혈: 이동하거나 공격할 때 추가 피해
+## 축적 없이 바로 걸리는 스킬 효과(몬스터 스킬, 기획서 §8.5):
+## - 속박(거미줄 덫): 남은 시간 동안 이동 속도가 크게 준다
+## - 노출(음파 탐지): 남은 시간 동안 받는 피해가 늘고, 벽 너머로도 윤곽이 보인다(소유자가 그린다)
 
 enum Type { BURN, CHILL, SHOCK, BLEED }
 
@@ -44,6 +47,8 @@ const TOLERANCE_TIME := 6.0
 const TOLERANCE_MULT := 0.5
 const DECAY_DELAY := 1.5
 const DECAY_PER_SEC := 14.0
+## 노출된 대상이 받는 피해 배율
+const EXPOSED_DAMAGE_MULT := 1.15
 
 ## 상태별 발동 지속 시간(보스 규칙에서는 빙결 지속이 절반)
 const DURATIONS := {
@@ -61,6 +66,11 @@ var resistance: Dictionary = {}
 var boss_rules: bool = false
 ## 정화 등으로 모든 축적을 막는 남은 시간
 var immunity_time: float = 0.0
+## 속박: 남은 시간과 이동 속도 배율
+var snare_time: float = 0.0
+var snare_mult: float = 1.0
+## 노출: 남은 시간
+var exposed_time: float = 0.0
 
 var _since_buildup: Dictionary = {}
 var _tolerance: Dictionary = {}
@@ -132,6 +142,10 @@ func _trigger(type: int) -> void:
 func tick(delta: float, moving: bool) -> float:
 	var damage := 0.0
 	immunity_time = maxf(0.0, immunity_time - delta)
+	snare_time = maxf(0.0, snare_time - delta)
+	if snare_time <= 0.0:
+		snare_mult = 1.0
+	exposed_time = maxf(0.0, exposed_time - delta)
 	for type in Type.values():
 		_tolerance[type] = maxf(0.0, _tolerance[type] - delta)
 		if remaining[type] > 0.0:
@@ -172,18 +186,53 @@ func is_chilled() -> bool:
 
 ## 이동 속도 배율
 func move_multiplier() -> float:
+	var snare := snare_mult if snare_time > 0.0 else 1.0
 	if is_active(Type.CHILL):
-		return 0.0 if not boss_rules else 1.0 - BOSS_FREEZE_SLOW
+		return 0.0 if not boss_rules else (1.0 - BOSS_FREEZE_SLOW) * snare
 	if buildup[Type.CHILL] >= CHILL_SLOW_THRESHOLD:
-		return 1.0 - CHILL_SLOW
-	return 1.0
+		return (1.0 - CHILL_SLOW) * snare
+	return snare
 
 
 ## 받는 피해 배율
 func damage_taken_multiplier(info: DamageInfo) -> float:
+	var m := EXPOSED_DAMAGE_MULT if is_exposed() else 1.0
 	if is_frozen() and (info.is_melee() or info.heavy):
-		return FROZEN_SHATTER_MULT
-	return 1.0
+		m *= FROZEN_SHATTER_MULT
+	return m
+
+
+## 속박을 건다(이미 걸려 있으면 더 긴 시간·더 강한 감속을 남긴다). 보스 규칙이면 감속이 절반만 든다.
+func apply_snare(time: float, mult: float) -> void:
+	if time <= 0.0:
+		return
+	var m := clampf(mult, 0.0, 1.0)
+	if boss_rules:
+		m = lerpf(m, 1.0, 0.5)
+	snare_mult = minf(snare_mult, m) if snare_time > 0.0 else m
+	snare_time = maxf(snare_time, time)
+
+
+func is_snared() -> bool:
+	return snare_time > 0.0
+
+
+## 노출시킨다(음파 탐지).
+func expose(time: float) -> void:
+	exposed_time = maxf(exposed_time, time)
+
+
+func is_exposed() -> bool:
+	return exposed_time > 0.0
+
+
+## 한 가지 상태만 해제한다(이끼 재생의 지혈 등). 발동 중이었으면 ended 신호를 보낸다.
+func clear_type(type: int) -> void:
+	var was_active: bool = remaining.get(type, 0.0) > 0.0
+	buildup[type] = 0.0
+	remaining[type] = 0.0
+	if was_active:
+		ended.emit(type)
 
 
 ## 장갑 내구 피해 배율(감전 중 증가)
@@ -229,6 +278,9 @@ func has_any() -> bool:
 
 ## 모든 상태를 해제한다. 끝나는 효과마다 ended 신호를 보낸다.
 func clear_all() -> void:
+	snare_time = 0.0
+	snare_mult = 1.0
+	exposed_time = 0.0
 	for type in Type.values():
 		var was_active: bool = remaining[type] > 0.0
 		buildup[type] = 0.0

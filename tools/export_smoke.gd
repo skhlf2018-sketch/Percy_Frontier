@@ -144,7 +144,7 @@ func _play_game() -> Dictionary:
 	return stats
 
 
-## 필드: 주민 대화·시설 메뉴·공명 장치 창·유니크 사건(밤의 포식자)을 배포용 엔진으로 한 번씩 거친다.
+## 필드: 주민 대화·시설 메뉴·공명 장치 창·몬스터 스킬 전부·피의 단검 합치기를 배포용 엔진으로 한 번씩 거친다.
 func _play_field() -> void:
 	var game: Node = (load("res://src/main/game.tscn") as PackedScene).instantiate()
 	game.mode = 0  # 필드
@@ -170,28 +170,31 @@ func _play_field() -> void:
 		game.menus.open_status(tab)
 		await _frames(2)
 	game.menus.close_all()
-	# 유니크 사건: 밤 + 단서 둘 + 그늘 숲 깊은 곳 → 전조 → 조우 → 흥미가 차서 물러남
-	field.day_night.advance_to(23.0)
-	field.day_night.paused = true
-	game_state.add_clue(&"claw_marks")
-	game_state.add_clue(&"explorer_journal")
-	p.global_position = field.terrain.point_at(Vector2(-66, -134)) + Vector3.UP * 0.2
-	p.reset_physics_interpolation()
-	var ev: Node = field.predator_event
-	for i in 60:
-		await _frames(1)
-		if ev.state == 2:  # 전조
-			break
-	ev._timer = 0.02
-	# 잠행 단계(공격하지 않는다) 동안만 지켜본 뒤 흥미를 채운다.
-	await _frames(150)
-	if ev.predator:
-		ev.predator.interest = 100.0
-	await _frames(360)
-	if not game_state.has_mark(&"predator_mark"):
-		_failures.append("유니크 사건(밤의 포식자)을 끝까지 진행하지 못했습니다")
+	# 몬스터 스킬: 모든 분석을 마치고 스킬마다 한 번씩 시전한다(끌어올 적이 없는 등 쓸 수 없는 스킬은 건너뛴다).
+	game_state.complete_all_analysis()
+	var cast := 0
+	for sid: StringName in game_state.unlocked_skills:
+		game_state.assign_skill(sid, 0)
+		p.skills.reset_cooldowns()
+		p.stats.add_resonance(100.0)
+		if p.skills.cast_slot(0):
+			cast += 1
+		await _frames(30)
+	# 무기는 드롭으로만 얻는다: 피의 단검 두 자루를 차례로 주우면 쌍검으로 합쳐진다.
+	var item_script: GDScript = load("res://src/core/data/weapon_item.gd")
+	var pickup_script: GDScript = load("res://src/world/pickups/weapon_pickup.gd")
+	for i in 2:
+		var pk: Node = pickup_script.drop(p, item_script.create(&"blood_dagger"), p.global_position + Vector3(1.2, 0, 0))
+		await _frames(2)
+		if pk:
+			pk.interact(p)
+		await _frames(2)
+	if game_state.melee_weapon != &"blood_dagger_twin":
+		_failures.append("피의 단검 두 자루가 합쳐지지 않았습니다")
+	elif cast < 8:
+		_failures.append("몬스터 스킬을 %d종밖에 시전하지 못했습니다" % cast)
 	else:
-		print("필드 점검: 주민 %d명, 유니크 사건 완료" % field.npcs.size())
+		print("필드 점검: 주민 %d명, 몬스터 스킬 %d종 시전, 피의 단검 합치기" % [field.npcs.size(), cast])
 	game.queue_free()
 	await _frames(2)
 

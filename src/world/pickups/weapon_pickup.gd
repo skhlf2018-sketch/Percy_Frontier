@@ -1,10 +1,13 @@
 class_name WeaponPickup
 extends Interactable
-## 바닥에 떨어진 무기 한 자루(고블린이 쓰던 무기, 플레이어가 내려놓은 무기).
+## 바닥에 떨어진 무기 한 자루(몬스터가 떨어뜨린 무기, 플레이어가 내려놓은 무기).
 ## 무기는 칸마다 한 자루씩만 들 수 있어서(기획서 §11.5), 주우면 같은 칸에 들고 있던 무기를 그 자리에 내려놓는다.
+## 예외: 피의 단검은 들고 있거나 창고에 맡긴 피의 단검과 합쳐져 쌍검이 된다(버리는 무기 없음).
 ## 희귀도 색 빛기둥·이름표로 한눈에 구분하고, 바라보면 HUD가 지금 든 무기와 비교해 보여 준다.
 
 var item: WeaponItem
+## 보스가 처음 쓰러질 때 놓은 무기면 그 보스 id(주우면 보스 기록의 "아직 줍지 않음"을 지운다)
+var boss_loot: StringName = &""
 
 var _model: Node3D
 var _beam_mat: StandardMaterial3D
@@ -85,6 +88,11 @@ func _build() -> void:
 func get_prompt(_player: Node) -> String:
 	if item == null:
 		return "줍기"
+	var merge := GameState.blood_merge_partner(item)
+	if merge == GameState.MERGE_HELD:
+		return "%s 줍기 — 들고 있는 피의 단검과 합쳐진다" % item.display_name()
+	if merge >= 0:
+		return "%s 줍기 — 창고에 맡긴 피의 단검과 합쳐져 손에 든다" % item.display_name()
 	var cur := GameState.equipped_item(item.slot())
 	if cur:
 		return "%s 줍기 — 지금 든 %s을(를) 여기 내려놓는다" % [item.display_name(), cur.display_name()]
@@ -93,6 +101,15 @@ func get_prompt(_player: Node) -> String:
 
 func interact(player: Node) -> void:
 	if item == null or not is_instance_valid(self) or is_queued_for_deletion():
+		return
+	if boss_loot != &"":
+		GameState.set_boss_loot(boss_loot, false)
+	var twin := GameState.merge_blood_dagger(item)
+	if twin:
+		Sfx.play_ui(&"unlock")
+		GameEvents.notify("피의 단검 두 자루가 합쳐져 %s [%s]이(가) 되었다." % [twin.display_name(), twin.rarity_name()],
+			GameEvents.NoticeKind.PICKUP)
+		_consume(player)
 		return
 	var old := GameState.equip_item(item)
 	Sfx.play_ui(&"unlock")
@@ -105,6 +122,10 @@ func interact(player: Node) -> void:
 			side.y = 0.0
 		WeaponPickup.drop(self, old, p3.global_position + side)
 		GameEvents.notify("%s을(를) 내려놓았다." % old.display_name(), GameEvents.NoticeKind.INFO)
+	_consume(player)
+
+
+func _consume(player: Node) -> void:
 	item = null
 	collision_layer = 0
 	queue_free()

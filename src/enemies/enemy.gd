@@ -29,10 +29,11 @@ const RETURN_HEAL_PER_SEC := 0.3
 const NAV_REPATH_INTERVAL := 0.2
 const CORPSE_TIME := 3.0
 const OBSERVE_RANGE := 35.0
-## 밤의 포식자의 각인: 약한 야생 몬스터가 이 거리 안에서 달아난다.
-const MARK_FLEE_DISTANCE := 14.0
-## 각인: 강한 몬스터의 감지 거리 배율
-const MARK_SIGHT_MULT := 1.3
+## 이 무게 이상이면 끌려오지 않는다(스킬 「혀 당기기」는 대신 시전자를 끌어당긴다).
+const PULL_MAX_MASS := 150.0
+const PULL_MAX_SPEED := 40.0
+## 노출(음파 탐지)된 적의 윤곽 색(벽 너머로도 보인다)
+const EXPOSED_COLOR := Color(0.35, 0.95, 1.0, 0.22)
 
 const TELEGRAPH_PARRY_COLOR := Color(1.0, 0.82, 0.2)
 const TELEGRAPH_HEAVY_COLOR := Color(1.0, 0.18, 0.12)
@@ -90,8 +91,9 @@ var _knockback := Vector3.ZERO
 var _corpse_timer: float = 0.0
 var _last_hit_zone: int = Hurtbox.Zone.NORMAL
 var _sees_target: bool = false
-## 각인 때문에 달아나는 중(공격받으면 맞서 싸운다)
-var _mark_fleeing: bool = false
+## 끌려오는 중(스킬 「혀 당기기」): 목표 지점과 남은 시간
+var _pull_to := Vector3.ZERO
+var _pull_time: float = 0.0
 ## 절차적 모델과 동작(EnemyBody가 갖춘다). 예전 장면 모델이면 null.
 var _rig: CreatureRig = null
 var _anim: CreatureAnimator = null
@@ -255,6 +257,8 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0.0
 	else:
 		_process_state(delta)
+	if _pull_time > 0.0:
+		_process_pull(delta)
 	if flying:
 		_fly(delta)
 	elif not is_on_floor():
@@ -273,6 +277,37 @@ func _physics_process(delta: float) -> void:
 
 func _after_move(_delta: float) -> void:
 	pass
+
+
+## 끌려올 수 있는 몸인지(살아 있고 가벼운 몸)
+func can_be_pulled() -> bool:
+	return state != State.DEAD and data.mass_kg < PULL_MAX_MASS
+
+
+## 끌려온다(스킬 「혀 당기기」): duration 동안 point 쪽으로 곧게 끌려오고, 끌려오는 동안과 그 뒤 잠깐 경직된다.
+## 무거운 몸이면 끌려오지 않고 false.
+func pull_toward(point: Vector3, duration: float) -> bool:
+	if not can_be_pulled():
+		return false
+	_pull_to = point
+	_pull_time = maxf(duration, 0.05)
+	stagger(_pull_time + 0.6, true)
+	return true
+
+
+func _process_pull(delta: float) -> void:
+	var to := _pull_to - global_position
+	to.y = 0.0
+	var dist := to.length()
+	if dist < 0.2:
+		_pull_time = 0.0
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
+	var v := to / dist * minf(dist / maxf(_pull_time, delta), PULL_MAX_SPEED)
+	velocity.x = v.x
+	velocity.z = v.z
+	_pull_time = maxf(0.0, _pull_time - delta)
 
 
 ## 나는 적: 땅 위 목표 높이로 오르내린다.
@@ -482,7 +517,6 @@ func _process_return(delta: float) -> void:
 
 func _process_flee(delta: float) -> void:
 	if target == null or _state_time > 3.5:
-		_mark_fleeing = false
 		_set_state(State.RETURN)
 		return
 	var away := global_position - target.global_position
@@ -506,7 +540,7 @@ func can_see(p: Player) -> bool:
 	var point := p.get_chest_position()
 	var to := point - eye
 	var dist := to.length()
-	var sight := data.sight_range * (0.6 if p.crouching else 1.0) * _mark_sight_mult()
+	var sight := data.sight_range * (0.6 if p.crouching else 1.0)
 	if dist > sight:
 		return false
 	if dist > data.proximity_sense:
@@ -531,13 +565,6 @@ func _perceive() -> void:
 	_check_observed(p)
 	match state:
 		State.IDLE, State.INVESTIGATE, State.RETURN:
-			if _sees_target and fears_mark():
-				# 밤의 포식자의 각인: 약한 야생 몬스터는 먼저 덤비지 않고 달아난다.
-				if global_position.distance_to(p.global_position) < MARK_FLEE_DISTANCE:
-					target = p
-					_mark_fleeing = true
-					_set_state(State.FLEE)
-				return
 			if _sees_target:
 				var dist := global_position.distance_to(p.global_position)
 				var rate := lerpf(3.5, 0.7, clampf(dist / maxf(data.sight_range, 1.0), 0.0, 1.0))
@@ -561,19 +588,6 @@ func _perceive() -> void:
 			if _beyond_leash(p):
 				_lose_target()
 
-
-## 플레이어의 각인을 두려워하는 약한 야생 몬스터인지(일반·강화 등급, 레벨이 플레이어+3 이하)
-func fears_mark() -> bool:
-	return GameState.has_mark(&"predator_mark") and data.threat_tier <= EnemyData.ThreatTier.ENHANCED \
-		and data.level <= GameState.progress.level + 3
-
-
-## 각인을 알아보는 강한 몬스터는 더 멀리서 알아챈다.
-func _mark_sight_mult() -> float:
-	if GameState.has_mark(&"predator_mark") and data.level > GameState.progress.level \
-			and data.threat_tier != EnemyData.ThreatTier.UNIQUE:
-		return MARK_SIGHT_MULT
-	return 1.0
 
 
 func _beyond_leash(p: Player) -> bool:
@@ -1157,9 +1171,7 @@ func _on_hit_zone(_hurtbox: Hurtbox, _zone: int, _info: DamageInfo) -> void:
 
 
 func _on_damaged_by(p: Player) -> void:
-	if state == State.RETURN or state == State.IDLE or state == State.INVESTIGATE \
-			or (state == State.FLEE and _mark_fleeing):
-		_mark_fleeing = false
+	if state == State.RETURN or state == State.IDLE or state == State.INVESTIGATE:
 		alert(p)
 	elif target == null:
 		alert(p)
@@ -1290,7 +1302,7 @@ func _on_died() -> void:
 	pass
 
 
-## 처치 보상: 도감 기록, 처치 공명, 스킬 핵 판정, 탄약·회복품 드롭.
+## 처치 보상: 도감 기록, 처치 공명, 스킬 핵 판정, 탄약·회복품·재료·은화·무기 드롭.
 func _reward(info: DamageInfo, zone: int) -> void:
 	var p := _find_player()
 	var weak_kill := info != null and zone == Hurtbox.Zone.WEAK_POINT \
@@ -1314,6 +1326,21 @@ func _reward(info: DamageInfo, zone: int) -> void:
 	for drop in ItemDB.roll_drops(data.id, luck, rng):
 		Pickup.spawn_material(self, drop_origin + Vector3(rng.randf_range(-0.4, 0.4), 0.1, rng.randf_range(-0.4, 0.4)), drop[0], drop[1])
 	Pickup.spawn_silver(self, drop_origin + Vector3(-0.3, 0.1, 0.2), ItemDB.roll_silver(data.id, rng))
+	# 무기(기획서 §11.1): 무기는 몬스터에게서만 얻는다. 이름 있는 무기는 그 종을 처음 쓰러뜨리면 반드시 떨어진다.
+	var entry := GameState.bestiary.get_entry(data.id)
+	var first_kill := entry != null and entry.kills <= 1
+	var weapons := WeaponDrops.roll(data.id, luck, first_kill, rng)
+	for i in weapons.size():
+		_drop_weapon(weapons[i], global_position + global_basis.x * (-0.6 - 0.5 * i) + global_basis.z * 0.3)
+
+
+## 무기를 바닥에 떨어뜨리고, 희귀 이상이거나 이름 있는 무기면 알린다.
+func _drop_weapon(item: WeaponItem, at: Vector3) -> WeaponPickup:
+	var p := WeaponPickup.drop(self, item, at)
+	if p and (item.rarity >= ItemRarity.Tier.RARE or item.custom_name != ""):
+		GameEvents.notify("%s이(가) %s [%s]을(를) 떨어뜨렸다" % [data.display_name, item.display_name(), item.rarity_name()],
+			GameEvents.NoticeKind.PICKUP)
+	return p
 
 
 func _process_dead(delta: float) -> void:
@@ -1349,9 +1376,13 @@ func _update_overlay() -> void:
 		color = Color(0.5, 0.9, 1.0, 0.3 + 0.2 * sin(_clock * 40.0))
 	elif status.is_chilled():
 		color = Color(0.55, 0.85, 1.0, 0.25)
+	var through_walls := false
+	if color.a <= 0.01 and status.is_exposed():
+		color = EXPOSED_COLOR
+		through_walls = true
 	var mat: Material = null
 	if color.a > 0.01:
-		mat = _overlay_material(color)
+		mat = _overlay_material(color, through_walls)
 	for g in _geometry:
 		if is_instance_valid(g):
 			g.material_overlay = mat
@@ -1367,8 +1398,9 @@ func _clear_overlay() -> void:
 		_fur.set_instance_shader_parameter(&"overlay_tint", Color(0, 0, 0, 0))
 
 
-static func _overlay_material(color: Color) -> StandardMaterial3D:
-	var key := "%d_%d_%d_%d" % [int(color.r * 20), int(color.g * 20), int(color.b * 20), int(color.a * 20)]
+static func _overlay_material(color: Color, through_walls: bool = false) -> StandardMaterial3D:
+	var key := "%d_%d_%d_%d%s" % [int(color.r * 20), int(color.g * 20), int(color.b * 20), int(color.a * 20),
+		"_x" if through_walls else ""]
 	if _overlay_cache.has(key):
 		return _overlay_cache[key]
 	var m := StandardMaterial3D.new()
@@ -1377,5 +1409,7 @@ static func _overlay_material(color: Color) -> StandardMaterial3D:
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.albedo_color = color
 	m.cull_mode = BaseMaterial3D.CULL_BACK
+	# 노출 윤곽은 벽·풀 너머로도 보이게 깊이 검사를 끈다.
+	m.no_depth_test = through_walls
 	_overlay_cache[key] = m
 	return m

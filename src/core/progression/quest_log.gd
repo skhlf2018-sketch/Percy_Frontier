@@ -1,6 +1,6 @@
 class_name QuestLog
 extends RefCounted
-## 의뢰 진행(기획서 §17). 게임 속 사건(지역 도착, 대화, 처치, 아이템, 단서, 유니크 조우)을 받아 단계를 넘긴다.
+## 의뢰 진행(기획서 §17). 게임 속 사건(지역 도착, 대화, 처치, 아이템, 보스 처치)을 받아 단계를 넘긴다.
 ## 이미 목적을 이룬 플레이어의 행동을 인정한다(§17.2): 아이템 단계는 받는 순간 이미 가진 수를 센다.
 
 signal changed
@@ -15,10 +15,6 @@ var quests: Dictionary = {}
 var tracked: StringName = &""
 ## 아이템 수를 셀 때 부르는 함수(아이템 id → 개수)
 var item_counter: Callable
-## 단서 수를 셀 때 부르는 함수(유니크 id 또는 &"any" → 개수)
-var clue_counter: Callable
-## 유니크 사건에서 살아남았는지 셀 때 부르는 함수(유니크 id → 0 또는 1)
-var unique_counter: Callable
 ## 보스를 쓰러뜨렸는지 셀 때 부르는 함수(보스 id → 0 또는 1)
 var boss_counter: Callable
 
@@ -62,7 +58,7 @@ func start(id: StringName) -> bool:
 	return true
 
 
-## 사건을 알린다. kind: area/talk/kill/item/clue/unique, target: 대상 id
+## 사건을 알린다. kind: area/talk/kill/item/boss, target: 대상 id
 func notify(kind: StringName, target: StringName, amount: int = 1) -> void:
 	for id: StringName in quests.keys():
 		if not is_active(id):
@@ -72,7 +68,7 @@ func notify(kind: StringName, target: StringName, amount: int = 1) -> void:
 			continue
 		if step.target != &"any" and step.target != target:
 			continue
-		if kind == &"item" or kind == &"clue" or kind == &"unique" or kind == &"boss":
+		if kind == &"item" or kind == &"boss":
 			_check_counts(id)
 			continue
 		quests[id].count = count_of(id) + amount
@@ -99,7 +95,7 @@ func try_talk_step(id: StringName, npc_id: StringName) -> bool:
 	return true
 
 
-## 가진 아이템·찾은 단서처럼 "지금 가진 수"로 판정하는 단계를 센다(이미 이룬 것은 받자마자 인정, 기획서 §17.2).
+## 가진 아이템·쓰러뜨린 보스처럼 "지금 이룬 것"으로 판정하는 단계를 센다(이미 이룬 것은 받자마자 인정, 기획서 §17.2).
 func _check_counts(id: StringName) -> void:
 	var step := current_step(id)
 	if step.is_empty():
@@ -107,10 +103,6 @@ func _check_counts(id: StringName) -> void:
 	var counter: Callable
 	if step.type == &"item":
 		counter = item_counter
-	elif step.type == &"clue":
-		counter = clue_counter
-	elif step.type == &"unique":
-		counter = unique_counter
 	elif step.type == &"boss":
 		counter = boss_counter
 	if not counter.is_valid():
@@ -139,7 +131,7 @@ func _advance(id: StringName) -> void:
 	GameEvents.announce("의뢰 갱신 · %s" % QuestDB.title(id), String(steps[next].text), GameEvents.AnnounceKind.QUEST)
 	step_advanced.emit(id, next)
 	changed.emit()
-	# 다음 단계가 아이템·단서면 이미 가진 것을 바로 센다.
+	# 다음 단계가 아이템·보스면 이미 이룬 것을 바로 센다.
 	_check_counts(id)
 
 

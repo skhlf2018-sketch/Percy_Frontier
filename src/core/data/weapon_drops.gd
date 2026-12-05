@@ -1,0 +1,126 @@
+class_name WeaponDrops
+extends RefCounted
+## 무기 드롭(기획서 §11.1, §14 희귀 몬스터·보스 전용 보상). 무기는 가게에서 팔지 않고 몬스터에게서만 얻는다.
+## - 고블린이 손에 든 무기는 Goblin이 쓰러질 때 그 무기를 그대로 떨어뜨린다(Goblin.WEAPONS).
+## - 그 밖의 무기는 아래 표대로 몬스터가 떨어뜨린다(먹잇감이 된 탐사대의 유품, 굴에 쌓아 둔 물건 등).
+## - 이름 있는 무기(희귀 몬스터·보스 전용)는 특성과 이름이 정해져 있어 굴리지 않는다.
+##   희귀 몬스터는 처음 쓰러뜨리면 반드시, 그 뒤로는 정한 확률로 떨어뜨린다.
+##   보스는 다시 싸우지 않으므로 처음 쓰러뜨릴 때 확정으로 놓는다(MireArena).
+## 떨어진 무기는 바닥의 무기(WeaponPickup)가 되고, 같은 칸 무기를 내려놓아야 주울 수 있다.
+## 확률에는 행운 능력치의 드롭 배율이 곱해진다. 수치는 시험 후 조정한다.
+
+## 희귀도 가중치 [표준, 개량, 희귀, 에픽, 전설]
+const TIERS_COMMON: Array[int] = [70, 24, 6, 0, 0]
+const TIERS_ELITE: Array[int] = [0, 35, 45, 17, 3]
+
+## 이름 있는 무기: 기본 무기, 희귀도, 이름, 특성, 얻는 곳
+const NAMED := {
+	&"chain_incisor": {"base": &"karambit_hook", "tier": ItemRarity.Tier.EPIC, "name": "연쇄의 앞니",
+		"perks": [&"keen", &"serrated", &"chain_weak"], "source": &"serial_rabbit"},
+	&"silver_twin_moon": {"base": &"twin_moon", "tier": ItemRarity.Tier.EPIC, "name": "은갈기 쌍월",
+		"perks": [&"quick_hands", &"resonant", &"counter_edge"], "source": &"silvermane"},
+	&"goldhorn_logger": {"base": &"shotgun_logger", "tier": ItemRarity.Tier.LEGENDARY, "name": "황금뿔 벌목꾼",
+		"perks": [&"pack_breaker", &"keen", &"heavy_blow"], "source": &"goldhorn_charger"},
+	&"oneeye_l14": {"base": &"sniper_l14", "tier": ItemRarity.Tier.LEGENDARY, "name": "외눈의 L-14",
+		"perks": [&"one_eye", &"steady", &"resonant"], "source": &"oneeye_sniper"},
+	&"maw_awl": {"base": &"pistol_bf9", "tier": ItemRarity.Tier.UNIQUE, "name": "늪턱의 송곳",
+		"perks": [&"keen", &"serrated", &"last_rounds"], "source": &"mire_maw"},
+	&"maw_fang": {"base": &"maw_fang", "tier": ItemRarity.Tier.UNIQUE, "name": "늪턱 이빨",
+		"perks": [&"butcher", &"serrated", &"heavy_blow"], "source": &"mire_maw"},
+}
+
+## 몬스터별 무기 드롭. base: 기본 무기(희귀도를 굴린다) 또는 named: 이름 있는 무기,
+## chance: 확률, first: 처음 쓰러뜨리면 반드시, tiers: 희귀도 가중치(없으면 TIERS_COMMON)
+const TABLE := {
+	&"killer_rabbit": [{"base": &"blood_dagger", "chance": 0.05}],
+	&"thorn_boar": [{"base": &"sword_survey", "chance": 0.05}],
+	&"bog_toad": [{"base": &"pistol_bf9", "chance": 0.05}],
+	&"ash_wolf": [{"base": &"twin_moon", "chance": 0.04}],
+	&"cave_spider": [{"base": &"energy_re2", "chance": 0.04}],
+	&"bark_mantis": [{"base": &"karambit_hook", "chance": 0.08}],
+	&"wolf_alpha": [{"base": &"rifle_bfa3", "chance": 0.3, "tiers": TIERS_ELITE}],
+	&"rock_charger": [{"base": &"shotgun_logger", "chance": 0.25, "tiers": TIERS_ELITE}],
+	&"serial_rabbit": [{"named": &"chain_incisor", "chance": 0.2, "first": true}],
+	&"silvermane": [{"named": &"silver_twin_moon", "chance": 0.2, "first": true}],
+	&"goldhorn_charger": [{"named": &"goldhorn_logger", "chance": 0.2, "first": true}],
+	&"oneeye_sniper": [{"named": &"oneeye_l14", "chance": 0.2, "first": true}],
+}
+
+## 보스를 처음 쓰러뜨릴 때 그 자리에 놓는 이름 있는 무기(바닥의 무기: 같은 칸 무기를 내려놓고 줍는다)
+const BOSS_FIRST_KILL := {&"mire_maw": &"maw_awl"}
+## 보스를 처음 쓰러뜨릴 때 공방 창고로 바로 보내는 확정 보상(기획서 §16.2)
+const BOSS_STORED := {&"mire_maw": &"maw_fang"}
+## 두 자루가 모여 합쳐지는 무기: 합쳐진 무기 → 재료 무기
+const MERGED_FROM := {&"blood_dagger_twin": &"blood_dagger"}
+
+
+## 이름 있는 무기를 새로 만든다. 모르는 id면 null.
+static func named_item(id: StringName) -> WeaponItem:
+	var d: Dictionary = NAMED.get(id, {})
+	if d.is_empty():
+		return null
+	var perks: Array[StringName] = []
+	perks.assign(d.perks)
+	return WeaponItem.create(d.base, int(d.tier), perks, String(d.name))
+
+
+## 보스가 처음 쓰러질 때 놓는 이름 있는 무기(없으면 null)
+static func boss_first_kill(boss_id: StringName) -> WeaponItem:
+	return named_item(BOSS_FIRST_KILL.get(boss_id, &""))
+
+
+## 처치 무기 드롭을 굴린다. first_kill: 이 종을 처음 쓰러뜨렸는지(이름 있는 무기 확정 조건)
+static func roll(enemy_id: StringName, luck_mult: float, first_kill: bool, rng: RandomNumberGenerator) -> Array[WeaponItem]:
+	var out: Array[WeaponItem] = []
+	for entry: Dictionary in TABLE.get(enemy_id, []):
+		var sure := first_kill and bool(entry.get("first", false))
+		if not sure and rng.randf() >= minf(float(entry.chance) * luck_mult, 1.0):
+			continue
+		if entry.has("named"):
+			var it := named_item(entry.named)
+			if it:
+				out.append(it)
+			continue
+		var tiers: Array = entry.get("tiers", TIERS_COMMON)
+		out.append(WeaponItem.roll(entry.base, roll_tier(tiers, rng), rng))
+	return out
+
+
+## 희귀도 가중치에서 하나를 고른다.
+static func roll_tier(weights: Array, rng: RandomNumberGenerator) -> int:
+	var total := 0.0
+	for w in weights:
+		total += float(w)
+	var pick := rng.randf() * total
+	for i in weights.size():
+		pick -= float(weights[i])
+		if pick < 0.0 and float(weights[i]) > 0.0:
+			return i
+	for i in range(weights.size() - 1, -1, -1):
+		if float(weights[i]) > 0.0:
+			return i
+	return 0
+
+
+## 이 기본 무기를 얻는 몬스터 id 목록(표·이름 있는 무기·고블린이 든 무기·보스 보상·합치기 재료 모두)
+static func sources_of(base_id: StringName) -> Array[StringName]:
+	if MERGED_FROM.has(base_id):
+		return sources_of(MERGED_FROM[base_id])
+	var out: Array[StringName] = []
+	for enemy_id: StringName in TABLE:
+		for entry: Dictionary in TABLE[enemy_id]:
+			var b: StringName = entry.get("base", &"")
+			if entry.has("named"):
+				b = NAMED[entry.named].base
+			if b == base_id and not out.has(enemy_id):
+				out.append(enemy_id)
+	for table: Dictionary in [BOSS_FIRST_KILL, BOSS_STORED]:
+		for boss_id: StringName in table:
+			if NAMED[table[boss_id]].base == base_id and not out.has(boss_id):
+				out.append(boss_id)
+	for enemy_id: StringName in Goblin.ROLE_OF:
+		var spec: Dictionary = Goblin.WEAPONS.get(Goblin.ROLE_OF[enemy_id], {})
+		for b: Array in spec.get("bases", []):
+			if b[0] == base_id and float(spec.get("drop", 0.0)) > 0.0 and not out.has(enemy_id):
+				out.append(enemy_id)
+	return out

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"mantis_scythe"
+display_name = "사마귀 낫"
+short_name = "낫"
+description = "나무껍질 사마귀의 두 낫을 재현해, 들고 있는 무기와 상관없이 앞쪽 부채꼴(4m)을 두 번 연달아 벤다. 맞은 적에게 출혈을 크게 쌓는다."
+source_enemy = &"bark_mantis"
+kind = 11
+resonance_cost = 20.0
+cooldown = 5.0
+color = Color(0.76, 0.9, 0.45, 1)
+damage = 18.0
+distance = 4.0
+stagger = 15.0
+knockback = 2.0
+armor_damage_mult = 1.2
+arc_deg = 55.0
+hits = 2
+bleed_buildup = 35.0

@@ -84,4 +84,5 @@ xp_reward = 28
 resonance_on_kill = 5
 ammo_drop_chance = 0.35
 heal_drop_chance = 0.08
+analysis_skill = &"tongue_pull"
 attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

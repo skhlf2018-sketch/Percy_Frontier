@@ -95,3 +95,75 @@ func test_defeated_boss_does_not_return() -> void:
 	await wait_physics_frames(4)
 	assert_false(game.field.mire_arena.is_boss_alive(), "쓰러뜨린 보스는 다시 나타나지 않는다")
 	assert_not_null(game.field.supply_point_by_name("Supply_maw"), "거점은 남는다")
+
+
+func _loot_pickups() -> Array[WeaponPickup]:
+	var out: Array[WeaponPickup] = []
+	for n in runner.get_tree().root.find_children("*", "WeaponPickup", true, false):
+		var pk := n as WeaponPickup
+		if pk and not pk.is_queued_for_deletion() and pk.boss_loot == &"mire_maw":
+			out.append(pk)
+	return out
+
+
+## 시험 실행기에서는 바닥의 무기가 게임 밖(실행기 장면)에 붙으므로, 게임을 다시 띄우기 전에 치운다.
+func _clear_pickups() -> void:
+	for n in runner.get_tree().root.find_children("*", "WeaponPickup", true, false):
+		n.free()
+
+
+func test_first_kill_drops_maw_awl_and_it_waits_until_picked() -> void:
+	var arena := game.field.mire_arena
+	var boss := arena.boss
+	assert_not_null(boss)
+	arena._on_boss_died(boss)
+	await wait_physics_frames(2)
+	var loot := _loot_pickups()
+	assert_eq(loot.size(), 1, "보스가 「늪턱의 송곳」을 떨어뜨린다")
+	if loot.is_empty():
+		return
+	assert_eq(loot[0].item.display_name(), "늪턱의 송곳")
+	assert_lt(Vector2(loot[0].global_position.x - boss.global_position.x, loot[0].global_position.z - boss.global_position.z).length(),
+		2.0, "쓰러진 자리에 떨어진다")
+	assert_true(GameState.boss_loot_pending(&"mire_maw"), "아직 줍지 않았다")
+	# 줍지 않고 저장했다가 불러오면 구렁 가운데에 다시 놓여 있다.
+	var doc := {"game": {"state": GameState.to_dict()}}
+	game.queue_free()
+	_clear_pickups()
+	await wait_frames(2)
+	game = GAME.instantiate()
+	game.load_doc = doc
+	runner.add_child(game)
+	await wait_physics_frames(4)
+	loot = _loot_pickups()
+	assert_eq(loot.size(), 1, "줍지 않은 보스 무기는 사라지지 않는다")
+	if loot.is_empty():
+		return
+	var pistol := GameState.equipped_item(WeaponItem.Slot.SECONDARY)
+	assert_true(loot[0].get_prompt(game.player).contains(pistol.display_name()), "같은 칸 무기를 버려야 줍는다")
+	loot[0].interact(game.player)
+	await wait_physics_frames(2)
+	assert_eq(GameState.equipped_item(WeaponItem.Slot.SECONDARY).display_name(), "늪턱의 송곳")
+	assert_false(GameState.boss_loot_pending(&"mire_maw"), "주우면 기록이 지워진다")
+	# 주운 뒤 저장하면 다시 놓이지 않는다.
+	doc = {"game": {"state": GameState.to_dict()}}
+	game.queue_free()
+	_clear_pickups()
+	await wait_frames(2)
+	game = GAME.instantiate()
+	game.load_doc = doc
+	runner.add_child(game)
+	await wait_physics_frames(4)
+	assert_eq(_loot_pickups().size(), 0, "주운 보스 무기는 다시 놓이지 않는다")
+
+
+func test_old_save_with_defeated_boss_gets_maw_awl_once() -> void:
+	# 전리품 제작 시절 저장: 보스는 쓰러뜨렸지만 loot 기록이 없다.
+	var state := GameState.to_dict()
+	state["bosses"] = {"mire_maw": {"seen": true, "defeated": true, "attempts": 2}}
+	GameState.from_dict(state)
+	assert_true(GameState.boss_loot_pending(&"mire_maw"), "송곳을 아직 못 받은 예전 저장은 한 번 놓아 준다")
+	GameState.equip_item(WeaponDrops.boss_first_kill(&"mire_maw"))
+	state["equipped"] = GameState.to_dict()["equipped"]
+	GameState.from_dict(state)
+	assert_false(GameState.boss_loot_pending(&"mire_maw"), "이미 송곳을 가진 예전 저장은 놓지 않는다")

@@ -74,7 +74,7 @@ func _clerk(npc: TownNpc, progressed: Array[StringName]) -> void:
 		text = "토끼들이 좀 잠잠해졌다고 하더군요. 수고하셨습니다. 약속한 은화입니다."
 	elif progressed.has(&"mire_maw_hunt"):
 		text = "늪턱 구렁을… 정말로요? 늪길 탐사대의 흔적도 거기서 찾으셨다니. 이제 남서쪽 늪길로 짐마차가 다닐 수 있겠군요. " \
-			+ "무기 공방에도 늪길로 들어온 물건이 생길 겁니다."
+			+ "탐사대가 남긴 장비가 늪 어딘가에 아직 있을지도 모릅니다."
 	elif q.is_active(&"mire_maw_hunt") and q.step_of(&"mire_maw_hunt") == 0:
 		text = "통신탑을 고치자마자 나쁜 소식입니다. 남서쪽 늪길로 오던 탐사대의 신호가 끊겼어요. 늪이라면 사냥꾼 노라가 잘 압니다."
 	elif q.is_active(&"main_signal") and q.step_of(&"main_signal") == 2:
@@ -114,7 +114,8 @@ func _merchant(npc: TownNpc) -> void:
 
 
 func _smith(npc: TownNpc, progressed: Array[StringName]) -> void:
-	var text := "무기라면 나한테 맡겨. 맡기든, 사든, 팔든, 벼리든. 들판에서 주운 물건도 값은 쳐 주지."
+	var text := "무기는 사고파는 물건이 아니야. 들판에서 구해 와. 고블린이 쥔 것, 짐승이 삼킨 것, 굴에 쌓인 탐사대 유품까지. " \
+		+ "구해 온 건 맡아 주고, 팔아 주고, 벼려 주지."
 	if progressed.has(&"main_signal"):
 		text = "돌비늘 조각이군. 이 정도면 통신탑 받침을 새로 댈 수 있지. …됐다. 봐, 탑 꼭대기 불빛이 다시 들어왔어."
 		if game.field:
@@ -122,12 +123,11 @@ func _smith(npc: TownNpc, progressed: Array[StringName]) -> void:
 	var entries: Array = [
 		{"text": "창고를 연다", "detail": "맡긴 무기를 꺼내 들거나 바꿔 듭니다.", "keep_open": true,
 			"action": func() -> void: open_warehouse(npc)},
-		{"text": "무기를 산다", "keep_open": true, "action": func() -> void: open_buy_weapons(npc)},
 		{"text": "무기를 판다", "detail": "창고에 맡긴 무기를 팝니다.", "keep_open": true,
 			"action": func() -> void: open_sell_weapons(npc)},
 		{"text": "무기를 강화한다", "keep_open": true, "action": func() -> void: open_upgrade(npc)},
-		{"text": "전리품으로 무기를 벼린다", "detail": "희귀 몬스터의 전리품이나 보스의 핵으로 이름 있는 무기를 만듭니다.",
-			"keep_open": true, "action": func() -> void: open_trophy_craft(npc)},
+		{"text": "무기를 어디서 구하나", "detail": "무기를 떨어뜨리는 몬스터를 묻습니다.", "keep_open": true,
+			"action": func() -> void: _say(npc, WEAPON_SOURCES_TALK, [])},
 	]
 	_say(npc, text, entries)
 
@@ -156,16 +156,15 @@ func _allocated_total() -> int:
 
 
 func _guard(npc: TownNpc) -> void:
-	var text := "밤에는 정문 밖으로 멀리 나가지 마. 그늘 숲 쪽은 특히. 요즘 밤이면 숲이 이상할 만큼 조용해진다더군. 사냥꾼 노라한테 물어봐."
-	if GameState.unique_record(&"night_predator").survived:
-		text = "소문 들었어. 그 숲에서 밤을 넘겼다며? …요즘 정문 밖 토끼들이 너만 보면 달아난다더군."
+	var text := "밤에는 정문 밖으로 멀리 나가지 마. 그늘 숲 쪽은 특히. 밤이면 은빛 갈기의 늑대가 돈다더군. 사냥꾼 노라한테 물어봐."
+	if GameState.boss_defeated(&"mire_maw"):
+		text = "늪턱 구렁을 쓰러뜨렸다며? 덕분에 늪길 짐마차가 다시 다녀. 경비대도 한숨 돌렸지."
 	_say(npc, text, [])
 
 
 func _hunter(npc: TownNpc, progressed: Array[StringName]) -> void:
 	var q := GameState.quests
-	var text := "숲에서 먹고사는 사람이야. 요즘 숲이 이상해."
-	var survived: bool = GameState.unique_record(&"night_predator").survived
+	var text := "숲에서 먹고사는 사람이야. 요즘 숲이 이상해. 밤이면 그늘 숲에 은갈기 늑대가 내려오고, 경계 숲 토끼 무리엔 검은 놈이 섞이지."
 	if progressed.has(&"mire_maw_hunt"):
 		text = "늪길 탐사대 말이군. …늪턱 구렁 짓이야. 남서쪽 연못 너머, 늪이 끝나는 곳에 물이 고인 구렁이 있어. " \
 			+ "악어 머리에 뱀 같은 몸통을 가진 놈이지. 멀리 있으면 크게 뛰어들어 무는데, 그때 옆으로 비켜서 돌기둥에 처박히게 해. " \
@@ -173,19 +172,10 @@ func _hunter(npc: TownNpc, progressed: Array[StringName]) -> void:
 			+ "다치면 진흙 속으로 숨는데, 발밑에 붉은 고리가 보이면 바로 뛰어. 구렁 동쪽 둔덕에 쉬어 갈 자리가 있어."
 	elif q.is_active(&"mire_maw_hunt") and q.step_of(&"mire_maw_hunt") == 1:
 		text = "늪턱 구렁은 머리로 들이받는 놈이야. 돌기둥 앞에 서 있다가 뛰어들 때 비켜. 붉은 턱살이 드러나면 그때가 기회야."
-	elif progressed.has(&"night_silence"):
-		text = "…그걸 봤다고? 그리고 살아서 돌아왔고. 그 표식, 한동안 지워지지 않을 거야. 숲의 작은 것들은 이제 너를 피하겠지."
-	elif q.is_active(&"night_silence") and q.step_of(&"night_silence") == 0:
-		text = "그늘 숲 가장자리를 살펴봐. 나무에 난 자국, 이상하게 큰 발자국. 북쪽 야영지에 누가 남기고 간 물건도 있다더군. " \
-			+ "밤에 숲에 들어가 보는 것도 방법이지만… 풀벌레 소리가 멎으면, 뒤를 보지 말고 뛰어."
-	elif q.is_active(&"night_silence"):
-		text = "흔적은 모였군. 밤에, 숲 한가운데로 가 봐. 풀벌레 소리가 멎으면 그게 신호야. 이기려 들지 마. 버텨. " \
-			+ "막는 것보다 피하는 게 낫고, 발톱은 흘려 낼 수 있어. 회복약은 넉넉히."
-	elif survived:
-		text = "살아남은 사람 눈빛이군. 그 각인, 자랑하고 다니진 마. 강한 놈들은 그 냄새를 더 잘 맡으니까."
 	var entries: Array = []
-	_quest_offer(entries, &"night_silence",
-		"밤이 되면 그늘 숲이 조용해져. 새도 벌레도 다 입을 닫지. 무언가가 있어. 흔적을 찾아 봐. (추적 의뢰)")
+	entries.append({"text": "희귀한 짐승에 대해 묻는다", "keep_open": true, "action": func() -> void:
+		_say(npc, "희귀한 놈들은 저마다 아끼는 걸 지니고 다녀. 연쇄살인범토끼는 탐사대한테서 뺏은 갈고리 칼을, " \
+			+ "은갈기 늑대는 굴에 쌓아 둔 쌍검을 물고 다니지. 처음 잡으면 반드시 떨어뜨리고, 그 뒤로는 운이야.", [])})
 	_say(npc, text, entries)
 
 
@@ -246,7 +236,7 @@ func open_sell(npc: TownNpc) -> void:
 	if entries.is_empty():
 		_menus().open_choice("잡화점 · 팔기", "팔 만한 재료가 없습니다. 몬스터를 쓰러뜨리면 재료가 떨어집니다.", [])
 		return
-	entries.append({"text": "모두 판다 (은화 %d)" % total, "detail": "전용 무기 재료와 핵은 빼고 팝니다(하나씩은 팔 수 있습니다).",
+	entries.append({"text": "모두 판다 (은화 %d)" % total, "detail": "희귀 전리품과 핵은 빼고 팝니다(하나씩은 팔 수 있습니다).",
 		"keep_open": true, "action": func() -> void:
 		for id: StringName in GameState.inventory.keys():
 			if not ItemDB.is_keepsake(id):
@@ -259,41 +249,15 @@ func open_sell(npc: TownNpc) -> void:
 
 # --- 무기 공방 ---
 # 무기는 칸마다 한 자루씩 든다(기획서 §11.5). 여분은 공방 창고에 맡기고, 창고는 모든 지역이 함께 쓴다.
+# 무기는 팔지 않는다. 몬스터가 떨어뜨린 것을 주워서만 얻는다(WeaponDrops). 공방은 맡기기·팔기·강화만 한다.
 
-## 공방이 파는 표준품. 값은 무기 데이터의 price.
-const SHOP_WEAPONS: Array[StringName] = [&"rifle_bfa3", &"shotgun_logger", &"energy_re2", &"sniper_l14",
-	&"pistol_bf9", &"sword_survey", &"karambit_hook", &"twin_moon"]
-## 늪턱 구렁을 쓰러뜨린 뒤 늪길로 들어오는 무기
-const SHOP_WEAPONS_MIRE: Array[StringName] = [&"bolt_rifle", &"chief_greatblade"]
-## 전리품 제작(기획서 §11.3 "퍼시: 특수 장비 제작", §14 희귀 몬스터·보스 전용 보상):
-## 희귀 몬스터의 전리품이나 보스 핵으로 정해진 특성과 이름을 가진 무기를 벼린다. 특성은 굴리지 않는다.
-const TROPHY_RECIPES: Array[Dictionary] = [
-	{"base": &"karambit_hook", "tier": ItemRarity.Tier.EPIC, "name": "연쇄의 앞니",
-		"perks": [&"keen", &"serrated", &"chain_weak"], "cost": {&"serial_fang": 1, &"rabbit_fang": 4}, "silver": 150,
-		"source": "밤에 경계 숲의 토끼 무리 속에 섞이는 연쇄살인범토끼"},
-	{"base": &"twin_moon", "tier": ItemRarity.Tier.EPIC, "name": "은갈기 쌍월",
-		"perks": [&"quick_hands", &"resonant", &"counter_edge"], "cost": {&"silver_mane": 1, &"wolf_fang": 3}, "silver": 180,
-		"source": "밤의 그늘 숲에 나타나는 은갈기 늑대"},
-	{"base": &"shotgun_logger", "tier": ItemRarity.Tier.LEGENDARY, "name": "황금뿔 벌목꾼",
-		"perks": [&"pack_breaker", &"keen", &"heavy_blow"], "cost": {&"gold_horn": 1, &"stone_scale": 4, &"charger_horn": 1},
-		"silver": 250, "source": "낮에 북동 초원 깊은 곳을 누비는 황금뿔 돌격수"},
-	{"base": &"sniper_l14", "tier": ItemRarity.Tier.LEGENDARY, "name": "외눈의 L-14",
-		"perks": [&"one_eye", &"steady", &"resonant"], "cost": {&"oneeye_lens": 1, &"scrap_parts": 4}, "silver": 250,
-		"source": "무너진 감시탑 위의 외눈 고블린 저격수"},
-	{"base": &"pistol_bf9", "tier": ItemRarity.Tier.UNIQUE, "name": "늪턱의 송곳",
-		"perks": [&"keen", &"serrated", &"last_rounds"], "cost": {&"maw_core": 1, &"maw_scale": 2}, "silver": 300,
-		"source": "남서 늪 끝 구렁의 보스, 늪턱 구렁"},
-]
-
-
-## 공방 진열품: 데이터에 적힌 기본 희귀도로 만들고, 특성은 무기마다 늘 같게 굴린다(볼 때마다 바뀌지 않게).
-static func shop_item(base: StringName) -> WeaponItem:
-	var gun := GameDB.weapon(base)
-	var m := GameDB.melee(base)
-	var tier: int = gun.rarity if gun else (m.rarity if m else 0)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(String(base))
-	return WeaponItem.roll(base, tier, rng)
+## 대장장이가 들려주는 무기 출처(드롭 표 WeaponDrops·Goblin.WEAPONS와 맞춘다)
+const WEAPON_SOURCES_TALK := "고블린은 쥐고 있던 걸 떨어뜨려. 척후병은 식칼, 도끼잡이는 손도끼, 사수는 파이프 산탄총이나 고철 기관단총, " \
+	+ "투척병은 뼈창, 두목은 대도. 외눈 저격수는 볼트 소총이나 L-14를 쥐고 있고, 처음 잡으면 아끼던 「외눈의 L-14」도 내놓지. " \
+	+ "짐승들 쪽은 탐사대 유품이야. 가시등 멧돼지 등에 박힌 탐사 도검, 늪 두꺼비가 삼킨 BF-9 권총, 동굴 거미 고치 속의 RE-2, " \
+	+ "잿빛 늑대가 물어 간 쌍월 단검, 사마귀 낫 사이에 걸린 갈고리 단검. 늑대 우두머리 굴에선 BF-A3 소총, 바위등 돌격수한테선 벌목꾼 산탄총이 나와. " \
+	+ "희귀한 놈들, 그러니까 연쇄살인범토끼·은갈기 늑대·황금뿔 돌격수는 저마다 이름 있는 무기를 지녔고, 늪턱 구렁은 「늪턱의 송곳」을 품고 있지. " \
+	+ "아, 살인토끼가 가끔 피에 젖은 단검을 물고 있는데… 두 자루를 모으면 이상하게도 하나로 붙어 버린다더군."
 
 
 ## 선택 메뉴 한 줄: 이름(희귀도 색) · 분류 · 희귀도
@@ -346,49 +310,6 @@ func _select_slot_of(it: WeaponItem) -> void:
 			game.player.weapons.select_slot(WeaponManager.Slot.SECONDARY)
 
 
-## 사고팔 무기 목록. 지역 보스를 쓰러뜨리면 늪길로 새 물건이 들어온다(기획서 §18.2).
-static func shop_weapons() -> Array[StringName]:
-	var out: Array[StringName] = SHOP_WEAPONS.duplicate()
-	if GameState.boss_defeated(&"mire_maw"):
-		out.append_array(SHOP_WEAPONS_MIRE)
-	return out
-
-
-func open_buy_weapons(npc: TownNpc) -> void:
-	var entries: Array = []
-	var full := GameState.warehouse_full()
-	for base in shop_weapons():
-		var it := shop_item(base)
-		if not it.is_valid():
-			continue
-		var price := it.price()
-		var cur := GameState.equipped_item(it.slot())
-		var detail := item_detail(it, cur)
-		if full:
-			detail += "\n창고가 가득 찼습니다. 지금 든 무기를 맡길 자리가 없습니다."
-		entries.append({"text": "%s  ·  은화 %d" % [item_label(it), price], "detail": detail, "color": it.color(),
-			"enabled": GameState.silver >= price and not full, "keep_open": true,
-			"action": func() -> void:
-				if buy_weapon(base):
-					Sfx.play_ui(&"unlock")
-					_select_slot_of(it)
-				open_buy_weapons(npc)})
-	_menus().open_choice("무기 공방 · 사기",
-		"가진 은화: %d. 산 무기는 바로 들고, 들던 무기는 창고에 맡깁니다. (창고 %d/%d)" % [GameState.silver,
-			GameState.warehouse.size(), GameState.WAREHOUSE_SIZE], entries)
-
-
-## 표준품을 사서 든다. 들던 무기는 창고로 간다.
-func buy_weapon(base: StringName) -> bool:
-	var it := shop_item(base)
-	if not it.is_valid() or GameState.warehouse_full() or not GameState.spend_silver(it.price()):
-		return false
-	var old := GameState.equip_item(it)
-	if old:
-		GameState.store_item(old)
-	return true
-
-
 func open_sell_weapons(npc: TownNpc) -> void:
 	var entries: Array = []
 	for i in GameState.warehouse.size():
@@ -437,68 +358,6 @@ func apply_upgrade(slot: int) -> bool:
 		GameState.remove_item(item, int(cost.items[item]))
 	GameState.set_upgrade(slot, it.upgrade + 1)
 	return true
-
-
-## 전리품 제작 결과물(정해진 희귀도·특성·이름)
-static func trophy_item(recipe: Dictionary) -> WeaponItem:
-	var perks: Array[StringName] = []
-	perks.assign(recipe.perks)
-	return WeaponItem.create(recipe.base, int(recipe.tier), perks, String(recipe.name))
-
-
-static func can_craft_trophy(recipe: Dictionary) -> bool:
-	return can_afford({"silver": int(recipe.silver), "items": recipe.cost})
-
-
-## 전리품으로 무기를 벼려 바로 든다. 들던 무기는 창고로 간다(창고가 가득 차면 벼리지 않는다).
-func craft_trophy(index: int) -> bool:
-	if index < 0 or index >= TROPHY_RECIPES.size():
-		return false
-	var recipe: Dictionary = TROPHY_RECIPES[index]
-	if not can_craft_trophy(recipe) or GameState.warehouse_full():
-		return false
-	if not GameState.spend_silver(int(recipe.silver)):
-		return false
-	for item: StringName in recipe.cost:
-		GameState.remove_item(item, int(recipe.cost[item]))
-	var it := trophy_item(recipe)
-	var old := GameState.equip_item(it)
-	if old:
-		GameState.store_item(old)
-	_select_slot_of(it)
-	GameEvents.announce("무기 제작 · %s" % it.display_name(), "%s · %s" % [it.rarity_name(), it.class_label()],
-		GameEvents.AnnounceKind.DISCOVERY)
-	return true
-
-
-func open_trophy_craft(npc: TownNpc) -> void:
-	var entries: Array = []
-	var full := GameState.warehouse_full()
-	for i in TROPHY_RECIPES.size():
-		var recipe: Dictionary = TROPHY_RECIPES[i]
-		var it := trophy_item(recipe)
-		var need: Array[String] = ["은화 %d" % int(recipe.silver)]
-		var has_trophy := false
-		for item: StringName in recipe.cost:
-			need.append("%s %d (가진 %d)" % [ItemDB.name_of(item), int(recipe.cost[item]), GameState.item_count(item)])
-			if (ItemDB.is_trophy(item) or ItemDB.is_core(item)) and GameState.item_count(item) > 0:
-				has_trophy = true
-		var detail := item_detail(it, GameState.equipped_item(it.slot())) + "\n필요: " + ", ".join(need)
-		if not has_trophy:
-			detail += "\n전리품을 얻는 곳: " + String(recipe.source)
-		if full:
-			detail += "\n창고가 가득 찼습니다. 지금 든 무기를 맡길 자리가 없습니다."
-		var idx := i
-		entries.append({"text": "%s  ·  %s  ·  %s" % [it.display_name(), it.class_label(), it.rarity_name()], "detail": detail,
-			"color": it.color(), "enabled": can_craft_trophy(recipe) and not full, "keep_open": true,
-			"action": func() -> void:
-				if craft_trophy(idx):
-					Sfx.play_ui(&"unlock")
-					Sfx.play_ui(&"anvil_strike")
-				open_trophy_craft(npc)})
-	_menus().open_choice("무기 공방 · 전리품 제작",
-		"희귀 몬스터의 전리품과 보스의 핵은 공방에서만 다룰 수 있지. 만든 무기는 바로 들고, 들던 무기는 창고에 맡긴다. (은화 %d)"
-			% GameState.silver, entries)
 
 
 func open_upgrade(npc: TownNpc) -> void:

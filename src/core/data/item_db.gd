@@ -53,20 +53,20 @@ const ITEMS := {
 		"desc": "얇고 질긴 막."},
 	&"mother_core": {"name": "포자 모체의 핵", "value": 90, "color": Color(1.0, 0.45, 0.3),
 		"desc": "아직 따뜻한 붉은 핵. 공명 연구소가 탐내는 표본."},
-	# 희귀 전리품: 무기 공방에서 전용 무기를 만드는 재료
+	# 희귀 전리품: 희귀 몬스터를 쓰러뜨린 증표. 값이 높고, "모두 판다"에서 빠진다.
 	&"serial_fang": {"name": "연쇄살인범의 앞니", "value": 90, "color": Color(0.8, 0.15, 0.15), "trophy": true,
-		"desc": "검은 토끼의 붉게 물든 앞니. 무기 공방에서 특별한 칼을 벼리는 재료."},
+		"desc": "검은 토끼의 붉게 물든 앞니. 희귀 짐승을 쓰러뜨린 증표로, 잡화점이 값을 높이 쳐 준다."},
 	&"silver_mane": {"name": "은갈기", "value": 120, "color": Color(0.8, 0.88, 1.0), "trophy": true,
-		"desc": "서리가 맺힌 은빛 갈기. 무기 공방에서 특별한 쌍검을 벼리는 재료."},
+		"desc": "서리가 맺힌 은빛 갈기. 희귀 짐승을 쓰러뜨린 증표로, 잡화점이 값을 높이 쳐 준다."},
 	&"oneeye_lens": {"name": "외눈의 조준경", "value": 110, "color": Color(0.45, 0.75, 1.0), "trophy": true,
-		"desc": "외눈 저격수가 아끼던 조준경. 무기 공방에서 특별한 소총을 만드는 재료."},
+		"desc": "외눈 저격수가 아끼던 조준경. 깨진 렌즈 너머로 아직 먼 곳이 또렷하다. 잡화점이 값을 높이 쳐 준다."},
 	&"gold_horn": {"name": "황금뿔", "value": 150, "color": Color(1.0, 0.8, 0.3), "trophy": true,
-		"desc": "황금뿔 돌격수의 뿔. 무기 공방에서 특별한 산탄총을 만드는 재료."},
-	# 보스 재료(기획서 §11.2: 보스·유니크 핵은 전용 장비와 스킬 해금에 쓴다)
+		"desc": "황금뿔 돌격수의 뿔. 희귀 짐승을 쓰러뜨린 증표로, 잡화점이 값을 높이 쳐 준다."},
+	# 보스 재료(기획서 §11.2)
 	&"maw_scale": {"name": "늪턱 비늘판", "value": 45, "color": Color(0.36, 0.42, 0.26),
 		"desc": "늪턱 구렁의 등에서 떨어진 두꺼운 비늘판. 무기 공방에서 상위 강화에 쓴다."},
 	&"maw_core": {"name": "늪턱 구렁의 핵", "value": 260, "color": Color(0.95, 0.35, 0.3), "trophy": true, "core": true,
-		"desc": "늪턱 구렁의 목 아래에서 꺼낸 붉은 핵. 아직도 느리게 뛴다. 무기 공방에서 특별한 무기를 벼리는 재료."},
+		"desc": "늪턱 구렁의 목 아래에서 꺼낸 붉은 핵. 아직도 느리게 뛴다. 보스를 쓰러뜨린 증표로, 값을 매기기 어려운 표본이다."},
 }
 
 ## 몬스터별 재료 드롭: [아이템, 확률, 최소, 최대]
@@ -143,17 +143,17 @@ static func color_of(id: StringName) -> Color:
 	return ITEMS[id].color if ITEMS.has(id) else Color(1, 1, 1)
 
 
-## 희귀 전리품(공방에서 전용 무기를 만드는 재료)
+## 희귀 전리품(희귀 몬스터를 쓰러뜨린 증표)
 static func is_trophy(id: StringName) -> bool:
 	return ITEMS.has(id) and bool(ITEMS[id].get("trophy", false))
 
 
-## 보스·유니크 핵
+## 보스 핵
 static func is_core(id: StringName) -> bool:
 	return ITEMS.has(id) and bool(ITEMS[id].get("core", false))
 
 
-## "모두 판다"에서 빼는 물건(의뢰 물품, 전용 무기 재료, 핵)
+## "모두 판다"에서 빼는 물건(의뢰 물품, 희귀 전리품, 핵)
 static func is_keepsake(id: StringName) -> bool:
 	return is_quest_item(id) or is_trophy(id) or is_core(id)
 

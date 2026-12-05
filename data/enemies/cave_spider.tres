@@ -69,4 +69,5 @@ xp_reward = 32
 resonance_on_kill = 6
 ammo_drop_chance = 0.4
 heal_drop_chance = 0.08
+analysis_skill = &"web_snare"
 attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

@@ -19,7 +19,7 @@ signal notice(text: String, kind: int)
 signal enemy_killed(enemy: Node)
 signal player_died
 signal player_respawned
-## 공명 장치 알림(레벨업, 지역 발견, 스킬 습득, 유니크 시나리오 등)
+## 공명 장치 알림(레벨업, 지역 발견, 스킬 습득, 보스 처치 등)
 signal announcement(title: String, subtitle: String, kind: int)
 ## 경험치를 얻었다
 signal xp_gained(amount: int, reason: String)

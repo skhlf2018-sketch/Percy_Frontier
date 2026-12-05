@@ -1,5 +1,5 @@
 extends TestCase
-## 몬스터 카탈로그 목표(일반 250 · 희귀 50 · 보스 12 · 유니크 8)와 수집 현황.
+## 몬스터 카탈로그 목표(일반 250 · 희귀 50 · 보스 12, 유니크는 없앰)와 수집 현황.
 
 
 func after_each() -> void:
@@ -10,7 +10,8 @@ func test_targets_match_design() -> void:
 	assert_eq(MonsterCatalog.TARGETS[&"normal"], 250)
 	assert_eq(MonsterCatalog.TARGETS[&"rare"], 50)
 	assert_eq(MonsterCatalog.TARGETS[&"boss"], 12)
-	assert_eq(MonsterCatalog.TARGETS[&"unique"], 8)
+	assert_false(MonsterCatalog.TARGETS.has(&"unique"), "유니크 몬스터는 없앴다")
+	assert_eq(MonsterCatalog.CATEGORIES, [&"normal", &"rare", &"boss"] as Array[StringName])
 
 
 func test_training_dummy_is_not_counted() -> void:
@@ -23,13 +24,22 @@ func test_training_dummy_is_not_counted() -> void:
 	assert_eq(made, catalog.size(), "카탈로그 대상만 센다")
 
 
-func test_found_counts_follow_bestiary_and_unique_log() -> void:
+func test_found_counts_follow_bestiary() -> void:
 	var before: int = MonsterCatalog.progress()[&"normal"].found
 	GameState.bestiary.record(GameDB.enemy(&"killer_rabbit"), Bestiary.Event.OBSERVE)
 	assert_eq(int(MonsterCatalog.progress()[&"normal"].found), before + 1, "도감에 오르면 센다")
-	assert_eq(int(MonsterCatalog.progress()[&"unique"].found), 0)
-	GameState.record_unique(&"night_predator", "sighted")
-	assert_eq(int(MonsterCatalog.progress()[&"unique"].found), 1, "유니크는 최초 발견으로 센다")
+	GameState.bestiary.record(GameDB.enemy(&"mire_maw"), Bestiary.Event.OBSERVE)
+	assert_eq(int(MonsterCatalog.progress()[&"boss"].found), 1, "보스도 도감에 오르면 센다")
+
+
+func test_no_unique_monsters_remain() -> void:
+	assert_null(GameDB.enemy(&"night_predator"), "밤의 포식자는 게임에서 뺐다")
+	for e: EnemyData in GameDB.ENEMIES:
+		assert_true(e.threat_tier <= EnemyData.ThreatTier.BOSS, "%s: 유니크 등급이 없다" % e.id)
+	assert_eq(EnemyData.TIER_NAMES.size(), EnemyData.ThreatTier.size())
+	var prog := MonsterCatalog.progress()
+	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 25, "1지역 25종")
+	assert_eq(int(prog[&"boss"].made), 1)
 
 
 func test_every_catalog_species_has_distinct_identity() -> void:

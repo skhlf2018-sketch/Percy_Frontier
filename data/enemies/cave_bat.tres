@@ -48,4 +48,5 @@ xp_reward = 14
 resonance_on_kill = 3
 ammo_drop_chance = 0.25
 heal_drop_chance = 0.04
+analysis_skill = &"echo_sonar"
 attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0")])
