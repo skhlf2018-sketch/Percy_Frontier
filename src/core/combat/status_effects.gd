@@ -7,11 +7,12 @@ extends RefCounted
 ## - 냉각·빙결: 축적 50 이상이면 둔화, 100이면 빙결(행동 정지). 보스 규칙이면 빙결 대신 강한 둔화
 ## - 감전: 발동 순간 추가 피해와 짧은 행동 중단, 지속 중 장갑 피해 증가, 주변 전이는 소유자가 처리
 ## - 출혈: 이동하거나 공격할 때 추가 피해
+## - 독: 오래가는 약한 지속 피해(독전갈·미라의 저주 숨결). 정화 앰플로 풀린다.
 ## 축적 없이 바로 걸리는 스킬 효과(몬스터 스킬, 기획서 §8.5):
 ## - 속박(거미줄 덫): 남은 시간 동안 이동 속도가 크게 준다
 ## - 노출(음파 탐지): 남은 시간 동안 받는 피해가 늘고, 벽 너머로도 윤곽이 보인다(소유자가 그린다)
 
-enum Type { BURN, CHILL, SHOCK, BLEED }
+enum Type { BURN, CHILL, SHOCK, BLEED, POISON }
 
 signal triggered(type: int)
 signal ended(type: int)
@@ -21,6 +22,7 @@ const NAMES := {
 	Type.CHILL: "빙결",
 	Type.SHOCK: "감전",
 	Type.BLEED: "출혈",
+	Type.POISON: "독",
 }
 const THRESHOLD := 100.0
 ## 이 축적치 이상이면 냉각(둔화) 상태
@@ -42,6 +44,9 @@ const SHOCK_ARMOR_MULT := 1.5
 const BLEED_DURATION := 6.0
 const BLEED_MOVE_DPS := 7.0
 const BLEED_ACTION_DAMAGE := 5.0
+## 독: 화상보다 약하지만 오래간다(8초 동안 초당 4).
+const POISON_DURATION := 8.0
+const POISON_DPS := 4.0
 ## 효과가 끝난 뒤 같은 상태 축적이 절반만 쌓이는 시간(반복 행동 불능 방지)
 const TOLERANCE_TIME := 6.0
 const TOLERANCE_MULT := 0.5
@@ -56,6 +61,7 @@ const DURATIONS := {
 	Type.CHILL: FREEZE_DURATION,
 	Type.SHOCK: SHOCK_DURATION,
 	Type.BLEED: BLEED_DURATION,
+	Type.POISON: POISON_DURATION,
 }
 
 var buildup: Dictionary = {}
@@ -85,8 +91,8 @@ func _init() -> void:
 		_tolerance[t] = 0.0
 
 
-## 네 가지 축적치를 사전 형태로 묶는다(데이터 리소스에서 사용).
-static func buildup_from(burn: float, chill: float, shock: float, bleed: float) -> Dictionary:
+## 축적치를 사전 형태로 묶는다(데이터 리소스에서 사용).
+static func buildup_from(burn: float, chill: float, shock: float, bleed: float, poison: float = 0.0) -> Dictionary:
 	var d := {}
 	if burn > 0.0:
 		d[Type.BURN] = burn
@@ -96,6 +102,8 @@ static func buildup_from(burn: float, chill: float, shock: float, bleed: float) 
 		d[Type.SHOCK] = shock
 	if bleed > 0.0:
 		d[Type.BLEED] = bleed
+	if poison > 0.0:
+		d[Type.POISON] = poison
 	return d
 
 
@@ -155,6 +163,8 @@ func tick(delta: float, moving: bool) -> float:
 				Type.BLEED:
 					if moving:
 						damage += BLEED_MOVE_DPS * delta
+				Type.POISON:
+					damage += POISON_DPS * delta
 			remaining[type] -= delta
 			if remaining[type] <= 0.0:
 				remaining[type] = 0.0

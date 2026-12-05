@@ -1,9 +1,7 @@
 class_name FieldWorld
-extends GameWorld
+extends RegionWorld
 ## 퍼시 외곽권(기획서 §12 지역 1): 강하선 잔해에서 시작해 숲을 지나 퍼시 마을에 이르는 첫 지역.
 ## 지형·식생·마을·랜드마크·시간을 조립하고, 플레이어 위치에 따라 풀밭과 숲의 어둠을 갱신한다.
-
-signal area_entered(area_id: StringName, area_name: String)
 
 ## 지역 이름(발견 알림과 지도에 쓴다)
 const AREAS := {
@@ -24,7 +22,6 @@ var layout: FieldLayout
 var terrain: FieldTerrain
 var scatter: FieldScatter
 var grass: GrassField
-var day_night: DayNight
 var town: PercyTown
 var landmarks: FieldLandmarks
 var ambience: FieldAmbience
@@ -278,3 +275,44 @@ func map_texture() -> ImageTexture:
 	img.resize(n * 2, n * 2, Image.INTERPOLATE_BILINEAR)
 	_map_texture = ImageTexture.create_from_image(img)
 	return _map_texture
+
+
+# --- 지역 공통(RegionWorld) ---
+
+func region_id() -> StringName:
+	return RegionDB.PERCY
+
+
+func area_labels() -> Dictionary:
+	return AREA_LABELS
+
+
+func map_half_size() -> float:
+	return FieldLayout.HALF_SIZE
+
+
+func map_reveal_radius() -> float:
+	return MAP_REVEAL_RADIUS
+
+
+func ground_point(p: Vector2) -> Vector3:
+	return terrain.point_at(p)
+
+
+func boss_bar_state() -> Dictionary:
+	return mire_arena.boss_bar_state() if mire_arena else {}
+
+
+## 세디아에서 돌아오면 늪턱 구렁의 포탈 앞에 선다.
+func arrival_transform(from_region: StringName) -> Transform3D:
+	if mire_arena and mire_arena.portal:
+		return mire_arena.portal.exit_transform()
+	return super.arrival_transform(from_region)
+
+
+func arrival_point(_from_region: StringName) -> SupplyPoint:
+	return supply_point_by_name("Supply_maw")
+
+
+func fill_surroundings() -> void:
+	grass.fill_now()

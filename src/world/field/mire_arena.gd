@@ -7,6 +7,8 @@ extends Node3D
 ## - 상대가 싸움터를 떠나거나 쓰러지면 싸움이 처음으로 돌아간다. 처치 기록은 저장되고 다시 나타나지 않는다(§19.3).
 ## - 처음 쓰러뜨리면 전용 보상(유니크 대검 「늪턱 이빨」은 공방 창고로, 핵, 칭호)을 확정으로 주고,
 ##   그 자리에 유니크 권총 「늪턱의 송곳」을 떨어뜨린다(§11.1, §16.2). 줍지 않고 떠나도 다시 오면 구렁 가운데에 놓여 있다.
+## - 쓰러뜨리면 구렁 남쪽에 2지역 「세디아」로 가는 포탈이 생긴다. 늪턱 구렁을 쓰러뜨린 캐릭터에게만 보이고 그 캐릭터만 탄다
+##   (RegionPortal.is_open_for). 한 번도 쓰러뜨리지 않은 캐릭터에게는 포탈이 없는 것과 같다.
 
 signal fight_started
 signal fight_reset
@@ -29,6 +31,9 @@ const PILLAR_ANGLES: Array[float] = [150.0, 215.0, 285.0, 20.0]
 ## 보스전 직전 거점(구렁 동쪽 둔덕)
 const REST_SPOT := Vector2(-156, 210)
 const FIRST_KILL_SILVER := 300
+## 세디아 포탈 자리(구렁 가운데에서 본 각도·거리): 돌기둥 사이 남쪽, 입구(북동)에서 들어오면 정면에 보인다.
+const PORTAL_ANGLE_DEG := 80.0
+const PORTAL_DISTANCE := 7.0
 
 var field: FieldWorld
 var player: Player
@@ -37,6 +42,8 @@ var center := Vector3.ZERO
 var pillars: Array[Vector3] = []
 var fighting: bool = false
 var supply: SupplyPoint
+## 세디아로 가는 포탈(늪턱 구렁을 쓰러뜨린 캐릭터에게만 보인다). 아직 쓰러뜨린 기록이 없으면 null.
+var portal: RegionPortal
 
 var _leave_timer: float = 0.0
 var _mist: FogVolume
@@ -57,8 +64,10 @@ func _ready() -> void:
 	_place_supply()
 	if not GameState.boss_defeated(BOSS_ID):
 		spawn_boss()
-	elif GameState.boss_loot_pending(BOSS_ID):
-		_place_loot.call_deferred(Vector2(center.x, center.z))
+	else:
+		place_portal()
+		if GameState.boss_loot_pending(BOSS_ID):
+			_place_loot.call_deferred(Vector2(center.x, center.z))
 
 
 ## 보스를 가운데 진흙 속에 잠든 채로 둔다(이미 쓰러뜨렸으면 두지 않는다).
@@ -88,6 +97,41 @@ func is_boss_alive() -> bool:
 ## HUD 보스 체력바를 보일지
 func shows_boss_bar() -> bool:
 	return fighting and is_boss_alive()
+
+
+## HUD 보스 체력바 정보(RegionWorld.boss_bar_state). 싸우는 중이 아니면 빈 사전.
+func boss_bar_state() -> Dictionary:
+	if not shows_boss_bar():
+		return {}
+	var hint := ""
+	var hot := false
+	if boss.throat_exposed():
+		hint = "목 아래 붉은 턱살이 드러났다 — 지금 노려라"
+		hot = true
+	elif boss.is_hidden():
+		hint = "진흙 속에 숨었다 — 발밑의 붉은 고리를 피하라"
+	return {"name": boss.data.display_name, "ratio": boss.health_ratio(), "phase": boss.phase,
+		"thresholds": [MireMaw.PHASE2_RATIO, MireMaw.PHASE3_RATIO] as Array[float], "hint": hint, "hot": hot}
+
+
+## 세디아로 가는 포탈을 세운다(이미 있으면 그대로). 보이는지는 포탈이 보는 사람마다 정한다.
+func place_portal() -> RegionPortal:
+	if portal and is_instance_valid(portal):
+		return portal
+	var a := deg_to_rad(PORTAL_ANGLE_DEG)
+	var at := FieldLayout.MAW_CENTER + Vector2(cos(a), sin(a)) * PORTAL_DISTANCE
+	portal = RegionPortal.new()
+	portal.name = "SediaPortal"
+	portal.required_boss = BOSS_ID
+	portal.destination = RegionDB.SEDIA
+	var to_center := FieldLayout.MAW_CENTER - at
+	portal.rotation.y = atan2(to_center.x, to_center.y)
+	portal.position = Vector3(at.x, maxf(field.terrain.height_at(at.x, at.y), FieldLayout.WATER_LEVEL - 0.05), at.y)
+	add_child(portal)
+	# 필드가 다 갖춰진 뒤에 생긴 포탈은 여기서 상호작용을 잇는다(처음 배치 때는 필드가 한꺼번에 잇는다).
+	if field.is_node_ready():
+		field.register_contents(self)
+	return portal
 
 
 func _process(delta: float) -> void:
@@ -149,6 +193,10 @@ func _on_boss_died(_e: Enemy) -> void:
 		var at := boss.global_position if is_instance_valid(boss) else center
 		GameState.set_boss_loot(BOSS_ID, true)
 		_place_loot(Vector2(at.x, at.z))
+	place_portal()
+	var dest := RegionDB.region_name(RegionDB.SEDIA)
+	GameEvents.notify("구렁 남쪽에 포탈이 열렸다 — %s%s 가는 길(E로 탄다)" % [dest, RegionPortal.ro_particle(dest)],
+		GameEvents.NoticeKind.INFO)
 	boss_defeated.emit(first)
 
 

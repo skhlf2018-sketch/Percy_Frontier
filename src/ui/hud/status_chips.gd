@@ -8,6 +8,7 @@ const COLORS := {
 	StatusEffects.Type.CHILL: Color(0.55, 0.85, 1.0),
 	StatusEffects.Type.SHOCK: Color(0.55, 0.95, 1.0),
 	StatusEffects.Type.BLEED: Color(0.9, 0.2, 0.3),
+	StatusEffects.Type.POISON: Color(0.5, 0.92, 0.3),
 }
 const CHIP_SIZE := Vector2(118, 28)
 

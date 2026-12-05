@@ -57,7 +57,8 @@ enum Kind {
 @export var chill_buildup: float = 0.0
 @export var shock_buildup: float = 0.0
 @export var bleed_buildup: float = 0.0
+@export var poison_buildup: float = 0.0
 
 
 func status_buildup() -> Dictionary:
-	return StatusEffects.buildup_from(burn_buildup, chill_buildup, shock_buildup, bleed_buildup)
+	return StatusEffects.buildup_from(burn_buildup, chill_buildup, shock_buildup, bleed_buildup, poison_buildup)

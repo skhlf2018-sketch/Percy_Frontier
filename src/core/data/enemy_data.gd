@@ -52,6 +52,7 @@ const TIER_NAMES := ["일반", "강화", "희귀", "정예", "보스"]
 @export var chill_mult: float = 1.0
 @export var shock_mult: float = 1.0
 @export var bleed_mult: float = 1.0
+@export var poison_mult: float = 1.0
 ## 보스 규칙: 빙결 대신 강한 둔화(기획서 §8.6)
 @export var boss_status_rules: bool = false
 
@@ -87,6 +88,7 @@ func status_resistance() -> Dictionary:
 		StatusEffects.Type.CHILL: chill_mult,
 		StatusEffects.Type.SHOCK: shock_mult,
 		StatusEffects.Type.BLEED: bleed_mult,
+		StatusEffects.Type.POISON: poison_mult,
 	}
 
 

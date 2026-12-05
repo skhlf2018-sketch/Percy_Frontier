@@ -29,7 +29,7 @@ func setup(p: Player) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player == null or not player.can_act():
+	if player == null or not player.can_act() or player.is_answering_quiz():
 		return
 	for i in GameState.SKILL_SLOT_COUNT:
 		if event.is_action_pressed(StringName("skill_%d" % (i + 1))):

@@ -46,8 +46,14 @@ var inventory: Dictionary = {}
 var silver: int = 0
 ## 의뢰 진행
 var quests: QuestLog
-## 지도에 드러난 칸(기획서 §13.3: 방문한 지형을 기록한다). MAP_CELLS×MAP_CELLS, 1이면 드러남.
+## 지금 있는 지역(RegionDB). 지역마다 지도가 따로 있다.
+var current_region: StringName = RegionDB.PERCY
+## 가 본 지역(처음 들어가면 큰 알림과 경험치)
+var regions_visited: Array[StringName] = []
+## 지금 지역의 지도에 드러난 칸(기획서 §13.3: 방문한 지형을 기록한다). MAP_CELLS×MAP_CELLS, 1이면 드러남.
 var map_cells := PackedByteArray()
+## 다른 지역의 지도 칸: 지역 id → PackedByteArray(지금 지역의 칸은 map_cells에 있다)
+var _region_maps: Dictionary = {}
 ## 얻은 칭호(보스 처치 등)
 var titles: Array[StringName] = []
 ## 보스 기록(기획서 §20.1 "보스 처치 기록"): id → {"seen", "defeated", "attempts", "loot"}
@@ -100,8 +106,10 @@ func reset_session() -> void:
 	quests.item_counter = item_count
 	quests.completed.connect(_on_quest_completed)
 	quests.changed.connect(quests_changed.emit)
-	map_cells = PackedByteArray()
-	map_cells.resize(MAP_CELLS * MAP_CELLS)
+	current_region = RegionDB.PERCY
+	regions_visited = []
+	map_cells = _blank_map()
+	_region_maps = {}
 	titles = []
 	bosses = {}
 	quests.boss_counter = func(boss_id: StringName) -> int: return 1 if boss_defeated(boss_id) else 0
@@ -152,7 +160,9 @@ func to_dict() -> Dictionary:
 		"inventory": _string_keys(inventory),
 		"silver": silver,
 		"quests": quests.to_dict(),
-		"map": _pack_bits(map_cells),
+		"map": _pack_bits(map_of(RegionDB.PERCY)),
+		"maps": _other_maps_dict(),
+		"regions": regions_visited.map(func(x: StringName) -> String: return String(x)),
 		"titles": titles.map(func(x: StringName) -> String: return String(x)),
 		"bosses": _string_keys(bosses),
 	}
@@ -212,6 +222,14 @@ func from_dict(d: Dictionary) -> void:
 	silver = maxi(int(d.get("silver", 0)), 0)
 	quests.from_dict(d.get("quests", {}))
 	map_cells = _unpack_bits(String(d.get("map", "")), MAP_CELLS * MAP_CELLS)
+	var maps: Dictionary = d.get("maps", {})
+	for k in maps:
+		var rid := StringName(k)
+		if RegionDB.has_region(rid) and rid != RegionDB.PERCY:
+			_region_maps[rid] = _unpack_bits(String(maps[k]), MAP_CELLS * MAP_CELLS)
+	for r in d.get("regions", []):
+		if RegionDB.has_region(StringName(r)) and not regions_visited.has(StringName(r)):
+			regions_visited.append(StringName(r))
 	# 예전 저장의 탐사 단서·유니크 기록·각인(clues, unique_log, marks)은 유니크 사건을 없앤 뒤로 읽지 않는다.
 	# 없어진 칭호(「밤을 넘긴 자」 등)도 건너뛴다.
 	for t in d.get("titles", []):
@@ -248,14 +266,66 @@ func grant_xp(amount: int, reason: String = "") -> void:
 	GameEvents.xp_gained.emit(amount, reason)
 
 
-## 지역에 처음 들어가면 기록하고 경험치를 준다. 처음이면 true.
+## 지역 안의 장소에 처음 들어가면 기록하고 경험치를 준다. 처음이면 true.
 func discover_area(area_id: StringName, area_name: String, xp: int = 20) -> bool:
 	if discovered_areas.has(area_id):
 		return false
 	discovered_areas.append(area_id)
-	GameEvents.announce("지역 발견 · %s" % area_name, "퍼시 외곽권", GameEvents.AnnounceKind.DISCOVERY)
+	var region_id := RegionDB.region_of_area(area_id)
+	GameEvents.announce("지역 발견 · %s" % area_name,
+		RegionDB.region_name(region_id if region_id != &"" else current_region), GameEvents.AnnounceKind.DISCOVERY)
 	grant_xp(xp, "지역 발견")
 	return true
+
+
+## 새 지역(포탈 너머)에 처음 들어가면 크게 알리고 경험치를 준다. 처음이면 true.
+func discover_region(region_id: StringName, subtitle: String = "", xp: int = 120) -> bool:
+	if regions_visited.has(region_id) or not RegionDB.has_region(region_id):
+		return false
+	regions_visited.append(region_id)
+	if region_id != RegionDB.PERCY:
+		GameEvents.announce("새 지역 · %s" % RegionDB.region_name(region_id),
+			subtitle if subtitle != "" else "%d지역" % RegionDB.region_number(region_id), GameEvents.AnnounceKind.DISCOVERY)
+		grant_xp(xp, "새 지역 발견")
+	return true
+
+
+# --- 지역과 지역별 지도 ---
+
+## 지역을 옮긴다: 지금 지역의 지도를 넣어 두고 그 지역의 지도를 꺼낸다.
+func enter_region(region_id: StringName) -> void:
+	if not RegionDB.has_region(region_id):
+		return
+	if region_id != current_region:
+		_region_maps[current_region] = map_cells
+		current_region = region_id
+		map_cells = _region_maps.get(region_id, _blank_map())
+		_region_maps.erase(region_id)
+	map_revealed.emit()
+
+
+## 그 지역의 지도 칸(복사본)
+func map_of(region_id: StringName) -> PackedByteArray:
+	if region_id == current_region:
+		return map_cells
+	return _region_maps.get(region_id, _blank_map())
+
+
+func _other_maps_dict() -> Dictionary:
+	var out := {}
+	for id in RegionDB.ORDER:
+		if id == RegionDB.PERCY:
+			continue
+		var cells := map_of(id)
+		if cells.count(1) > 0:
+			out[String(id)] = _pack_bits(cells)
+	return out
+
+
+static func _blank_map() -> PackedByteArray:
+	var cells := PackedByteArray()
+	cells.resize(MAP_CELLS * MAP_CELLS)
+	return cells
 
 
 func _on_leveled_up(new_level: int, points: int) -> void:

@@ -12,6 +12,9 @@ signal respawned
 signal perfect_evaded(enemy: Node)
 ## 공중에서 땅에 내려섰다(낙하 속도 m/s)
 signal landed(fall_speed: float)
+## 몬스터가 이 플레이어에게 퀴즈를 냈다 / 퀴즈가 끝났다(답함·시간 초과·취소)
+signal quiz_posed(session: QuizSession)
+signal quiz_closed(session: QuizSession)
 
 const STAND_HEIGHT := 1.8
 const CROUCH_HEIGHT := 1.1
@@ -68,6 +71,8 @@ const MAX_PITCH := deg_to_rad(86.0)
 const MAX_RANGED_ATTACKERS := 2
 ## 이 시간 동안 교전 신호가 없으면 전투가 끝난 것으로 본다
 const COMBAT_LINGER := 5.0
+## 퀴즈가 떠 있는 동안의 게임 속도(생각할 시간: 다른 몬스터와 날아오는 것도 느려진다)
+const QUIZ_TIME_SCALE := 0.3
 
 @onready var head: Node3D = $Head
 @onready var camera_rig: CameraRig = $Head/CameraRig
@@ -140,6 +145,8 @@ var _tokens: Dictionary = {
 	EnemyAttackData.TokenGroup.RANGED: [],
 }
 var _capsule: CapsuleShape3D
+## 지금 답하고 있는 퀴즈(없으면 null)
+var quiz: QuizSession = null
 
 
 func _ready() -> void:
@@ -184,6 +191,34 @@ func _apply_progress() -> void:
 
 
 # --- 입력 ---
+
+## 퀴즈가 떠 있으면 1·2·3(무기 교체 키와 숫자 키)은 무기 교체 대신 보기를 고른다.
+## _input은 화면 버튼과 _unhandled_input보다 먼저 오므로 무기 관리자는 이 키를 받지 못한다.
+func _input(event: InputEvent) -> void:
+	if not is_answering_quiz() or not alive:
+		return
+	var index := quiz_choice_for(event)
+	if index >= 0:
+		get_viewport().set_input_as_handled()
+		answer_quiz(index)
+
+
+## 입력이 퀴즈 보기 몇 번을 고르는지(아니면 -1): 무기 교체 키(기본 1·2·3)와 숫자 키 1·2·3·숫자판 1·2·3
+static func quiz_choice_for(event: InputEvent) -> int:
+	if event == null or not event.is_pressed() or event.is_echo():
+		return -1
+	for i in 3:
+		if event.is_action_pressed(StringName("weapon_%d" % (i + 1))):
+			return i
+	if event is InputEventKey:
+		var k := (event as InputEventKey).physical_keycode
+		if k == KEY_NONE:
+			k = (event as InputEventKey).keycode
+		for i in 3:
+			if k == KEY_1 + i or k == KEY_KP_1 + i:
+				return i
+	return -1
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled or not alive:
@@ -245,6 +280,52 @@ func is_invulnerable() -> bool:
 
 func is_busy_with_consumable() -> bool:
 	return _consumable_busy > 0.0
+
+
+# --- 퀴즈(습힝킁승·스핑크스) ---
+
+## 퀴즈를 받는다. 이미 다른 퀴즈에 답하는 중이거나 쓰러져 있으면 받지 않는다(false).
+## 퀴즈가 떠 있는 동안: 게임이 느려지고, 무기·스킬은 쓰지 않으며(1·2·3은 답), 움직임과 회피는 그대로다.
+func pose_quiz(session: QuizSession) -> bool:
+	if session == null or not session.is_open() or not alive or is_answering_quiz():
+		return false
+	quiz = session
+	session.resolved.connect(_on_quiz_resolved, CONNECT_ONE_SHOT)
+	weapons.release_trigger()
+	weapons.set_aim_held(false)
+	TimeFx.hold(&"quiz", QUIZ_TIME_SCALE)
+	quiz_posed.emit(session)
+	return true
+
+
+## 보기를 고른다(0..2). 퀴즈가 없으면 false.
+func answer_quiz(index: int) -> bool:
+	if not is_answering_quiz():
+		return false
+	return quiz.answer(index)
+
+
+func is_answering_quiz() -> bool:
+	return quiz != null and quiz.is_open()
+
+
+## 상도 벌도 없이 퀴즈를 닫는다(쓰러짐, 부활, 지역 이동).
+func cancel_quiz() -> void:
+	if quiz:
+		quiz.cancel()
+
+
+func _on_quiz_resolved(session: QuizSession) -> void:
+	TimeFx.release(&"quiz")
+	if quiz == session:
+		quiz = null
+	quiz_closed.emit(session)
+
+
+## 이 플레이어(캐릭터)가 그 보스를 쓰러뜨린 기록이 있는지. 보스 포탈이 보이고 탈 수 있는지를 여기서 묻는다.
+## 지금은 싱글플레이라 이 캐릭터의 저장 기록(GameState)을 본다. 멀티플레이가 되면 플레이어마다의 기록을 보면 된다.
+func has_defeated_boss(boss_id: StringName) -> bool:
+	return GameState.boss_defeated(boss_id)
 
 
 func move_ratio() -> float:
@@ -897,6 +978,8 @@ func _on_player_status_triggered(type: int) -> void:
 			_take_raw_damage(StatusEffects.SHOCK_BURST)
 		StatusEffects.Type.BLEED:
 			Sfx.play(&"bleed", -4.0)
+		StatusEffects.Type.POISON:
+			Sfx.play(&"spit_charge", -6.0, 1.4)
 	GameEvents.notify("%s 상태가 되었습니다." % StatusEffects.type_name(type), GameEvents.NoticeKind.WARNING)
 
 
@@ -942,6 +1025,7 @@ func _prune_tokens() -> void:
 
 func _on_died() -> void:
 	alive = false
+	cancel_quiz()
 	_heals.clear()
 	status.clear_all()
 	weapons.on_owner_died()
@@ -955,6 +1039,7 @@ func _on_died() -> void:
 ## 거점에서 부활한다. 레벨·장비·스킬·발견 기록은 유지하고, 사용한 소모품은 되돌리지 않는다.
 ## 진행 불능을 막기 위해 최소 비상 탄약과 기본 회복 수단은 보장한다.
 func respawn_at(xform: Transform3D) -> void:
+	cancel_quiz()
 	_end_slide()
 	_counter_until = -100.0
 	_air_steps_left = AIR_STEPS
@@ -1004,6 +1089,9 @@ func rest() -> void:
 # --- 렌더링 프레임 ---
 
 func _process(delta: float) -> void:
+	if is_answering_quiz():
+		# 제한 시간은 게임 속도와 무관한 실제 시간으로 잰다.
+		quiz.tick(delta / maxf(Engine.time_scale, 0.01))
 	if not alive:
 		# 쓰러지면 시점이 바닥 쪽으로 내려간다.
 		_eye_height = lerpf(_eye_height, 0.45, 1.0 - exp(-4.0 * delta))

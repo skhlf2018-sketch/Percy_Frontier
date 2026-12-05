@@ -157,7 +157,7 @@ func counter_mult() -> float:
 ## 명중마다 더하는 상태이상 누적
 func extra_buildup() -> Dictionary:
 	return StatusEffects.buildup_from(12.0 if has_perk(&"incendiary") else 0.0, 0.0, 0.0,
-		15.0 if has_perk(&"serrated") else 0.0)
+		15.0 if has_perk(&"serrated") else 0.0, 14.0 if has_perk(&"venomous") else 0.0)
 
 
 ## 비교·툴팁에 쓰는 핵심 수치 한 줄

@@ -1,0 +1,96 @@
+class_name RegionWorld
+extends GameWorld
+## 이어진 세계의 한 지역(기획서 §12): 퍼시 외곽권(FieldWorld)과 세디아(DesertWorld)가 이어받는다.
+## Game·HUD·공명 장치 창은 이 공통 모양만 보고 지역을 다룬다: 지역 발견, 지도, 낮밤, 의뢰 목표, 보스 체력바, 포탈.
+
+## 플레이어가 지역 안의 다른 장소로 들어섰다(발견 알림과 의뢰 진행)
+signal area_entered(area_id: StringName, area_name: String)
+
+## 시간과 조명(지역마다 하나). 지역을 옮겨도 시각은 이어진다(Game이 넘긴다).
+var day_night: DayNight
+
+
+## 지역 id(RegionDB)
+func region_id() -> StringName:
+	return &""
+
+
+func region_name() -> String:
+	return RegionDB.region_name(region_id())
+
+
+## 지역 안의 장소: id → 이름
+func areas() -> Dictionary:
+	return RegionDB.areas(region_id())
+
+
+## 지도에 장소 이름을 적을 자리: id → (x, z)
+func area_labels() -> Dictionary:
+	return {}
+
+
+func area_name(area_id: StringName) -> String:
+	return String(areas().get(area_id, ""))
+
+
+## 지금 플레이어가 있는 장소
+func current_area() -> StringName:
+	return &""
+
+
+## 위치(x, z)의 장소 id
+func area_at(_p: Vector2) -> StringName:
+	return &""
+
+
+## 의뢰 단계의 목표 지점(x, z). 없으면 Vector2.INF
+func quest_hint(step: Dictionary) -> Vector2:
+	if step.is_empty():
+		return Vector2.INF
+	return step.get("hint", Vector2.INF)
+
+
+## 지도 바탕 그림
+func map_texture() -> ImageTexture:
+	return null
+
+
+## 지도가 그리는 범위의 절반(지도 가운데가 원점, m)
+func map_half_size() -> float:
+	return 256.0
+
+
+## 지도가 드러나는 반경(m)
+func map_reveal_radius() -> float:
+	return 44.0
+
+
+## 위치(x, z)의 지면
+func ground_point(p: Vector2) -> Vector3:
+	return Vector3(p.x, 0.0, p.y)
+
+
+## HUD 보스 체력바 정보. 보스와 싸우는 중이 아니면 빈 사전.
+## {name, ratio, phase, thresholds: Array[float], hint, hot}
+func boss_bar_state() -> Dictionary:
+	return {}
+
+
+## 다른 지역에서 포탈을 타고 왔을 때 서는 곳
+func arrival_transform(_from_region: StringName) -> Transform3D:
+	return default_respawn()
+
+
+## 다른 지역에서 왔을 때 부활 지점이 되는 거점(없으면 null)
+func arrival_point(_from_region: StringName) -> SupplyPoint:
+	return null
+
+
+## 순간이동한 뒤 둘레(풀밭 등)를 곧바로 채운다.
+func fill_surroundings() -> void:
+	pass
+
+
+## 지역을 떠날 때(저장 등) 부른다. 기본은 없음.
+func on_leave() -> void:
+	pass

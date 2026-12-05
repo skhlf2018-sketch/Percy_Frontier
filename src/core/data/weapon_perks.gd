@@ -20,6 +20,7 @@ const PERKS := {
 	&"resonant": {"name": "공명 각인", "kind": Kind.BUILD, "for": "any", "desc": "약점을 맞히면 공명 +3"},
 	&"serrated": {"name": "톱니", "kind": Kind.BUILD, "for": "any", "desc": "명중마다 출혈 누적 +15"},
 	&"incendiary": {"name": "발화", "kind": Kind.BUILD, "for": "any", "desc": "명중마다 화상 누적 +12"},
+	&"venomous": {"name": "독침", "kind": Kind.BUILD, "for": "any", "desc": "명중마다 독 누적 +14"},
 	&"heavy_blow": {"name": "묵직함", "kind": Kind.BUILD, "for": "any", "desc": "경직 +35%"},
 	&"scavenger": {"name": "알뜰한 사냥꾼", "kind": Kind.BUILD, "for": "mag", "desc": "처치하면 이 총의 탄약을 탄창의 15%만큼 회수"},
 	&"last_rounds": {"name": "마지막 탄", "kind": Kind.SPECIAL, "for": "mag", "desc": "탄창의 마지막 30%는 피해 +40%"},

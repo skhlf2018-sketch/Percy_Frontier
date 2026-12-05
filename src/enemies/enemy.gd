@@ -1241,6 +1241,8 @@ func _on_status_triggered(type: int) -> void:
 				_chain_shock()
 		StatusEffects.Type.BLEED:
 			Sfx.play_at(&"bleed", at)
+		StatusEffects.Type.POISON:
+			Sfx.play_at(&"spit_charge", at, -4.0, 1.4)
 
 
 ## 감전은 가까운 적에게 옮는다(기획서 §8.6).
@@ -1376,6 +1378,8 @@ func _update_overlay() -> void:
 		color = Color(0.5, 0.9, 1.0, 0.3 + 0.2 * sin(_clock * 40.0))
 	elif status.is_chilled():
 		color = Color(0.55, 0.85, 1.0, 0.25)
+	elif status.is_active(StatusEffects.Type.POISON):
+		color = Color(0.45, 0.95, 0.25, 0.18 + 0.1 * sin(_clock * 6.0))
 	var through_walls := false
 	if color.a <= 0.01 and status.is_exposed():
 		color = EXPOSED_COLOR
