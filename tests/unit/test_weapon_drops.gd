@@ -37,7 +37,7 @@ func test_table_entries_are_valid() -> void:
 func test_named_weapons_come_from_their_rare_monsters() -> void:
 	var expect := {
 		&"serial_rabbit": ["연쇄의 앞니", &"karambit_hook"],
-		&"silvermane": ["은갈기 쌍월", &"twin_moon"],
+		&"silvermane": ["은갈기 반달", &"twin_moon"],
 		&"goldhorn_charger": ["황금뿔 벌목꾼", &"shotgun_logger"],
 		&"oneeye_sniper": ["외눈의 L-14", &"sniper_l14"],
 	}

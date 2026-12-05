@@ -17,7 +17,7 @@ const TIERS_ELITE: Array[int] = [0, 35, 45, 17, 3]
 const NAMED := {
 	&"chain_incisor": {"base": &"karambit_hook", "tier": ItemRarity.Tier.EPIC, "name": "연쇄의 앞니",
 		"perks": [&"keen", &"serrated", &"chain_weak"], "source": &"serial_rabbit"},
-	&"silver_twin_moon": {"base": &"twin_moon", "tier": ItemRarity.Tier.EPIC, "name": "은갈기 쌍월",
+	&"silver_half_moon": {"base": &"twin_moon", "tier": ItemRarity.Tier.EPIC, "name": "은갈기 반달",
 		"perks": [&"quick_hands", &"resonant", &"counter_edge"], "source": &"silvermane"},
 	&"goldhorn_logger": {"base": &"shotgun_logger", "tier": ItemRarity.Tier.LEGENDARY, "name": "황금뿔 벌목꾼",
 		"perks": [&"pack_breaker", &"keen", &"heavy_blow"], "source": &"goldhorn_charger"},
@@ -41,7 +41,7 @@ const TABLE := {
 	&"wolf_alpha": [{"base": &"rifle_bfa3", "chance": 0.3, "tiers": TIERS_ELITE}],
 	&"rock_charger": [{"base": &"shotgun_logger", "chance": 0.25, "tiers": TIERS_ELITE}],
 	&"serial_rabbit": [{"named": &"chain_incisor", "chance": 0.2, "first": true}],
-	&"silvermane": [{"named": &"silver_twin_moon", "chance": 0.2, "first": true}],
+	&"silvermane": [{"named": &"silver_half_moon", "chance": 0.2, "first": true}],
 	&"goldhorn_charger": [{"named": &"goldhorn_logger", "chance": 0.2, "first": true}],
 	&"oneeye_sniper": [{"named": &"oneeye_l14", "chance": 0.2, "first": true}],
 }
