@@ -9,7 +9,7 @@ signal inventory_changed
 signal quests_changed
 ## 지도에 새 칸이 드러났다
 signal map_revealed
-## 탐사 단서·유니크 기록·각인·칭호가 바뀌었다
+## 칭호·보스 기록이 바뀌었다
 signal exploration_changed
 
 ## 공명 장치 기본 기록에 들어 있는 시작 스킬
@@ -48,14 +48,10 @@ var silver: int = 0
 var quests: QuestLog
 ## 지도에 드러난 칸(기획서 §13.3: 방문한 지형을 기록한다). MAP_CELLS×MAP_CELLS, 1이면 드러남.
 var map_cells := PackedByteArray()
-## 발견한 탐사 단서 id(기획서 §13.2)
-var clues: Array[StringName] = []
-## 유니크 기록(기획서 §15.1: 최초 발견·최초 생존·최초 처치): id → {"sighted", "survived", "defeated", "encounters"}
-var unique_log: Dictionary = {}
-## 유니크가 남긴 각인과 칭호
-var marks: Array[StringName] = []
+## 얻은 칭호(보스 처치 등)
 var titles: Array[StringName] = []
-## 보스 기록(기획서 §20.1 "보스 처치 기록"): id → {"seen", "defeated", "attempts"}
+## 보스 기록(기획서 §20.1 "보스 처치 기록"): id → {"seen", "defeated", "attempts", "loot"}
+## loot: 처음 쓰러뜨릴 때 떨어뜨린 이름 있는 무기를 아직 줍지 않았다(다시 들어오면 그 자리에 다시 놓인다).
 var bosses: Dictionary = {}
 
 const MAP_CELLS := 64
@@ -105,14 +101,9 @@ func reset_session() -> void:
 	quests.changed.connect(quests_changed.emit)
 	map_cells = PackedByteArray()
 	map_cells.resize(MAP_CELLS * MAP_CELLS)
-	clues = []
-	unique_log = {}
-	marks = []
 	titles = []
 	bosses = {}
-	quests.clue_counter = clue_count
 	quests.boss_counter = func(boss_id: StringName) -> int: return 1 if boss_defeated(boss_id) else 0
-	quests.unique_counter = func(unique_id: StringName) -> int: return 1 if unique_record(unique_id).survived else 0
 	skills_changed.emit()
 	loadout_changed.emit()
 	inventory_changed.emit()
@@ -161,9 +152,6 @@ func to_dict() -> Dictionary:
 		"silver": silver,
 		"quests": quests.to_dict(),
 		"map": _pack_bits(map_cells),
-		"clues": clues.map(func(x: StringName) -> String: return String(x)),
-		"unique_log": _string_keys(unique_log),
-		"marks": marks.map(func(x: StringName) -> String: return String(x)),
 		"titles": titles.map(func(x: StringName) -> String: return String(x)),
 		"bosses": _string_keys(bosses),
 	}
@@ -223,23 +211,10 @@ func from_dict(d: Dictionary) -> void:
 	silver = maxi(int(d.get("silver", 0)), 0)
 	quests.from_dict(d.get("quests", {}))
 	map_cells = _unpack_bits(String(d.get("map", "")), MAP_CELLS * MAP_CELLS)
-	for c in d.get("clues", []):
-		var id := StringName(c)
-		if UniqueDB.has_clue(id) and not clues.has(id):
-			clues.append(id)
-	var ul: Dictionary = d.get("unique_log", {})
-	for k in ul:
-		var id := StringName(k)
-		if not UniqueDB.UNIQUES.has(id) or not (ul[k] is Dictionary):
-			continue
-		var rec: Dictionary = ul[k]
-		unique_log[id] = {"sighted": bool(rec.get("sighted", false)), "survived": bool(rec.get("survived", false)),
-			"defeated": bool(rec.get("defeated", false)), "encounters": maxi(int(rec.get("encounters", 0)), 0)}
-	for m in d.get("marks", []):
-		if UniqueDB.MARKS.has(StringName(m)) and not marks.has(StringName(m)):
-			marks.append(StringName(m))
+	# 예전 저장의 탐사 단서·유니크 기록·각인(clues, unique_log, marks)은 유니크 사건을 없앤 뒤로 읽지 않는다.
+	# 없어진 칭호(「밤을 넘긴 자」 등)도 건너뛴다.
 	for t in d.get("titles", []):
-		if UniqueDB.TITLES.has(StringName(t)) and not titles.has(StringName(t)):
+		if TitleDB.TITLES.has(StringName(t)) and not titles.has(StringName(t)):
 			titles.append(StringName(t))
 	var bl: Dictionary = d.get("bosses", {})
 	for k in bl:
@@ -248,8 +223,14 @@ func from_dict(d: Dictionary) -> void:
 		if data == null or data.threat_tier != EnemyData.ThreatTier.BOSS or not (bl[k] is Dictionary):
 			continue
 		var rec: Dictionary = bl[k]
-		bosses[id] = {"seen": bool(rec.get("seen", false)), "defeated": bool(rec.get("defeated", false)),
-			"attempts": maxi(int(rec.get("attempts", 0)), 0)}
+		var defeated := bool(rec.get("defeated", false))
+		var loot := bool(rec.get("loot", false))
+		# 이름 있는 무기를 떨어뜨리기 전의 저장(전리품 제작 시절)에서 이미 쓰러뜨렸다면, 아직 그 무기가 없을 때 한 번 놓아 준다.
+		if defeated and not rec.has("loot"):
+			var named := WeaponDrops.boss_first_kill(id)
+			loot = named != null and not owns_named(named.custom_name)
+		bosses[id] = {"seen": bool(rec.get("seen", false)), "defeated": defeated,
+			"attempts": maxi(int(rec.get("attempts", 0)), 0), "loot": loot}
 	skills_changed.emit()
 	loadout_changed.emit()
 	inventory_changed.emit()
@@ -300,64 +281,10 @@ func unlock_skill(skill_id: StringName) -> int:
 	return slot
 
 
-# --- 탐사 단서와 유니크 기록(기획서 §13, §15) ---
-
-## 단서를 기록한다. 처음이면 true.
-func add_clue(id: StringName) -> bool:
-	if clues.has(id) or not UniqueDB.has_clue(id):
-		return false
-	clues.append(id)
-	var unique_id: StringName = UniqueDB.clue(id).unique
-	var n := clue_count(unique_id)
-	var sub := "%s 단서 · %s — J: 탐사 기록" % [UniqueDB.clue_kind_name(id), UniqueDB.clue(id).where]
-	GameEvents.announce("탐사 단서 · %s" % UniqueDB.clue_title(id), sub, GameEvents.AnnounceKind.DISCOVERY)
-	Sfx.play_ui(&"clue_found")
-	var need := int(UniqueDB.UNIQUES[unique_id].clues_needed)
-	if n == need:
-		GameEvents.notify("탐사 기록에 추정이 정리되었습니다: %s" % UniqueDB.UNIQUES[unique_id].deduction,
-			GameEvents.NoticeKind.ANALYSIS)
-	grant_xp(15, "탐사 단서")
-	exploration_changed.emit()
-	# 의뢰의 단서 단계는 유니크별로 센다.
-	quests.notify(&"clue", unique_id)
-	return true
-
-
-## 유니크별(또는 &"any": 전체) 단서 수
-func clue_count(unique_id: StringName = &"any") -> int:
-	if unique_id == &"any":
-		return clues.size()
-	var n := 0
-	for c in clues:
-		if UniqueDB.clue(c).unique == unique_id:
-			n += 1
-	return n
-
-
-func unique_record(unique_id: StringName) -> Dictionary:
-	return unique_log.get(unique_id, {"sighted": false, "survived": false, "defeated": false, "encounters": 0})
-
-
-## 유니크 기록 항목(sighted/survived/defeated)을 채운다. 처음이면 true.
-func record_unique(unique_id: StringName, key: String) -> bool:
-	var rec := unique_record(unique_id).duplicate()
-	if key == "encounters":
-		rec.encounters = int(rec.encounters) + 1
-		unique_log[unique_id] = rec
-		exploration_changed.emit()
-		return true
-	if bool(rec.get(key, false)):
-		return false
-	rec[key] = true
-	unique_log[unique_id] = rec
-	exploration_changed.emit()
-	return true
-
-
 # --- 보스 기록(기획서 §16, §19.3: 이야기상 처치는 유지된다) ---
 
 func boss_record(boss_id: StringName) -> Dictionary:
-	return bosses.get(boss_id, {"seen": false, "defeated": false, "attempts": 0})
+	return bosses.get(boss_id, {"seen": false, "defeated": false, "attempts": 0, "loot": false})
 
 
 func boss_defeated(boss_id: StringName) -> bool:
@@ -381,20 +308,32 @@ func record_boss(boss_id: StringName, key: String) -> bool:
 	return true
 
 
-func has_mark(id: StringName) -> bool:
-	return marks.has(id)
+## 보스가 처음 쓰러질 때 떨어뜨린 이름 있는 무기를 아직 줍지 않았는지
+func boss_loot_pending(boss_id: StringName) -> bool:
+	return bool(boss_record(boss_id).get("loot", false))
 
 
-func grant_mark(id: StringName) -> bool:
-	if marks.has(id) or not UniqueDB.MARKS.has(id):
-		return false
-	marks.append(id)
-	exploration_changed.emit()
-	return true
+## 보스의 이름 있는 무기가 바닥에 놓였다(true) / 주웠다(false).
+func set_boss_loot(boss_id: StringName, pending: bool) -> void:
+	var rec := boss_record(boss_id).duplicate()
+	rec["loot"] = pending
+	bosses[boss_id] = rec
+
+
+## 이 이름(고유 이름)의 무기를 들고 있거나 창고에 맡겼는지
+func owns_named(item_name: String) -> bool:
+	for s in equipped:
+		var it: WeaponItem = equipped[s]
+		if it and it.custom_name == item_name:
+			return true
+	for it in warehouse:
+		if it.custom_name == item_name:
+			return true
+	return false
 
 
 func grant_title(id: StringName) -> bool:
-	if titles.has(id) or not UniqueDB.TITLES.has(id):
+	if titles.has(id) or not TitleDB.TITLES.has(id):
 		return false
 	titles.append(id)
 	exploration_changed.emit()
@@ -521,7 +460,7 @@ func warehouse_full() -> bool:
 	return warehouse.size() >= WAREHOUSE_SIZE
 
 
-## 보스·유니크 확정 보상: 창고가 가득 차 있어도 넣는다(기획서 §11.1: 중요한 보상은 사라지지 않는다).
+## 보스 확정 보상: 창고가 가득 차 있어도 넣는다(기획서 §11.1: 중요한 보상은 사라지지 않는다).
 ## 넘친 칸은 보상 전용 여유 칸(REWARD_OVERFLOW)에 들어가며, 비울 때까지 창고에 새 무기를 맡길 수 없다.
 func store_reward(item: WeaponItem) -> void:
 	if item == null or warehouse.has(item):

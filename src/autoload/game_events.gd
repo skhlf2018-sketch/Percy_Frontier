@@ -3,7 +3,7 @@ extends Node
 
 enum NoticeKind { INFO, ANALYSIS, UNLOCK, PICKUP, WARNING }
 ## 화면 가운데 위에 크게 뜨는 공명 장치 알림의 종류
-enum AnnounceKind { LEVEL_UP, DISCOVERY, SKILL, QUEST, UNIQUE, SYSTEM }
+enum AnnounceKind { LEVEL_UP, DISCOVERY, SKILL, QUEST, SYSTEM }
 
 ## 플레이어의 공격이 명중했다(히트마커, 효과음, 피해 수치).
 signal hit_confirmed(result: HitResult)

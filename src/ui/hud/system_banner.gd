@@ -1,6 +1,6 @@
 class_name SystemBanner
 extends Control
-## 공명 장치 알림 띠: 레벨 업, 지역 발견, 스킬 습득, 유니크 시나리오처럼 기억에 남아야 할 순간을
+## 공명 장치 알림 띠: 레벨 업, 지역 발견, 스킬 습득, 보스 처치처럼 기억에 남아야 할 순간을
 ## 화면 위쪽 가운데에 크게 띄운다. 여러 개가 겹치면 차례로 보여 준다.
 
 const SHOW_TIME := 2.8
@@ -11,7 +11,6 @@ const ACCENTS := {
 	GameEvents.AnnounceKind.DISCOVERY: Color(0.55, 0.95, 0.85),
 	GameEvents.AnnounceKind.SKILL: Color(0.6, 0.78, 1.0),
 	GameEvents.AnnounceKind.QUEST: Color(0.92, 0.92, 0.85),
-	GameEvents.AnnounceKind.UNIQUE: Color(0.85, 0.45, 1.0),
 	GameEvents.AnnounceKind.SYSTEM: Color(0.55, 0.9, 0.98),
 }
 const HEADERS := {
@@ -19,7 +18,6 @@ const HEADERS := {
 	GameEvents.AnnounceKind.DISCOVERY: "공명 장치 · 탐사 기록",
 	GameEvents.AnnounceKind.SKILL: "공명 장치 · 스킬 기록",
 	GameEvents.AnnounceKind.QUEST: "공명 장치 · 의뢰",
-	GameEvents.AnnounceKind.UNIQUE: "공명 장치 · 경고 — 미측정 개체",
 	GameEvents.AnnounceKind.SYSTEM: "공명 장치",
 }
 const SOUNDS := {
@@ -27,7 +25,6 @@ const SOUNDS := {
 	GameEvents.AnnounceKind.DISCOVERY: &"discover",
 	GameEvents.AnnounceKind.SKILL: &"unlock",
 	GameEvents.AnnounceKind.QUEST: &"notice",
-	GameEvents.AnnounceKind.UNIQUE: &"unique_sting",
 	GameEvents.AnnounceKind.SYSTEM: &"notice",
 }
 

@@ -1,0 +1,11 @@
+class_name TitleDB
+extends RefCounted
+## 칭호(기획서 §19.3 보스 처치 기록, §20.1). 상태창 이름 아래에 보인다.
+
+const TITLES := {
+	&"maw_hunter": "늪턱을 꺾은 자",
+}
+
+
+static func title_name(id: StringName) -> String:
+	return String(TITLES.get(id, String(id)))

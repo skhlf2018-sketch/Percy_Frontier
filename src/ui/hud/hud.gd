@@ -52,11 +52,6 @@ var _silver_label: Label
 ## 바닥의 무기를 바라볼 때 지금 무기와 비교해 보여 주는 칸(기획서 §11.5)
 var _compare: PanelContainer
 var _compare_text: RichTextLabel
-## 유니크 조우: 이름(정체를 모르면 ???)과 흥미 게이지
-var _unique_panel: VBoxContainer
-var _unique_name: Label
-var _unique_hint: Label
-var _unique_bar: StatBar
 ## 보스 체력바(보스와 싸우는 동안)
 var _boss_bar: BossBar
 
@@ -210,24 +205,6 @@ func _build() -> void:
 	_tracker_dist = _label("", 16, &"HudSmallLabel", HORIZONTAL_ALIGNMENT_LEFT)
 	_tracker_dist.add_theme_color_override("font_color", MUTED)
 	_tracker.add_child(_tracker_dist)
-
-	# 아래 가운데 스킬 칸 위: 유니크 조우(이름과 흥미 게이지)
-	_unique_panel = VBoxContainer.new()
-	_unique_panel.add_theme_constant_override("separation", 3)
-	_unique_panel.visible = false
-	_place(_unique_panel, Vector2(0.5, 1), Vector2(-360, -250), Vector2(720, 96))
-	_unique_name = _label("", 24, &"HudLabel", HORIZONTAL_ALIGNMENT_CENTER)
-	_unique_name.add_theme_color_override("font_color", Color(0.62, 0.9, 1.0))
-	_unique_panel.add_child(_unique_name)
-	_unique_bar = StatBar.new()
-	_unique_bar.label = "포식자의 흥미"
-	_unique_bar.fill_color = Color(0.35, 0.75, 1.0)
-	_unique_bar.custom_minimum_size = Vector2(720, 16)
-	_unique_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unique_panel.add_child(_unique_bar)
-	_unique_hint = _label("살아남아라 — 패링과 간발의 회피로 흥미를 끌면 물러난다", 16, &"HudSmallLabel", HORIZONTAL_ALIGNMENT_CENTER)
-	_unique_hint.add_theme_color_override("font_color", MUTED)
-	_unique_panel.add_child(_unique_hint)
 
 	# 아래 가운데 스킬 칸 위: 보스 체력바(위쪽 알림 띠와 겹치지 않게)
 	_boss_bar = BossBar.new()
@@ -603,16 +580,6 @@ func _update_field(delta: float) -> void:
 	var dn := _field.day_night
 	_area_label.text = "%s  ·  %s %s" % [area_name if area_name != "" else "퍼시 외곽권", dn.phase_name(), dn.clock_text()]
 	_silver_label.text = "은화 %d" % GameState.silver
-	var ev := _field.predator_event
-	var pred := ev.predator if ev and ev.state == NightPredatorEvent.State.ENCOUNTER else null
-	if pred and is_instance_valid(pred):
-		_unique_panel.visible = true
-		_unique_name.text = "%s  ·  유니크" % UniqueDB.unique_name(&"night_predator", pred.revealed)
-		_unique_bar.set_state(pred.interest_ratio(), "%d%%" % int(pred.interest_ratio() * 100.0))
-		_unique_hint.text = "물러나고 있다…" if pred.phase == NightPredator.Phase.RETREAT else \
-			"살아남아라 — 패링과 간발의 회피로 흥미를 끌면 물러난다"
-	else:
-		_unique_panel.visible = false
 	_update_boss_bar()
 
 
