@@ -189,7 +189,7 @@ func _play_field() -> void:
 		if pk:
 			pk.interact(p)
 		await _frames(2)
-	var twin := game_state.melee_weapon == &"blood_dagger_twin"
+	var twin: bool = game_state.melee_weapon == &"blood_dagger_twin"
 	for it: Object in game_state.bag:
 		if it.get("base_id") == &"blood_dagger_twin":
 			twin = true
