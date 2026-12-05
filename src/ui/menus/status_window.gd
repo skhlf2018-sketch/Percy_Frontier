@@ -15,8 +15,8 @@ const TAB_QUESTS := 5
 const TAB_MAP := 6
 
 var player: Player
-## 필드일 때만 있다(지도).
-var field: FieldWorld
+## 필드(지역)일 때만 있다(지도).
+var field: RegionWorld
 
 var _tabs: TabContainer
 var _pending: Array[int] = [0, 0, 0, 0, 0, 0, 0]
@@ -75,7 +75,7 @@ static func holo_style() -> StyleBoxFlat:
 	return sb
 
 
-func setup(p: Player, f: FieldWorld = null) -> void:
+func setup(p: Player, f: RegionWorld = null) -> void:
 	player = p
 	field = f
 
@@ -501,8 +501,8 @@ func _build_quests() -> void:
 	_section(_quests_box, "탐사 기록")
 	var names: Array[String] = []
 	for a in GameState.discovered_areas:
-		names.append(String(FieldWorld.AREAS.get(a, String(a))))
-	_text(_quests_box, "발견한 지역 %d / %d  ·  지도 탐사율 %d%%" % [GameState.discovered_areas.size(), FieldWorld.AREAS.size(),
+		names.append(RegionDB.area_name(a))
+	_text(_quests_box, "발견한 지역 %d / %d  ·  지도 탐사율 %d%%" % [GameState.discovered_areas.size(), RegionDB.area_count(),
 		int(GameState.map_explored_ratio() * 100.0)], 19)
 	if not names.is_empty():
 		_text(_quests_box, "  ·  ".join(names), 17, MUTED)
@@ -544,10 +544,18 @@ func _build_map() -> void:
 	if field == null:
 		return
 	_section(side, "현재 위치")
-	var area: String = FieldWorld.AREAS.get(field.current_area(), "퍼시 외곽권")
+	var area := field.area_name(field.current_area())
+	if area == "":
+		area = field.region_name()
+	elif field.region_id() != RegionDB.PERCY:
+		area = "%s · %s" % [field.region_name(), area]
 	_text(side, "%s  ·  %s %s" % [area, field.day_night.phase_name(), field.day_night.clock_text()], 20)
-	_text(side, "지도 탐사율 %d%%  ·  발견한 지역 %d / %d" % [int(GameState.map_explored_ratio() * 100.0),
-		GameState.discovered_areas.size(), FieldWorld.AREAS.size()], 17, MUTED)
+	var here := 0
+	for a in GameState.discovered_areas:
+		if field.areas().has(a):
+			here += 1
+	_text(side, "%s 지도 탐사율 %d%%  ·  발견한 장소 %d / %d" % [field.region_name(), int(GameState.map_explored_ratio() * 100.0),
+		here, field.areas().size()], 17, MUTED)
 	_section(side, "범례")
 	_text(side, "▲ 현재 위치 (빨강)", 17)
 	_text(side, "● 안전 거점 — 휴식·저장·기다리기", 17, Color(0.35, 0.95, 0.9))

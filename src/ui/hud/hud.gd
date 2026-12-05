@@ -40,8 +40,8 @@ var _save_label: Label
 var _save_time: float = 0.0
 var _level_label: Label
 var _xp_bar: StatBar
-## 필드 전용: 나침반, 지역·시각, 의뢰 추적
-var _field: FieldWorld
+## 필드(지역) 전용: 나침반, 지역·시각, 의뢰 추적
+var _region: RegionWorld
 var _compass: CompassBar
 var _area_label: Label
 var _tracker: VBoxContainer
@@ -54,6 +54,8 @@ var _compare: PanelContainer
 var _compare_text: RichTextLabel
 ## 보스 체력바(보스와 싸우는 동안)
 var _boss_bar: BossBar
+## 퀴즈 창(습힝킁승·스핑크스가 문제를 내면 뜬다)
+var quiz_panel: QuizPanel
 
 var _hit_sound_cooldown: float = 0.0
 var _damage_flash: float = 0.0
@@ -231,6 +233,12 @@ func _build() -> void:
 	_silver_label.visible = false
 	_place(_silver_label, Vector2(0, 1), Vector2(40, -234), Vector2(520, 26))
 
+	# 가운데: 퀴즈 창(보기 버튼은 마우스·터치로 누를 수 있다)
+	quiz_panel = QuizPanel.new()
+	quiz_panel.visible = false
+	quiz_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(quiz_panel)
+
 	_death_panel = ColorRect.new()
 	(_death_panel as ColorRect).color = Color(0.05, 0.0, 0.0, 0.6)
 	_death_panel.visible = false
@@ -327,13 +335,15 @@ func bind(p: Player) -> void:
 	p.skills.skill_cast.connect(func(slot: int, _skill: SkillData) -> void: _skill_slots[slot].flash())
 	GameEvents.xp_gained.connect(func(amount: int, reason: String) -> void:
 		_notices.push("경험치 +%d%s" % [amount, " · " + reason if reason != "" else ""], GameEvents.NoticeKind.INFO))
+	p.quiz_posed.connect(func(session: QuizSession) -> void: quiz_panel.show_quiz(session, p))
+	p.quiz_closed.connect(func(session: QuizSession) -> void: quiz_panel.show_result(session))
 	p.died.connect(func() -> void: _death_panel.visible = true)
 	p.respawned.connect(func() -> void: _death_panel.visible = false)
 
 
-## 필드에서만 쓰는 표시(나침반, 지역·시각, 의뢰 추적, 은화)를 켠다.
-func bind_field(f: FieldWorld) -> void:
-	_field = f
+## 필드(지역)에서만 쓰는 표시(나침반, 지역·시각, 의뢰 추적, 은화)를 켠다. 지역을 옮기면 다시 부른다.
+func bind_region(r: RegionWorld) -> void:
+	_region = r
 	_compass.visible = true
 	_area_label.visible = true
 	_silver_label.visible = true
@@ -396,7 +406,7 @@ func _process(delta: float) -> void:
 	_update_weapon()
 	_update_skills()
 	_update_center(delta)
-	if _field:
+	if _region and is_instance_valid(_region):
 		_update_field(delta)
 
 
@@ -548,7 +558,7 @@ func _update_field(delta: float) -> void:
 	var pos := player.global_position
 	if id != &"" and q.is_active(id):
 		var step := q.current_step(id)
-		var hint := _field.quest_hint(step)
+		var hint := _region.quest_hint(step)
 		_tracker.visible = true
 		_tracker_title.text = "◆ %s · %s" % [QuestDB.title(id), QuestDB.get_quest(id).get("type", "")]
 		_tracker_step.text = q.step_progress_text(id)
@@ -576,30 +586,27 @@ func _update_field(delta: float) -> void:
 	# 전투 중에는 의뢰 표시를 옅게(기획서 §22.1)
 	var target_alpha := 0.3 if player.is_in_combat() else 1.0
 	_tracker.modulate.a = move_toward(_tracker.modulate.a, target_alpha, delta * 2.0)
-	var area_name: String = FieldWorld.AREAS.get(_field.current_area(), "")
-	var dn := _field.day_night
-	_area_label.text = "%s  ·  %s %s" % [area_name if area_name != "" else "퍼시 외곽권", dn.phase_name(), dn.clock_text()]
+	var area_name := _region.area_name(_region.current_area())
+	var dn := _region.day_night
+	var place := _region.region_name()
+	if area_name != "":
+		place = area_name if _region.region_id() == RegionDB.PERCY else "%s · %s" % [_region.region_name(), area_name]
+	_area_label.text = "%s  ·  %s %s" % [place, dn.phase_name(), dn.clock_text()]
 	_silver_label.text = "은화 %d" % GameState.silver
 	_update_boss_bar()
 
 
-## 보스와 싸우는 동안 보스 체력바를 보인다. 약점이 드러나면 알린다.
+## 보스와 싸우는 동안 보스 체력바를 보인다(지역이 상태를 알려 준다). 약점이 드러나면 알린다.
 func _update_boss_bar() -> void:
-	var arena := _field.mire_arena
-	if arena == null or not arena.shows_boss_bar():
+	var st := _region.boss_bar_state()
+	if st.is_empty():
 		_boss_bar.visible = false
 		return
-	var boss := arena.boss
-	var hint := ""
-	var hot := false
-	if boss.throat_exposed():
-		hint = "목 아래 붉은 턱살이 드러났다 — 지금 노려라"
-		hot = true
-	elif boss.is_hidden():
-		hint = "진흙 속에 숨었다 — 발밑의 붉은 고리를 피하라"
+	var thresholds: Array[float] = []
+	thresholds.assign(st.get("thresholds", []))
 	_boss_bar.visible = true
-	_boss_bar.set_state(boss.data.display_name, boss.health_ratio(), boss.phase,
-		[MireMaw.PHASE2_RATIO, MireMaw.PHASE3_RATIO] as Array[float], hint, hot)
+	_boss_bar.set_state(String(st.name), float(st.ratio), int(st.phase), thresholds, String(st.get("hint", "")),
+		bool(st.get("hot", false)))
 
 
 # --- 무기 비교 ---

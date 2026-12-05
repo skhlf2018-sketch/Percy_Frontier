@@ -1,6 +1,10 @@
 class_name Game
 extends Node
 ## 게임 진행 루트: 시험장·플레이어·HUD·메뉴를 묶고 일시정지, 사망과 부활, 시설 메뉴를 처리한다.
+## 이어진 세계의 지역(퍼시 외곽권·세디아)은 보스 포탈로 오간다. 지역을 옮기면 지역 장면만 바꾸고
+## 플레이어·HUD·메뉴는 그대로 둔다(진행 상태는 GameState에 있다). 저장에는 어느 지역에 있었는지가 남는다.
+
+signal region_changed(region_id: StringName)
 
 enum Mode { FIELD, TRAINING }
 
@@ -23,8 +27,12 @@ var mode: int = -1
 var world: GameWorld
 ## 훈련장일 때만 있다.
 var arena: CombatArena
-## 필드일 때만 있다.
+## 지금 지역(훈련장이면 null)
+var region: RegionWorld
+## 1지역 퍼시 외곽권에 있을 때만 있다.
 var field: FieldWorld
+## 2지역 세디아에 있을 때만 있다.
+var desert: DesertWorld
 var player: Player
 var hud: Hud
 var menus: MenuLayer
@@ -66,11 +74,15 @@ func _ready() -> void:
 	if mode == Mode.TRAINING:
 		arena = ARENA_SCENE.instantiate()
 		world = arena
+		add_child(world)
+		_connect_world()
 	else:
-		field = FieldWorld.new()
-		field.name = "Field"
-		world = field
-	add_child(world)
+		var start_region := RegionDB.PERCY
+		if not load_doc.is_empty():
+			var rid := StringName(load_doc.get("game", {}).get("region", String(RegionDB.PERCY)))
+			if RegionDB.has_region(rid):
+				start_region = rid
+		_build_region(start_region)
 	player = PLAYER_SCENE.instantiate()
 	var start := world.default_respawn()
 	player.position = start.origin
@@ -79,35 +91,30 @@ func _ready() -> void:
 	player.reset_physics_interpolation()
 	if mode == Mode.TRAINING:
 		checkpoint_point = arena.supply_points[0] if not arena.supply_points.is_empty() else null
-	else:
+	elif field:
 		checkpoint_point = field.supply_point_by_name("Supply_drop_site")
+	else:
+		checkpoint_point = region.arrival_point(RegionDB.PERCY)
 	checkpoint = checkpoint_point.respawn_transform() if checkpoint_point else start
 	hud = Hud.new()
 	add_child(hud)
 	hud.bind(player)
 	menus = MenuLayer.new()
 	add_child(menus)
-	menus.status_window.setup(player, field)
 	menus.title_requested.connect(_go_to_title)
 	menus.save_menu.save_requested.connect(_on_manual_save)
 	menus.save_menu.load_requested.connect(_on_load_slot)
 	player.died.connect(_on_player_died)
-	if field:
+	player.quiz_posed.connect(_on_quiz_posed)
+	player.quiz_closed.connect(_on_quiz_closed)
+	_bind_region_ui()
+	if region:
 		services = TownServices.new(self)
-		hud.bind_field(field)
-		field.area_entered.connect(func(area_id: StringName, area_name: String) -> void:
-			var first := GameState.discover_area(area_id, area_name)
-			GameState.quests.notify(&"area", area_id)
-			if first:
-				request_autosave())
 		GameEvents.enemy_killed.connect(_on_enemy_killed)
 		GameEvents.consumable_granted.connect(func(consumable_id: StringName, count: int) -> void:
 			player.add_consumable(consumable_id, count))
 		GameState.quests.completed.connect(_on_quest_completed)
-	world.rest_requested.connect(_on_rest_requested)
-	world.rack_requested.connect(_open_weapon_rack)
-	world.terminal_requested.connect(_open_test_terminal)
-	world.facility_requested.connect(_on_facility_requested)
+		GameState.discover_region(region.region_id())
 	_capture_mouse()
 	if not load_doc.is_empty():
 		_apply_loaded(load_doc.get("game", {}))
@@ -115,11 +122,126 @@ func _ready() -> void:
 		_start_main_quest()
 	elif not new_game_config.is_empty():
 		_start_intro()
-	elif field:
+	elif region:
 		_start_main_quest()
 	if mode == Mode.TRAINING:
 		hud.notify("훈련장에 들어왔습니다. %s: 메뉴 · 조작 안내는 메뉴에서 볼 수 있습니다." % "Esc",
 			GameEvents.NoticeKind.INFO)
+
+
+# --- 지역(기획서 §12: 이어진 세계, 보스 포탈로 오간다) ---
+
+## 지역 장면을 만들어 붙이고 신호를 잇는다.
+func _build_region(id: StringName) -> void:
+	field = null
+	desert = null
+	match id:
+		RegionDB.SEDIA:
+			desert = DesertWorld.new()
+			desert.name = "Desert"
+			region = desert
+		_:
+			field = FieldWorld.new()
+			field.name = "Field"
+			region = field
+	world = region
+	GameState.enter_region(region.region_id())
+	add_child(world)
+	move_child(world, 0)
+	_connect_world()
+	region.area_entered.connect(_on_area_entered)
+
+
+func _connect_world() -> void:
+	world.rest_requested.connect(_on_rest_requested)
+	world.rack_requested.connect(_open_weapon_rack)
+	world.terminal_requested.connect(_open_test_terminal)
+	world.facility_requested.connect(_on_facility_requested)
+
+
+## HUD와 공명 장치 창이 지금 지역을 보게 한다.
+func _bind_region_ui() -> void:
+	if hud and region:
+		hud.bind_region(region)
+	if menus:
+		menus.status_window.setup(player, region)
+
+
+func _on_area_entered(area_id: StringName, area_name: String) -> void:
+	var first := GameState.discover_area(area_id, area_name)
+	GameState.quests.notify(&"area", area_id)
+	if first:
+		request_autosave()
+
+
+## 포탈을 탄다: 이 플레이어가 탈 수 있는지 포탈에게 한 번 더 묻고(보이는 것과 같은 규칙) 지역을 옮긴다.
+func use_portal(p: Player, portal: RegionPortal) -> bool:
+	if portal == null or not portal.is_open_for(p) or not p.alive:
+		return false
+	change_region.call_deferred(portal.destination)
+	return true
+
+
+## 다른 지역으로 옮긴다. 시각·진행·장비는 이어지고, 도착한 곳의 거점이 부활 지점이 된다.
+## 지역에 떨어져 있던 물건(바닥의 무기·투사체·효과)은 정리된다(저장해서 불러올 때와 같다).
+func change_region(to: StringName) -> void:
+	if region == null or not RegionDB.has_region(to) or to == region.region_id():
+		return
+	var from := region.region_id()
+	var hour := region.day_night.hour if region.day_night else 9.0
+	player.cancel_quiz()
+	_respawn_timer = -1.0
+	_engaged_at_death.clear()
+	_autosave_pending = -1.0
+	region.on_leave()
+	var old := world
+	_clear_transients()
+	remove_child(old)
+	old.queue_free()
+	_build_region(to)
+	_bind_region_ui()
+	region.day_night.advance_to(hour)
+	var t := region.arrival_transform(from)
+	player.global_position = t.origin
+	player.velocity = Vector3.ZERO
+	player.yaw = t.basis.get_euler().y
+	player.pitch = 0.0
+	player.reset_physics_interpolation()
+	var sp := region.arrival_point(from)
+	if sp:
+		checkpoint_point = sp
+		checkpoint = sp.respawn_transform()
+	else:
+		checkpoint_point = null
+		checkpoint = t
+	region.track_player(player)
+	region.fill_surroundings()
+	Sfx.play_ui(&"discover")
+	if not GameState.discover_region(to):
+		hud.notify("%s에 도착했습니다." % RegionDB.region_name(to), GameEvents.NoticeKind.INFO)
+	region_changed.emit(to)
+	request_autosave()
+
+
+## 지역에 남은 일시적인 것(떨어진 무기·재료, 투사체, 효과)을 치운다.
+func _clear_transients() -> void:
+	for c in get_children():
+		if c == world or c == player or c == hud or c == menus or c == intro:
+			continue
+		if c is Node3D:
+			c.queue_free()
+
+
+# --- 퀴즈(습힝킁승·스핑크스): 보기를 마우스·터치로도 고를 수 있게 커서를 보인다 ---
+
+func _on_quiz_posed(_session: QuizSession) -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_quiz_closed(_session: QuizSession) -> void:
+	if menus and not menus.is_open():
+		_capture_mouse()
 
 
 # --- 도입부 ---
@@ -138,7 +260,7 @@ func _start_intro() -> void:
 ## 메인 의뢰 「구조 신호」를 시작한다(새 게임은 도입부가 끝난 뒤, 불러온 게임은 아직 없을 때).
 ## 구조 신호를 끝낸 저장이면 다음 메인 의뢰 「늪의 구렁」을 잇는다.
 func _start_main_quest() -> void:
-	if field == null:
+	if region == null:
 		return
 	var q := GameState.quests
 	if q.state_of(&"main_signal") == QuestLog.State.INACTIVE:
@@ -174,7 +296,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				menus.open_status(pair[1])
 				return
 	# 창 밖을 눌렀다가 돌아오면 클릭으로 마우스를 다시 잡는다(이 클릭은 사격으로 쓰지 않는다).
-	if event is InputEventMouseButton and event.pressed and not menus.is_open() \
+	# 퀴즈 보기를 고르는 동안은 커서를 그대로 둔다.
+	if event is InputEventMouseButton and event.pressed and not menus.is_open() and not player.is_answering_quiz() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		get_viewport().set_input_as_handled()
 		_capture_mouse()
@@ -188,7 +311,7 @@ func _notification(what: int) -> void:
 
 func open_pause() -> void:
 	var reason := save_block_reason()
-	menus.pause_menu.set_save_state(field != null, reason == "", reason)
+	menus.pause_menu.set_save_state(region != null, reason == "", reason)
 	menus.open_pause()
 
 
@@ -237,7 +360,7 @@ func _respawn() -> void:
 
 ## 거점과 상호작용: 필드에서는 휴식 메뉴(기다리기·공명 이동)를 열고, 훈련장에서는 바로 쉰다.
 func _on_rest_requested(p: Player, point: SupplyPoint) -> void:
-	if field:
+	if region:
 		open_rest_menu(p, point)
 	else:
 		rest_at(p, point)
@@ -278,19 +401,19 @@ func open_rest_menu(p: Player, point: SupplyPoint) -> void:
 				"detail": "복구한 통신탑의 신호를 타고 발견한 거점으로 이동합니다. 도착한 거점에서 휴식합니다.",
 				"action": func() -> void: travel_to(p, dest),
 			})
-	var clock := field.day_night.clock_text() if field else ""
+	var clock := region.day_night.clock_text() if region else ""
 	menus.open_choice(_point_title(point), "안전한 거점입니다. 지금 시각 %s." % clock, entries)
 
 
 ## 공명 이동으로 갈 수 있는 거점: 통신탑을 고친 뒤, 발견한 지역에 있는 다른 거점
 func travel_targets(from: SupplyPoint) -> Array[SupplyPoint]:
 	var out: Array[SupplyPoint] = []
-	if field == null or not GameState.quests.is_done(&"main_signal"):
+	if region == null or not GameState.quests.is_done(&"main_signal"):
 		return out
-	for sp in field.supply_points:
+	for sp in region.supply_points:
 		if sp == from:
 			continue
-		var area := field.area_at(Vector2(sp.global_position.x, sp.global_position.z))
+		var area := region.area_at(Vector2(sp.global_position.x, sp.global_position.z))
 		if GameState.discovered_areas.has(area):
 			out.append(sp)
 	return out
@@ -302,8 +425,8 @@ func travel_to(p: Player, point: SupplyPoint) -> void:
 	p.velocity = Vector3.ZERO
 	p.yaw = t.basis.get_euler().y
 	p.reset_physics_interpolation()
-	field.track_player(p)
-	field.grass.fill_now()
+	region.track_player(p)
+	region.fill_surroundings()
 	rest_at(p, point)
 
 
@@ -314,18 +437,20 @@ func rest_at(p: Player, point: SupplyPoint, wait_hour: float = -1.0) -> void:
 	checkpoint = point.respawn_transform()
 	checkpoint_point = point
 	var waited := ""
-	if field and wait_hour >= 0.0:
-		field.day_night.advance_to(wait_hour)
-		waited = " %s까지 기다렸습니다." % field.day_night.clock_text()
-	if field:
+	if region and wait_hour >= 0.0:
+		region.day_night.advance_to(wait_hour)
+		waited = " %s까지 기다렸습니다." % region.day_night.clock_text()
+	if region:
 		save_to(SaveSystem.AUTO)
 	Sfx.play_ui(&"respawn")
 	hud.notify("휴식했습니다.%s HP·스태미나 회복, 탄약·소모품 보급. 이 거점에서 다시 시작하며, 야외 무리가 다시 나타났습니다." % waited,
 		GameEvents.NoticeKind.INFO)
 
 
-func _on_facility_requested(_p: Player, node: Interactable) -> void:
-	if node is TownNpc and services:
+func _on_facility_requested(p: Player, node: Interactable) -> void:
+	if node is RegionPortal:
+		use_portal(p, node as RegionPortal)
+	elif node is TownNpc and services:
 		services.talk(node)
 
 
@@ -425,7 +550,7 @@ func _go_to_title() -> void:
 
 ## 저장할 수 없으면 이유, 가능하면 빈 문자열
 func save_block_reason() -> String:
-	if field == null:
+	if region == null:
 		return "훈련장에서는 저장하지 않습니다."
 	if not player.alive:
 		return "쓰러진 동안에는 저장할 수 없습니다."
@@ -438,15 +563,21 @@ func save_block_reason() -> String:
 
 ## 잠시 뒤 자동 저장한다(전투 중이면 끝날 때까지 미룬다).
 func request_autosave() -> void:
-	if field != null:
+	if region != null:
 		_autosave_pending = 1.5
 
 
 func save_summary() -> Dictionary:
-	var area: String = FieldWorld.AREAS.get(field.current_area(), "퍼시 외곽권") if field else ""
+	var area := ""
+	if region:
+		area = region.area_name(region.current_area())
+		if area == "":
+			area = region.region_name()
+		elif region.region_id() != RegionDB.PERCY:
+			area = "%s · %s" % [region.region_name(), area]
 	return {
 		"name": GameState.progress.character_name, "level": GameState.progress.level, "area": area,
-		"clock": field.day_night.clock_text() if field else "", "play_time": int(GameState.play_time),
+		"clock": region.day_night.clock_text() if region else "", "play_time": int(GameState.play_time),
 	}
 
 
@@ -464,6 +595,7 @@ func collect_save() -> Dictionary:
 			mags[String(d.id)] = p.weapons.gun_state_for(d.id).mag
 	return {
 		"mode": "field",
+		"region": String(region.region_id()) if region else String(RegionDB.PERCY),
 		"state": GameState.to_dict(),
 		"player": {
 			"pos": [p.global_position.x, p.global_position.y, p.global_position.z],
@@ -471,7 +603,7 @@ func collect_save() -> Dictionary:
 			"consumables": cons, "ammo": ammo, "mags": mags,
 		},
 		"checkpoint": String(checkpoint_point.name) if checkpoint_point else "",
-		"time": field.day_night.hour if field else 12.0,
+		"time": region.day_night.hour if region else 12.0,
 	}
 
 
@@ -510,11 +642,11 @@ func _apply_loaded(game_data: Dictionary) -> void:
 		var gs := player.weapons.gun_state_for(StringName(id))
 		if gs:
 			gs.mag = clampi(int(mags[id]), 0, gs.capacity)
-	var sp := field.supply_point_by_name(String(game_data.get("checkpoint", "")))
+	var sp := region.supply_point_by_name(String(game_data.get("checkpoint", "")))
 	if sp:
 		checkpoint_point = sp
 		checkpoint = sp.respawn_transform()
-	field.day_night.advance_to(float(game_data.get("time", 9.0)))
+	region.day_night.advance_to(float(game_data.get("time", 9.0)))
 	player.stats.changed.emit()
 	player.consumables_changed.emit()
 	player.weapons.ammo_changed.emit()

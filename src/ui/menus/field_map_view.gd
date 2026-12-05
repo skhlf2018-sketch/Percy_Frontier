@@ -7,7 +7,8 @@ const FOG := Color(0.015, 0.045, 0.07)
 const GRID := Color(0.45, 0.88, 0.98, 0.1)
 const ACCENT := Color(0.45, 0.88, 0.98)
 
-var field: FieldWorld
+## 지금 지역(지도 크기·장소 이름은 지역이 알려 준다)
+var field: RegionWorld
 var player: Player
 
 var _fog_image: Image
@@ -20,14 +21,23 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## 드러난 칸을 다시 읽는다.
+## 지도가 그리는 범위의 절반(m)
+func _half() -> float:
+	return field.map_half_size() if field else FieldLayout.HALF_SIZE
+
+
+## 드러난 칸을 다시 읽는다. 지도 칸(8m)은 원점 둘레 512m를 덮으므로 지역 범위만 잘라 쓴다.
 func refresh() -> void:
 	var n := GameState.MAP_CELLS
-	if _fog_image == null:
-		_fog_image = Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for iz in n:
-		for ix in n:
-			var shown := GameState.map_cells[iz * n + ix] != 0
+	var half := _half()
+	var i0 := clampi(int(floor((GameState.MAP_HALF - half) / GameState.MAP_CELL_SIZE)), 0, n - 1)
+	var count := clampi(int(ceil(half * 2.0 / GameState.MAP_CELL_SIZE)), 1, n - i0)
+	if _fog_image == null or _fog_image.get_width() != count:
+		_fog_image = Image.create(count, count, false, Image.FORMAT_RGBA8)
+		_fog_texture = null
+	for iz in count:
+		for ix in count:
+			var shown := GameState.map_cells[(iz + i0) * n + ix + i0] != 0
 			_fog_image.set_pixel(ix, iz, Color(FOG, 0.0 if shown else 0.93))
 	if _fog_texture == null:
 		_fog_texture = ImageTexture.create_from_image(_fog_image)
@@ -44,7 +54,7 @@ func _map_rect() -> Rect2:
 ## 월드 좌표(x, z) → 화면 좌표
 func to_map(p: Vector2) -> Vector2:
 	var r := _map_rect()
-	var half := FieldLayout.HALF_SIZE
+	var half := _half()
 	return r.position + (p + Vector2(half, half)) / (half * 2.0) * r.size.x
 
 
@@ -73,11 +83,12 @@ func _draw() -> void:
 		draw_circle(m, 6.0, Color(0.35, 0.95, 0.9))
 		draw_arc(m, 6.0, 0.0, TAU, 16, Color(0, 0, 0, 0.7), 1.5)
 	# 발견한 지역 이름
-	for area: StringName in FieldWorld.AREA_LABELS:
+	var labels := field.area_labels()
+	for area: StringName in labels:
 		if not GameState.discovered_areas.has(area):
 			continue
-		var m := to_map(FieldWorld.AREA_LABELS[area]) + Vector2(0, -12)
-		var text: String = FieldWorld.AREAS[area]
+		var m := to_map(labels[area]) + Vector2(0, -12)
+		var text := field.area_name(area)
 		draw_string_outline(font, m - Vector2(80, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 160, 17, 4, Color(0, 0, 0, 0.8))
 		draw_string(font, m - Vector2(80, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 160, 17, Color(0.95, 0.97, 0.92))
 	# 의뢰 탐색 범위(추적 중인 의뢰는 밝게)
@@ -92,7 +103,7 @@ func _draw() -> void:
 		var m := to_map(hint)
 		var radius := float(step.get("radius", 0.0 if step.get("type", &"") == &"talk" else 28.0))
 		if radius > 0.0:
-			var pr := radius / (FieldLayout.HALF_SIZE * 2.0) * r.size.x
+			var pr := radius / (_half() * 2.0) * r.size.x
 			draw_circle(m, pr, Color(col, 0.16 if tracked else 0.08))
 			draw_arc(m, pr, 0.0, TAU, 32, col, 2.0 if tracked else 1.2)
 		var d := 7.0 if tracked else 5.0
