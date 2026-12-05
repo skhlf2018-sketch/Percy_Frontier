@@ -101,6 +101,9 @@ func _run() -> void:
 	if only == "menus":
 		await _menu_shots()
 		return
+	if only == "desert" or only.begins_with("desert:"):
+		await _desert_shots()
+		return
 	game = GAME.instantiate()
 	game.mode = Game.Mode.FIELD
 	add_child(game)
@@ -383,3 +386,177 @@ func _boss_shots() -> void:
 	for i in 40:
 		await get_tree().physics_frame
 	await _shot("55_maw_stunned_throat")
+
+
+# --- 2지역 세디아(--only=desert, 몇 장만: --only=desert:91_,96_) ---
+
+## 늪턱 구렁을 쓰러뜨린 캐릭터로 시작해 구렁의 포탈을 보고, 세디아로 건너가 도착 지점·선인장 괴물·독전갈·
+## 습힝킁승의 퀴즈·스핑크스의 뜰과 「퀴즈타임」 화면·지도를 찍는다.
+func _desert_shots() -> void:
+	only = only.substr(7) if only.begins_with("desert:") else ""
+	GameState.reset_session()
+	GameState.progress.character_name = "하람"
+	GameState.record_boss(&"mire_maw", "seen")
+	GameState.record_boss(&"mire_maw", "defeated")
+	var doc := {"game": {"mode": "field", "state": GameState.to_dict(), "player": {}, "checkpoint": "Supply_maw", "time": 10.0}}
+	game = GAME.instantiate()
+	game.load_doc = doc
+	add_child(game)
+	await _frames(10)
+	game.menus.close_all()
+	game.hud.visible = false
+	# 늪턱 구렁의 포탈(깬 캐릭터에게만 보인다)
+	var portal := game.field.mire_arena.portal
+	if portal and (only == "" or _matches("90_")):
+		var c := FieldLayout.MAW_CENTER
+		var pp := Vector2(portal.global_position.x, portal.global_position.z)
+		await _view("90_maw_portal", c + (c - pp).normalized() * 6.0 + Vector2(3, 0), pp, 11.0, 2.0)
+	game.change_region(RegionDB.SEDIA)
+	await _frames(20)
+	var d := game.desert
+	var pl := game.player
+	game.hud.visible = true
+	var gate := DesertLayout.GATE
+	await _dview("91_sedia_arrival", gate + Vector2(-6, 14), DesertLayout.DUNE_SEA, 10.0, 0.0)
+	game.hud.visible = false
+	await _dview("92_sedia_dunes_noon", DesertLayout.DUNE_SEA + Vector2(-30, 30), DesertLayout.DUNE_SEA + Vector2(20, -20), 13.0, 1.0, 1.5)
+	await _dview("93_sedia_dusk_mesas", DesertLayout.MESAS + Vector2(50, 20), DesertLayout.MESAS, 18.7, 2.0, 1.5)
+	# 선인장 괴물: 선인장인 척하는 모습과 깨어난 모습
+	var cactus := _nearest_species(d, &"needle_cactus", DesertLayout.GATE + Vector2(28, -38))
+	if cactus:
+		var cp := Vector2(cactus.global_position.x, cactus.global_position.z)
+		await _dview("94_cactus_pretending", cp + Vector2(0, 9), cp, 11.0, 4.0)
+		game.hud.visible = true
+		(cactus as CactusMimic).wake(pl)
+		for i in 50:
+			await get_tree().physics_frame
+			pl.stats.hp = pl.stats.max_hp
+		pl.yaw = _yaw_to(pl, cactus.global_position)
+		await _frames(6)
+		await _shot("95_cactus_awake")
+		game.hud.visible = false
+	await _dview("96_cactus_valley", DesertLayout.CACTUS_VALLEY + Vector2(-30, 26), DesertLayout.CACTUS_VALLEY, 15.0, 3.0, 1.0)
+	# 독전갈(바위 대지)
+	game.hud.visible = true
+	var sp := DesertLayout.MESAS + Vector2(30, 30)
+	await _dview("97_scorpion", sp, sp + Vector2(0, -8), 11.0, -8.0)
+	var scorp := _spawn_near(d, &"venom_scorpion", pl, 5.0)
+	for i in 30:
+		await get_tree().physics_frame
+	scorp.alert(pl)
+	for i in 40:
+		await get_tree().physics_frame
+		pl.stats.hp = pl.stats.max_hp
+	pl.yaw = _yaw_to(pl, scorp.global_position)
+	pl.pitch = deg_to_rad(-14.0)
+	await _frames(4)
+	await _shot("97_scorpion")
+	scorp.queue_free()
+	# 습힝킁승의 퀴즈
+	var tp := DesertLayout.RUINS + Vector2(-16, 18)
+	await _dview("98_baby_sphinx_quiz", tp, DesertLayout.RUINS, 10.5, -6.0)
+	var baby := _spawn_near(d, &"baby_sphinx", pl, 4.5) as BabySphinx
+	for i in 20:
+		await get_tree().physics_frame
+	baby.alert(pl)
+	for i in 300:
+		await get_tree().physics_frame
+		pl.stats.hp = pl.stats.max_hp
+		if pl.is_answering_quiz():
+			break
+	pl.yaw = _yaw_to(pl, baby.global_position)
+	pl.pitch = deg_to_rad(-10.0)
+	await _frames(8)
+	await _shot("98_baby_sphinx_quiz")
+	if pl.is_answering_quiz():
+		pl.answer_quiz(pl.quiz.problem.answer_index)
+	await _frames(4)
+	baby.queue_free()
+	# 스핑크스의 뜰과 퀴즈타임
+	game.hud.visible = false
+	var sc := DesertLayout.SPHINX_CENTER
+	await _dview("99_sphinx_court", DesertLayout.SPHINX_REST + Vector2(-6, 0), sc, 16.0, -6.0, 1.0)
+	game.hud.visible = true
+	var arena := d.arena
+	pl.global_position = d.terrain.point_at(sc + Vector2(3, 14)) + Vector3.UP * 0.1
+	pl.reset_physics_interpolation()
+	for i in 40:
+		await get_tree().physics_frame
+		pl.stats.hp = pl.stats.max_hp
+	if arena.boss:
+		arena.boss._quiz_clock = Sphinx.QUIZ_INTERVAL
+		for i in 600:
+			await get_tree().physics_frame
+			pl.stats.hp = pl.stats.max_hp
+			if pl.is_answering_quiz():
+				break
+		pl.yaw = _yaw_to(pl, arena.boss.global_position)
+		pl.pitch = deg_to_rad(4.0)
+		await _frames(8)
+		await _shot("100_sphinx_quiz_time")
+		if pl.is_answering_quiz():
+			pl.answer_quiz(pl.quiz.problem.answer_index)
+		for i in 30:
+			await get_tree().physics_frame
+			pl.stats.hp = pl.stats.max_hp
+		await _shot("101_sphinx_dazed")
+	# 지도
+	for i in 30:
+		var t := float(i) / 29.0
+		var idx := t * (DesertLayout.PATH.size() - 1)
+		var a := DesertLayout.PATH[int(floor(idx))]
+		var b := DesertLayout.PATH[mini(int(floor(idx)) + 1, DesertLayout.PATH.size() - 1)]
+		GameState.reveal_map(a.lerp(b, idx - floor(idx)), DesertWorld.MAP_REVEAL_RADIUS)
+	for area in [&"sedia_gate", &"dune_sea", &"sphinx_court"]:
+		if not GameState.discovered_areas.has(area):
+			GameState.discovered_areas.append(area)
+	game.menus.open_status(StatusWindow.TAB_MAP)
+	await _menu_shot("102_sedia_map")
+
+
+## 세디아에서 p(x, z)에 서서 target(x, z)을 바라본다.
+func _dview(shot_name: String, p: Vector2, target: Vector2, hour: float, pitch_deg: float = 0.0, lift: float = 0.0) -> void:
+	if only != "" and not _matches(shot_name):
+		return
+	var d := game.desert
+	d.day_night.advance_to(hour)
+	var pl := game.player
+	pl.global_position = d.terrain.point_at(p) + Vector3.UP * (0.05 + lift)
+	pl.velocity = Vector3.ZERO
+	var dir := Vector3(target.x, 0, target.y) - Vector3(p.x, 0, p.y)
+	pl.yaw = atan2(-dir.x, -dir.z)
+	pl.pitch = deg_to_rad(pitch_deg)
+	pl.reset_physics_interpolation()
+	await _frames(12)
+	await _shot(shot_name)
+
+
+func _yaw_to(pl: Player, at: Vector3) -> float:
+	var dir := at - pl.global_position
+	return atan2(-dir.x, -dir.z)
+
+
+func _nearest_species(d: DesertWorld, id: StringName, near: Vector2) -> Enemy:
+	var best: Enemy = null
+	var best_d := INF
+	for g in d.encounters_node.groups:
+		for e in g.members:
+			if is_instance_valid(e) and e.data.id == id:
+				var dist := Vector2(e.global_position.x, e.global_position.z).distance_to(near)
+				if dist < best_d:
+					best_d = dist
+					best = e
+	return best
+
+
+## 플레이어 앞 distance m에 그 종을 세운다.
+func _spawn_near(d: DesertWorld, id: StringName, pl: Player, distance: float) -> Enemy:
+	var e := EnemyBody.create(id)
+	var fwd := pl.look_basis() * Vector3.FORWARD
+	var at := pl.global_position + Vector3(fwd.x, 0.0, fwd.z).normalized() * distance
+	d.add_child(e)
+	e.global_position = d.terrain.point_at(Vector2(at.x, at.z)) + Vector3.UP * 0.1
+	var back := pl.global_position - e.global_position
+	e.rotation.y = atan2(-back.x, -back.z)
+	e.reset_physics_interpolation()
+	return e

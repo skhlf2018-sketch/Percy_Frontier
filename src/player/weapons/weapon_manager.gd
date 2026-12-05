@@ -263,8 +263,8 @@ func current_spread_deg() -> float:
 # --- 입력 ---
 
 func _unhandled_input(event: InputEvent) -> void:
-	# 퀴즈가 떠 있는 동안은 무기를 쓰지 않는다(1·2·3은 보기 고르기, 클릭은 보기 버튼).
-	if player == null or not player.can_act() or player.is_answering_quiz():
+	# 퀴즈가 떠 있는 동안은 무기를 쓰지 않는다(1·2·3은 보기 고르기, 클릭은 보기 버튼). 땅속에 숨어 있을 때도.
+	if player == null or not player.can_act() or player.is_answering_quiz() or player.is_burrowed():
 		return
 	if event.is_action_pressed(&"fire"):
 		_trigger_held = true

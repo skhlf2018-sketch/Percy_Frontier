@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"sand_hide"
+display_name = "모래 숨기"
+short_name = "모래"
+description = "모래굴 벌레처럼 2.5초 동안 땅속을 헤엄친다. 그동안 피해를 받지 않고 적의 눈에 보이지 않으며 조금 빨리 움직인다(공격은 못 한다). 끝나면 그 자리에서 솟구쳐 둘레 4m의 적을 쳐 올린다."
+source_enemy = &"sand_worm"
+kind = 14
+role = 1
+resonance_cost = 30.0
+cooldown = 15.0
+color = Color(0.92, 0.75, 0.45, 1)
+damage = 20.0
+radius = 4.0
+duration = 2.5
+stagger = 40.0
+knockback = 6.0

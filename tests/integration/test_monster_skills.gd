@@ -58,7 +58,7 @@ func _hits_on(target: Node) -> int:
 
 
 func test_new_skills_come_from_first_region_and_differ() -> void:
-	assert_eq(GameDB.SKILLS.size(), 12, "기존 4종 + 새 8종")
+	assert_eq(GameDB.SKILLS.size(), 15, "기존 4종 + 1지역 새 8종 + 2지역 세디아 3종")
 	var kinds := {}
 	for s: SkillData in GameDB.SKILLS:
 		assert_false(kinds.has(s.kind), "%s: 스킬마다 기능(종류)이 다르다" % s.id)
@@ -91,7 +91,7 @@ func test_analysis_and_core_unlock_new_skills_into_slots() -> void:
 			break
 	assert_true(unlocked and GameState.is_skill_unlocked(&"echo_sonar"), "스킬 핵으로도 해금")
 	GameState.complete_all_analysis()
-	assert_eq(GameState.unlocked_skills.size(), 12, "1지역 분석으로 스킬 12종 전부")
+	assert_eq(GameState.unlocked_skills.size(), GameDB.SKILLS.size(), "분석으로 모든 스킬(1지역 12종 + 세디아 3종)")
 	assert_eq(GameState.skill_slots.size(), GameState.SKILL_SLOT_COUNT, "슬롯은 그대로 4개")
 
 

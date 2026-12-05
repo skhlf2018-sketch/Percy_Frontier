@@ -126,10 +126,11 @@ func place_portal() -> RegionPortal:
 	portal.destination = RegionDB.SEDIA
 	var to_center := FieldLayout.MAW_CENTER - at
 	portal.rotation.y = atan2(to_center.x, to_center.y)
-	portal.position = Vector3(at.x, maxf(field.terrain.height_at(at.x, at.y), FieldLayout.WATER_LEVEL - 0.05), at.y)
+	var ground := field.terrain.height_at(at.x, at.y) if field else center.y
+	portal.position = Vector3(at.x, maxf(ground, FieldLayout.WATER_LEVEL - 0.05), at.y)
 	add_child(portal)
 	# 필드가 다 갖춰진 뒤에 생긴 포탈은 여기서 상호작용을 잇는다(처음 배치 때는 필드가 한꺼번에 잇는다).
-	if field.is_node_ready():
+	if field and field.is_node_ready():
 		field.register_contents(self)
 	return portal
 

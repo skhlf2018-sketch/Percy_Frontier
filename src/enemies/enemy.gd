@@ -534,7 +534,7 @@ func _find_player() -> Player:
 
 
 func can_see(p: Player) -> bool:
-	if p == null or not p.alive or data.sight_range <= 0.0:
+	if p == null or not p.alive or data.sight_range <= 0.0 or p.is_concealed():
 		return false
 	var eye := global_position + Vector3.UP * eye_height
 	var point := p.get_chest_position()

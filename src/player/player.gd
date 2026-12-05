@@ -147,6 +147,11 @@ var _tokens: Dictionary = {
 var _capsule: CapsuleShape3D
 ## 지금 답하고 있는 퀴즈(없으면 null)
 var quiz: QuizSession = null
+## 스킬 「가시 갑옷」: 남은 시간과 그 스킬(근접으로 때린 적에게 되돌린다)
+var thorns_left: float = 0.0
+var thorns_skill: SkillData = null
+## 스킬 「모래 숨기」: 땅속에 숨어 있는 남은 시간(무적, 적의 눈에 보이지 않음)
+var _burrow_left: float = 0.0
 
 
 func _ready() -> void:
@@ -322,6 +327,21 @@ func _on_quiz_resolved(session: QuizSession) -> void:
 	quiz_closed.emit(session)
 
 
+## 스킬 「모래 숨기」: duration 동안 땅속에 숨는다(무적, 적의 눈에 보이지 않음, 조금 빠르다).
+func start_burrow(duration: float) -> void:
+	_burrow_left = maxf(_burrow_left, duration)
+	_iframes = maxf(_iframes, duration)
+
+
+func is_burrowed() -> bool:
+	return _burrow_left > 0.0
+
+
+## 적의 눈에 보이지 않는지(땅속에 숨어 있다)
+func is_concealed() -> bool:
+	return is_burrowed()
+
+
 ## 이 플레이어(캐릭터)가 그 보스를 쓰러뜨린 기록이 있는지. 보스 포탈이 보이고 탈 수 있는지를 여기서 묻는다.
 ## 지금은 싱글플레이라 이 캐릭터의 저장 기록(GameState)을 본다. 멀티플레이가 되면 플레이어마다의 기록을 보면 된다.
 func has_defeated_boss(boss_id: StringName) -> bool:
@@ -404,6 +424,8 @@ func _tick_timers(delta: float) -> void:
 	_move_lock = maxf(0.0, _move_lock - delta)
 	_sprint_lock = maxf(0.0, _sprint_lock - delta)
 	_consumable_busy = maxf(0.0, _consumable_busy - delta)
+	thorns_left = maxf(0.0, thorns_left - delta)
+	_burrow_left = maxf(0.0, _burrow_left - delta)
 	if is_on_floor():
 		_coyote = COYOTE_TIME
 		_air_steps_left = AIR_STEPS
@@ -485,6 +507,8 @@ func _target_speed() -> float:
 	speed *= weapons.move_speed_multiplier() * _speed_mult
 	if is_busy_with_consumable():
 		speed *= 0.6
+	if is_burrowed():
+		speed *= 1.3
 	return speed * status.move_multiplier()
 
 
@@ -903,6 +927,8 @@ func receive_enemy_attack(info: DamageInfo) -> Dictionary:
 		open_counter()
 		GameEvents.parry_succeeded.emit(attacker)
 		return result
+	if thorns_left > 0.0 and thorns_skill and info.kind == DamageInfo.Kind.ENEMY_MELEE and attacker is Enemy:
+		skills.thorns_reflect(attacker as Enemy, thorns_skill)
 	var amount := info.amount * float(Settings.difficulty_params().damage_taken)
 	var buildup := info.status_buildup
 	if guard.get("blocked", false):
@@ -1057,6 +1083,8 @@ func respawn_at(xform: Transform3D) -> void:
 	reset_physics_interpolation()
 	stats.restore_full()
 	status.clear_all()
+	thorns_left = 0.0
+	_burrow_left = 0.0
 	var supply := float(Settings.difficulty_params().supply_mult)
 	ammo.ensure_emergency(supply)
 	if consumable_counts.get(&"field_suture", 0) < 1:

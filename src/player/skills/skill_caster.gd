@@ -22,6 +22,8 @@ var _dash_skill: SkillData
 var _dash_hit: Dictionary = {}
 ## 사마귀 낫의 남은 베기: [{"skill", "left"}]
 var _pending_slashes: Array[Dictionary] = []
+## 모래 숨기: 숨어 있는 스킬(끝나면 솟구친다)
+var _burrow_skill: SkillData
 
 
 func setup(p: Player) -> void:
@@ -110,6 +112,12 @@ func cast_slot(slot: int) -> bool:
 			_cast_regen(skill)
 		SkillData.Kind.SLASH:
 			_cast_slash(skill)
+		SkillData.Kind.THORNS:
+			_cast_thorns(skill)
+		SkillData.Kind.VENOM:
+			_cast_venom(skill)
+		SkillData.Kind.BURROW:
+			_cast_burrow(skill)
 	skill_cast.emit(slot, skill)
 	return true
 
@@ -134,6 +142,7 @@ func _fail(slot: int, reason: String) -> void:
 func reset_cooldowns() -> void:
 	cooldowns.clear()
 	_dash_skill = null
+	_burrow_skill = null
 	_pending_slashes.clear()
 
 
@@ -146,6 +155,9 @@ func _physics_process(delta: float) -> void:
 		_update_dash()
 	if not _pending_slashes.is_empty():
 		_update_slashes(delta)
+	if _burrow_skill and not player.is_burrowed():
+		_burrow_erupt(_burrow_skill)
+		_burrow_skill = null
 
 
 func _skill_damage(skill: SkillData, position: Vector3, direction: Vector3) -> DamageInfo:
@@ -466,3 +478,70 @@ func _slash_once(skill: SkillData) -> void:
 	var tip := player.global_position + Vector3.UP * 1.1 + fwd * (skill.distance * 0.6)
 	CombatFx.tracer(player, tip - fwd.cross(Vector3.UP) * 1.1, tip + fwd.cross(Vector3.UP) * 1.1, skill.color, 0.03, 0.12)
 	Sfx.play(&"spin_slash", -2.0)
+
+
+# --- 2지역 세디아 몬스터 분석 스킬 ---
+
+# 가시 갑옷: 한동안 나를 근접으로 때린 적에게 가시를 되돌린다(Player.receive_enemy_attack이 부른다).
+func _cast_thorns(skill: SkillData) -> void:
+	player.thorns_left = skill.duration
+	player.thorns_skill = skill
+	CombatFx.ring(player, player.global_position + Vector3.UP * 0.5, 1.5, skill.color, 0.6)
+	Sfx.play(&"skill_shield")
+
+
+## 가시 갑옷이 근접 공격한 적을 찌른다.
+func thorns_reflect(attacker: Enemy, skill: SkillData) -> void:
+	if attacker == null or not is_instance_valid(attacker) or not attacker.is_alive():
+		return
+	var dir := attacker.global_position - player.global_position
+	dir.y = 0.0
+	var info := _skill_damage(skill, attacker.global_position + Vector3.UP * attacker.eye_height * 0.6, dir.normalized())
+	_hit_entity(attacker, info)
+	CombatFx.impact(player, attacker.global_position + Vector3.UP * attacker.eye_height * 0.6, skill.color, 0.2, 0.2)
+	Sfx.play(&"melee_hit", -4.0, 1.4)
+
+
+# 독침 쏘기: 조준한 곳으로 곧게 날아가 처음 맞은 적 하나에 박힌다(약점 배율 적용).
+func _cast_venom(skill: SkillData) -> void:
+	var aim := player.get_aim_transform()
+	var dir := -aim.basis.z
+	var origin := aim.origin
+	var to := origin + dir * skill.distance
+	var q := PhysicsRayQueryParameters3D.create(origin, to, CombatLayers.PLAYER_ATTACK_MASK, [player.get_rid()])
+	q.collide_with_areas = true
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
+	var end := to
+	if not hit.is_empty():
+		end = hit.position
+		var hb := hit.collider as Hurtbox
+		if hb:
+			var result := hb.hit(_skill_damage(skill, hit.position, dir))
+			player.weapons.handle_hit_result(result)
+	CombatFx.tracer(player, origin + dir * 0.5 + Vector3.DOWN * 0.15, end, skill.color, 0.03, 0.2)
+	CombatFx.impact(player, end, skill.color, 0.12, 0.15)
+	Sfx.play(&"spear_whoosh", -2.0, 1.4)
+
+
+# 모래 숨기: 땅속에 숨는다(무적, 보이지 않음). 끝나면 솟구친다(_burrow_erupt).
+func _cast_burrow(skill: SkillData) -> void:
+	player.start_burrow(skill.duration)
+	player.cancel_sprint()
+	_burrow_skill = skill
+	CombatFx.explosion(player, player.global_position + Vector3.UP * 0.2, 1.4, skill.color)
+	Sfx.play(&"mud_dive")
+
+
+func _burrow_erupt(skill: SkillData) -> void:
+	if not is_instance_valid(player) or not player.alive:
+		return
+	var center := player.global_position + Vector3.UP * 0.5
+	for entity in CombatQuery.entities_in_radius(player.get_world_3d(), center, skill.radius):
+		var dir: Vector3 = entity.global_position - player.global_position
+		dir.y = 0.0
+		var info := _skill_damage(skill, entity.global_position, dir.normalized())
+		_hit_entity(entity, info)
+	CombatFx.explosion(player, player.global_position + Vector3.UP * 0.3, skill.radius, skill.color)
+	Sfx.play(&"mud_burst")
+	player.camera_rig.add_trauma(0.2)
+	Hearing.emit(player.get_tree(), center, 20.0, player, Hearing.Kind.IMPACT)

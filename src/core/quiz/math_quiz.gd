@@ -33,11 +33,12 @@ class Problem:
 
 ## 단계에 따라 낼 수 있는 연산(EASY는 단계와 상관없이 덧셈·뺄셈)
 static func ops_for(level: int, phase: int = 1) -> Array[int]:
-	if level == Level.EASY or phase <= 1:
-		return [Op.ADD, Op.SUB]
-	if phase == 2:
-		return [Op.ADD, Op.SUB, Op.MUL]
-	return [Op.ADD, Op.SUB, Op.MUL, Op.DIV]
+	var out: Array[int] = [Op.ADD, Op.SUB]
+	if level == Level.BOSS and phase >= 2:
+		out.append(Op.MUL)
+	if level == Level.BOSS and phase >= 3:
+		out.append(Op.DIV)
+	return out
 
 
 ## 문제를 만든다. phase: 스핑크스의 전투 단계(1~3)
@@ -108,11 +109,14 @@ static func distractors(p: Problem, level: int, rng: RandomNumberGenerator) -> A
 	var pool: Array[int] = []
 	match p.op:
 		Op.ADD, Op.SUB:
-			pool = [1, -1, 2, -2] if level == Level.EASY else [10, -10, 1, -1, 2, -2, 11, -9]
+			if level == Level.EASY:
+				pool.assign([1, -1, 2, -2])
+			else:
+				pool.assign([10, -10, 1, -1, 2, -2, 11, -9])
 		Op.MUL:
-			pool = [p.a, -p.a, p.b, -p.b, 1, -1, 2]
+			pool.assign([p.a, -p.a, p.b, -p.b, 1, -1, 2])
 		Op.DIV:
-			pool = [1, -1, 2, -2, 3]
+			pool.assign([1, -1, 2, -2, 3])
 	# 섞은 뒤 앞에서부터 쓸 수 있는 값을 고른다.
 	for i in range(pool.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)

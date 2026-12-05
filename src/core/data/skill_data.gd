@@ -6,8 +6,10 @@ extends Resource
 ## PULSE 주변 파동, DASH 무적 도약, SHIELD 보호막, PROJECTILE 곡사 폭발탄,
 ## HOWL 주변 적 경직, PULL 조준한 적 끌어오기(무거우면 내가 끌려간다), TRAP 거미줄 덫(속박 지대),
 ## CHARGE 밀려나지 않는 돌진(부딪힌 적을 튕겨 냄), SONAR 주변 적 노출, MINE 밟으면 터지는 포자낭,
-## REGEN 지혈과 지속 회복, SLASH 전방 부채꼴 연속 베기
-enum Kind { PULSE, DASH, SHIELD, PROJECTILE, HOWL, PULL, TRAP, CHARGE, SONAR, MINE, REGEN, SLASH }
+## REGEN 지혈과 지속 회복, SLASH 전방 부채꼴 연속 베기,
+## THORNS 가시 갑옷(근접으로 때린 적에게 피해와 출혈을 되돌린다), VENOM 조준한 적 하나에 곧게 꽂히는 독침(약점 배율 적용),
+## BURROW 모래 속에 숨어(무적, 적의 눈에 보이지 않음) 빠르게 움직이다 끝나면 솟구쳐 둘레를 쳐 올린다
+enum Kind { PULSE, DASH, SHIELD, PROJECTILE, HOWL, PULL, TRAP, CHARGE, SONAR, MINE, REGEN, SLASH, THORNS, VENOM, BURROW }
 enum Role { DAMAGE, MOBILITY, CONTROL, DEFENSE, SUPPORT }
 
 const ROLE_NAMES := ["피해", "이동", "제어", "방어", "탐지"]

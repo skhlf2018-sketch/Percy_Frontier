@@ -445,7 +445,7 @@ SPECIES += [
                 damage=13, reach=2.2, hit_angle_deg=100, knockback=4, bleed_buildup=15),
         ],
         burn_mult=1.5, bleed_mult=0.6, poison_mult=0.8, xp_reward=55, resonance_on_kill=6, ammo_drop_chance=0.4,
-        heal_drop_chance=0.08, model_id="needle_cactus", analysis_skill="needle_burst",
+        heal_drop_chance=0.08, model_id="needle_cactus", analysis_skill="thorn_armor",
     ),
     dict(
         id="barrel_cactus", display_name="통선인장", family="선인장 괴물", threat_tier=NORMAL, combat_role="매복·돌격",
@@ -542,7 +542,7 @@ SPECIES += [
                 cooldown=2.2, damage=15, reach=2.6, hit_angle_deg=70, knockback=5),
         ],
         burn_mult=1.1, chill_mult=1.2, xp_reward=65, resonance_on_kill=7, ammo_drop_chance=0.45, heal_drop_chance=0.1,
-        model_id="sand_worm", analysis_skill="sand_dive",
+        model_id="sand_worm", analysis_skill="sand_hide",
     ),
     dict(
         id="dune_vulture", display_name="모래 독수리", family="맹금류", threat_tier=NORMAL, combat_role="교란",
@@ -578,7 +578,7 @@ SPECIES += [
                 projectile_blast_radius=3.0, poison_buildup=45, weight=0.6, token_group=TOKEN_RANGED),
         ],
         burn_mult=2.0, bleed_mult=0.3, poison_mult=0.0, xp_reward=70, resonance_on_kill=8, ammo_drop_chance=0.45,
-        heal_drop_chance=0.12, model_id="bandage_mummy", appears="night", analysis_skill="bandage_bind",
+        heal_drop_chance=0.12, model_id="bandage_mummy", appears="night",
     ),
     # --- 2지역 보스 ---
     dict(

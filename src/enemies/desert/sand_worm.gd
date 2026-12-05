@@ -78,6 +78,13 @@ func hear_noise(_position: Vector3, _radius: float, _source: Node, _kind: int) -
 	pass
 
 
+## 모래 속에 있으면 맞지 않는다(범위 피해 포함).
+func receive_hit(info: DamageInfo, hurtbox: Hurtbox) -> HitResult:
+	if buried:
+		return null
+	return super.receive_hit(info, hurtbox)
+
+
 ## 땅속에서는 길찾기 없이 곧장 간다.
 func _nav_direction(point: Vector3, _delta: float) -> Vector3:
 	var d := point - global_position

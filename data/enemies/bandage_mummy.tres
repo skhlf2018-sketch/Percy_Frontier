@@ -87,5 +87,4 @@ xp_reward = 70
 resonance_on_kill = 8
 ammo_drop_chance = 0.45
 heal_drop_chance = 0.12
-analysis_skill = &"bandage_bind"
 attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

@@ -39,10 +39,9 @@ const SKILLS := [
 	preload("res://data/skills/moss_regen.tres"),
 	preload("res://data/skills/mantis_scythe.tres"),
 	# 2지역 세디아
-	preload("res://data/skills/needle_burst.tres"),
+	preload("res://data/skills/thorn_armor.tres"),
 	preload("res://data/skills/venom_sting.tres"),
-	preload("res://data/skills/sand_dive.tres"),
-	preload("res://data/skills/bandage_bind.tres"),
+	preload("res://data/skills/sand_hide.tres"),
 ]
 const ENEMIES := [
 	preload("res://data/enemies/killer_rabbit.tres"),
