@@ -27,6 +27,23 @@ float vnoise(vec2 p) {
 
 varying vec3 world_pos;
 
+// 잔물결 높이의 기울기: 방향과 크기가 다른 물결 셋을 겹친다(유한 차분).
+vec2 ripple_grad(vec2 p, float t) {
+	vec2 g = vec2(0.0);
+	float e = 0.05;
+	vec2 dirs[3] = vec2[](vec2(1.0, 0.35), vec2(-0.45, 1.0), vec2(0.8, -0.7));
+	float freqs[3] = float[](0.55, 1.3, 3.1);
+	float amps[3] = float[](0.5, 0.3, 0.14);
+	for (int i = 0; i < 3; i++) {
+		vec2 q = p * freqs[i] + normalize(dirs[i]) * t * (0.4 + 0.25 * float(i));
+		float h0 = vnoise(q);
+		float hx = vnoise(q + vec2(e, 0.0));
+		float hz = vnoise(q + vec2(0.0, e));
+		g += vec2(hx - h0, hz - h0) / e * amps[i] * freqs[i];
+	}
+	return g;
+}
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -53,9 +70,16 @@ void fragment() {
 	ALBEDO = mix(col, vec3(0.3, 0.4, 0.13), algae * 0.8);
 	ALPHA = mix(mix(0.55, 0.92, t), mix(0.8, 0.97, t), murk);
 	ALPHA = max(ALPHA, algae);
-	ROUGHNESS = mix(0.08, 0.16, murk) + algae * 0.6;
+	ROUGHNESS = mix(0.04, 0.14, murk) + algae * 0.6;
 	METALLIC = 0.0;
-	float nx = vnoise(flow + vec2(3.1, 0.0)) - 0.5;
-	float nz = vnoise(flow + vec2(0.0, 5.7)) - 0.5;
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(nx * 0.35, 0.0, nz * 0.35, 0.0)).xyz);
+	SPECULAR = 0.6;
+	// 물결 법선: 가까울수록 또렷하고 멀면 잔잔하다(멀리서 반짝이 잡음이 일지 않게).
+	float dist = length(VERTEX);
+	vec2 g = ripple_grad(world_pos.xz, TIME) * mix(0.16, 0.05, smoothstep(5.0, 60.0, dist)) * (1.0 - algae);
+	vec3 wn = normalize(vec3(-g.x, 1.0, -g.y));
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	// 비스듬히 볼수록 하늘이 비쳐(프레넬) 물빛이 옅어지고 불투명해진다.
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	ALBEDO *= 1.0 - fres * 0.5;
+	ALPHA = mix(ALPHA, 1.0, fres * 0.7);
 }

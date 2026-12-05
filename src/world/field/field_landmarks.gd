@@ -10,6 +10,12 @@ var supply_points: Dictionary = {}
 var spots: Dictionary = {}
 
 var _solid := MeshKit.Builder.new()
+## 재질별 조립기(나무·돌·금속판·쇠붙이)
+var _set := StructureKit.Set.new()
+var _wood: MeshKit.Builder = _set.of(&"wood")
+var _stone: MeshKit.Builder = _set.of(&"stone")
+var _panel: MeshKit.Builder = _set.of(&"panel")
+var _iron: MeshKit.Builder = _set.of(&"iron")
 var _body: StaticBody3D
 var _fire_lights: Array[OmniLight3D] = []
 var _time: float = 0.0
@@ -33,6 +39,7 @@ func build(field_terrain: FieldTerrain, field_layout: FieldLayout) -> void:
 	mi.mesh = _solid.commit()
 	mi.material_override = MeshKit.solid_material()
 	add_child(mi)
+	_set.emit(self, "Landmark")
 
 
 func _process(delta: float) -> void:
@@ -87,10 +94,10 @@ func _fire(pos: Vector3, scale: float = 1.0) -> void:
 	for i in 5:
 		var a := TAU * float(i) / 5.0
 		var from := pos + Vector3(cos(a), 0.05, sin(a)) * 0.55 * scale
-		_solid.frustum(from, pos + Vector3.UP * 0.15, 0.07 * scale, 0.05 * scale, 5, Color(0.3, 0.2, 0.12, 0.0))
+		_wood.frustum(from, pos + Vector3.UP * 0.15, 0.07 * scale, 0.05 * scale, 6, Color(0.3, 0.2, 0.12, 0.0))
 	for i in 7:
 		var a := TAU * float(i) / 7.0
-		_solid.blob(pos + Vector3(cos(a), 0.0, sin(a)) * 0.75 * scale, 0.17 * scale, Color(0.4, 0.39, 0.37, 0.0), 0.0, rng, 0.2)
+		_stone.blob(pos + Vector3(cos(a), 0.0, sin(a)) * 0.75 * scale, 0.17 * scale, Color(0.4, 0.39, 0.37, 0.0), 0.0, rng, 0.2)
 	var flame := MeshInstance3D.new()
 	var b := MeshKit.Builder.new()
 	b.blob(pos + Vector3.UP * 0.3 * scale, 0.32 * scale, Color(1.0, 0.55, 0.18, 0.0), 0.0, rng, 0.3, Vector3(0.8, 1.4, 0.8))
@@ -147,15 +154,39 @@ func _build_drop_site() -> void:
 	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.22) * Basis(Vector3.FORWARD, 0.15)
 	var nose := c + basis * Vector3(0, 1.2, -5.0)
 	var tail := c + basis * Vector3(0, 1.6, 4.5)
-	_solid.frustum(tail, nose, 1.7, 1.2, 10, Color(hull, 0.0), 0.0, 0.0, true)
-	_solid.frustum(nose, nose + basis * Vector3(0, -0.2, -1.6), 1.2, 0.3, 10, Color(hull * 0.9, 0.0), 0.0, 0.0, true)
-	_solid.frustum(tail + basis * Vector3(0, 0, 0.1), tail + basis * Vector3(0, 0, -0.9), 1.75, 1.75, 10, Color(stripe, 0.0), 0.0, 0.0, false)
-	# 부러진 날개와 엔진
-	_solid.box(c + basis * Vector3(2.6, 1.3, 1.0), Vector3(3.6, 0.18, 2.2), hull * 0.85, basis * Basis(Vector3.FORWARD, -0.35))
-	_solid.box(c + basis * Vector3(-3.4, 0.4, 2.4), Vector3(2.8, 0.18, 2.0), hull * 0.75, Basis(Vector3.UP, 1.4) * Basis(Vector3.FORWARD, 0.9))
-	_solid.frustum(tail + basis * Vector3(0, 0, 0.2), tail + basis * Vector3(0, 0, 1.6), 0.9, 1.1, 8, Color(0.3, 0.3, 0.32, 0.0), 0.0, 0.0, true)
-	# 창(조종석)
-	_solid.box(nose + basis * Vector3(0, 0.75, 0.4), Vector3(1.4, 0.5, 1.2), Color(0.18, 0.28, 0.35), basis)
+	# 금속판 동체(판 이음매·리벳 결), 꼬리 쪽은 그을려 어둡다.
+	var scorch := hull.lerp(Color(0.22, 0.2, 0.19), 0.55)
+	var segs := 6
+	for i in segs:
+		var t0 := float(i) / float(segs)
+		var t1 := float(i + 1) / float(segs)
+		var col := scorch.lerp(hull, smoothstep(0.0, 0.7, t0))
+		_panel.frustum(tail.lerp(nose, t0), tail.lerp(nose, t1), lerpf(1.7, 1.2, t0), lerpf(1.7, 1.2, t1), 20,
+			Color(col, 0.0), 0.0, 0.0, false)
+	_panel.disc(tail, 1.7, 20, Color(scorch * 0.8, 0.0), basis.z)
+	_panel.frustum(nose, nose + basis * Vector3(0, -0.2, -1.6), 1.2, 0.3, 20, Color(hull * 0.9, 0.0), 0.0, 0.0, true)
+	_panel.frustum(tail + basis * Vector3(0, 0, 0.1), tail + basis * Vector3(0, 0, -0.9), 1.75, 1.75, 20, Color(stripe, 0.0), 0.0, 0.0, false)
+	# 동체를 두른 보강 띠
+	for t: float in [0.3, 0.55, 0.8]:
+		var q := tail.lerp(nose, t)
+		var r := lerpf(1.7, 1.2, t) + 0.05
+		_iron.frustum(q - basis.z * 0.09, q + basis.z * 0.09, r, r, 20, Color(0.32, 0.32, 0.34, 0.0), 0.0, 0.0, false)
+	# 점검 뚜껑과 환기구
+	for i in 3:
+		var q := tail.lerp(nose, 0.25 + i * 0.22)
+		var up := basis.y.rotated(basis.z, -0.5 + i * 0.4)
+		var r := lerpf(1.7, 1.2, 0.25 + i * 0.22)
+		_panel.box(q + up * r, Vector3(0.7, 0.06, 0.9), hull * 0.7, Basis.looking_at(basis.z, up).rotated(up, 0.0))
+	# 부러진 날개(뜯긴 끝)와 엔진
+	_panel.box(c + basis * Vector3(2.6, 1.3, 1.0), Vector3(3.6, 0.18, 2.2), hull * 0.85, basis * Basis(Vector3.FORWARD, -0.35))
+	_panel.box(c + basis * Vector3(4.5, 0.62, 1.3), Vector3(0.8, 0.14, 1.1), scorch * 0.7, basis * Basis(Vector3.FORWARD, -0.55) * Basis(Vector3.UP, 0.4))
+	_panel.box(c + basis * Vector3(-3.4, 0.4, 2.4), Vector3(2.8, 0.18, 2.0), hull * 0.75, Basis(Vector3.UP, 1.4) * Basis(Vector3.FORWARD, 0.9))
+	_iron.frustum(tail + basis * Vector3(0, 0, 0.2), tail + basis * Vector3(0, 0, 1.6), 0.9, 1.1, 16, Color(0.3, 0.3, 0.32, 0.0), 0.0, 0.0, false)
+	_iron.frustum(tail + basis * Vector3(0, 0, 1.6), tail + basis * Vector3(0, 0, 1.75), 1.1, 1.18, 16, Color(0.18, 0.17, 0.17, 0.0), 0.0, 0.0, false)
+	_solid.disc(tail + basis * Vector3(0, 0, 1.0), 0.95, 16, Color(0.05, 0.05, 0.05, 0.0), basis.z)
+	# 창(조종석): 틀과 유리
+	_panel.box(nose + basis * Vector3(0, 0.72, 0.4), Vector3(1.5, 0.52, 1.3), hull * 0.6, basis)
+	_solid.box(nose + basis * Vector3(0, 0.76, 0.4), Vector3(1.36, 0.5, 1.16), Color(0.12, 0.2, 0.26), basis)
 	_box_collider(Vector3(3.4, 3.2, 10.5), Transform3D(basis, c + basis * Vector3(0, 1.4, -0.3)))
 	# 흩어진 잔해와 불길
 	for i in 9:
@@ -163,7 +194,7 @@ func _build_drop_site() -> void:
 		var d := rng.randf_range(5.0, 12.0)
 		var p := _ground(FieldLayout.DROP_SITE + Vector2(cos(a), sin(a)) * d)
 		var s := rng.randf_range(0.3, 0.9)
-		_solid.box(p + Vector3.UP * s * 0.3, Vector3(s * 1.4, s * 0.4, s), hull * rng.randf_range(0.55, 0.9),
+		_panel.box(p + Vector3.UP * s * 0.3, Vector3(s * 1.4, s * 0.4, s), hull * rng.randf_range(0.55, 0.9),
 			Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5)))
 	_fire(c + basis * Vector3(2.0, 0.2, 5.5), 0.8)
 	# 땅이 패인 자국
@@ -204,7 +235,7 @@ func _build_camp() -> void:
 		var a := TAU * float(i) / 3.0 + 0.4
 		var p := c + Vector3(cos(a), 0.25, sin(a)) * 2.2
 		var basis := Basis(Vector3.UP, a + PI * 0.5)
-		_solid.frustum(p - basis.x * 0.9, p + basis.x * 0.9, 0.22, 0.22, 7, Color(0.38, 0.28, 0.18, 0.0))
+		_wood.frustum(p - basis.x * 0.9, p + basis.x * 0.9, 0.22, 0.22, 10, Color(0.38, 0.28, 0.18, 0.0))
 	_supply("camp", "북쪽 야영지", c + Vector3(-3.5, 0.0, 3.0), PI * 0.8)
 
 
@@ -252,26 +283,28 @@ func _build_watchtower() -> void:
 			# 대부분은 허리 높이의 난간만 남고, 두 군데만 기둥처럼 높게 남았다.
 			var tall := i == (gap + 3) % sides or i == (gap + 5) % sides
 			h = floor_y + (rng.randf_range(2.2, 3.4) if tall else 1.05 + rng.randf_range(0.0, 0.25))
-		_solid.box(mid + Vector3.UP * h * 0.5, Vector3(len + 0.1, h, 0.6), stone * rng.randf_range(0.9, 1.08), basis)
+		_stone.box(mid + Vector3.UP * h * 0.5, Vector3(len + 0.1, h, 0.6), stone * rng.randf_range(0.9, 1.08), basis)
+		# 벽 위 갓돌
+		_stone.box(mid + Vector3.UP * (h + 0.06), Vector3(len + 0.2, 0.14, 0.72), stone * 0.92, basis)
 		_box_collider(Vector3(len + 0.1, h, 0.6), Transform3D(basis, mid + Vector3.UP * h * 0.5))
 	# 위층 바닥과 경사로(무너진 돌무더기)
-	_solid.box(c + Vector3.UP * (floor_y - 0.2), Vector3(radius * 1.8, 0.4, radius * 1.8), stone * 0.85)
+	_stone.box(c + Vector3.UP * (floor_y - 0.2), Vector3(radius * 1.8, 0.4, radius * 1.8), stone * 0.85)
 	_box_collider(Vector3(radius * 1.8, 0.4, radius * 1.8), Transform3D(Basis.IDENTITY, c + Vector3.UP * (floor_y - 0.2)))
 	var ramp_len := 9.0
 	var ramp_angle := atan2(floor_y, ramp_len - 1.0)
 	var ramp_basis := Basis(Vector3.UP, atan2(ramp_dir.x, ramp_dir.z)) * Basis(Vector3.RIGHT, ramp_angle)
 	var ramp_center := c + ramp_dir * (radius + ramp_len * 0.42) + Vector3.UP * (floor_y * 0.45)
-	_solid.box(ramp_center, Vector3(2.4, 0.5, ramp_len), stone * 0.75, ramp_basis)
+	_stone.box(ramp_center, Vector3(2.4, 0.5, ramp_len), stone * 0.75, ramp_basis)
 	_box_collider(Vector3(2.4, 0.5, ramp_len), Transform3D(ramp_basis, ramp_center))
 	for i in 10:
 		var p := ramp_center + ramp_basis * Vector3(rng.randf_range(-1.3, 1.3), 0.3, rng.randf_range(-4.0, 4.0))
-		_solid.blob(p, rng.randf_range(0.25, 0.5), Color(stone * 0.8, 0.0), 0.0, rng, 0.3)
+		_stone.blob(p, rng.randf_range(0.25, 0.5), Color(stone * 0.8, 0.0), 0.0, rng, 0.3)
 	# 무너진 벽 조각
 	for i in 7:
 		var a := rng.randf() * TAU
 		var p := _ground(FieldLayout.WATCHTOWER + Vector2(cos(a), sin(a)) * rng.randf_range(5.0, 9.0))
 		var s := rng.randf_range(0.5, 1.1)
-		_solid.box(p + Vector3.UP * s * 0.3, Vector3(s * 1.2, s * 0.6, s * 0.8), stone * 0.85, Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3)))
+		_stone.box(p + Vector3.UP * s * 0.3, Vector3(s * 1.2, s * 0.6, s * 0.8), stone * 0.85, Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3)))
 	spots["watchtower_top"] = Transform3D(Basis.IDENTITY, c + Vector3.UP * floor_y)
 
 
@@ -311,7 +344,18 @@ func _build_bridge() -> void:
 	var mid := (a3 + b3) * 0.5
 	var wood := Color(0.47, 0.35, 0.22)
 	var deck_basis := basis
-	_solid.box(mid, Vector3(3.6, 0.3, len + 0.6), wood, deck_basis, wood * 1.08)
+	# 바닥: 받침 들보 셋 위에 가로 판자를 하나씩 깐다(판자마다 색과 높이가 조금씩 다르다).
+	for sx: float in [-1.2, 0.0, 1.2]:
+		_wood.box(mid + deck_basis.x * sx - deck_basis.y * 0.2, Vector3(0.26, 0.24, len + 0.6), wood * 0.62, deck_basis)
+	var prng := RandomNumberGenerator.new()
+	prng.seed = 7
+	var planks := int((len + 0.6) / 0.3)
+	for i in planks:
+		var t := (float(i) + 0.5) / float(planks)
+		var q := a3.lerp(b3, t) + (b3 - a3).normalized() * lerpf(-0.3, 0.3, t)
+		var pb := deck_basis * Basis(Vector3.FORWARD, prng.randf_range(-0.015, 0.015))
+		_wood.box(q + deck_basis.y * (0.04 + prng.randf_range(-0.01, 0.01)), Vector3(3.6 + prng.randf_range(-0.1, 0.1), 0.08, 0.27),
+			wood * prng.randf_range(0.85, 1.12), pb)
 	_box_collider(Vector3(3.6, 0.3, len + 0.6), Transform3D(deck_basis, mid))
 	# 난간과 기둥
 	var posts := int(len / 3.0)
@@ -320,13 +364,14 @@ func _build_bridge() -> void:
 		var p := a3.lerp(b3, t)
 		for side in [-1.0, 1.0]:
 			var q: Vector3 = p + deck_basis.x * side * 1.7
-			_solid.box(q + Vector3.UP * 0.6, Vector3(0.16, 1.2, 0.16), wood * 0.8, Basis(Vector3.UP, atan2(flat.x, flat.z)))
+			_wood.box(q + Vector3.UP * 0.6, Vector3(0.16, 1.2, 0.16), wood * 0.8, Basis(Vector3.UP, atan2(flat.x, flat.z)))
 			var ground_y := terrain.height_at(q.x, q.z)
 			if q.y - ground_y > 0.6:
-				_solid.box(Vector3(q.x, (q.y + ground_y) * 0.5 - 0.2, q.z), Vector3(0.28, q.y - ground_y + 0.4, 0.28), wood * 0.65)
+				_wood.box(Vector3(q.x, (q.y + ground_y) * 0.5 - 0.2, q.z), Vector3(0.28, q.y - ground_y + 0.4, 0.28), wood * 0.65)
 	for side in [-1.0, 1.0]:
 		var ra: Vector3 = a3 + deck_basis.x * side * 1.7 + Vector3.UP * 1.15
 		var rb: Vector3 = b3 + deck_basis.x * side * 1.7 + Vector3.UP * 1.15
-		_solid.box((ra + rb) * 0.5, Vector3(0.12, 0.12, len), wood * 0.9, deck_basis)
+		_wood.box((ra + rb) * 0.5, Vector3(0.12, 0.12, len), wood * 0.9, deck_basis)
+		_wood.box((ra + rb) * 0.5 - Vector3.UP * 0.5, Vector3(0.08, 0.1, len), wood * 0.85, deck_basis)
 		_box_collider(Vector3(0.2, 1.3, len), Transform3D(deck_basis, (ra + rb) * 0.5 - Vector3.UP * 0.55))
 	spots["bridge"] = Transform3D(deck_basis, mid)

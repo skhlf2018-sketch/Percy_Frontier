@@ -40,6 +40,20 @@ func test_medium_adds_screen_space_effects() -> void:
 	assert_eq(day_night.sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
 
 
+func test_viewport_antialiasing_and_anisotropy() -> void:
+	var vp := SubViewport.new()
+	runner.add_child(vp)
+	RenderQuality.apply_viewport(vp, Settings.Quality.LOW)
+	assert_eq(vp.screen_space_aa, Viewport.SCREEN_SPACE_AA_FXAA, "낮음: FXAA")
+	RenderQuality.apply_viewport(vp, Settings.Quality.MEDIUM)
+	assert_eq(vp.screen_space_aa, Viewport.SCREEN_SPACE_AA_SMAA, "보통: SMAA")
+	assert_eq(vp.anisotropic_filtering_level, Viewport.ANISOTROPY_4X, "보통: 이방성 거르기 4배")
+	RenderQuality.apply_viewport(vp, Settings.Quality.ULTRA)
+	assert_eq(vp.msaa_3d, Viewport.MSAA_4X)
+	assert_eq(vp.anisotropic_filtering_level, Viewport.ANISOTROPY_16X)
+	vp.queue_free()
+
+
 func test_high_adds_gi_fog_and_fur() -> void:
 	Settings.set_value(&"graphics_quality", Settings.Quality.HIGH, false)
 	var env := day_night.environment

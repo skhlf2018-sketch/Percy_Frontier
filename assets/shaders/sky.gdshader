@@ -35,7 +35,7 @@ float vnoise(vec2 p) {
 float fbm(vec2 p) {
 	float v = 0.0;
 	float a = 0.5;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 5; i++) {
 		v += vnoise(p) * a;
 		p *= 2.03;
 		a *= 0.5;
@@ -77,13 +77,32 @@ void sky() {
 	col = mix(col, vec3(0.86, 0.88, 0.95) * (1.1 - crater), disc * moon_visible);
 	col += vec3(0.45, 0.55, 0.8) * pow(max(md, 0.0), 90.0) * 0.25 * moon_visible;
 
-	// 구름
+	// 구름: 비틀린 잡음으로 뭉게구름 덩이를 만들고, 해 쪽으로 한 번 더 비춰 그늘진 아랫면과 밝은 가장자리를 낸다.
+	// 하늘빛을 구할 때(큐브맵)는 구름을 줄여 계산을 아낀다.
 	if (h > 0.02) {
 		vec2 uv = dir.xz / (h + 0.12) * 1.6 + cloud_offset;
-		float c = fbm(uv);
-		float cover = smoothstep(1.0 - cloud_coverage, 1.0 - cloud_coverage + 0.25, c);
-		float shade = 0.75 + 0.25 * fbm(uv * 2.0 + 7.0);
-		col = mix(col, cloud_color * shade, cover * smoothstep(0.02, 0.2, h) * 0.85);
+		vec2 warp = vec2(fbm(uv * 0.6 + vec2(1.7, 9.2)), fbm(uv * 0.6 + vec2(8.3, 2.8))) - 0.5;
+		vec2 cu = uv + warp * 0.9;
+		float c = fbm(cu) * 0.75 + fbm(cu * 3.1 + 4.0) * 0.25;
+		float cover = smoothstep(1.0 - cloud_coverage, 1.0 - cloud_coverage + 0.22, c);
+		vec3 sun_flat = normalize(vec3(sun_dir.x, 0.0, sun_dir.z) + 0.0001);
+		float toward = AT_CUBEMAP_PASS ? c : fbm(cu + sun_flat.xz * 0.12) * 0.75 + fbm((cu + sun_flat.xz * 0.12) * 3.1 + 4.0) * 0.25;
+		float lit = clamp(0.62 + (c - toward) * 5.0, 0.0, 1.0);
+		float thick = smoothstep(1.0 - cloud_coverage, 1.0 - cloud_coverage + 0.45, c);
+		vec3 shadow_col = mix(cloud_color * vec3(0.62, 0.66, 0.74), horizon_color * 0.8, 0.25);
+		vec3 ccol = mix(shadow_col, cloud_color * 1.06, lit * (1.0 - thick * 0.45));
+		// 해 둘레 구름 가장자리가 은빛으로 빛난다.
+		float edge = cover * (1.0 - thick);
+		ccol += vec3(1.0, 0.9, 0.75) * pow(max(sd, 0.0), 12.0) * edge * 1.4 * sun_visible;
+		// 지평선 쪽 구름은 대기에 묻혀 옅다.
+		float fade = smoothstep(0.02, 0.22, h);
+		col = mix(col, ccol, cover * fade * 0.9);
+		// 높은 새털구름: 바람 방향으로 길게 늘어진 옅은 줄
+		if (!AT_CUBEMAP_PASS) {
+			vec2 hu = dir.xz / (h + 0.3) * vec2(0.7, 3.2) + cloud_offset * 0.4 + vec2(3.0, 1.0);
+			float ci = smoothstep(0.55, 0.85, fbm(hu)) * smoothstep(0.1, 0.4, h) * (1.0 - cover);
+			col = mix(col, cloud_color * 1.02, ci * 0.35);
+		}
 	}
 	col *= (1.0 - darkness);
 	COLOR = col;

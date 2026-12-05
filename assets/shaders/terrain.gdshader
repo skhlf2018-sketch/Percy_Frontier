@@ -42,6 +42,35 @@ float vnoise(vec2 p) {
 		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
+// 값 잡음과 그 기울기(xy = 기울기, z = 값). 먼 산의 큰 결(골짜기, 능선 주름)을 법선으로 낸다.
+vec3 vnoise_d(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 du = 6.0 * f * (1.0 - f);
+	float a = hash(i);
+	float b = hash(i + vec2(1.0, 0.0));
+	float c = hash(i + vec2(0.0, 1.0));
+	float d = hash(i + vec2(1.0, 1.0));
+	float v = a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y;
+	vec2 g = du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx);
+	return vec3(g, v);
+}
+
+// 세 겹 잡음의 값과 기울기(세계 좌표 미터 단위의 기울기)
+vec3 fbm_d(vec2 p, float freq) {
+	vec3 sum = vec3(0.0);
+	float amp = 0.5;
+	float f = freq;
+	for (int i = 0; i < 3; i++) {
+		vec3 n = vnoise_d(p * f + float(i) * 17.3);
+		sum += vec3(n.xy * f, n.z) * amp;
+		f *= 2.07;
+		amp *= 0.5;
+	}
+	return sum;
+}
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -140,10 +169,37 @@ void fragment() {
 	col = mix(col, rock_c, rock_amt);
 	rough = mix(rough, 0.82, rock_amt);
 
+	// --- 먼 경치(결 텍스처가 흐려지는 거리): 산비탈의 큰 결과 식생 얼룩 ---
+	float far_t = smoothstep(30.0, 140.0, dist);
+	if (far_t > 0.001) {
+		// 큰 주름: 수 미터~수십 미터 크기의 둔덕과 골을 법선으로만 낸다(가파를수록 깊다).
+		vec3 big = fbm_d(xz, 0.07);
+		float relief = (0.6 + 1.6 * slope) * far_t;
+		final_n = normalize(final_n - vec3(big.x, 0.0, big.y) * relief * 2.2);
+		// 빗물에 깎인 골: 세로로 길게 늘어난 줄무늬. 비탈이 바라보는 축에 따라 가로 좌표를 고른다
+		// (법선으로 좌표를 돌리면 등고선 같은 소용돌이 무늬가 생긴다).
+		float wz = abs(wn.z) / (abs(wn.x) + abs(wn.z) + 0.0001);
+		float gy = world_pos.y * 0.05;
+		float gully_x = vnoise(vec2(xz.y * 0.3, gy)) * 0.65 + vnoise(vec2(xz.y * 1.0, gy * 3.0 + 9.0)) * 0.35;
+		float gully_z = vnoise(vec2(xz.x * 0.3, gy + 4.0)) * 0.65 + vnoise(vec2(xz.x * 1.0, gy * 3.0 + 2.0)) * 0.35;
+		float gully = mix(gully_x, gully_z, smoothstep(0.3, 0.7, wz));
+		float steep = smoothstep(0.12, 0.45, slope);
+		col *= mix(1.0, 0.62 + 0.7 * gully, steep * far_t);
+		// 바위 띠(지층)와 드러난 바위 면: 가파른 곳에 가로로 층이 진다.
+		float strata_far = smoothstep(0.35, 0.75, vnoise(vec2(world_pos.y * 0.45, (xz.x + xz.y) * 0.02)));
+		float outcrop = steep * smoothstep(0.45, 0.7, big.z + slope * 0.4) * far_t;
+		col = mix(col, rock_color * (0.78 + 0.22 * strata_far) * (0.7 + 0.6 * gully), outcrop * 0.85);
+		// 식생 얼룩: 완만한 비탈의 짙은 덤불·숲 덩이와 볕에 바랜 풀밭
+		float clump = smoothstep(0.48, 0.7, fbm_d(xz + vec2(31.0, 7.0), 0.045).z + (1.0 - slope) * 0.12);
+		float veg = clump * (1.0 - outcrop) * (1.0 - steep * 0.6) * far_t;
+		col = mix(col, base * vec3(0.36, 0.46, 0.28) * (0.7 + 0.45 * gully), veg * 0.85);
+		rough = mix(rough, 0.95, far_t * 0.5);
+	}
+
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = 0.25;
-	AO = mix(mix(0.72, 1.0, h), mix(0.62, 1.0, rh), rock_amt);
+	AO = mix(mix(mix(0.72, 1.0, h), mix(0.62, 1.0, rh), rock_amt), 1.0, far_t);
 	AO_LIGHT_AFFECT = 0.3;
 	NORMAL = normalize((VIEW_MATRIX * vec4(final_n, 0.0)).xyz);
 }

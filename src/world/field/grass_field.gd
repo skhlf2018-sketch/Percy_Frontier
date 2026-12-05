@@ -6,21 +6,27 @@ extends Node3D
 const CHUNK := 16.0
 const RADIUS := 60.0
 ## 1제곱미터당 최대 풀 묶음 수
-const MAX_DENSITY := 1.8
+const MAX_DENSITY := 2.3
+## 이 거리(구역 중심까지) 안의 구역은 가늘고 휜 잎이 많은 묶음으로 바꿔 그린다(멀면 단순한 묶음).
+const NEAR_DISTANCE := 26.0
 
 var terrain: FieldTerrain
 var layout: FieldLayout
 var focus: Node3D
 
 var _meshes: Array[Mesh] = []
+var _near_meshes: Array[Mesh] = []
 var _chunks: Dictionary = {}   # Vector2i -> MultiMeshInstance3D
+var _variant: Dictionary = {}  # Vector2i -> 묶음 모양 번호
+var _near: Dictionary = {}     # Vector2i -> 가까운 모델을 쓰는지
 
 
 func setup(field_terrain: FieldTerrain, field_layout: FieldLayout) -> void:
 	terrain = field_terrain
 	layout = field_layout
 	for i in 3:
-		_meshes.append(MeshKit.grass_tuft(501 + i, 9 + i * 2))
+		_meshes.append(MeshKit.grass_tuft(501 + i, 8 + i * 2))
+		_near_meshes.append(MeshKit.grass_tuft(601 + i, 20 + i * 3, true))
 
 
 func _process(_delta: float) -> void:
@@ -34,6 +40,10 @@ func _process(_delta: float) -> void:
 		if absi(key.x - center.x) > reach + 1 or absi(key.y - center.y) > reach + 1:
 			_chunks[key].queue_free()
 			_chunks.erase(key)
+			_variant.erase(key)
+			_near.erase(key)
+		else:
+			_update_lod(key, p)
 	# 가장 가까운 빈 구역 하나 만들기
 	var best := Vector2i(-1, -1)
 	var best_d := INF
@@ -50,6 +60,19 @@ func _process(_delta: float) -> void:
 				best = key
 	if best_d < INF:
 		_chunks[best] = _build_chunk(best)
+		_update_lod(best, p)
+
+
+## 가까운 구역은 촘촘한 묶음으로, 먼 구역은 단순한 묶음으로 바꾼다(놓인 자리와 색은 그대로).
+func _update_lod(key: Vector2i, p: Vector3) -> void:
+	var c := Vector2(-FieldLayout.HALF_SIZE + (key.x + 0.5) * CHUNK, -FieldLayout.HALF_SIZE + (key.y + 0.5) * CHUNK)
+	var near := c.distance_to(Vector2(p.x, p.z)) < NEAR_DISTANCE
+	if _near.get(key, null) == near:
+		return
+	_near[key] = near
+	var v: int = _variant.get(key, 0)
+	var mmi: MultiMeshInstance3D = _chunks[key]
+	mmi.multimesh.mesh = _near_meshes[v] if near else _meshes[v]
 
 
 ## 시작할 때 주변 풀을 한꺼번에 만든다(첫 화면에 풀이 비어 보이지 않게).
@@ -81,7 +104,9 @@ func _build_chunk(key: Vector2i) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = _meshes[rng.randi() % _meshes.size()]
+	var variant := rng.randi() % _meshes.size()
+	_variant[key] = variant
+	mm.mesh = _meshes[variant]
 	mm.instance_count = xforms.size()
 	for i in xforms.size():
 		mm.set_instance_transform(i, xforms[i])

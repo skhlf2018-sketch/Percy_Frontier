@@ -14,6 +14,8 @@ static var _solid_material: StandardMaterial3D
 
 ## 정적 캐시를 비운다(종료할 때 렌더링 서버가 내려가기 전에 자원을 놓는다).
 static func clear_cache() -> void:
+	StructureKit.clear_cache()
+	HumanoidModel.clear_cache()
 	_foliage_material = null
 	_grass_material = null
 	_solid_material = null
@@ -83,34 +85,61 @@ static func _grime_texture() -> ImageTexture:
 
 class Builder:
 	var st := SurfaceTool.new()
+	## 결 텍스처를 입힐 구조물 메시: 접선을 만든다(법선 지도용).
+	var tangents: bool = false
+	## 상자 UV의 V를 가장 긴 축(나뭇결)으로 둘지, 세로 축(돌·회벽·지붕)으로 둘지
+	var grain: bool = true
+	## box()에 bevel을 주지 않았을 때 깎을 모서리 폭(미터)
+	var default_bevel: float = 0.0
 
 	func _init() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	## 삼각형 하나. outward 쪽에서 보이도록 방향을 자동으로 맞춘다.
-	func tri(a: Vector3, b: Vector3, c: Vector3, col: Color, outward: Vector3) -> void:
+	## UV(미터 단위)를 주지 않으면 면 방향에 맞춘 상자 투영으로 정한다(벽은 가로 U, 세로 V).
+	func tri(a: Vector3, b: Vector3, c: Vector3, col: Color, outward: Vector3,
+			ua := Vector2.INF, ub := Vector2.INF, uc := Vector2.INF) -> void:
 		var n := (c - a).cross(b - a)
 		if n.dot(outward) < 0.0:
 			var t := b
 			b = c
 			c = t
+			var tu := ub
+			ub = uc
+			uc = tu
 			n = -n
 		n = n.normalized()
-		st.set_normal(n)
-		st.set_color(col)
-		st.add_vertex(a)
-		st.set_normal(n)
-		st.set_color(col)
-		st.add_vertex(b)
-		st.set_normal(n)
-		st.set_color(col)
-		st.add_vertex(c)
+		if ua.x == INF:
+			ua = box_uv(a, n)
+			ub = box_uv(b, n)
+			uc = box_uv(c, n)
+		for v: Array in [[a, ua], [b, ub], [c, uc]]:
+			st.set_normal(n)
+			st.set_color(col)
+			st.set_uv(v[1])
+			st.add_vertex(v[0])
+
+	## 상자 투영 UV: 가장 가까운 축 평면에 비춘다. V는 아래로 늘어난다(텍스처 위쪽이 위).
+	static func box_uv(p: Vector3, n: Vector3) -> Vector2:
+		var an := n.abs()
+		if an.y >= an.x and an.y >= an.z:
+			return Vector2(p.x, p.z)
+		if an.x >= an.z:
+			return Vector2(p.z, -p.y)
+		return Vector2(p.x, -p.y)
 
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, outward: Vector3) -> void:
 		tri(a, b, c, col, outward)
 		tri(a, c, d, col, outward)
 
+	## UV를 정해 준 사각형(지붕 너와 줄처럼 방향이 중요한 면)
+	func quad_uv(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2,
+			col: Color, outward: Vector3) -> void:
+		tri(a, b, c, col, outward, ua, ub, uc)
+		tri(a, c, d, col, outward, ua, uc, ud)
+
 	## 축이 세로인 각기둥(원뿔대). 아래 반지름 r0, 위 반지름 r1.
+	## UV: U는 둘레(미터), V는 축을 따라(나뭇결이 기둥을 따라 흐른다).
 	func frustum(base: Vector3, top: Vector3, r0: float, r1: float, sides: int, col: Color,
 			sway0: float = 0.0, sway1: float = 0.0, cap_top: bool = true, jitter: float = 0.0,
 			rng: RandomNumberGenerator = null) -> void:
@@ -128,14 +157,22 @@ class Builder:
 			ring1.append(top + dir * r1 * j1)
 		var c0 := Color(col, sway0)
 		var c1 := Color(col, sway1)
+		var circ := TAU * (r0 + r1) * 0.5
+		var length := base.distance_to(top)
+		var u0 := fmod(base.x * 0.731 + base.z * 0.519, 3.0)
+		var v0 := fmod(base.y * 0.37 + base.x * 0.21, 5.0)
 		for i in sides:
 			var k := (i + 1) % sides
 			var mid := (base + top) * 0.5
 			var face_center := (ring0[i] + ring0[k] + ring1[i] + ring1[k]) * 0.25
 			var shade := 0.9 + 0.2 * float(i % 2)
-			tri(ring0[i], ring0[k], ring1[i], Color(c0.r * shade, c0.g * shade, c0.b * shade, sway0), face_center - mid)
+			var ua := u0 + circ * float(i) / float(sides)
+			var ub := u0 + circ * float(i + 1) / float(sides)
+			tri(ring0[i], ring0[k], ring1[i], Color(c0.r * shade, c0.g * shade, c0.b * shade, sway0), face_center - mid,
+				Vector2(ua, v0), Vector2(ub, v0), Vector2(ua, v0 - length))
 			if r1 > 0.001:
-				tri(ring0[k], ring1[k], ring1[i], Color(c1.r * shade, c1.g * shade, c1.b * shade, sway1), face_center - mid)
+				tri(ring0[k], ring1[k], ring1[i], Color(c1.r * shade, c1.g * shade, c1.b * shade, sway1), face_center - mid,
+					Vector2(ub, v0), Vector2(ub, v0 - length), Vector2(ua, v0 - length))
 		if cap_top and r1 > 0.001:
 			for i in sides:
 				tri(top, ring1[i], ring1[(i + 1) % sides], c1, axis)
@@ -173,27 +210,86 @@ class Builder:
 			tri(a, b, c, Color(col.r * dark, col.g * dark, col.b * dark, sway), centroid - center)
 
 	## 상자(건물 벽, 판자). 면마다 색을 조금씩 달리한다.
-	func box(center: Vector3, size: Vector3, col: Color, basis := Basis.IDENTITY, top_col := Color(0, 0, 0, 0)) -> void:
+	## bevel > 0이면 모서리를 비스듬히 깎는다(모서리가 빛을 받아 각진 상자처럼 보이지 않는다).
+	## UV는 상자의 가장 긴 축을 V(나뭇결 방향)로 둔다.
+	func box(center: Vector3, size: Vector3, col: Color, basis := Basis.IDENTITY, top_col := Color(0, 0, 0, 0),
+			bevel: float = -1.0) -> void:
+		if bevel < 0.0:
+			bevel = default_bevel
 		var h := size * 0.5
-		var corners: Array[Vector3] = []
-		for i in 8:
-			var p := Vector3(h.x if i & 1 else -h.x, h.y if i & 2 else -h.y, h.z if i & 4 else -h.z)
-			corners.append(center + basis * p)
-		# 모서리 번호의 비트: 1 = +x, 2 = +y, 4 = +z
-		var faces := [
-			[0, 1, 5, 4, Vector3(0, -1, 0)], [2, 6, 7, 3, Vector3(0, 1, 0)],
-			[0, 2, 3, 1, Vector3(0, 0, -1)], [4, 5, 7, 6, Vector3(0, 0, 1)],
-			[0, 4, 6, 2, Vector3(-1, 0, 0)], [1, 3, 7, 5, Vector3(1, 0, 0)],
-		]
-		for f in faces:
-			var n: Vector3 = basis * f[4]
-			var c := col
-			if f[4].y > 0.5 and top_col.a > 0.0:
-				c = top_col
-			var shade := 1.0 - 0.06 * absf(f[4].x) - 0.12 * maxf(-f[4].y, 0.0)
-			quad(corners[f[0]], corners[f[1]], corners[f[2]], corners[f[3]], Color(c.r * shade, c.g * shade, c.b * shade, 0.0), n)
+		var r := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.6)
+		var long_axis := 0
+		if size.y >= size.x and size.y >= size.z:
+			long_axis = 1
+		elif size.z >= size.x and size.z >= size.y:
+			long_axis = 2
+		var off := Vector2(fmod(absf(center.x * 1.37 + center.z * 0.71), 7.0), fmod(absf(center.y * 1.13 + center.x * 0.37), 5.0))
+		var axes: Array[Vector3] = [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+		var uv_of := func(p: Vector3, a: int) -> Vector2:
+			# 면의 축 a를 뺀 두 축 중 하나를 V로: 나뭇결이면 긴 축, 아니면 세로 축(돌 줄눈·너와 줄이 눕는다)
+			var b := (a + 1) % 3
+			var c := (a + 2) % 3
+			var vax := c
+			if grain:
+				if b == long_axis or (c != long_axis and h[b] > h[c]):
+					vax = b
+			elif b == 1:
+				vax = b
+			var uax := b if vax == c else c
+			return Vector2(p[uax], -p[vax]) + off
+		for a in 3:
+			for sgn: float in [-1.0, 1.0]:
+				var b := (a + 1) % 3
+				var c := (a + 2) % 3
+				var pts: Array[Vector3] = []
+				for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+					var p := axes[a] * sgn * h[a] + axes[b] * q.x * (h[b] - r) + axes[c] * q.y * (h[c] - r)
+					pts.append(p)
+				var n_local := axes[a] * sgn
+				var cc := col
+				if a == 1 and sgn > 0.0 and top_col.a > 0.0:
+					cc = top_col
+				var shade := 1.0 - 0.06 * absf(n_local.x) - 0.12 * maxf(-n_local.y, 0.0)
+				var fc := Color(cc.r * shade, cc.g * shade, cc.b * shade, 0.0)
+				var u: Array[Vector2] = []
+				for p in pts:
+					u.append(uv_of.call(p, a))
+				var n := basis * n_local
+				var wp: Array[Vector3] = []
+				for p in pts:
+					wp.append(center + basis * p)
+				quad_uv(wp[0], wp[1], wp[2], wp[3], u[0], u[1], u[2], u[3], fc, n)
+		if r <= 0.0:
+			return
+		# 모서리 띠(12개)와 꼭짓점 삼각형(8개)
+		var ec := Color(col.r * 0.97, col.g * 0.97, col.b * 0.97, 0.0)
+		for a in 3:
+			var b := (a + 1) % 3
+			var c := (a + 2) % 3
+			for sa: float in [-1.0, 1.0]:
+				for sb: float in [-1.0, 1.0]:
+					var e0 := -(h[c] - r)
+					var e1 := h[c] - r
+					var p0 := axes[a] * sa * h[a] + axes[b] * sb * (h[b] - r) + axes[c] * e0
+					var p1 := axes[a] * sa * h[a] + axes[b] * sb * (h[b] - r) + axes[c] * e1
+					var p2 := axes[a] * sa * (h[a] - r) + axes[b] * sb * h[b] + axes[c] * e1
+					var p3 := axes[a] * sa * (h[a] - r) + axes[b] * sb * h[b] + axes[c] * e0
+					var nl := (axes[a] * sa + axes[b] * sb).normalized()
+					var fa := a if absf(h[a]) <= absf(h[b]) else b
+					quad_uv(center + basis * p0, center + basis * p1, center + basis * p2, center + basis * p3,
+						uv_of.call(p0, fa), uv_of.call(p1, fa), uv_of.call(p2, fa), uv_of.call(p3, fa), ec, basis * nl)
+		for sx: float in [-1.0, 1.0]:
+			for sy: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					var q0 := Vector3(sx * h.x, sy * (h.y - r), sz * (h.z - r))
+					var q1 := Vector3(sx * (h.x - r), sy * h.y, sz * (h.z - r))
+					var q2 := Vector3(sx * (h.x - r), sy * (h.y - r), sz * h.z)
+					tri(center + basis * q0, center + basis * q1, center + basis * q2, ec, basis * Vector3(sx, sy, sz),
+						uv_of.call(q0, 0), uv_of.call(q1, 0), uv_of.call(q2, 0))
 
 	func commit() -> ArrayMesh:
+		if tangents:
+			st.generate_tangents()
 		st.index()
 		return st.commit()
 
@@ -245,28 +341,49 @@ static func icosphere() -> Icosphere:
 # --- 식생(풀·들꽃). 나무·덤불은 TreeKit, 바위는 RockKit이 만든다. ---
 
 
-## 풀잎 묶음(가는 삼각형 여러 개). 알파 = 흔들림(밑동 0, 끝 1).
-static func grass_tuft(seed_value: int, blades: int = 7) -> ArrayMesh:
+## 풀잎 묶음. 알파 = 흔들림(밑동 0, 끝 1). 법선은 잎이 바라보는 수평 방향(셰이더가 위쪽 법선과 섞는다).
+## detailed: 가까이서 쓰는 모델(가늘고 휜 잎, 두 마디). 아니면 먼 곳용(잎 하나가 삼각형 하나).
+static func grass_tuft(seed_value: int, blades: int = 7, detailed: bool = false) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in blades:
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(0.0, 0.3)
+		var r := sqrt(rng.randf()) * 0.3
 		var base := Vector3(cos(a) * r, 0.0, sin(a) * r)
 		var facing := rng.randf() * TAU
-		var side := Vector3(cos(facing), 0.0, sin(facing)) * rng.randf_range(0.02, 0.034)
-		var h := rng.randf_range(0.22, 0.48)
-		var bend := Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(0.04, 0.14)
-		var tip := base + Vector3(0, h, 0) + bend
-		# 색은 풀밭 배치에서 구역 색으로 곱해지므로 여기서는 밝기 차이만 준다.
-		var tint := rng.randf_range(0.85, 1.1)
-		var col := Color(0.95 * tint, tint, 0.9 * tint)
-		for v in [[base - side, 0.0], [base + side, 0.0], [tip, 1.0]]:
-			st.set_color(Color(col, v[1]))
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v[0])
+		var side_dir := Vector3(cos(facing), 0.0, sin(facing))
+		var face_n := Vector3(-side_dir.z, 0.0, side_dir.x)
+		var half := rng.randf_range(0.007, 0.013) if detailed else rng.randf_range(0.013, 0.022)
+		var h := rng.randf_range(0.16, 0.44)
+		var lean := Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(0.03, 0.16)
+		# 색은 풀밭 배치에서 구역 색으로 곱해지므로 여기서는 밝기와 마른 정도만 준다.
+		var tint := rng.randf_range(0.82, 1.12)
+		var dry := rng.randf() < 0.12
+		var col := Color(0.95 * tint, tint, 0.9 * tint) if not dry else Color(1.15 * tint, 1.02 * tint, 0.62 * tint)
+		if detailed:
+			# 두 마디: 밑동(넓다) → 가운데(휘기 시작) → 끝(뾰족). 휘는 정도는 높이의 제곱으로 늘어난다.
+			var mid := base + Vector3(0, h * 0.55, 0) + lean * 0.3
+			var tip := base + Vector3(0, h, 0) + lean
+			var s0 := side_dir * half
+			var s1 := side_dir * half * 0.75
+			var verts: Array = [
+				[base - s0, 0.0], [base + s0, 0.0], [mid + s1, 0.35],
+				[base - s0, 0.0], [mid + s1, 0.35], [mid - s1, 0.35],
+				[mid - s1, 0.35], [mid + s1, 0.35], [tip, 1.0],
+			]
+			for v: Array in verts:
+				st.set_color(Color(col, v[1]))
+				st.set_normal(face_n)
+				st.add_vertex(v[0])
+		else:
+			var tip := base + Vector3(0, h, 0) + lean
+			var s0 := side_dir * half
+			for v: Array in [[base - s0, 0.0], [base + s0, 0.0], [tip, 1.0]]:
+				st.set_color(Color(col, v[1]))
+				st.set_normal(face_n)
+				st.add_vertex(v[0])
 	return st.commit()
 
 
