@@ -7,10 +7,11 @@ const SPAN_DEG := 180.0
 const LABELS := ["북", "북동", "동", "남동", "남", "남서", "서", "북서"]
 const ACCENT := Color(0.55, 0.92, 1.0)
 const QUEST_COLOR := Color(1.0, 0.82, 0.35)
+const BOSS_COLOR := Color(1.0, 0.4, 0.35)
 
 ## 북쪽을 0으로 시계 방향 각도(도)
 var heading: float = 0.0
-## 표식: {"bearing": 도, "color": Color, "text": String, "kind": &"quest"|&"home"}
+## 표식: {"bearing": 도, "color": Color, "text": String, "kind": &"quest"|&"home"|&"boss"(해골)}
 var markers: Array = []
 
 
@@ -74,6 +75,17 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(x, y - r), Vector2(x + r, y), Vector2(x, y + r), Vector2(x - r, y)]), col)
 			draw_polyline(PackedVector2Array([Vector2(x, y - r), Vector2(x + r, y), Vector2(x, y + r), Vector2(x - r, y), Vector2(x, y - r)]),
 				Color(0, 0, 0, 0.6), 1.5)
+		elif m.kind == &"boss":
+			# 해골: 둥근 머리, 턱, 눈구멍 둘, 코, 이빨 금
+			var dark := Color(0.05, 0.03, 0.03, 0.95)
+			draw_circle(Vector2(x, y - 2.0), 9.5, Color(0, 0, 0, 0.6))
+			draw_circle(Vector2(x, y - 2.0), 8.0, col)
+			draw_rect(Rect2(x - 5.0, y + 3.0, 10.0, 6.0), col)
+			draw_circle(Vector2(x - 3.2, y - 2.5), 2.3, dark)
+			draw_circle(Vector2(x + 3.2, y - 2.5), 2.3, dark)
+			draw_colored_polygon(PackedVector2Array([Vector2(x, y + 0.5), Vector2(x - 1.3, y + 3.0), Vector2(x + 1.3, y + 3.0)]), dark)
+			for tx: float in [-2.5, 0.0, 2.5]:
+				draw_line(Vector2(x + tx, y + 5.0), Vector2(x + tx, y + 9.0), dark, 1.0)
 		else:
 			draw_circle(Vector2(x, y), 4.5, col)
 			draw_arc(Vector2(x, y), 4.5, 0.0, TAU, 12, Color(0, 0, 0, 0.6), 1.2)

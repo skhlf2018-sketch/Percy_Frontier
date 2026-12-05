@@ -582,6 +582,17 @@ func _update_field(delta: float) -> void:
 		var cp2 := Vector2(cp.x, cp.z)
 		if cp2.distance_to(Vector2(pos.x, pos.z)) > 12.0:
 			markers.append({"bearing": CompassBar.bearing_deg(pos, cp2), "color": CompassBar.ACCENT, "kind": &"home", "text": ""})
+	# 지역 보스: 아직 쓰러뜨리지 않았으면 해골 표식과 거리(m)를 보여 준다.
+	for prop: String in ["mire_arena", "sphinx_arena"]:
+		var arena: Node3D = _region.get(prop) as Node3D
+		if arena == null:
+			continue
+		var boss: Enemy = arena.get("boss") as Enemy
+		if boss == null or not is_instance_valid(boss) or not boss.is_alive():
+			continue
+		var bp := Vector2(boss.global_position.x, boss.global_position.z)
+		markers.append({"bearing": CompassBar.bearing_deg(pos, bp), "color": CompassBar.BOSS_COLOR, "kind": &"boss",
+			"text": "%d m" % int(bp.distance_to(Vector2(pos.x, pos.z)))})
 	_compass.markers = markers
 	# 전투 중에는 의뢰 표시를 옅게(기획서 §22.1)
 	var target_alpha := 0.3 if player.is_in_combat() else 1.0
