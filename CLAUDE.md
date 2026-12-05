@@ -17,7 +17,7 @@ PC 1인칭 오픈월드 액션 RPG. Godot 4.7.2 / GDScript(정적 타입) / Forw
 
 ## 팀 운영
 
-- 일은 `GAME_DEV_TEAM.md`대로 팀을 꾸려서 한다(본부장 = 메인 세션, 팀장·대리·주임 = `.claude/agents/`의 직원). 보고 규칙도 그 파일을 따른다.
+- 일은 `GAME_DEV_TEAM.md`대로 팀을 꾸려서 한다(본부장 = 메인 세션, 수석 `suseok`·선임 `seonim`·주임 `junior` = `.claude/agents/`의 직원). 사장님께 드리는 보고도 그 파일의 규칙(쉬운 말, 세 가지만)을 따른다.
 
 ## 개발 규칙
 
