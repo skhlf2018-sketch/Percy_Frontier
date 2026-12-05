@@ -38,8 +38,9 @@ func test_no_unique_monsters_remain() -> void:
 		assert_true(e.threat_tier <= EnemyData.ThreatTier.BOSS, "%s: 유니크 등급이 없다" % e.id)
 	assert_eq(EnemyData.TIER_NAMES.size(), EnemyData.ThreatTier.size())
 	var prog := MonsterCatalog.progress()
-	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 25, "1지역 25종")
-	assert_eq(int(prog[&"boss"].made), 1)
+	# 1지역 퍼시 외곽권 25종 + 2지역 세디아 9종(선인장 셋·독전갈·습힝킁승·모래굴 벌레·모래 독수리·붕대 미라·스핑크스)
+	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 25 + 9, "1지역 25종 + 2지역 9종")
+	assert_eq(int(prog[&"boss"].made), 2, "늪턱 구렁과 스핑크스")
 
 
 func test_every_catalog_species_has_distinct_identity() -> void:

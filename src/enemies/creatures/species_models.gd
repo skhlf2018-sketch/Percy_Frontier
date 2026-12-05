@@ -62,6 +62,25 @@ static func template(model_id: StringName) -> RigTemplate:
 			b = CrawlerModels.cave_bat()
 		&"mire_maw":
 			b = BossModels.mire_maw()
+		# 2지역 세디아
+		&"needle_cactus":
+			b = DesertModels.needle_cactus()
+		&"barrel_cactus":
+			b = DesertModels.barrel_cactus()
+		&"cactus_giant":
+			b = DesertModels.cactus_giant()
+		&"venom_scorpion":
+			b = DesertModels.venom_scorpion()
+		&"sand_worm":
+			b = DesertModels.sand_worm()
+		&"dune_vulture":
+			b = DesertModels.dune_vulture()
+		&"bandage_mummy":
+			b = DesertModels.bandage_mummy()
+		&"baby_sphinx":
+			b = DesertModels.sphinx({"scale": 0.85, "mane": 1.1, "wings": 0.9, "eye": Color(0.3, 0.6, 1.0)})
+		&"sphinx":
+			b = DesertModels.sphinx({"scale": 3.0, "mane": 1.9, "wings": 1.2, "eye": Color(0.9, 0.7, 0.2)})
 		_:
 			if String(model_id).begins_with("goblin_") or model_id == &"oneeye_sniper":
 				b = goblin(model_id)

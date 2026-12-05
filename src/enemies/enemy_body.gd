@@ -227,6 +227,95 @@ const PLANS := {
 			["TailTipHurtbox", N, 0.8, "꼬리", ["box", Vector3(0.55, 0.5, 2.4)], &"tail_tip", {}],
 		],
 	},
+	# --- 2지역 세디아: 선인장 괴물 ---
+	&"needle_cactus": {
+		"script": "res://src/enemies/desert/needle_cactus.gd", "data": "res://data/enemies/needle_cactus.tres",
+		"body": B.STATIC, "leg": 0.5, "run": 2.0, "collision": [0.4, 2.4, 1.2], "eye": 1.8,
+		"hurtboxes": [
+			["FlowerHurtbox", W, 2.2, "꽃봉오리", ["sphere", 0.17], &"flower", {}],
+			["ArmLHurtbox", N, 0.9, "왼팔", ["box", Vector3(0.36, 1.1, 0.36)], Vector3(-0.76, 1.55, 0), {}],
+			["ArmRHurtbox", N, 0.9, "오른팔", ["box", Vector3(0.36, 1.0, 0.36)], Vector3(0.76, 1.95, 0), {}],
+			["BodyHurtbox", N, 1.0, "줄기", ["capsule", 0.4, 2.6], Vector3(0, 1.3, 0), {}],
+		],
+	},
+	&"barrel_cactus": {
+		"script": "res://src/enemies/desert/barrel_cactus.gd", "data": "res://data/enemies/barrel_cactus.tres",
+		"body": B.STATIC, "leg": 0.4, "run": 3.0, "collision": [0.55, 1.2, 0.6], "eye": 0.7,
+		"hurtboxes": [
+			["FlowerHurtbox", W, 2.0, "꼭대기 꽃", ["sphere", 0.2], &"flower", {}],
+			["BodyHurtbox", N, 1.0, "통", ["sphere", 0.64], Vector3(0, 0.56, 0), {}],
+		],
+	},
+	&"cactus_giant": {
+		"script": "res://src/enemies/desert/cactus_giant.gd", "data": "res://data/enemies/cactus_giant.tres",
+		"body": B.BIPED, "leg": 1.4, "run": 3.0, "collision": [0.65, 3.6, 1.8], "eye": 3.3,
+		"hurtboxes": [
+			["HeartHurtbox", W, 2.6, "가슴의 심장꽃", ["sphere", 0.32], &"heart", {"disabled": true}],
+			["HeadHurtbox", W, 1.4, "머리", ["sphere", 0.42], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["capsule", 0.62, 2.6], Vector3(0, 2.3, 0), {}],
+			["LegsHurtbox", N, 0.9, "다리", ["box", Vector3(1.1, 1.4, 0.6)], Vector3(0, 0.7, 0), {}],
+		],
+	},
+	# --- 2지역 세디아: 전갈·아기 스핑크스·벌레·독수리·미라 ---
+	&"venom_scorpion": {
+		"script": "res://src/enemies/desert/venom_scorpion.gd", "data": "res://data/enemies/venom_scorpion.tres",
+		"body": B.CRAWLER, "leg": 0.6, "run": 6.0, "collision": [0.45, 0.9, 0.45], "eye": 0.55,
+		"hurtboxes": [
+			["StingerHurtbox", W, 2.0, "꼬리 독주머니", ["sphere", 0.18], &"stinger", {}],
+			["BackHurtbox", A, 1.0, "등딱지", ["box", Vector3(0.72, 0.22, 1.1)], &"back",
+				{"armor": 90.0, "pass": 0.25, "broken_zone": N, "broken_mult": 1.1}],
+			["HeadHurtbox", N, 1.2, "머리", ["sphere", 0.28], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["box", Vector3(0.78, 0.34, 1.3)], Vector3(0, 0.42, -0.05), {}],
+		],
+	},
+	&"baby_sphinx": {
+		"script": "res://src/enemies/desert/baby_sphinx.gd", "data": "res://data/enemies/baby_sphinx.tres",
+		"body": B.QUADRUPED, "leg": 0.65, "run": 6.5, "collision": [0.3, 0.9, 0.5], "eye": 0.75,
+		"hurtboxes": [
+			["HeadHurtbox", W, 2.0, "머리", ["sphere", 0.15], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["box", Vector3(0.32, 0.42, 0.9)], Vector3(0, 0.55, 0.05), {}],
+		],
+	},
+	&"sand_worm": {
+		"script": "res://src/enemies/desert/sand_worm.gd", "data": "res://data/enemies/sand_worm.tres",
+		"body": B.STATIC, "leg": 0.5, "run": 1.0, "collision": [0.5, 3.0, 1.5], "eye": 2.6,
+		"hurtboxes": [
+			["MouthHurtbox", W, 2.2, "둥근 입", ["sphere", 0.38], &"mouth", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["capsule", 0.5, 2.8], &"body", {}],
+		],
+	},
+	&"dune_vulture": {
+		"script": "res://src/enemies/desert/dune_vulture.gd", "data": "res://data/enemies/dune_vulture.tres",
+		"body": B.FLYER, "leg": 0.3, "run": 8.0, "collision": [0.3, 0.6, 0.0], "eye": 0.1,
+		"hurtboxes": [
+			["HeadHurtbox", W, 2.0, "머리", ["sphere", 0.12], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["sphere", 0.27], Vector3(0, 0.0, 0.0), {}],
+			["WingHurtbox", N, 0.7, "날개", ["box", Vector3(2.5, 0.08, 0.5)], Vector3(0, 0.06, 0.05), {}],
+		],
+	},
+	&"bandage_mummy": {
+		"script": "res://src/enemies/desert/bandage_mummy.gd", "data": "res://data/enemies/bandage_mummy.tres",
+		"body": B.BIPED, "leg": 0.85, "run": 3.2, "collision": [0.3, 1.8, 0.9], "eye": 1.7,
+		"hurtboxes": [
+			["HeadHurtbox", W, 2.0, "머리", ["sphere", 0.14], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["capsule", 0.22, 1.2], Vector3(0, 1.15, 0), {}],
+			["LegsHurtbox", N, 0.9, "다리", ["box", Vector3(0.4, 0.9, 0.3)], Vector3(0, 0.5, 0), {}],
+		],
+	},
+	# --- 2지역 보스 ---
+	&"sphinx": {
+		"script": "res://src/enemies/desert/sphinx.gd", "data": "res://data/enemies/sphinx.tres",
+		"body": B.QUADRUPED, "leg": 2.2, "run": 6.5, "collision": [1.1, 2.6, 1.6], "eye": 3.0,
+		"hurtboxes": [
+			["GemHurtbox", W, 2.8, "이마의 보석", ["sphere", 0.32], &"gem", {"disabled": true}],
+			["HeadHurtbox", N, 1.2, "머리", ["sphere", 0.6], &"head", {}],
+			["WingLHurtbox", A, 1.0, "왼날개", ["box", Vector3(0.45, 0.6, 1.4)], &"wing_l",
+				{"armor": 260.0, "pass": 0.25, "broken_zone": N, "broken_mult": 1.1}],
+			["WingRHurtbox", A, 1.0, "오른날개", ["box", Vector3(0.45, 0.6, 1.4)], &"wing_r",
+				{"armor": 260.0, "pass": 0.25, "broken_zone": N, "broken_mult": 1.1}],
+			["BodyHurtbox", N, 1.0, "몸통", ["box", Vector3(1.4, 1.5, 3.3)], Vector3(0, 1.7, 0.15), {}],
+		],
+	},
 	&"oneeye_sniper": {
 		"script": "res://src/enemies/goblin.gd", "data": "res://data/enemies/oneeye_sniper.tres",
 		"body": B.BIPED, "leg": 0.57, "run": 5.2, "collision": [0.31, 1.25, 0.62], "eye": 1.15,
