@@ -19,11 +19,51 @@ var skill: SkillData
 var caster: SkillCaster
 var life: float = 6.0
 
+## 거미줄 무늬(바큇살과 고리). 한 번 만들어 함께 쓴다.
+static var _web_texture: ImageTexture
+
 var _t: float = 0.0
 var _tick: float = 0.0
 var _done: bool = false
 var _mesh: MeshInstance3D
 var _mat: StandardMaterial3D
+
+
+static func clear_cache() -> void:
+	_web_texture = null
+
+
+## 거미줄 무늬 텍스처: 바큇살 12개와 조금 늘어진 고리 6개, 안쪽은 옅게 채운다(덫의 범위가 보이게).
+static func web_texture() -> ImageTexture:
+	if _web_texture:
+		return _web_texture
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var spokes := 12
+	var rings := 6
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5) / (n * 0.5)
+			var r := p.length()
+			if r > 1.0:
+				img.set_pixel(x, y, Color(1, 1, 1, 0))
+				continue
+			var a := atan2(p.y, p.x)
+			var seg := TAU / spokes
+			var off := fposmod(a + seg * 0.5, seg) - seg * 0.5
+			var spoke := clampf(1.0 - absf(off) * r * n * 0.5 / 3.0, 0.0, 1.0)
+			# 고리는 바큇살 사이에서 안쪽으로 조금 처진다.
+			var sag := 1.0 - 0.06 * cos(off / seg * PI)
+			var rr := r / sag * rings
+			var ring := clampf(1.0 - absf(rr - roundf(rr)) * n * 0.5 / rings / 2.6, 0.0, 1.0)
+			if rr < 0.5:
+				ring = 0.0
+			var line := maxf(spoke, ring)
+			var alpha := maxf(line * 0.95, 0.12) * clampf((1.0 - r) * 12.0, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, alpha))
+	img.generate_mipmaps()
+	_web_texture = ImageTexture.create_from_image(img)
+	return _web_texture
 
 
 static func spawn(ctx: Node, p_mode: int, p_skill: SkillData, p_caster: SkillCaster, at: Vector3) -> SkillZone:
@@ -49,15 +89,13 @@ func _ready() -> void:
 	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if mode == Mode.WEB:
-		var disc := CylinderMesh.new()
-		disc.top_radius = skill.radius
-		disc.bottom_radius = skill.radius
-		disc.height = 0.03
-		disc.radial_segments = 28
-		disc.rings = 1
-		_mesh.mesh = disc
-		_mesh.position = Vector3(0, 0.06, 0)
-		_mat.albedo_color = Color(skill.color, 0.32)
+		var sheet := PlaneMesh.new()
+		sheet.size = Vector2.ONE * skill.radius * 2.0
+		_mesh.mesh = sheet
+		_mesh.position = Vector3(0, 0.07, 0)
+		_mesh.rotation.y = randf() * TAU
+		_mat.albedo_texture = web_texture()
+		_mat.albedo_color = Color(skill.color, 0.9)
 	else:
 		var pod := SphereMesh.new()
 		pod.radius = 0.26
@@ -90,7 +128,7 @@ func _physics_process(delta: float) -> void:
 			_tick = TICK
 			for e in enemies_within(skill.radius):
 				e.status.apply_snare(SNARE_REFRESH, skill.slow_mult)
-		_mat.albedo_color.a = 0.32 * clampf(life - _t, 0.0, 1.0)
+		_mat.albedo_color.a = 0.9 * clampf(life - _t, 0.0, 1.0)
 		if _t >= life:
 			_finish()
 		return

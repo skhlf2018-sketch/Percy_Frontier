@@ -194,7 +194,7 @@ func _menu_shot(shot_name: String, frames: int = 6) -> void:
 	await _frames(2)
 
 
-## 근접 무기 1인칭(쌍월 단검의 초승달 한 쌍과 방어 자세, 카람빗, 피의 단검과 합쳐진 쌍검)과 바닥에 떨어진 모습
+## 근접 무기 1인칭(반달 단검 한 쌍과 방어 자세, 카람빗, 피의 단검과 합쳐진 쌍검)과 바닥에 떨어진 모습
 func _melee_shots() -> void:
 	only = ""
 	var t := game.field.landmarks.spots["new_game"] as Transform3D
@@ -314,7 +314,8 @@ func _skill_shots() -> void:
 	var mine := pl.skills.place_zone(SkillZone.Mode.MINE, GameDB.skill(&"spore_mine"), pl.global_position + flat * 3.0 + side * 1.6)
 	pl.pitch = deg_to_rad(-24.0)
 	pl.reset_physics_interpolation()
-	await _frames(50)
+	# 소프트웨어 렌더링에서는 한 장면이 느려 물리 시간이 빨리 흐르므로(덫은 6초) 오래 기다리지 않는다.
+	await _frames(10)
 	await _shot("81_skill_web_and_mine")
 	if mine and is_instance_valid(mine):
 		mine.queue_free()
@@ -331,6 +332,9 @@ func _skill_shots() -> void:
 	await _frames(10)
 	for w in wolves:
 		w.status.expose(30.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for w in wolves:
 		w.process_mode = Node.PROCESS_MODE_DISABLED
 	await _frames(8)
 	await _shot("82_skill_sonar_exposed")

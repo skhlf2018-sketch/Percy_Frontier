@@ -179,7 +179,7 @@ func is_engaged() -> bool:
 	return state in [State.ALERT, State.CHASE, State.ATTACK, State.STAGGER, State.STUNNED]
 
 
-## 머리 위에 표시할 이름(레벨과 위협 등급 포함). 유니크처럼 정체를 숨기는 적은 덮어쓴다.
+## 머리 위에 표시할 이름(레벨과 위협 등급 포함). 정체를 숨기는 적은 덮어쓴다.
 func display_label() -> String:
 	var label := "%s  Lv %d" % [data.display_name, data.level]
 	if data.threat_tier != EnemyData.ThreatTier.NORMAL:

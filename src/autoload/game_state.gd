@@ -73,6 +73,7 @@ func _exit_tree() -> void:
 	GearTextures.clear_cache()
 	HandModel.clear_cache()
 	ViewmodelFactory.clear_cache()
+	SkillZone.clear_cache()
 
 
 func reset_session() -> void:

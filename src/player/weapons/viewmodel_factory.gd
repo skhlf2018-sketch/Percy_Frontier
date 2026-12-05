@@ -363,8 +363,14 @@ static func _moon_knife(data: MeleeData, rarity: int, dark: bool) -> Node3D:
 	knife.name = "MoonKnife"
 	var steel_col := Color(0.035, 0.035, 0.04) if dark else Color(1.0, 0.8, 0.12)
 	var glow := Color(0.45, 0.45, 0.5) if dark else Color(1.0, 0.85, 0.3)
+	var edge_col := Color(0.16, 0.16, 0.18) if dark else Color(1.0, 0.95, 0.6)
+	# 반달 단검이 아닌데 이 모양을 빌려 쓰는 쌍검(「[양손] 많은 피의 단검」 등)은 데이터의 색을 따른다(임시, 모델은 나중에 따로).
+	if data.id != &"twin_moon":
+		steel_col = data.accent_color if dark else data.body_color
+		glow = data.body_color
+		edge_col = data.body_color.lightened(0.25 if dark else 0.45)
 	var body := _mat(steel_col, 0.3 if dark else 0.22, 0.8, glow, 0.0 if dark else 0.25, &"metal")
-	var edge := _mat(Color(0.16, 0.16, 0.18) if dark else Color(1.0, 0.95, 0.6), 0.12, 1.0, glow, 0.15 if dark else 0.9, &"metal")
+	var edge := _mat(edge_col, 0.12, 1.0, glow, 0.15 if dark else 0.9, &"metal")
 	var grip := _mat(Color(0.07, 0.06, 0.09) if dark else data.accent_color, 0.8, 0.05, Color.BLACK, 0.0, &"leather")
 	var fitting := _accent(Color(0.2, 0.19, 0.25) if dark else Color(0.76, 0.79, 0.86), rarity, 0.35, 0.85, &"metal")
 	var stone := _mat(glow.lerp(Color.WHITE, 0.35), 0.1, 0.0, glow, 1.8)

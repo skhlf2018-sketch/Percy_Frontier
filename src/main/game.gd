@@ -265,7 +265,7 @@ func open_rest_menu(p: Player, point: SupplyPoint) -> void:
 		var hour: float = w[1]
 		entries.append({
 			"text": "%s까지 기다린다" % w[0],
-			"detail": "시간에 따라 나타나는 몬스터와 단서가 다릅니다. 밤에는 숲이 더 위험해집니다.",
+			"detail": "시간에 따라 나타나는 몬스터가 다릅니다. 밤에는 숲이 더 위험해지고, 밤에만 나오는 희귀 몬스터도 있습니다.",
 			"action": func() -> void: rest_at(p, point, hour),
 		})
 	var targets := travel_targets(point)
