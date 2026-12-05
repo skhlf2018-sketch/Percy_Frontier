@@ -2,7 +2,7 @@ class_name RenderQuality
 extends RefCounted
 ## 그래픽 품질 설정을 실제 렌더 기능에 적용한다(기획서 §0: 모든 설정은 실제로 동작해야 한다, §23.1 사실적 조명).
 ##  낮음: 단순한 그림자(2단, 70m)와 거리 안개
-##  보통: + 화면 공간 차폐(SSAO)·반사광(SSIL), 그림자 4단 110m
+##  보통: + 화면 공간 차폐(SSAO)·반사광(SSIL), 그림자 4단 110m, SMAA, 이방성 거르기 4배
 ##  높음: + 전역 조명(SDFGI), 볼륨 안개(햇살 줄기, 구렁의 안개), 짐승 털 표현, 그림자 150m
 ##  최고: + 화면 공간 반사(SSR), 그림자 220m·큰 그림자 지도·고품질 부드러운 그림자, 전역 조명 고품질
 
@@ -84,13 +84,19 @@ static func apply_global(q: int = -1) -> void:
 	RenderingServer.environment_set_volumetric_fog_filter_active(lvl >= 3)
 
 
-## 화면의 계단 현상 줄이기: 늘 FXAA, 높음 이상은 MSAA를 더한다(나뭇잎 가장자리는 알파 커버리지로 부드럽게).
+## 화면의 계단 현상 줄이기: 낮음은 FXAA, 보통 이상은 더 또렷한 SMAA, 높음 이상은 MSAA를 더한다
+## (나뭇잎 가장자리는 알파 커버리지로 부드럽게). 비스듬히 보이는 땅·벽의 결은 이방성 거르기로 또렷하게 한다.
+const ANISOTROPY: Array[Viewport.AnisotropicFiltering] = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X,
+	Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X]
+
+
 static func apply_viewport(vp: Viewport, q: int = -1) -> void:
 	if vp == null:
 		return
 	if q < 0:
 		q = level()
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q <= Settings.Quality.LOW else Viewport.SCREEN_SPACE_AA_SMAA
+	vp.anisotropic_filtering_level = ANISOTROPY[clampi(q, 0, 3)]
 	var msaa: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 	vp.msaa_3d = msaa[clampi(q, 0, 3)]
 	vp.use_debanding = q >= Settings.Quality.HIGH
