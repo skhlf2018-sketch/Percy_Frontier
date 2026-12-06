@@ -1,0 +1,316 @@
+extends TestCase
+## (임시 점검, 커밋하지 않음) 봇으로 보스·종 난이도 수치 재기. 같은 봇이 스핑크스와 동물의 왕-국을 상대한다.
+
+const GAME := preload("res://src/main/game.tscn")
+const TEST_DIR := "user://test_saves_qa7f"
+const RUNS := 1
+const MAX_SIM := 150.0   # 초
+const DEBUG := true
+
+var game: Game
+var _prev_dir := ""
+
+
+func before_each() -> void:
+	Settings.load_settings("user://test_qa7f.cfg")
+	_prev_dir = SaveSystem.directory
+	SaveSystem.directory = TEST_DIR
+	for slot in SaveSystem.all_slots():
+		SaveSystem.delete(slot)
+	GameState.reset_session()
+
+
+func after_each() -> void:
+	for a in [&"move_forward", &"move_back", &"move_left", &"move_right"]:
+		Input.action_release(a)
+	if is_instance_valid(game):
+		game.queue_free()
+	runner.get_tree().paused = false
+	TimeFx.reset()
+	await wait_frames(2)
+	for slot in SaveSystem.all_slots():
+		SaveSystem.delete(slot)
+	SaveSystem.directory = _prev_dir
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_qa7f.cfg"))
+	Settings.load_settings(Settings.DEFAULT_PATH)
+	GameState.reset_session()
+
+
+## 레벨 lv에 능력치를 고루 나눈 캐릭터와 장비를 담은 저장 문서
+func _doc(region: StringName, checkpoint: String, lv: int, bosses: Array, gun_tier: int, upgrade: int) -> Dictionary:
+	GameState.reset_session()
+	GameState.progress.character_name = "봇"
+	GameState.progress.level = lv
+	GameState.progress.unspent_points = 3 * (lv - 1)
+	var pts := 3 * (lv - 1)
+	# 체력 36% · 지구력 14% · 근력 0 · 민첩 14% · 기교 24% · 공명 12%
+	var plan := [int(pts * 0.36), int(pts * 0.14), 0, int(pts * 0.14), int(pts * 0.24), int(pts * 0.12), 0]
+	GameState.progress.apply_allocation(plan)
+	for b in bosses:
+		GameState.record_boss(b, "seen")
+		GameState.record_boss(b, "defeated")
+	var perks: Array[StringName] = []
+	if gun_tier >= ItemRarity.Tier.RARE:
+		perks.append(&"keen")
+		perks.append(&"steady")
+	var rifle := WeaponItem.create(&"rifle_bfa3", gun_tier, perks)
+	rifle.upgrade = upgrade
+	GameState.equip_item(rifle)
+	GameState.complete_all_analysis()
+	var doc := {"version": SaveSystem.VERSION, "game": {"mode": "field", "region": String(region), "state": GameState.to_dict(),
+		"player": {}, "checkpoint": checkpoint, "time": 10.0}}
+	GameState.reset_session()
+	return doc
+
+
+func _start(doc: Dictionary) -> void:
+	game = GAME.instantiate()
+	game.mode = Game.Mode.FIELD
+	game.load_doc = doc
+	runner.add_child(game)
+	await wait_physics_frames(8)
+
+
+func _place(p: Player, at: Vector3) -> void:
+	p.global_position = at
+	p.velocity = Vector3.ZERO
+	p.reset_physics_interpolation()
+
+
+func _enemies_alive() -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	for e in runner.get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
+		if e is Enemy and e.is_alive() and not (e as Enemy).hidden_from_hud() and not e.is_queued_for_deletion():
+			out.append(e)
+	return out
+
+
+## 봇 한 프레임. 가까운 소환수(막는 것)를 먼저, 없으면 보스를 쏜다. 거리를 두고 옆걸음, 전조가 보이면 구른다.
+class Bot:
+	var p: Player
+	var boss: Enemy
+	var t := 0.0
+	var dodge_cd := 0.0
+	var heal_cd := 0.0
+	var strafe := 1.0
+	var strafe_left := 1.0
+	var quiz_wait := 0.0
+	var wrong_prob := 0.2
+	var dodges := 0
+	var heals := 0
+	var minions_killed := 0
+	var quizzes := 0
+	var cur: Enemy = null
+	var cur_hp := 0.0
+	var cur_since := 0.0
+	var banned := {}
+	var log_target := ""
+
+	func step(runner_tree: SceneTree, delta: float, enemies: Array[Enemy]) -> void:
+		t += delta
+		dodge_cd -= delta
+		heal_cd -= delta
+		strafe_left -= delta
+		if strafe_left <= 0.0:
+			strafe = -strafe
+			strafe_left = randf_range(0.8, 1.8)
+		if not p.alive:
+			return
+		# 퀴즈
+		if p.is_answering_quiz() and boss and "quiz" in boss and boss.quiz != null:
+			quiz_wait += delta
+			if quiz_wait > 2.5:
+				var q: QuizSession = boss.quiz
+				var idx: int = q.problem.answer_index
+				if randf() < wrong_prob:
+					idx = (idx + 1) % q.problem.choices.size()
+				q.answer(idx)
+				quizzes += 1
+				quiz_wait = 0.0
+			return
+		quiz_wait = 0.0
+		var target: Enemy = null
+		var best := INF
+		var nearest: Enemy = null
+		var nd := INF
+		for e in enemies:
+			var d := p.global_position.distance_to(e.global_position)
+			if d < nd:
+				nd = d
+				nearest = e
+			if e == boss:
+				continue
+			if banned.has(e) and float(banned[e]) > t:
+				continue
+			if d < best:
+				best = d
+				target = e
+		# 같은 목표를 4초 쏴도 체력이 안 닳으면 8초 동안 제쳐 둔다(맞지 않는 상태의 목표에 매달리지 않게).
+		if target != cur:
+			cur = target
+			cur_since = t
+			cur_hp = target.hp if target else 0.0
+		elif cur != null and is_instance_valid(cur) and t - cur_since > 4.0:
+			if cur.hp >= cur_hp - 0.5:
+				banned[cur] = t + 8.0
+			cur_since = t
+			cur_hp = cur.hp
+		if target == null or best > 40.0:
+			target = boss if (boss and is_instance_valid(boss) and boss.is_alive()) else nearest
+		if target == null:
+			Input.action_release(&"move_forward")
+			Input.action_release(&"move_back")
+			return
+		var aim_at := target.global_position + Vector3.UP * (target.eye_height * 0.75)
+		# 심장·보석이 드러나면 그곳을 노린다(실제 사람처럼 약점 사격).
+		if target == boss and boss and boss.has_method("gem_exposed") and boss.call("gem_exposed"):
+			aim_at = target.global_position + Vector3.UP * (target.eye_height * 0.9)
+		TestWorld.aim_at(p, aim_at)
+		p.weapons.press_trigger()
+		# 거리 유지: 10~15m
+		var dist := p.global_position.distance_to(target.global_position)
+		Input.action_release(&"move_forward")
+		Input.action_release(&"move_back")
+		if nd < 7.0:
+			Input.action_press(&"move_back")
+		elif dist > 16.0:
+			Input.action_press(&"move_forward")
+		Input.action_release(&"move_left")
+		Input.action_release(&"move_right")
+		Input.action_press(&"move_right" if strafe > 0 else &"move_left")
+		# 회피: 가까운 곳(8m 안)에서 전조 중인 적이 있으면
+		if dodge_cd <= 0.0:
+			for e in enemies:
+				if e.telegraph_info().is_empty():
+					continue
+				if p.global_position.distance_to(e.global_position) < 8.5:
+					if p.try_dodge():
+						dodges += 1
+						dodge_cd = 0.9
+					break
+		# 회복
+		if heal_cd <= 0.0 and p.stats.hp < p.stats.max_hp * 0.45:
+			if p.use_consumable(0):
+				heals += 1
+				heal_cd = 4.0
+
+
+## 한 판: 보스가 쓰러지면 승리, 플레이어가 쓰러지면 패배. 결과 사전을 돌려준다.
+func _fight(boss: Enemy, arena_ready: Callable) -> Dictionary:
+	var p := game.player
+	var bot := Bot.new()
+	bot.p = p
+	bot.boss = boss
+	p.consumable_counts[&"field_suture"] = 5
+	var hp_lost := 0.0
+	var last_hp := p.stats.hp
+	var result := "시간 초과"
+	var t0 := 0.0
+	var peak_minions := 0
+	var rounds := [0]
+	p.weapons.fired.connect(func(_d: WeaponData) -> void: rounds[0] += 1)
+	var hits := [0, 0.0]
+	GameEvents.hit_confirmed.connect(func(r: HitResult) -> void:
+		hits[0] += 1
+		hits[1] += r.damage)
+	var refilled := 0
+	var frames := int(MAX_SIM * 60.0)
+	var started := false
+	for f in frames:
+		await runner.get_tree().physics_frame
+		var enemies: Array[Enemy] = []
+		for e in _enemies_alive():
+			if e == boss or e.global_position.distance_to(boss.global_position) < 34.0:
+				enemies.append(e)
+		if not started and boss.has_method("is_dormant") and false:
+			pass
+		bot.step(runner.get_tree(), 1.0 / 60.0, enemies)
+		if p.ammo.get_count(&"rifle") < 40:
+			p.ammo.counts[&"rifle"] = 300
+			refilled += 1
+		if f % 450 == 0 and DEBUG:
+			var names: Array[String] = []
+			for e in enemies:
+				names.append("%s:%d" % [e.data.id, int(e.hp)])
+			var extra := ""
+			if boss.has_method("heart_left"):
+				extra = " heart=%.1f phase=%d waves=%d guarded=%s dist_center=%.1f bosshp=%.0f" % [boss.call("heart_left"), boss.phase, boss.waves, boss.guarded, p.global_position.distance_to(boss.arena_center), boss.hp]
+			print("QA who t=%.0f hits=%d dmg=%d rounds=%d%s | %s" % [bot.t, hits[0], int(hits[1]), rounds[0], extra, ", ".join(names)])
+		if f % 300 == 0 and DEBUG and false:
+			var gs := p.weapons.current_gun()
+			print("QA dbg t=%.0f hp=%.0f/%.0f enemies=%d minions=%s boss_hp=%.2f guarded=%s pos=%s mag=%s reloading=%s slot=%d reload_left=%.2f/%.2f speed=%.2f reserve=%d ts=%.2f" % [bot.t, p.stats.hp, p.stats.max_hp, enemies.size(),
+				boss.call("minions_alive") if boss.has_method("minions_alive") else -1, boss.health_ratio(), boss.get("guarded"), p.global_position, gs.mag if gs else -1, gs.reloading if gs else false, p.weapons.current_slot, gs.reload_left if gs else -1.0, gs.reload_total if gs else -1.0, gs.reload_speed if gs else -1.0, p.ammo.get_count(gs.data.ammo_type) if gs else -1, Engine.time_scale])
+		if p.stats.hp < last_hp:
+			hp_lost += last_hp - p.stats.hp
+		last_hp = p.stats.hp
+		if "minions" in boss:
+			peak_minions = maxi(peak_minions, boss.call("minions_alive") if boss.has_method("minions_alive") else 0)
+		if not boss.is_alive():
+			result = "승리"
+			t0 = bot.t
+			break
+		if not p.alive:
+			result = "패배(사망)"
+			t0 = bot.t
+			break
+	if t0 == 0.0:
+		t0 = bot.t
+	for a in [&"move_forward", &"move_back", &"move_left", &"move_right"]:
+		Input.action_release(a)
+	p.weapons.release_trigger()
+	return {"result": result, "time": t0, "hp_lost": hp_lost, "max_hp": p.stats.max_hp, "dodges": bot.dodges, "heals": bot.heals,
+		"quizzes": bot.quizzes, "rounds": rounds[0], "hits": hits[0], "dmg": int(hits[1]), "refills": refilled, "boss_hp_left": boss.health_ratio() if is_instance_valid(boss) else 0.0, "peak_minions": peak_minions}
+
+
+func test_bot_vs_jungle_boss() -> void:
+	var rows := []
+	for run in RUNS:
+		await _start(_doc(RegionDB.JUNGLE, "Supply_jungle_gate", 19, [&"mire_maw", &"sphinx"], ItemRarity.Tier.RARE, 2))
+		var arena := game.jungle.arena
+		var p := game.player
+		await wait_physics_frames(10)
+		_place(p, arena.center + Vector3(0, 0.5, 21.0))
+		var boss := arena.boss
+		var r: Dictionary = await _fight(boss, func() -> void: pass)
+		print("QA 정글 보스 run %d: %s" % [run, JSON.stringify(r)])
+		rows.append(r)
+		game.queue_free()
+		await wait_frames(3)
+		GameState.reset_session()
+	_summarize("동물의 왕-국(Lv19 봇, 소총 레어+2)", rows)
+
+
+func test_bot_vs_sphinx() -> void:
+	var rows := []
+	for run in RUNS:
+		await _start(_doc(RegionDB.PYRAMID, "Supply_sphinx_door", 15, [&"mire_maw"], ItemRarity.Tier.RARE, 2))
+		var arena := game.pyramid.arena
+		var p := game.player
+		await wait_physics_frames(10)
+		_place(p, arena.door_center - arena.door_normal * 3.0 + Vector3.UP * 0.2)
+		await wait_physics_frames(20)
+		var boss := arena.boss
+		var r: Dictionary = await _fight(boss, func() -> void: pass)
+		print("QA 스핑크스 run %d: %s" % [run, JSON.stringify(r)])
+		rows.append(r)
+		game.queue_free()
+		await wait_frames(3)
+		GameState.reset_session()
+	_summarize("스핑크스(Lv15 봇, 소총 레어+2)", rows)
+
+
+func _summarize(label: String, rows: Array) -> void:
+	var wins := 0
+	var tsum := 0.0
+	var lost := 0.0
+	for r: Dictionary in rows:
+		if r.result == "승리":
+			wins += 1
+		tsum += float(r.time)
+		lost += float(r.hp_lost) / float(r.max_hp)
+	var rsum := 0.0
+	var dsum := 0.0
+	for r: Dictionary in rows:
+		rsum += float(r.rounds)
+		dsum += float(r.dodges)
+	print("QA SUMMARY %s: 승 %d/%d, 평균 %.0f초, 평균 받은 피해 = 최대 HP의 %.0f%%, 쏜 탄 평균 %.0f발, 회피 평균 %.0f번" % [label, wins, rows.size(), tsum / rows.size(), 100.0 * lost / rows.size(), rsum / rows.size(), dsum / rows.size()])
