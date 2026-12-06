@@ -190,6 +190,8 @@ const ZONE_TABLES := {
 		[[[&"vine_snake", 1]], {}, 1.5, 0.0],
 		[MONKEY_PAIR, {"spread": PAIR_SPREAD}, 1.0, 0.0],
 		[[[&"shadow_jaguar", 1]], {"cond": "night"}, 1.0, 0.0],
+		# 사장님 결정: 정글 고블린은 덩굴 신전 둘레에도 조금 나온다(보스 3페이즈 말고는 여기뿐).
+		[[[&"jungle_goblin", 2]], {"spread": 3.0}, 0.8, 0.0],
 	],
 	&"north": [
 		[[[&"rhino_beetle", 1]], {}, 2.0, 0.0],

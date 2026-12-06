@@ -243,13 +243,13 @@ func display_label() -> String:
 	return "" if disguised else super.display_label()
 
 
-## 깨어난 뒤에도 이름표(이름·레벨)는 숨기고 체력바만 보인다.
+## 깨어난 뒤에도 이름표(이름·레벨)와 체력바를 보여 주지 않는다(사장님 결정: 아예 보여 주지 않는다).
 func shows_name_tag() -> bool:
 	return false
 
 
 func shows_overhead_health() -> bool:
-	return not disguised
+	return false
 
 
 ## 상자인 척하는 동안은 HUD 어디에도(체력바·전조·조준 이름·나침반·지도) 적으로 드러나지 않는다.

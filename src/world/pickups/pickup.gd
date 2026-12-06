@@ -92,10 +92,28 @@ static func ground_below(ctx: Node, at: Vector3, max_drop: float = 300.0) -> Vec
 	for lift: float in [0.6, 1.5]:
 		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * lift, at + Vector3.DOWN * max_drop, CombatLayers.WORLD)
 		q.hit_back_faces = false
-		var hit := space.intersect_ray(q)
+		var hit := Pickup.floor_ray(space, q)
 		if not hit.is_empty():
 			return hit.position
 	return at
+
+
+## 바닥을 찾는 광선. 밀림 나무 밑동(높이 6m 원기둥)의 윗면은 바닥이 아니다: 닿으면 그 속에서부터 다시 내려
+## 진짜 땅을 찾는다(나무 위에서 쓰러진 새의 전리품이 공중에 뜨던 버그).
+static func floor_ray(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D) -> Dictionary:
+	var hit := space.intersect_ray(q)
+	for _i in 4:
+		if hit.is_empty() or not (hit.collider is JungleScatter):
+			return hit
+		var shape := PhysicsServer3D.body_get_shape(hit.rid, int(hit.shape))
+		if PhysicsServer3D.shape_get_type(shape) != PhysicsServer3D.SHAPE_CYLINDER:
+			return hit
+		var hp: Vector3 = hit.position
+		if hp.y - 0.1 <= q.to.y:
+			return {}
+		q.from = Vector3(hp.x, hp.y - 0.1, hp.z)
+		hit = space.intersect_ray(q)
+	return hit
 
 
 func _place(ctx: Node, position: Vector3) -> Pickup:
@@ -194,7 +212,7 @@ func _physics_process(delta: float) -> void:
 		var from := global_position
 		var to := from + _velocity * delta
 		var q := PhysicsRayQueryParameters3D.create(from, to + Vector3.DOWN * 0.15, CombatLayers.WORLD)
-		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		var hit := Pickup.floor_ray(get_world_3d().direct_space_state, q)
 		if not hit.is_empty() and _velocity.y <= 0.0:
 			global_position = hit.position + Vector3.UP * 0.15
 			_grounded = true

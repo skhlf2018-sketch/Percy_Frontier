@@ -74,11 +74,10 @@ func area_at(_p: Vector2) -> StringName:
 	return &""
 
 
-## 의뢰 단계의 목표 지점(x, z). 없으면 Vector2.INF
-func quest_hint(step: Dictionary) -> Vector2:
-	if step.is_empty():
-		return Vector2.INF
-	return step.get("hint", Vector2.INF)
+## 의뢰 단계의 목표 지점(x, z). 없으면 Vector2.INF.
+## 의뢰의 hint는 퍼시 외곽권 좌표라서 그 지역(FieldWorld)만 돌려준다. 다른 지역에서는 표식을 내지 않는다.
+func quest_hint(_step: Dictionary) -> Vector2:
+	return Vector2.INF
 
 
 ## 지도 바탕 그림

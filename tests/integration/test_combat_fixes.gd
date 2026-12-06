@@ -169,7 +169,7 @@ func test_drop_under_low_ceiling_lands_on_floor_not_on_roof() -> void:
 
 # --- 보물상자 미믹 ---
 
-func test_mimic_shows_nothing_on_hud_until_it_wakes_then_only_health() -> void:
+func test_mimic_never_shows_name_or_health() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 10))
 	var m := world.spawn_species(&"chest_mimic", Vector3(0, 0, 0), 0.0) as ChestMimic
 	await wait_physics_frames(5)
@@ -181,7 +181,7 @@ func test_mimic_shows_nothing_on_hud_until_it_wakes_then_only_health() -> void:
 	assert_true(m.telegraph_info().is_empty(), "전조도 없다")
 	m.wake(p)
 	assert_false(m.hidden_from_hud())
-	assert_true(m.shows_overhead_health(), "깨어나면 체력바")
+	assert_false(m.shows_overhead_health(), "깨어난 뒤에도 체력바 없음")
 	assert_false(m.shows_name_tag(), "깨어난 뒤에도 머리 위 이름표는 없다")
 	# 다른 적은 그대로 이름표가 있다.
 	var g := world.spawn_species(&"desert_goblin", Vector3(6, 0, 0), 0.0)

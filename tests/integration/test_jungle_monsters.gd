@@ -57,15 +57,19 @@ func test_registration_data_and_catalog() -> void:
 	for id: StringName in [&"beast_kingdom", &"jungle_goblin", &"beast_kingdom_clone"]:
 		assert_eq(GameDB.enemy(id).level, 20, "%s: Lv 20" % id)
 	assert_eq(GameDB.enemy(&"jungle_goblin").display_name, "정글 고블린")
-	# 야외 종은 정글투숭이 + 7종 그대로(정글 고블린은 왕이 부를 때만 나온다).
+	# 사장님 결정: 정글 고블린은 왕이 부를 때 말고는 덩굴 신전 둘레(ruins 구역)에만 조금 나온다.
 	assert_eq(JungleSpecies.SUBJECTS.size(), 8)
+	var goblin_groups := 0
 	for spec: Array in JungleLayout.new().encounter_specs():
 		for m: Array in spec[2]:
-			assert_ne(m[0], &"jungle_goblin", "정글 고블린은 야외 무리에 없다")
+			if m[0] == &"jungle_goblin":
+				goblin_groups += 1
+	assert_gt(goblin_groups, 0, "신전 둘레에 정글 고블린 무리가 있다")
 	for zone: StringName in JungleLayout.ZONE_TABLES:
 		for row: Array in JungleLayout.ZONE_TABLES[zone]:
 			for m: Array in row[0]:
-				assert_ne(m[0], &"jungle_goblin", "구역 표에도 없다")
+				if zone != &"ruins":
+					assert_ne(m[0], &"jungle_goblin", "신전 둘레 말고는 구역 표에 없다")
 	# 희귀 몬스터의 이름 있는 무기는 처음 쓰러뜨리면 반드시 떨어진다.
 	var first := WeaponDrops.roll(&"moss_tortoise", 1.0, true, RandomNumberGenerator.new())
 	assert_eq(first.size(), 1)
