@@ -1,15 +1,17 @@
 class_name RegionVillage
 extends Node3D
 ## 지역 마을의 시설(사장님 결정: 지역마다 마을이 하나씩 있고, 마을마다 대장간이 있다. 금전점도 둔다).
-## 1지역은 퍼시 마을(PercyTown, 무기 공방이 대장간이고 금전점은 광장 북쪽 노점)이고, 따로 마을이 없는 지역은
-## 도착 거점(관문 야영지)을 마을로 삼아 대장간·금전점 노점(VillageStall)과 주인(TownNpc.VILLAGE_NPCS)을 세운다.
+## 1지역은 퍼시 마을(PercyTown, 무기 공방이 대장간이고 금전점은 광장 북쪽 노점)이다. 다른 지역은 이 표의 자리에
+## 대장간·금전점 노점(VillageStall)과 주인(TownNpc.VILLAGE_NPCS)을 세운다. 세디아는 푸른 샘(오아시스) 마을(사장님 결정),
+## 밀림은 도착 거점(관문 야영지)이다.
 ## RegionWorld가 지역을 다 만든 뒤에 붙인다(지역 장면 파일은 건드리지 않고 이 표만 늘리면 된다).
 
 ## 지역 → {name: 마을 이름, center: 마을 한가운데(x, z), npcs: 주인 id → 한가운데에서 떨어진 자리(x, z)}
-## 주인은 한가운데(모닥불·거점 쪽)를 보고 서고, 노점은 주인 뒤에 선다. 관문 포탈·천막·상자를 비켜 둔다.
+## 주인은 한가운데(마당·거점 쪽)를 보고 서고, 노점은 주인 뒤(3.3m)에 선다. 포탈·천막·상자·물·나무를 비켜 둔다.
 const VILLAGES := {
-	RegionDB.SEDIA: {"name": "세디아 관문", "center": DesertLayout.GATE,
-		"npcs": {&"sedia_smith": Vector2(12, 4), &"sedia_changer": Vector2(6, 11)}},
+	# 푸른 샘 마을: 평평한 마당(DesertLayout.VILLAGE_RADIUS) 동쪽·북쪽 가장자리. 서쪽에 비콘(휴식 거점)과 샘이 있다.
+	RegionDB.SEDIA: {"name": "푸른 샘 마을", "center": DesertLayout.OASIS_VILLAGE,
+		"npcs": {&"sedia_smith": Vector2(8, 2), &"sedia_changer": Vector2(1, -8)}},
 	RegionDB.JUNGLE: {"name": "밀림 관문", "center": JungleLayout.GATE,
 		"npcs": {&"jungle_smith": Vector2(12, 8), &"jungle_changer": Vector2(3, 13)}},
 }

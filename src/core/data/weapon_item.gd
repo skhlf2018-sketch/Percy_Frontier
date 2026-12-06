@@ -38,12 +38,12 @@ static func create(base: StringName, tier: int = ItemRarity.Tier.STANDARD, perk_
 	return it
 
 
-## 등급에 맞춰 특성을 굴려 만든다(전설이면 고유 이름이 붙는다).
+## 등급에 맞춰 특성을 굴려 만든다(전설 이상이면 고유 이름이 붙는다. 신화 이상은 대장간에서 보스 핵으로만 굴린다).
 static func roll(base: StringName, tier: int, rng: RandomNumberGenerator) -> WeaponItem:
 	var gun := GameDB.weapon(base)
 	var perks_rolled := WeaponPerks.roll(tier, base, gun != null, gun != null and not gun.uses_heat, rng)
 	var it := create(base, tier, perks_rolled)
-	if tier == ItemRarity.Tier.LEGENDARY:
+	if tier >= ItemRarity.Tier.LEGENDARY:
 		var sig: Array = WeaponPerks.SIGNATURES.get(base, [])
 		if not sig.is_empty():
 			it.custom_name = String(sig[1])

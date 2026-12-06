@@ -27,7 +27,7 @@ const NPCS := {
 ## 다른 지역 마을의 주민: 지역, 하는 일(service: forge 대장간 · changer 금전점), 이름, 역할, 외형.
 ## 서는 자리는 RegionVillage.VILLAGES에 있다.
 const VILLAGE_NPCS := {
-	&"sedia_smith": {"region": RegionDB.SEDIA, "service": &"forge", "name": "바르텐", "role": "대장장이 · 세디아 관문 대장간",
+	&"sedia_smith": {"region": RegionDB.SEDIA, "service": &"forge", "name": "바르텐", "role": "대장장이 · 푸른 샘 대장간",
 		"look": {"build": 2, "skin": 3, "hair_style": 4, "hair_color": 1, "outfit": 4, "accent": 2, "gear": 1}},
 	&"sedia_changer": {"region": RegionDB.SEDIA, "service": &"changer", "name": "미나", "role": "금전점 · 돈 바꾸기",
 		"look": {"build": 1, "skin": 2, "hair_style": 1, "hair_color": 0, "outfit": 3, "accent": 4, "gear": 0}},

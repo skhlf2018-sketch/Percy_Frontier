@@ -648,16 +648,15 @@ func tidy_money() -> bool:
 
 # --- 대장간 제작(Forge) ---
 
-## 지역 대장간에서 무기를 만든다: 재료(id → 개수)를 모두 쓰고, 나온 무기를 가방에 넣는다.
-## 만들 수 없으면(재료가 모자람·점수 부족·가방이 가득 참·그 대장간이 만들지 않는 무기) 아무것도 바꾸지 않고 null.
-func forge(region_id: StringName, base: StringName, materials: Dictionary,
-		rng: RandomNumberGenerator = null) -> WeaponItem:
-	if Forge.block_reason(region_id, base, materials, inventory, bag_full()) != "":
+## 지역 대장간에서 무기를 만든다: 재료(id → 개수)를 모두 쓰고, 그 대장간 목록에서 무작위로 나온 무기를 가방에 넣는다.
+## 만들 수 없으면(재료가 모자람·점수 부족·가방이 가득 참·대장간이 없는 곳) 아무것도 바꾸지 않고 null.
+func forge(region_id: StringName, materials: Dictionary, rng: RandomNumberGenerator = null) -> WeaponItem:
+	if Forge.block_reason(region_id, materials, inventory, bag_full()) != "":
 		return null
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
-	var item := Forge.make(base, materials, rng)
+	var item := Forge.make(region_id, materials, rng)
 	if item == null:
 		return null
 	for id: StringName in materials:

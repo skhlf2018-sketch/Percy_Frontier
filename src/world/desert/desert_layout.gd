@@ -5,7 +5,7 @@ extends RefCounted
 ## - 남서 「세디아 관문」: 도착 지점과 거점(휴식·부활·저장), 퍼시 외곽권으로 돌아가는 포탈
 ## - 가운데 「모래 언덕 바다」, 남동 「선인장 골짜기」, 북서 「바위 탁자 대지」, 북동 「무너진 신전」,
 ##   동쪽 「울리는 모래밭」, 북쪽 끝 보스 전장 「스핑크스의 뜰」(직전 거점은 뜰 남쪽)
-## - 넓어진 땅: 남쪽 「푸른 샘」(오아시스), 북동 끝 「거인의 뼈 골짜기」, 서쪽을 가로지르는 「마른 물길」,
+## - 넓어진 땅: 남쪽 「푸른 샘」(오아시스, 세디아의 마을: 대장간·금전점), 북동 끝 「거인의 뼈 골짜기」, 서쪽을 가로지르는 「마른 물길」,
 ##   곳곳의 바위 탁자, 보급 비콘
 ## 사막에 서 있는 선인장은 장식이 하나도 없다. 보이는 선인장은 모두 몬스터다(ENCOUNTERS의 선인장 무리).
 ##
@@ -35,6 +35,12 @@ const RUINS_HEIGHT := 3.2
 const OASIS := Vector2(-40, 330)                      # 푸른 샘: 야자 그늘의 물웅덩이
 const OASIS_RADIUS := 26.0
 const OASIS_WATER := 1.0                              # 샘의 물 높이
+## 푸른 샘 마을(사장님 결정: 세디아의 마을은 오아시스에 있다): 샘 북동쪽 물가 비콘 옆의 평평한 마당.
+## 대장간·금전점 노점이 마당 동쪽·북쪽 가장자리에 등을 모래 언덕에 대고 선다(RegionVillage.VILLAGES).
+const OASIS_VILLAGE := OASIS + Vector2(40, -23)
+const VILLAGE_RADIUS := 13.0                          # 평평한 마당 반경(둘레 9m는 원래 땅으로 이어진다)
+const VILLAGE_HEIGHT := 2.0
+const VILLAGE_SAFE_RADIUS := 45.0                     # 이 안에는 야외 무리를 두지 않는다
 const BONE_VALLEY := Vector2(330, -300)               # 거인의 뼈 골짜기
 const BONE_RADIUS := 70.0
 ## 마른 물길: 북서 바위 대지에서 남쪽으로 파인 옛 강바닥
@@ -295,6 +301,9 @@ func _height_ctx(p: Vector2, road_d: float, wadi_d: float) -> float:
 		var b: Vector2 = BEACONS[id]
 		if absf(x - b.x) < 14.0 and absf(z - b.y) < 14.0:
 			h = lerpf(h, 2.0, _plateau(p, b, 5.0, 7.0))
+	# 푸른 샘 마을의 마당(샘 쪽 가장자리는 아래의 물가 경사가 이어진다)
+	if p.distance_to(OASIS_VILLAGE) < VILLAGE_RADIUS + 10.0:
+		h = lerpf(h, VILLAGE_HEIGHT, _plateau(p, OASIS_VILLAGE, VILLAGE_RADIUS, 9.0))
 	# 스핑크스의 뜰: 둘레보다 낮은 둥근 돌바닥, 가장자리에 둔덕
 	var dc := p.distance_to(SPHINX_CENTER)
 	if dc < SPHINX_RADIUS + 18.0:
@@ -460,6 +469,8 @@ func _spawn_ok(p: Vector2) -> bool:
 	if p.distance_to(GATE) < 60.0 or p.distance_to(SPHINX_CENTER) < SPHINX_RADIUS + 40.0:
 		return false
 	if p.distance_to(SPHINX_REST) < 30.0 or p.distance_to(OASIS) < OASIS_RADIUS + 6.0:
+		return false
+	if p.distance_to(OASIS_VILLAGE) < VILLAGE_SAFE_RADIUS:
 		return false
 	for id: StringName in BEACONS:
 		if p.distance_to(BEACONS[id]) < 34.0:
