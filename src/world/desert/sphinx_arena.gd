@@ -6,8 +6,13 @@ extends Node3D
 ## - 깨어나자마자 미라 3마리와 사막 고블린 5마리를 불러낸다. 소환수가 남아 있는 동안 스핑크스는 금빛 결계 안에서
 ##   맞지 않는다. 소환수를 다 쓰러뜨리면 결계가 깨져 잠깐(12초) 공격할 수 있고, 그 뒤 다시 불러낸다(Sphinx).
 ## - 돌기둥 넷: 덮치기가 여기(또는 벽)에 부딪히면 스핑크스가 한참 정신을 잃는다.
-## - 상대가 방을 떠나 6초가 지나거나 쓰러지면 싸움이 처음으로 돌아간다(소환수도 사라진다).
-##   처치 기록은 저장되고 다시 나타나지 않는다.
+## - 방 규칙(사장님 결정):
+##   · 방 밖(문 밖 통로)에서 한 공격은 무효다(피해 0, "무효" 표시). 싸우는 중이어도 방 밖이면 무효(Sphinx.room_rect).
+##   · 방 안으로 들어서면(문턱을 INSIDE_INSET 넘어서면) 깨어나 싸움이 시작되고, 들어온 문이 철창으로 잠긴다(IronGate).
+##   · 철창은 스핑크스를 쓰러뜨리거나 플레이어가 쓰러지면 열린다. 싸움이 아닐 때는 언제나 열려 있다
+##     (불러오기·부활 뒤에 갇혀 못 나가는 일이 없게. 철창은 저장하지 않는다).
+## - 상대가 쓰러지면 싸움이 처음으로 돌아간다(소환수도 사라진다). 어떻게든 방 밖에 6초 넘게 있으면(순간이동 등)
+##   마찬가지로 처음으로 돌아간다. 처치 기록은 저장되고 다시 나타나지 않는다.
 ## - 처음 쓰러뜨리면 전용 보상(유니크 반달 단검 「모래왕의 발톱」은 공방 창고로, 핵, 칭호)을 확정으로 주고,
 ##   그 자리에 유니크 볼트 소총 「수수께끼의 눈」을 떨어뜨린다. 줍지 않고 떠나도 다시 오면 방 가운데에 놓여 있다.
 
@@ -16,8 +21,9 @@ signal fight_reset
 signal boss_defeated(first: bool)
 
 const BOSS_ID := &"sphinx"
-## 문턱에서 방 안으로 이만큼 들어서면 깨어난다.
-const TRIGGER_INSET := 3.0
+## 방 안: 문턱(벽 가운데 줄)에서 이만큼 안쪽부터. 철창(두께 0.35m)과 몸(반지름 0.35m)이 겹치지 않는 거리.
+## 여기 들어서면 깨어나 철창이 잠기고, 여기 밖에서 한 공격은 무효다.
+const INSIDE_INSET := 0.9
 ## 방에서 이만큼 벗어난 채 LEAVE_TIME이 지나면 싸움이 처음으로 돌아간다.
 const LEAVE_MARGIN := 4.0
 const LEAVE_TIME := 6.0
@@ -40,15 +46,23 @@ var pillars: Array[Vector3] = []
 var mummy_points: Array[Vector3] = []
 var goblin_points: Array[Vector3] = []
 var fighting: bool = false
+## 들어온 문의 철창(문이 없는 방이면 null)
+var gate: IronGate = null
+## 문 가운데(벽 가운데, 바닥)와 방 안에서 바깥을 보는 방향
+var door_center := Vector3.INF
+var door_normal := Vector3.BACK
 
 var _leave_timer: float = 0.0
 var _stone: StandardMaterial3D
 
 
-func setup_chamber(w: RegionWorld, chamber: Rect2) -> void:
+## chamber: 방 바닥(x, z). door_at·door_out을 주면 그 문에 철창을 단다.
+func setup_chamber(w: RegionWorld, chamber: Rect2, door_at := Vector3.INF, door_out := Vector3.BACK) -> void:
 	world = w
 	name = "SphinxArena"
 	rect = chamber
+	door_center = door_at
+	door_normal = door_out.normalized()
 	center = Vector3(rect.get_center().x, 0.0, rect.get_center().y)
 	lair = Vector3(center.x, 0.0, rect.position.y + 7.0)
 	for s: float in [-1.0, 1.0]:
@@ -67,6 +81,10 @@ func _ready() -> void:
 	_stone = DesertDecor.stone_material(Color(0.8, 0.68, 0.5))
 	_build_pillars()
 	_build_decor()
+	if door_center != Vector3.INF:
+		gate = IronGate.new()
+		gate.setup(door_center, door_normal)
+		add_child(gate)
 	if not GameState.boss_defeated(BOSS_ID):
 		spawn_boss()
 	elif GameState.boss_loot_pending(BOSS_ID):
@@ -80,6 +98,8 @@ func spawn_boss() -> void:
 	if boss == null:
 		return
 	boss.set_arena_rect(rect.grow(-2.5))
+	# 이 안에서 한 공격만 들어간다(방 밖은 무효).
+	boss.room_rect = rect.grow(-INSIDE_INSET)
 	boss.mummy_points = mummy_points.duplicate()
 	boss.goblin_points = goblin_points.duplicate()
 	add_child(boss)
@@ -101,9 +121,18 @@ func shows_boss_bar() -> bool:
 	return fighting and is_boss_alive()
 
 
-## 플레이어가 방 안에 있는지(문턱 안쪽)
+## 점이 방 안에 있는지(inset만큼 안쪽부터)
 func contains(p: Vector3, inset: float = 0.0) -> bool:
 	return rect.grow(-inset).has_point(Vector2(p.x, p.z))
+
+
+## 플레이어가 방 안에 들어섰는지(문턱을 INSIDE_INSET 넘었다). 이 밖에서 한 공격은 무효다.
+func player_inside(p: Node3D) -> bool:
+	return p != null and is_instance_valid(p) and contains(p.global_position, INSIDE_INSET)
+
+
+func is_gate_locked() -> bool:
+	return gate != null and gate.is_locked
 
 
 ## HUD 보스 체력바 정보(RegionWorld.boss_bar_state)
@@ -128,15 +157,21 @@ func boss_bar_state() -> Dictionary:
 
 
 func _process(delta: float) -> void:
+	# 철창은 싸우는 동안에만 잠겨 있다. 보스가 쓰러졌거나 사라졌거나 싸움이 끝났으면 늘 연다(갇히지 않게).
+	if is_gate_locked() and (not fighting or not is_boss_alive()):
+		_open_gate()
 	if not is_boss_alive() or player == null or not is_instance_valid(player):
 		return
 	if not fighting:
-		if player.alive and boss.dormant and contains(player.global_position, TRIGGER_INSET):
+		if player.alive and boss.dormant and player_inside(player):
 			boss.awaken(player)
 		return
 	if not player.alive:
 		reset_fight()
 		return
+	# 싸우는 중에 방 안에 있으면 철창을 잠근다(깨어난 순간 문 쪽에 있었어도 들어서는 대로 잠긴다).
+	if not is_gate_locked() and player_inside(player):
+		_close_gate()
 	if not contains(player.global_position, -LEAVE_MARGIN):
 		_leave_timer += delta
 		if _leave_timer > LEAVE_TIME:
@@ -156,7 +191,20 @@ func _on_boss_awakened() -> void:
 	var sub := "소환수를 모두 쓰러뜨리면 결계가 깨진다 · 30초마다 「퀴즈타임」" if first_sight else "세디아 보스"
 	GameEvents.announce("보스 · %s" % boss.data.display_name, sub, GameEvents.AnnounceKind.SYSTEM)
 	Sfx.play_ui(&"boss_sting")
+	if player_inside(player):
+		_close_gate()
 	fight_started.emit()
+
+
+func _close_gate() -> void:
+	if gate and gate.lock():
+		GameEvents.notify("철창이 내려왔다! 스핑크스를 쓰러뜨려야 방을 나갈 수 있다(쓰러지면 열린다)",
+			GameEvents.NoticeKind.WARNING)
+
+
+func _open_gate() -> void:
+	if gate:
+		gate.unlock()
 
 
 func reset_fight() -> void:
@@ -166,6 +214,7 @@ func reset_fight() -> void:
 	if fighting:
 		fighting = false
 		fight_reset.emit()
+	_open_gate()
 
 
 func reset_if_idle() -> void:
@@ -175,6 +224,7 @@ func reset_if_idle() -> void:
 
 func _on_boss_died(_e: Enemy) -> void:
 	fighting = false
+	_open_gate()
 	var first := GameState.record_boss(BOSS_ID, "defeated")
 	if first:
 		_grant_first_kill()

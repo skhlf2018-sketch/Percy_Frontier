@@ -9,7 +9,8 @@ extends RegionWorld
 
 const MAP_REVEAL_RADIUS := 12.0
 const MAP_PX := 0.5
-const RESPAWN_TIME := 300.0
+## 다 쓰러진 미로 무리·미믹은 EncounterGroup.RESPAWN_SECONDS(등급별 10~30분)가 지나고, 플레이어가 이 거리보다 멀며
+## 그 자리를 보고 있지 않을 때(미로 벽에 가리면 안 보인다) 다시 생긴다.
 const RESPAWN_DISTANCE := 30.0
 const TORCH_COLOR := Color(1.0, 0.6, 0.28)
 const SANDSTONE := Color(0.8, 0.68, 0.5)
@@ -38,7 +39,6 @@ var _light_base: Array[float] = []
 var _flames: Array[Node3D] = []
 var _clock: float = 0.0
 var _check: float = 0.0
-var _cleared_at: Dictionary = {}
 var _baking: int = 0
 var _player: Player
 var _wall_mat: ShaderMaterial
@@ -58,7 +58,9 @@ func _ready() -> void:
 	_build_torches()
 	_build_rooms()
 	arena = SphinxArena.new()
-	arena.setup_chamber(self, PyramidLayout.world_rect(PyramidLayout.CHAMBER))
+	var cd := PyramidLayout.door_point(PyramidLayout.CHAMBER_DOOR[0], PyramidLayout.CHAMBER_DOOR[1])
+	var cn := PyramidLayout.door_normal(PyramidLayout.CHAMBER_DOOR[0], PyramidLayout.CHAMBER_DOOR[1])
+	arena.setup_chamber(self, PyramidLayout.world_rect(PyramidLayout.CHAMBER), Vector3(cd.x, 0.0, cd.y), Vector3(cn.x, 0.0, cn.y))
 	add_child(arena)
 	_place_ante_supply()
 	_place_encounters()
@@ -514,22 +516,26 @@ func _place_encounters() -> void:
 		maze_groups.append(g)
 
 
-## 다 쓰러진 무리는 한참 뒤(플레이어가 멀리 있을 때) 다시 나타난다.
+## 다 쓰러진 무리(미로·보물상자 방)는 한참 뒤, 플레이어가 멀리 있고 보고 있지 않을 때 다시 나타난다.
 func _respawn_cleared(delta: float) -> void:
 	_check -= delta
 	if _check > 0.0 or _player == null or not is_instance_valid(_player):
 		return
 	_check = 1.0
-	var p := _player.global_position
-	for g in maze_groups:
-		if g.alive_count() == 0 and not g.members.is_empty():
-			if not _cleared_at.has(g):
-				_cleared_at[g] = _clock
-			elif _clock - float(_cleared_at[g]) >= RESPAWN_TIME and p.distance_to(g.global_position) > RESPAWN_DISTANCE:
-				_cleared_at.erase(g)
-				g.reset()
-		else:
-			_cleared_at.erase(g)
+	var now := GameState.play_time
+	for g in respawn_groups():
+		g.update_wiped(now)
+		if g.respawn_due(now) and not g.seen_by(_player, RESPAWN_DISTANCE):
+			g.reset()
+
+
+## 시간이 지나 다시 생기는 무리: 미로의 무리와 보물상자 방의 미믹
+func respawn_groups() -> Array[EncounterGroup]:
+	var out: Array[EncounterGroup] = maze_groups.duplicate()
+	for r in rooms:
+		if r.group:
+			out.append(r.group)
+	return out
 
 
 func _bake_navigation() -> void:
@@ -621,7 +627,6 @@ func arrival_point(_from_region: StringName) -> SupplyPoint:
 
 func reset_all_encounters() -> void:
 	super.reset_all_encounters()
-	_cleared_at.clear()
 	if arena:
 		arena.reset_if_idle()
 

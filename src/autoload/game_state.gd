@@ -61,6 +61,9 @@ var titles: Array[StringName] = []
 ## 보스 기록(기획서 §20.1 "보스 처치 기록"): id → {"seen", "defeated", "attempts", "loot"}
 ## loot: 처음 쓰러뜨릴 때 떨어뜨린 이름 있는 무기를 아직 줍지 않았다(다시 들어오면 그 자리에 다시 놓인다).
 var bosses: Dictionary = {}
+## 다 쓰러져 다시 생기기를 기다리는 야외 무리: "지역:무리 경로" → 다 쓰러진 시각(play_time).
+## 지역을 떠났다 오거나 저장을 불러와도 이어진다(EncounterGroup). 휴식하면 모두 지운다.
+var wiped_groups: Dictionary = {}
 
 ## 지도 칸: 8m 칸 180×180(1,440m). 가장 넓은 지역(퍼시 외곽권)을 덮고, 작은 지역은 가운데만 쓴다.
 const MAP_CELLS := 180
@@ -120,6 +123,7 @@ func reset_session() -> void:
 	_region_maps = {}
 	titles = []
 	bosses = {}
+	wiped_groups = {}
 	quests.boss_counter = func(boss_id: StringName) -> int: return 1 if boss_defeated(boss_id) else 0
 	skills_changed.emit()
 	loadout_changed.emit()
@@ -175,6 +179,7 @@ func to_dict() -> Dictionary:
 		"regions": regions_visited.map(func(x: StringName) -> String: return String(x)),
 		"titles": titles.map(func(x: StringName) -> String: return String(x)),
 		"bosses": _string_keys(bosses),
+		"wiped_groups": _wiped_dict(),
 	}
 
 
@@ -262,6 +267,12 @@ func from_dict(d: Dictionary) -> void:
 			loot = named != null and not owns_named(named.custom_name)
 		bosses[id] = {"seen": bool(rec.get("seen", false)), "defeated": defeated,
 			"attempts": maxi(int(rec.get("attempts", 0)), 0), "loot": loot}
+	var wg: Variant = d.get("wiped_groups", {})
+	if wg is Dictionary:
+		for k in wg:
+			var at := float(wg[k])
+			if String(k) != "" and at >= 0.0 and at <= play_time:
+				wiped_groups[String(k)] = at
 	skills_changed.emit()
 	loadout_changed.emit()
 	inventory_changed.emit()
@@ -388,6 +399,41 @@ func unlock_skill(skill_id: StringName) -> int:
 		skill_slots[slot] = skill_id
 	skills_changed.emit()
 	return slot
+
+
+# --- 다 쓰러진 야외 무리(다시 생기기를 기다린다, EncounterGroup) ---
+
+## 무리(key)가 at(play_time)에 다 쓰러졌다고 기억한다. key가 비었으면(지역 밖 무리) 기억하지 않는다.
+func remember_wiped(key: String, at: float) -> void:
+	if key != "":
+		wiped_groups[key] = at
+
+
+func forget_wiped(key: String) -> void:
+	wiped_groups.erase(key)
+
+
+## 무리(key)가 다 쓰러진 시각. 기록이 없으면 -1.
+func wiped_time(key: String) -> float:
+	return float(wiped_groups.get(key, -1.0)) if key != "" else -1.0
+
+
+## 휴식: 모든 지역의 다 쓰러진 기록을 지운다(모든 무리가 다시 나타난다).
+func forget_all_wiped() -> void:
+	wiped_groups.clear()
+
+
+## 저장할 기록: 가장 긴 리스폰 시간보다 오래된 기록은 버린다(어차피 다시 생길 때가 지났다).
+func _wiped_dict() -> Dictionary:
+	var longest := 0.0
+	for t: float in EncounterGroup.RESPAWN_SECONDS.values():
+		longest = maxf(longest, t)
+	var out := {}
+	for k: String in wiped_groups:
+		var at := float(wiped_groups[k])
+		if play_time - at < longest:
+			out[k] = at
+	return out
 
 
 # --- 보스 기록(기획서 §16, §19.3: 이야기상 처치는 유지된다) ---

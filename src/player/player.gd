@@ -952,10 +952,11 @@ func receive_enemy_attack(info: DamageInfo) -> Dictionary:
 	result.damage = lost
 	for t in status.apply_buildup(buildup):
 		_on_player_status_triggered(t)
-	if info.knockback > 0.0 and not result.blocked:
+	# 밀림. 음수면 공격한 쪽으로 끌려간다(미믹·두꺼비의 혀, 미라의 붕대). 예전에는 음수를 버려 끌려가지 않았다.
+	if info.knockback != 0.0 and not result.blocked:
 		var push := info.direction
 		push.y = 0.0
-		apply_knockback(push.normalized() * info.knockback + Vector3.UP * info.knockback * 0.15)
+		apply_knockback(push.normalized() * info.knockback + Vector3.UP * absf(info.knockback) * 0.15)
 	if not result.blocked:
 		Sfx.play(&"player_hurt", -2.0)
 	var right := look_basis().x
@@ -980,7 +981,7 @@ func receive_area_damage(info: DamageInfo) -> void:
 	var lost := stats.take_damage(amount)
 	for t in status.apply_buildup(info.status_buildup):
 		_on_player_status_triggered(t)
-	if info.knockback > 0.0:
+	if info.knockback != 0.0:
 		apply_knockback(info.direction.normalized() * info.knockback)
 	Sfx.play(&"player_hurt", -2.0)
 	camera_rig.add_trauma(clampf(amount / 35.0, 0.15, 0.6))

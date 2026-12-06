@@ -3,8 +3,25 @@ extends Node3D
 ## 야외 무리. 시작할 때 적을 배치하고 규칙에 따라 다시 배치한다(기획서 §19.1, §19.3).
 ## - 거점에서 휴식하면 모든 야외 무리가 다시 나타난다.
 ## - 플레이어가 쓰러지면 교전 중이던 무리만 처음 상태로 돌아간다.
+## - 다 쓰러진 무리는 RESPAWN_SECONDS(무리에서 가장 높은 위협 등급)가 지난 뒤, 플레이어 눈에 띄지 않을 때만 다시 생긴다
+##   (사장님 결정: 리스폰은 느리게). 이 시간은 여기 한 곳에서 정하고, 야외 무리·새 종 무리·피라미드 미로·보물상자 방이
+##   모두 이 무리의 함수(update_wiped, respawn_due, seen_by)로 묻는다.
+## - 다 쓰러진 기록은 GameState에 남아(지역 경로 이름으로) 지역을 떠났다 오거나 저장을 불러와도 이어진다.
 
 signal engaged
+
+## 다 쓰러진 무리가 다시 생기기까지의 시간(초): 일반 약 10분, 강화·정예 약 15분, 희귀 약 30분.
+const RESPAWN_SECONDS := {
+	EnemyData.ThreatTier.NORMAL: 600.0,
+	EnemyData.ThreatTier.ENHANCED: 900.0,
+	EnemyData.ThreatTier.ELITE: 900.0,
+	EnemyData.ThreatTier.RARE: 1800.0,
+	EnemyData.ThreatTier.BOSS: 1800.0,
+}
+## 이 거리(m)보다 멀고 바라보는 쪽(반각 VIEW_HALF_ANGLE)에 가리는 것 없이 보이면 "보인다"로 친다.
+## 생물 모델이 그려지는 거리(CreatureRig.VISIBILITY_END)에 여유를 더했다.
+const VIEW_DISTANCE := 240.0
+const VIEW_HALF_ANGLE := 70.0
 
 @export var enemy_scene: PackedScene
 ## 종 id로 만들 때(EnemyBody). 비어 있으면 enemy_scene을 쓴다.
@@ -34,11 +51,109 @@ var spawn_gate: Callable = Callable()
 var spawned: bool = false
 
 var members: Array[Enemy] = []
+## 다 쓰러진 시각(GameState.play_time). 0 이상이면 다시 생기기를 기다리는 중이다.
+var wiped_at: float = -1.0
+## 다 쓰러진 기록의 이름("지역:지역 안 경로"). 지역(RegionWorld) 밖의 무리(훈련장)는 비어 있고 기록하지 않는다.
+var memory_key: String = ""
 
 
 func _ready() -> void:
-	if not lazy:
+	memory_key = _memory_key()
+	var at := GameState.wiped_time(memory_key)
+	if at >= 0.0:
+		# 지역을 떠나기 전에(또는 저장하기 전에) 다 쓰러뜨린 무리: 비어 있는 채로 시간을 이어 간다.
+		restore_wiped(at)
+	elif not lazy:
 		spawn_all.call_deferred()
+
+
+func _memory_key() -> String:
+	var n := get_parent()
+	while n != null and not (n is RegionWorld):
+		n = n.get_parent()
+	if n == null:
+		return ""
+	return "%s:%s" % [String((n as RegionWorld).region_id()), String(n.get_path_to(self))]
+
+
+# --- 다시 생기기 ---
+
+## 이 무리가 다시 생기기까지의 시간(초): 구성 가운데 가장 높은 위협 등급(밤·낮 구성 모두 센다)
+func respawn_seconds() -> float:
+	var worst: int = EnemyData.ThreatTier.NORMAL
+	var ids: Array[StringName] = []
+	for m: Array in mix:
+		ids.append(StringName(m[0]))
+	if species != &"":
+		ids.append(species)
+	for id in ids:
+		var d := GameDB.enemy(id)
+		if d and int(d.threat_tier) > worst:
+			worst = int(d.threat_tier)
+	return float(RESPAWN_SECONDS.get(worst, RESPAWN_SECONDS[EnemyData.ThreatTier.NORMAL]))
+
+
+## 다 쓰러져 다시 생기기를 기다리는 중인지
+func is_wiped() -> bool:
+	return wiped_at >= 0.0
+
+
+## 살핀다(무리를 맡은 쪽이 주기적으로 부른다): 막 다 쓰러졌으면 그 시각을 적고 기억해 두며,
+## 살아 있는 구성원이 생겼으면 기록을 지운다.
+func update_wiped(now: float) -> void:
+	if not spawned:
+		return
+	if alive_count() > 0:
+		if wiped_at >= 0.0:
+			_forget_wiped()
+		return
+	if wiped_at < 0.0 and not members.is_empty():
+		wiped_at = now
+		GameState.remember_wiped(memory_key, now)
+
+
+## 다시 생길 시간이 됐는지(시간만 본다. 눈에 띄는지는 seen_by)
+func respawn_due(now: float) -> bool:
+	return wiped_at >= 0.0 and now - wiped_at >= respawn_seconds()
+
+
+## 다 쓰러진 채로 되돌린다(구성원 없이, 다 쓰러진 시각 at부터 시간을 센다).
+func restore_wiped(at: float) -> void:
+	for e in members:
+		if is_instance_valid(e):
+			e.queue_free()
+	members.clear()
+	spawned = true
+	wiped_at = at
+
+
+func _forget_wiped() -> void:
+	wiped_at = -1.0
+	GameState.forget_wiped(memory_key)
+
+
+## 플레이어(viewer)가 이 무리 자리를 보고 있는지: near(m) 안이면 늘 보인다고 보고, 그보다 멀면
+## VIEW_DISTANCE 안에서 바라보는 쪽이고 벽·지형에 가리지 않을 때. 다시 생기는 것을 눈앞에서 보이지 않게 쓴다.
+func seen_by(viewer: Node3D, near: float) -> bool:
+	if viewer == null or not is_instance_valid(viewer) or not is_inside_tree():
+		return false
+	var spot := global_position + Vector3.UP * 1.0
+	var flat := Vector2(spot.x - viewer.global_position.x, spot.z - viewer.global_position.z).length()
+	if flat < near:
+		return true
+	if flat > VIEW_DISTANCE:
+		return false
+	var eye := viewer.global_position + Vector3.UP * 1.6
+	var look := -viewer.global_basis.z
+	if viewer is Player:
+		eye = (viewer as Player).get_eye_position()
+		look = -(viewer as Player).look_basis().z
+	var to := spot - eye
+	if to.length_squared() < 0.0001:
+		return true
+	if look.normalized().dot(to.normalized()) < cos(deg_to_rad(VIEW_HALF_ANGLE)):
+		return false
+	return CombatQuery.has_line_of_sight(get_world_3d(), eye, spot)
 
 
 func _night() -> bool:
@@ -89,6 +204,8 @@ func _make(id: StringName) -> Enemy:
 
 func spawn_all() -> void:
 	despawn_all()
+	if wiped_at >= 0.0:
+		_forget_wiped()
 	spawned = true
 	if enemy_scene == null and species == &"" and mix.is_empty():
 		return
@@ -123,8 +240,11 @@ func despawn_all() -> void:
 	spawned = false
 
 
-## 처음 상태로 되돌린다. lazy 무리가 플레이어에게서 멀면 만들지 않고 치워 둔다(가까이 오면 새로 생긴다).
+## 처음 상태로 되돌린다(휴식·사망·다시 생길 때). 다 쓰러진 기록도 지운다.
+## lazy 무리가 플레이어에게서 멀면 만들지 않고 치워 둔다(가까이 오면 새로 생긴다).
 func reset() -> void:
+	if wiped_at >= 0.0:
+		_forget_wiped()
 	if lazy and spawn_gate.is_valid() and not bool(spawn_gate.call(self)):
 		despawn_all()
 		return
@@ -132,7 +252,10 @@ func reset() -> void:
 
 
 ## 처음 그대로인지(모두 살아 있고 다치지 않았고 싸우지 않는다). 이런 무리는 치웠다가 다시 만들어도 같다.
+## 다 쓰러져 다시 생기기를 기다리는 무리는 처음 그대로가 아니다(치웠다 다시 만들면 곧바로 살아나 버린다).
 func is_pristine() -> bool:
+	if wiped_at >= 0.0:
+		return false
 	for e in members:
 		if not is_instance_valid(e) or not e.is_alive() or e.is_engaged() or e.health_ratio() < 0.999:
 			return false

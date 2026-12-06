@@ -82,14 +82,41 @@ static func spawn_silver(ctx: Node, position: Vector3, value: int) -> Pickup:
 	return p._place(ctx, position)
 
 
+## at 아래의 땅(바닥) 자리. 조금 위에서부터 아래로 길게 내려 찾는다(공중에서 쓰러진 새의 전리품도 땅에 놓인다).
+## 아래에 아무것도 없으면(조금 땅속에 묻힌 자리) 조금 더 위에서 다시 찾고, 그래도 없으면 at 그대로.
+## 위로 조금씩만(0.6m → 1.5m) 올려 시작하므로 낮은 천장(피라미드 미로, 높이 4m 넘음) 위로 올라가 놓이지 않는다.
+static func ground_below(ctx: Node, at: Vector3, max_drop: float = 300.0) -> Vector3:
+	if ctx == null or not ctx.is_inside_tree() or not (ctx is Node3D):
+		return at
+	var space := (ctx as Node3D).get_world_3d().direct_space_state
+	for lift: float in [0.6, 1.5]:
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * lift, at + Vector3.DOWN * max_drop, CombatLayers.WORLD)
+		q.hit_back_faces = false
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			return hit.position
+	return at
+
+
 func _place(ctx: Node, position: Vector3) -> Pickup:
 	var tree := ctx.get_tree()
 	var root: Node = tree.current_scene if tree.current_scene else tree.root
 	root.add_child(self)
 	global_position = position
 	_velocity = Vector3(randf_range(-1.5, 1.5), 3.5, randf_range(-1.5, 1.5))
+	# 땅속(비탈 안)에 생겼으면 땅 위로 꺼내 둔다. 공중이면 아래로 떨어져 땅에 놓인다(_physics_process).
+	var ground := Pickup.ground_below(self, position)
+	if ground.y > position.y:
+		global_position = ground + Vector3.UP * 0.15
+		_velocity = Vector3.ZERO
+		_grounded = true
 	reset_physics_interpolation()
 	return self
+
+
+## 땅에 놓였는지(테스트용)
+func is_grounded() -> bool:
+	return _grounded
 
 
 func _ready() -> void:

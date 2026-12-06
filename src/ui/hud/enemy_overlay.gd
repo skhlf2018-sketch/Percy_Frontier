@@ -46,7 +46,8 @@ func _draw() -> void:
 	var view := get_viewport_rect().size
 	for node in get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
 		var e := node as Enemy
-		if e == null or not e.is_alive():
+		# 정체를 숨긴 적(상자인 척하는 미믹)은 아무것도 그리지 않는다(진짜 상자와 구분되지 않게).
+		if e == null or not e.is_alive() or e.hidden_from_hud():
 			continue
 		var world_pos := e.marker_position()
 		var dist := camera.global_position.distance_to(world_pos)
@@ -79,7 +80,12 @@ func _draw_health(font: Font, screen: Vector2, e: Enemy) -> void:
 	var r := Rect2(screen + Vector2(-w * 0.5, -6.0), Vector2(w, 7.0))
 	draw_rect(r.grow(1.0), Color(0, 0, 0, 0.7))
 	draw_rect(Rect2(r.position, Vector2(w * e.health_ratio(), r.size.y)), Color(0.9, 0.25, 0.2))
+	# 이름표를 숨기는 적(미믹)은 체력바만 그린다.
+	if not e.shows_name_tag():
+		return
 	var label := e.display_label()
+	if label == "":
+		return
 	# 적 레벨이 내 레벨보다 한참 높으면 이름 색으로 알린다(기획서 §4.3: 위험을 명확히 전달).
 	var gap := e.data.level - GameState.progress.level
 	var col := Color(1, 1, 1, 0.92)

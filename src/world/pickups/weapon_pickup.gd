@@ -18,7 +18,7 @@ var _label: Label3D
 var _t: float = 0.0
 
 
-## 무기를 바닥에 떨어뜨린다(지면을 찾아 내려놓는다).
+## 무기를 바닥에 떨어뜨린다(지면을 찾아 내려놓는다). 공중(날짐승이 쓰러진 자리)이어도 발밑 땅까지 내려놓는다.
 static func drop(ctx: Node, weapon: WeaponItem, at: Vector3) -> WeaponPickup:
 	if ctx == null or not ctx.is_inside_tree() or weapon == null:
 		return null
@@ -28,15 +28,9 @@ static func drop(ctx: Node, weapon: WeaponItem, at: Vector3) -> WeaponPickup:
 	p.item = weapon
 	p.name = "WeaponPickup_%d" % weapon.uid
 	root.add_child(p)
-	var space := (ctx as Node3D).get_world_3d().direct_space_state if ctx is Node3D else null
-	var ground := at
-	if space:
-		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 1.5, at + Vector3.DOWN * 6.0, CombatLayers.WORLD)
-		var hit := space.intersect_ray(q)
-		if not hit.is_empty():
-			ground = hit.position
-	p.global_position = ground
+	p.global_position = Pickup.ground_below(ctx, at)
 	p.rotation.y = randf() * TAU
+	p.reset_physics_interpolation()
 	return p
 
 

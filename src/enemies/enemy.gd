@@ -220,6 +220,17 @@ func shows_overhead_health() -> bool:
 	return true
 
 
+## 머리 위 이름표(이름·레벨·등급)를 보일지. 이름을 숨기는 적(보물상자 미믹)은 덮어쓴다.
+func shows_name_tag() -> bool:
+	return true
+
+
+## HUD에 적으로 아예 드러내지 않을지(이름표·체력바·전조·조준 이름·나침반·지도 모두).
+## 상자인 척하는 미믹처럼 정체를 숨긴 동안 true. HUD는 이 함수 하나로 묻는다.
+func hidden_from_hud() -> bool:
+	return false
+
+
 ## 공격 전조 정보. 전조 중이 아니면 빈 사전.
 func telegraph_info() -> Dictionary:
 	if _attack == null or _attack_phase != AttackPhase.WINDUP:
@@ -280,14 +291,43 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	else:
 		velocity.y = maxf(velocity.y, -1.0)
-	if _knockback.length_squared() > 0.01:
-		velocity += _knockback
+	# 밀림은 이번 프레임의 이동에만 더하고 속도에 남기지 않는다. 예전에는 velocity에 그대로 더해 두어
+	# 다음 프레임에 또 더해지며 쌓였다(맞은 사막 고블린이 초속 50m로 옆으로 미끄러져 수십 m 날아가던 버그).
+	var steer := velocity
+	var push := Vector3(_knockback.x, 0.0, _knockback.z)
+	if push.length_squared() > 0.01:
+		velocity += push
 		_knockback = _knockback.lerp(Vector3.ZERO, 1.0 - exp(-8.0 * delta))
+	else:
+		push = Vector3.ZERO
 	move_and_slide()
+	if push != Vector3.ZERO:
+		_restore_steering(steer)
 	_check_charge_crash()
 	_after_move(delta)
 	_update_overlay()
 	_update_laser()
+
+
+## 밀림을 뺀 원래 걸음 속도로 되돌린다(세로 속도는 이동 결과를 따른다). 벽에 닿았으면 벽을 파고드는 쪽은 깎는다.
+func _restore_steering(steer: Vector3) -> void:
+	var hv := Vector3(steer.x, 0.0, steer.z)
+	for i in get_slide_collision_count():
+		var n := get_slide_collision(i).get_normal()
+		n.y = 0.0
+		if n.length_squared() < 0.01:
+			continue
+		n = n.normalized()
+		var into := hv.dot(n)
+		if into < 0.0:
+			hv -= n * into
+	velocity.x = hv.x
+	velocity.z = hv.z
+
+
+## 지금 밀리는 속도(m/s, 테스트·연출용)
+func knockback_speed() -> float:
+	return Vector2(_knockback.x, _knockback.z).length()
 
 
 func _after_move(_delta: float) -> void:

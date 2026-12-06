@@ -5,8 +5,10 @@ extends Node3D
 ## - 무리는 처음부터 만들지 않는다(lazy). 플레이어가 SPAWN_DISTANCE 안으로 오면 만들고, 다치지 않은 무리는
 ##   DESPAWN_DISTANCE 밖으로 멀어지면 치운다(다시 와도 같은 모습). 싸웠거나 다친 무리는 멈춘 채로 남긴다.
 ## - 플레이어에게서 ACTIVE_DISTANCE보다 먼 무리는 멈춰 두어 계산을 아낀다.
-## - 전멸한 무리는 휴식하면 다시 나타나고, 플레이어가 멀리 있으면 일정 시간 뒤 저절로 다시 나타난다.
-## - 낮과 밤이 바뀌면 시간을 타는 무리는 플레이어가 멀리 있을 때 새 구성으로 바뀐다.
+## - 전멸한 무리는 휴식하면 다시 나타나고, 시간(EncounterGroup.RESPAWN_SECONDS: 등급별 10~30분)이 지나면
+##   플레이어가 RESPAWN_DISTANCE보다 멀고 그 자리를 바라보고 있지 않을 때 저절로 다시 나타난다.
+## - 낮과 밤이 바뀌면 시간을 타는 무리는 플레이어가 멀리 있고 보고 있지 않을 때 새 구성으로 바뀐다.
+##   처음 그대로인 무리만 바꾼다(쓰러뜨린 무리를 바꾸면 쓰러뜨린 것이 곧바로 다시 생긴다).
 ## - 내비게이션 메시는 지도를 NAV_TILE 칸으로 나눠 무리가 있는 칸 가운데 플레이어 둘레의 것만 백그라운드에서 굽는다.
 ##   지역 전체를 읽지 않고 칸마다 지형 면·나무 밑동·건물만 모아 굽고, 멀어진 칸은 내려놓는다.
 
@@ -22,7 +24,7 @@ const ACTIVE_DISTANCE := 120.0
 ## 무리를 만드는 거리와 (다치지 않은 무리를) 치우는 거리
 const SPAWN_DISTANCE := 210.0
 const DESPAWN_DISTANCE := 260.0
-const RESPAWN_TIME := 240.0
+## 다시 생기는 시간은 EncounterGroup.RESPAWN_SECONDS 한 곳에서 정한다. 이 거리 안이면 다시 생기지 않는다.
 const RESPAWN_DISTANCE := 90.0
 const CHECK_INTERVAL := 0.5
 ## 걸어서 다가갈 때는 한 프레임에 무리 하나씩만 만든다(끊김 없이). 순간이동한 뒤에는 이 거리 안을 곧바로 만든다.
@@ -38,7 +40,6 @@ var regions: Array[NavigationRegion3D] = []
 var focus: Node3D
 
 var _world: RegionWorld
-var _cleared_at: Dictionary = {}
 var _clock: float = 0.0
 var _check: float = 0.0
 var _baked: int = 0
@@ -362,19 +363,22 @@ func _update(immediate: float) -> void:
 			if g.has_time_condition():
 				_stale[g] = true
 	var to_spawn: Array = []
+	var now := GameState.play_time
 	for g in groups:
 		var d := Vector2(g.global_position.x, g.global_position.z).distance_to(p)
 		if not g.spawned:
 			_stale.erase(g)
-			_cleared_at.erase(g)
 			if d < SPAWN_DISTANCE:
 				to_spawn.append([d, g])
 			continue
-		# 낮·밤이 바뀐 무리는 플레이어가 멀리 있을 때 새 구성으로 바꾼다.
-		if _stale.has(g) and d > RESPAWN_DISTANCE and not g.is_engaged():
-			_stale.erase(g)
-			g.reset()
-			continue
+		# 낮·밤이 바뀐 무리는 플레이어가 멀리 있고 보고 있지 않을 때 새 구성으로 바꾼다(처음 그대로인 무리만).
+		if _stale.has(g) and not g.is_engaged():
+			if not g.is_pristine():
+				_stale.erase(g)
+			elif d > RESPAWN_DISTANCE and not g.seen_by(focus, RESPAWN_DISTANCE):
+				_stale.erase(g)
+				g.reset()
+				continue
 		# 다치지 않은 먼 무리는 치운다(다시 오면 그대로 다시 만든다).
 		if d > DESPAWN_DISTANCE and g.is_pristine():
 			g.despawn_all()
@@ -384,15 +388,10 @@ func _update(immediate: float) -> void:
 		for e in g.members:
 			if is_instance_valid(e):
 				e.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
-		# 전멸한 무리는 시간이 지나고 플레이어가 멀리 있으면 다시 나타난다.
-		if g.alive_count() == 0:
-			if not _cleared_at.has(g):
-				_cleared_at[g] = _clock
-			elif _clock - float(_cleared_at[g]) >= RESPAWN_TIME and d > RESPAWN_DISTANCE:
-				_cleared_at.erase(g)
-				g.reset()
-		else:
-			_cleared_at.erase(g)
+		# 전멸한 무리는 시간이 지나고 플레이어가 멀리 있고 보고 있지 않으면 다시 나타난다.
+		g.update_wiped(now)
+		if g.respawn_due(now) and not g.seen_by(focus, RESPAWN_DISTANCE):
+			g.reset()
 	to_spawn.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	_spawn_queue.clear()
 	for item: Array in to_spawn:
@@ -423,7 +422,6 @@ func _spawn_group(g: EncounterGroup, p: Vector2) -> void:
 			e.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
 
 
-## 휴식: 전멸 기록을 지운다(무리는 GameWorld.reset_all_encounters가 다시 놓는다).
+## 휴식: 낮·밤 바뀜 기록을 지운다(무리와 전멸 기록은 GameWorld.reset_all_encounters가 다시 놓고 지운다).
 func on_rest() -> void:
-	_cleared_at.clear()
 	_stale.clear()

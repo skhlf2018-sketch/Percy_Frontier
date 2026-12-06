@@ -20,6 +20,8 @@ extends Enemy
 ##  - 2단계(HP 65% 미만): 포효 뒤 날갯바람(밀쳐 내기)과 모래 구슬 세 발이 더해진다.
 ##  - 3단계(HP 30% 미만): 포효 뒤 이마의 보석에서 햇빛 광선(붉은 조준선 전조)이 더해지고 모든 전조가 짧아진다.
 ## 싸움터(방) 밖으로 나간 상대는 쫓지 않는다(밖에서 쏘기만 하면 날개로 몸을 감싸 상처를 아물린다).
+## 방 밖에서 한 공격은 무효(사장님 결정): room_rect(싸움터가 정한다) 밖에 선 플레이어의 공격은 잠들어 있든 싸우는 중이든
+## 피해 0이고 깨우지도 않는다. 맞은 자리에 "무효"가 뜬다.
 
 signal phase_changed(phase: int)
 signal awakened
@@ -80,6 +82,8 @@ var mummy_points: Array[Vector3] = []
 var goblin_points: Array[Vector3] = []
 ## 사각형 싸움터(방). 크기가 0이면 원형(arena_radius, fight_radius)을 쓴다.
 var arena_rect := Rect2()
+## 공격이 들어가는 자리(x, z): 이 밖에 선 플레이어의 공격은 무효. 크기가 0이면 어디서든 들어간다.
+var room_rect := Rect2()
 
 var _gem: Hurtbox = null
 var _gem_light: OmniLight3D = null
@@ -99,6 +103,9 @@ var _dead_time: float = 0.0
 var _window_left: float = 0.0
 var _pending_summon: bool = false
 var _block_notice: float = 0.0
+var _void_notice: float = 0.0
+## 무효 처리한 공격 수(테스트용)
+var nullified_hits: int = 0
 
 
 func _on_ready() -> void:
@@ -333,6 +340,7 @@ func _physics_process(delta: float) -> void:
 	if not dormant and not is_quizzing() and state != State.IDLE:
 		_quiz_clock += delta
 	_block_notice = maxf(0.0, _block_notice - delta)
+	_void_notice = maxf(0.0, _void_notice - delta)
 	_tick_summons(delta)
 	var exposed := (state == State.STUNNED or state == State.STAGGER) \
 		or (state == State.ATTACK and _attack != null and _attack.id == &"roar")
@@ -369,7 +377,7 @@ func _process_chase(delta: float) -> void:
 		return
 	if _outside_time > HIDE_DELAY:
 		_sheltering = true
-		GameEvents.notify("%s이(가) 날개로 몸을 감싸 상처를 아물린다 — 뜰 안으로 들어가라" % data.display_name,
+		GameEvents.notify("%s이(가) 날개로 몸을 감싸 상처를 아물린다 — 방 안으로 들어가라" % data.display_name,
 			GameEvents.NoticeKind.INFO)
 		return
 	if _pending_roar:
@@ -428,8 +436,8 @@ func _clamp_to_floor(point: Vector3, margin: float) -> Vector3:
 # --- 단계 ---
 
 func _apply_damage(amount: float, info: DamageInfo, zone: int) -> void:
-	# 결계 안에서는 어떤 피해(화상·폭발 포함)도 받지 않는다.
-	if guarded:
+	# 결계 안에서는 어떤 피해(화상·폭발 포함)도 받지 않는다. 방 밖에서 한 공격도 마찬가지다.
+	if guarded or attack_from_outside(info):
 		return
 	super._apply_damage(amount, info, zone)
 	if state == State.DEAD:
@@ -442,7 +450,32 @@ func _apply_damage(amount: float, info: DamageInfo, zone: int) -> void:
 		phase_changed.emit(phase)
 
 
+## 방 밖에 선 플레이어가 한 공격인지(무효)
+func attack_from_outside(info: DamageInfo) -> bool:
+	if info == null or room_rect.size == Vector2.ZERO or not info.is_from_player():
+		return false
+	var who := info.attacker as Node3D
+	if who == null or not is_instance_valid(who):
+		return false
+	return not room_rect.has_point(Vector2(who.global_position.x, who.global_position.z))
+
+
+## 무효: 피해 없이 맞은 자리에 "무효"를 띄우고(잠들어 있으면 깨우지도 않는다) 가끔 까닭을 알린다.
+func _nullify(info: DamageInfo) -> void:
+	nullified_hits += 1
+	var at := info.hit_position if info.hit_position != Vector3.ZERO else global_position + Vector3.UP * 2.5
+	CombatFx.float_text(self, at, "무효", Color(0.78, 0.8, 0.84))
+	CombatFx.impact(self, at, Color(0.7, 0.72, 0.76), 0.12, 0.12)
+	if _void_notice <= 0.0:
+		_void_notice = 5.0
+		GameEvents.notify("무효 — 방 밖에서 한 공격은 스핑크스에게 닿지 않는다. 방 안으로 들어가 싸워라",
+			GameEvents.NoticeKind.INFO)
+
+
 func receive_hit(info: DamageInfo, hurtbox: Hurtbox) -> HitResult:
+	if attack_from_outside(info):
+		_nullify(info)
+		return null
 	if dormant:
 		if info.is_from_player() and info.attacker is Player:
 			awaken(info.attacker)

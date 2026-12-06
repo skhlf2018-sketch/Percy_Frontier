@@ -93,9 +93,11 @@ func test_desert_goblin_has_turban_scimitar_and_sand_toss() -> void:
 	var whirl := _attack(g, &"whirl_slash")
 	assert_eq(whirl.hit_angle_deg, 360.0, "회전 베기는 둘레를 벤다")
 	assert_false(whirl.parryable, "회전 베기는 막을 수 없다")
-	# 맞으면 옆으로 구른다(밀림).
-	g._dodge(DamageInfo.create(5.0, DamageInfo.Kind.GUN, p))
-	assert_gt(g._knockback.length(), 5.0, "옆으로 구른다")
+	# 가끔 옆으로 구른다(밀림이 아니라 구르기 동작).
+	var dg := g as DesertGoblin
+	assert_true(dg.start_roll(Vector3(0, 0, 1)), "옆으로 구른다")
+	assert_true(dg.is_rolling())
+	assert_lt(dg.knockback_speed(), 0.01, "밀려나는 것이 아니다")
 
 
 func test_chest_mimic_pretends_then_reveals_tongue() -> void:

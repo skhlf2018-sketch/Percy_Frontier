@@ -5,10 +5,11 @@ extends Node3D
 ## 지역이 시작할 때 RegionWorld가 비율 × 지역 반쪽 크기(map_half_size)로 실제 자리를 정하므로,
 ## 지역 크기가 바뀌어도(넓히기) 같은 비율의 자리에 생긴다. 물속이면 가까운 마른 땅으로 옮긴다.
 ## 규칙은 야외 무리와 같다: 휴식하면 다시 나타나고, 쓰러지면 교전 중이던 무리만 처음으로 돌아간다(GameWorld).
-## 멀리 떨어진 무리는 멈춰 두고, 다 쓰러진 무리는 플레이어가 멀리 있을 때 시간이 지나 다시 나타난다.
+## 멀리 떨어진 무리는 멈춰 두고, 다 쓰러진 무리는 시간(EncounterGroup.RESPAWN_SECONDS)이 지나 플레이어가 멀리 있고
+## 그 자리를 보고 있지 않을 때 다시 나타난다.
 
 const ACTIVE_DISTANCE := 110.0
-const RESPAWN_TIME := 240.0
+## 다시 생기는 시간은 EncounterGroup.RESPAWN_SECONDS 한 곳에서 정한다. 이 거리 안이면 다시 생기지 않는다.
 const RESPAWN_DISTANCE := 80.0
 const CHECK_INTERVAL := 1.0
 
@@ -51,7 +52,6 @@ const SPAWNS := {
 
 var groups: Array[EncounterGroup] = []
 var _region: RegionWorld
-var _cleared_at: Dictionary = {}
 var _stale: Dictionary = {}
 var _clock: float = 0.0
 var _check: float = 0.0
@@ -120,27 +120,28 @@ func _process(delta: float) -> void:
 	var players := get_tree().get_nodes_in_group(&"player")
 	if players.is_empty():
 		return
-	var p := (players[0] as Node3D).global_position
+	var viewer := players[0] as Node3D
+	var p := viewer.global_position
 	var night := _is_night()
 	if night != _was_night:
 		_was_night = night
 		for g in groups:
 			if g.has_time_condition():
 				_stale[g] = true
+	var now := GameState.play_time
 	for g in groups:
 		var d := Vector2(p.x - g.global_position.x, p.z - g.global_position.z).length()
-		if _stale.has(g) and d > RESPAWN_DISTANCE and not g.is_engaged():
-			_stale.erase(g)
-			g.reset()
+		# 낮·밤이 바뀌면 처음 그대로인 무리만 새 구성으로 바꾼다(쓰러뜨린 무리는 다시 생기는 시간을 기다린다).
+		if _stale.has(g) and not g.is_engaged():
+			if not g.is_pristine():
+				_stale.erase(g)
+			elif d > RESPAWN_DISTANCE and not g.seen_by(viewer, RESPAWN_DISTANCE):
+				_stale.erase(g)
+				g.reset()
 		var active := d < ACTIVE_DISTANCE or g.is_engaged()
 		for e in g.members:
 			if is_instance_valid(e):
 				e.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
-		if g.alive_count() == 0 and not g.roster().is_empty():
-			if not _cleared_at.has(g):
-				_cleared_at[g] = _clock
-			elif _clock - float(_cleared_at[g]) >= RESPAWN_TIME and d > RESPAWN_DISTANCE:
-				_cleared_at.erase(g)
-				g.reset()
-		else:
-			_cleared_at.erase(g)
+		g.update_wiped(now)
+		if g.respawn_due(now) and not g.seen_by(viewer, RESPAWN_DISTANCE):
+			g.reset()

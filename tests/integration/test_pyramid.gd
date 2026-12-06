@@ -219,7 +219,7 @@ func test_mimic_room_locks_gate_until_mimic_dies() -> void:
 	assert_not_null(mimic, "보물상자(미믹)가 놓여 있다")
 	assert_true(mimic.disguised, "처음에는 상자인 척한다")
 	assert_false(room.is_locked)
-	assert_eq(room._gate_body.collision_layer, 0, "문은 열려 있다")
+	assert_eq(room.gate.body.collision_layer, 0, "문은 열려 있다")
 	# 방 안 문 쪽에서 상자로 다가간다(조우).
 	var inside := room.door_center - room.door_normal * 3.0
 	_place(game.player, inside + Vector3.UP * 0.2, mimic.global_position)
@@ -231,7 +231,7 @@ func test_mimic_room_locks_gate_until_mimic_dies() -> void:
 	assert_false(mimic.disguised, "다가가면 이빨과 혀를 내민다")
 	assert_true(mimic.is_engaged(), "쫓아온다")
 	assert_true(room.is_locked, "들어온 문이 철창으로 잠긴다")
-	assert_eq(room._gate_body.collision_layer, CombatLayers.WORLD, "철창에 막힌다")
+	assert_eq(room.gate.body.collision_layer, CombatLayers.WORLD, "철창에 막힌다")
 	assert_true(mimic._tongue.is_enabled(), "혀(약점)가 드러난다")
 	# 쓰러뜨리면 열린다(보상: 은화·재료).
 	var silver := GameState.silver
@@ -239,7 +239,7 @@ func test_mimic_room_locks_gate_until_mimic_dies() -> void:
 	await _hold(game.player, 6)
 	assert_false(mimic.is_alive())
 	assert_false(room.is_locked, "미믹을 쓰러뜨리면 철창이 열린다")
-	assert_eq(room._gate_body.collision_layer, 0)
+	assert_eq(room.gate.body.collision_layer, 0)
 	var pickups := 0
 	for n in runner.get_tree().get_nodes_in_group(&"pickups"):
 		if (n as Node3D).global_position.distance_to(mimic.global_position) < 4.0:
@@ -434,3 +434,165 @@ func test_chamber_fight_flow_in_pyramid() -> void:
 	assert_false(arena.fighting, "떠나면 처음으로")
 	assert_true(arena.boss.dormant)
 	assert_eq(arena.boss.minions_alive(), 0)
+
+
+# --- 스핑크스의 방 규칙(사장님 결정): 방 밖 공격은 무효, 들어서면 철창, 보스·플레이어가 쓰러지면 열림 ---
+
+func _pyramid_arena() -> SphinxArena:
+	await _start(_defeated_doc())
+	game.change_region(RegionDB.PYRAMID)
+	await wait_physics_frames(10)
+	return game.pyramid.arena
+
+
+func _has_float_text(t: String) -> bool:
+	for n in runner.get_tree().root.find_children("*", "Label3D", true, false):
+		if (n as Label3D).text == t:
+			return true
+	return false
+
+
+## 문 쪽(바깥)으로 seconds초 걷는다.
+func _walk_out(p: Player, arena: SphinxArena, seconds: float) -> void:
+	p.yaw = atan2(-arena.door_normal.x, -arena.door_normal.z)
+	p.pitch = 0.0
+	Input.action_press(&"move_forward")
+	for i in int(seconds * 60.0):
+		await wait_physics_frames(1)
+		p.stats.hp = p.stats.max_hp
+	Input.action_release(&"move_forward")
+
+
+func test_sphinx_ignores_attacks_from_outside_the_room() -> void:
+	var arena: SphinxArena = await _pyramid_arena()
+	var boss := arena.boss
+	assert_not_null(arena.gate, "스핑크스의 방 문에 철창이 있다")
+	assert_false(arena.is_gate_locked(), "싸움 전에는 열려 있다")
+	# 문 밖 통로에 서서 스핑크스를 쏜다.
+	var outside := arena.door_center + arena.door_normal * 3.0
+	_place(game.player, outside + Vector3.UP * 0.2, boss.global_position)
+	await _hold(game.player, 10)
+	assert_false(arena.player_inside(game.player))
+	var hp := boss.hp
+	var info := DamageInfo.create(80.0, DamageInfo.Kind.GUN, game.player)
+	info.hit_position = boss.global_position + Vector3.UP * 2.0
+	assert_null(boss.receive_hit(info, null), "방 밖에서 한 공격은 무효")
+	boss._apply_damage(80.0, info, Hurtbox.Zone.NORMAL)
+	await _hold(game.player, 6)
+	assert_eq(boss.hp, hp, "피해 0")
+	assert_true(boss.dormant, "깨우지도 않는다")
+	assert_false(arena.fighting, "싸움이 시작되지 않는다")
+	assert_eq(boss.nullified_hits, 1, "무효로 처리했다")
+	assert_true(_has_float_text("무효"), "맞은 자리에 \"무효\"가 뜬다")
+	# 문턱에 서 있어도(아직 방 안이 아니면) 무효
+	_place(game.player, arena.door_center + Vector3.UP * 0.2, boss.global_position)
+	await _hold(game.player, 4)
+	assert_false(arena.player_inside(game.player), "문턱은 방 안이 아니다")
+	assert_null(boss.receive_hit(info, null))
+	assert_true(boss.dormant)
+
+
+func test_entering_sphinx_room_locks_gate_until_someone_falls() -> void:
+	var arena: SphinxArena = await _pyramid_arena()
+	var p := game.player
+	var boss := arena.boss
+	# 문턱을 넘어 들어선다: 깨어나고 들어온 문이 잠긴다.
+	_place(p, arena.door_center - arena.door_normal * 2.0 + Vector3.UP * 0.2, boss.global_position)
+	await _hold(p, 20)
+	assert_true(arena.fighting, "들어서면 싸움이 시작된다")
+	assert_true(arena.is_gate_locked(), "들어온 문이 철창으로 잠긴다")
+	assert_eq(arena.gate.body.collision_layer, CombatLayers.WORLD, "철창에 막힌다")
+	# 문으로 걸어 나가려 해도 철창에 막힌다.
+	await _walk_out(p, arena, 1.5)
+	assert_true(arena.contains(p.global_position, 0.2), "철창에 막혀 방 안에 남는다")
+	# 쓰러지면 싸움이 처음으로 돌아가고 철창이 열린다(거점에서 부활).
+	p.stats.take_damage(99999.0)
+	await wait_physics_frames(3)
+	assert_false(arena.fighting, "쓰러지면 싸움이 처음으로")
+	assert_false(arena.is_gate_locked(), "쓰러지면 철창이 열린다")
+	await wait_seconds(Game.RESPAWN_DELAY + 0.5)
+	assert_true(p.alive, "부활")
+	assert_false(arena.player_inside(p), "방 밖 거점에서 다시 시작")
+	assert_eq(arena.gate.body.collision_layer, 0, "문을 지나갈 수 있다")
+	assert_true(boss.dormant, "스핑크스는 다시 엎드린다")
+	assert_eq(boss.minions_alive(), 0)
+	# 다시 들어갈 수 있고, 들어가면 다시 잠긴다.
+	_place(p, arena.door_center + arena.door_normal * 1.5 + Vector3.UP * 0.2, boss.global_position)
+	await _hold(p, 4)
+	p.yaw = atan2(arena.door_normal.x, arena.door_normal.z)
+	Input.action_press(&"move_forward")
+	for i in 150:
+		await wait_physics_frames(1)
+		p.stats.hp = p.stats.max_hp
+		if arena.fighting:
+			break
+	Input.action_release(&"move_forward")
+	assert_true(arena.player_inside(p), "열린 문으로 걸어 들어갔다")
+	assert_true(arena.fighting, "다시 싸움이 시작된다")
+	await _hold(p, 4)
+	assert_true(arena.is_gate_locked(), "다시 잠긴다")
+	# 결계를 깨고 싸우는 중: 방 밖(순간이동)에서 한 공격은 무효, 방 안에서는 들어간다.
+	for i in 300:
+		await wait_physics_frames(1)
+		p.stats.hp = p.stats.max_hp
+		if boss.guarded:
+			break
+	_kill_minions(boss, p)
+	await _hold(p, 3)
+	assert_false(boss.guarded, "결계가 깨졌다")
+	var inside_at := p.global_position
+	_place(p, arena.door_center + arena.door_normal * 3.0 + Vector3.UP * 0.2)
+	await _hold(p, 2)
+	var hp := boss.hp
+	assert_null(boss.receive_hit(DamageInfo.create(50.0, DamageInfo.Kind.GUN, p), null), "싸우는 중에도 방 밖이면 무효")
+	assert_eq(boss.hp, hp)
+	_place(p, inside_at)
+	await _hold(p, 2)
+	assert_not_null(boss.receive_hit(DamageInfo.create(50.0, DamageInfo.Kind.GUN, p), null), "방 안에서는 맞는다")
+	assert_lt(boss.hp, hp)
+	# 스핑크스를 쓰러뜨리면 열리고 걸어 나갈 수 있다.
+	boss._apply_damage(boss.hp + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, p), Hurtbox.Zone.NORMAL)
+	await _hold(p, 4)
+	assert_false(boss.is_alive())
+	assert_false(arena.is_gate_locked(), "보스를 쓰러뜨리면 철창이 열린다")
+	_place(p, arena.door_center - arena.door_normal * 1.5 + Vector3.UP * 0.2)
+	await _hold(p, 20)
+	await _walk_out(p, arena, 1.5)
+	assert_false(arena.contains(p.global_position, 0.0), "문으로 걸어 나갔다")
+
+
+func test_sphinx_room_never_traps_after_loading() -> void:
+	var arena: SphinxArena = await _pyramid_arena()
+	var p := game.player
+	_place(p, arena.door_center - arena.door_normal * 4.0 + Vector3.UP * 0.2, arena.boss.global_position)
+	await _hold(p, 20)
+	assert_true(arena.is_gate_locked())
+	# 방 안에서 싸우던 때의 저장(예전 저장이나 자동 저장)을 불러온다. 철창은 저장하지 않는다.
+	var doc := {"version": SaveSystem.VERSION, "game": game.collect_save()}
+	game.queue_free()
+	await wait_frames(2)
+	GameState.reset_session()
+	await _start(doc)
+	await wait_physics_frames(10)
+	var a2 := game.pyramid.arena
+	assert_true(a2.player_inside(game.player), "방 안에서 시작")
+	await _hold(game.player, 10)
+	assert_true(a2.fighting and a2.is_gate_locked(), "방 안이면 곧바로 싸움이 시작되고 잠긴다")
+	# 쓰러지면 열리고 밖에서 다시 시작한다(갇혀서 못 나가는 일이 없다).
+	game.player.stats.take_damage(99999.0)
+	await wait_seconds(Game.RESPAWN_DELAY + 0.5)
+	assert_false(a2.is_gate_locked(), "쓰러지면 열린다")
+	assert_false(a2.player_inside(game.player), "방 밖에서 다시 시작")
+	# 스핑크스를 이미 쓰러뜨린 저장이면 방 안에서 불러와도 잠기지 않는다.
+	GameState.record_boss(&"sphinx", "defeated")
+	_place(game.player, a2.door_center - a2.door_normal * 4.0 + Vector3.UP * 0.2)
+	var doc2 := {"version": SaveSystem.VERSION, "game": game.collect_save()}
+	game.queue_free()
+	await wait_frames(2)
+	GameState.reset_session()
+	await _start(doc2)
+	await wait_physics_frames(10)
+	await _hold(game.player, 20)
+	var a3 := game.pyramid.arena
+	assert_false(a3.is_boss_alive(), "쓰러뜨린 스핑크스는 없다")
+	assert_false(a3.is_gate_locked(), "잠기지 않는다")

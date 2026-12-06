@@ -6,13 +6,21 @@ extends Enemy
 ## - 깨어남: 3.4m 안으로 오거나(앉으면 80%), 맞거나, 상자를 열려고 하면(근접 공격 포함) 깨어난다.
 ##   깨어나는 짧은 동안은 공격하지 않는다. 혀를 내밀고 있는 동안 혀가 약점이다(배율 2.5).
 ## - 덥석 물기(막을 수 있다), 혀 휘감기(막을 수 없다, 끌려간다), 금화 뱉기(셋, 부채꼴).
+## - 쫓을 때 물기·혀 휘감기를 쓸 거리(STANDOFF)를 지키고, 바짝 붙으면 한 걸음 물러난다. 붙은 채로도 덥석 문다.
+##   (예전에는 바로 곁까지 붙은 뒤 모든 공격의 최소 거리보다 가까워 예고만 하고 공격을 하지 못했다.)
 ## - 싸움이 끝나 제자리로 돌아오면 다시 상자인 척한다.
+## - HUD: 이름표는 늘 숨기고(깨어난 뒤에는 체력바만), 상자인 척하는 동안은 아무것도 드러내지 않는다(hidden_from_hud).
 ## 상자의 나무판·쇠띠·자물쇠는 여기서 만들어 뼈(body, lid)에 붙인다(구조물 재질, 정점 색).
 
 signal revealed(player: Player)
 
 const WAKE_TIME := 0.8
 const RESETTLE_TIME := 3.0
+## 쫓을 때 지키는 거리(덥석 물기·혀 휘감기가 닿는다)와 물러나는 거리
+const STANDOFF := 2.6
+const TOO_CLOSE := 2.0
+## 덥석 물기로 뛰어들 때 상대 앞 이 거리에서 멈춘다(지나쳐 뒤로 넘어가지 않게).
+const CHOMP_STOP := 0.9
 const SIZE := SediaModels.CHEST_SIZE
 const HINGE := SediaModels.CHEST_HINGE
 const WOOD := Color(0.56, 0.37, 0.21)
@@ -230,13 +238,23 @@ func is_disguised() -> bool:
 	return disguised
 
 
-## 머리 위 표시(상자인 척하는 동안은 이름을 숨긴다)
+## 머리 위 표시(사장님 결정: 이름표를 아예 보여 주지 않는다 — 진짜 상자처럼). 상자인 척하는 동안은 이름도 없다.
 func display_label() -> String:
-	return "보물상자" if disguised else super.display_label()
+	return "" if disguised else super.display_label()
+
+
+## 깨어난 뒤에도 이름표(이름·레벨)는 숨기고 체력바만 보인다.
+func shows_name_tag() -> bool:
+	return false
 
 
 func shows_overhead_health() -> bool:
 	return not disguised
+
+
+## 상자인 척하는 동안은 HUD 어디에도(체력바·전조·조준 이름·나침반·지도) 적으로 드러나지 않는다.
+func hidden_from_hud() -> bool:
+	return disguised
 
 
 ## 깨어난다(조우): 뚜껑이 열리고 혀를 내민다. 방이 이 신호를 듣고 문을 잠근다.
@@ -307,6 +325,38 @@ func _flat_home_distance() -> float:
 func _process_investigate(delta: float) -> void:
 	_stop(delta)
 	_set_state(State.RETURN)
+
+
+## 쫓기: 공격이 닿는 거리(STANDOFF)까지만 다가가고, 바짝 붙으면 상대를 바라본 채 한 걸음 물러난다.
+func _process_chase(delta: float) -> void:
+	if target == null or not target.alive:
+		_lose_target()
+		return
+	if _try_start_attack():
+		return
+	var d := flat_distance_to(target.global_position)
+	if d > STANDOFF:
+		_move_toward(last_known_position, data.run_speed, delta)
+		return
+	if d < TOO_CLOSE:
+		var away := global_position - target.global_position
+		away.y = 0.0
+		away = away.normalized() if away.length_squared() > 0.0001 else global_basis.z
+		var hv := Vector3(velocity.x, 0.0, velocity.z).move_toward(away * data.walk_speed, 18.0 * delta)
+		velocity.x = hv.x
+		velocity.z = hv.z
+	else:
+		_stop(delta)
+	_face_toward(target.global_position, delta)
+
+
+## 덥석 물기는 상대 바로 앞에서 멈춘다(물었거나 코앞까지 왔으면 뛰어들기를 멈춘다).
+func _process_attack(delta: float) -> void:
+	super._process_attack(delta)
+	if _attack and _attack.id == &"chomp" and _attack_phase == AttackPhase.ACTIVE and target:
+		if _attack_hit_done or flat_distance_to(target.global_position) < CHOMP_STOP:
+			velocity.x *= 0.15
+			velocity.z *= 0.15
 
 
 func _attack_allowed(a: EnemyAttackData) -> bool:

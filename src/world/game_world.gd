@@ -45,8 +45,10 @@ func default_respawn() -> Transform3D:
 	return Transform3D.IDENTITY
 
 
-## 휴식: 모든 야외 무리를 다시 배치한다(기획서 §19.3).
+## 휴식: 모든 야외 무리를 다시 배치한다(기획서 §19.3). 다른 지역의 다 쓰러진 기록도 지운다
+## (그 지역에 가면 모두 다시 있다).
 func reset_all_encounters() -> void:
+	GameState.forget_all_wiped()
 	for g in encounters:
 		g.reset()
 

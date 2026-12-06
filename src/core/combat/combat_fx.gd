@@ -104,6 +104,32 @@ static func ring(ctx: Node, center: Vector3, radius: float, color: Color, life: 
 	tw.chain().tween_callback(mi.queue_free)
 
 
+## 떠오르며 사라지는 짧은 글자(예: 막힌 공격의 "무효"). 거리와 상관없이 같은 크기로, 벽에 가리지 않고 보인다.
+static func float_text(ctx: Node, position: Vector3, text: String, color: Color, life: float = 0.9) -> Label3D:
+	var label := Label3D.new()
+	label.text = text
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.fixed_size = true
+	label.no_depth_test = true
+	label.font_size = 34
+	label.pixel_size = 0.0016
+	label.outline_size = 10
+	label.outline_modulate = Color(0, 0, 0, 0.85)
+	label.modulate = color
+	label.render_priority = 10
+	label.outline_render_priority = 9
+	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not _spawn(ctx, label, position + Vector3.UP * 0.2):
+		return null
+	var tw := label.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(label, "position", label.position + Vector3.UP * 0.6, life).set_ease(Tween.EASE_OUT)
+	tw.tween_property(label, "modulate:a", 0.0, life * 0.5).set_delay(life * 0.5)
+	tw.tween_property(label, "outline_modulate:a", 0.0, life * 0.5).set_delay(life * 0.5)
+	tw.chain().tween_callback(label.queue_free)
+	return label
+
+
 static func explosion(ctx: Node, center: Vector3, radius: float, color: Color) -> void:
 	var mi := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
