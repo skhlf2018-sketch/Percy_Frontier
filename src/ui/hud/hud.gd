@@ -522,10 +522,11 @@ func _update_skills() -> void:
 
 func _update_center(delta: float) -> void:
 	var w := player.weapons
-	var scoped := w.is_scoped()
-	_scope.visible = scoped
+	var scope := w.scope_amount() if player.alive else 0.0
+	_scope.visible = scope > 0.001
+	_scope.amount = scope
 	_crosshair.aim_fade = 0.0
-	if not player.alive or scoped:
+	if not player.alive or scope > 0.001:
 		_crosshair.mode = Crosshair.Mode.HIDDEN
 	elif w.is_melee_equipped() or w.is_quick_meleeing():
 		_crosshair.mode = Crosshair.Mode.MELEE

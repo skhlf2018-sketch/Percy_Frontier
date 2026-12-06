@@ -183,7 +183,162 @@ func test_hud_crosshair_fades_while_aiming() -> void:
 	await wait_seconds(0.6)
 	await wait_frames(2)
 	assert_near(ch.aim_fade, 1.0, 0.001, "정조준: 조준선은 사라지고 총의 조준기로 겨눈다")
+	assert_eq(ch.drawn_alpha(), 0.0, "정조준: 흰 조준선이 화면에 하나도 그려지지 않는다")
+	# 맞힘 표시는 조준선과 따로 그리므로 정조준 중에도 보인다.
+	var hm: HitMarkers = game.hud._hit_markers
+	hm.add(HitMarkers.Type.NORMAL)
+	await wait_frames(2)
+	assert_true(hm.is_visible_in_tree() and not hm._markers.is_empty(), "정조준 중에도 맞힘 표시는 남는다")
 	p.weapons.simulate_aim(false)
 	await wait_seconds(0.6)
 	await wait_frames(2)
 	assert_near(ch.aim_fade, 0.0, 0.001, "정조준을 풀면 조준선이 돌아온다")
+	assert_gt(ch.drawn_alpha(), 0.95, "정조준을 풀면 조준선이 다시 그려진다")
+
+
+## 정조준 도중에 무기를 바꾸거나 재장전·근접 공격을 해도 조준선·총 자세가 꼬이지 않는다.
+func test_ads_state_survives_swap_reload_and_quick_melee() -> void:
+	game = GAME.instantiate()
+	game.mode = Game.Mode.TRAINING
+	runner.add_child(game)
+	await wait_physics_frames(4)
+	var p := game.player
+	var w := p.weapons
+	var ch: Crosshair = game.hud._crosshair
+	w.select_slot(WeaponManager.Slot.PRIMARY)
+	await wait_seconds(0.8)
+	# 1) 올리는 도중에 보조 무기로 바꾼다: 정조준이 풀리고, 꺼내는 동안은 다시 올라가지 않는다.
+	w.simulate_aim(true)
+	await wait_physics_frames(5)
+	assert_gt(w.ads_blend, 0.0, "총을 올리는 중")
+	assert_lt(w.ads_blend, 1.0, "아직 다 올리지 않았다")
+	w.select_slot(WeaponManager.Slot.SECONDARY)
+	await wait_physics_frames(1)
+	assert_eq(w.ads_blend, 0.0, "무기를 바꾸면 정조준이 풀린다")
+	await wait_seconds(0.2)
+	assert_gt(ch.drawn_alpha(), 0.3, "무기를 꺼내는 동안은 조준선이 돌아온다")
+	# 버튼을 계속 누르고 있으면 꺼낸 뒤 새 무기로 다시 정조준한다.
+	await wait_seconds(1.0)
+	assert_eq(w.ads_blend, 1.0, "새 무기로 다시 정조준")
+	await wait_frames(2)
+	assert_eq(ch.drawn_alpha(), 0.0, "새 무기 정조준: 조준선 없음")
+	# 2) 정조준 중 재장전: 조준선은 계속 숨고, 끝난 뒤 놓으면 지향 자세와 조준선이 돌아온다.
+	var gun := w.current_gun()
+	gun.mag = 1
+	assert_true(w.try_reload(), "재장전 시작")
+	await wait_physics_frames(3)
+	assert_true(gun.reloading)
+	await wait_frames(2)
+	assert_eq(ch.drawn_alpha(), 0.0, "정조준 중 재장전: 조준선 없음")
+	for i in 300:
+		if not gun.reloading:
+			break
+		await wait_physics_frames(1)
+	assert_false(gun.reloading, "재장전 끝")
+	w.simulate_aim(false)
+	await wait_seconds(0.8)
+	await wait_frames(2)
+	assert_eq(w.ads_blend, 0.0)
+	assert_gt(ch.drawn_alpha(), 0.95, "놓으면 조준선이 돌아온다")
+	var hip := w._vm_root.transform
+	assert_lt(hip.origin.distance_to(WeaponManager.HIP_POSITION), 0.02, "총이 지향 자세로 내려온다")
+	# 3) 정조준 중 빠른 근접 공격: 총을 내렸다가 끝나면 다시 정조준한다.
+	w.simulate_aim(true)
+	await wait_seconds(0.5)
+	assert_eq(w.ads_blend, 1.0)
+	w.try_quick_melee()
+	await wait_physics_frames(1)
+	assert_eq(w.ads_blend, 0.0, "근접 공격 중에는 정조준이 풀린다")
+	await wait_frames(2)
+	assert_eq(ch.mode, Crosshair.Mode.MELEE, "근접 공격 중에는 근접 조준선")
+	await wait_seconds(1.0)
+	assert_eq(w.ads_blend, 1.0, "근접 공격 뒤 다시 정조준")
+	await wait_frames(2)
+	assert_eq(ch.mode, Crosshair.Mode.GUN)
+	assert_eq(ch.drawn_alpha(), 0.0, "다시 정조준: 조준선 없음")
+	w.simulate_aim(false)
+	await wait_seconds(0.6)
+	# 4) 근접 무기: 우클릭은 방어이고 조준선 규칙(원형)은 그대로다.
+	w.select_slot(WeaponManager.Slot.MELEE)
+	await wait_seconds(0.6)
+	w.simulate_aim(true)
+	await wait_seconds(0.3)
+	await wait_frames(2)
+	assert_eq(w.ads_blend, 0.0, "근접 무기에는 정조준이 없다")
+	assert_eq(ch.mode, Crosshair.Mode.MELEE)
+	assert_eq(ch.drawn_alpha(), 1.0, "근접 무기 방어 중에도 원형 조준선은 보인다")
+	w.simulate_aim(false)
+
+
+## 조준경이 있는 총: 다 올리면 조준경 화면이 덮이고(조준선 없음), 놓으면 걷힌다. 도중에는 부드럽게 넘어간다.
+func test_scope_overlay_fades_in_and_out() -> void:
+	game = GAME.instantiate()
+	game.mode = Game.Mode.TRAINING
+	runner.add_child(game)
+	await wait_physics_frames(4)
+	var p := game.player
+	var w := p.weapons
+	GameState.equip_item(WeaponItem.create(&"sniper_l14"))
+	await wait_physics_frames(2)
+	w.select_slot(WeaponManager.Slot.PRIMARY)
+	await wait_seconds(1.2)
+	var scope: ScopeOverlay = game.hud._scope
+	var ch: Crosshair = game.hud._crosshair
+	await wait_frames(2)
+	assert_false(scope.visible, "지향 사격: 조준경 화면 없음")
+	w.simulate_aim(true)
+	var seen_partial := false
+	for i in 60:
+		await wait_physics_frames(1)
+		var a := w.scope_amount()
+		if a > 0.05 and a < 0.95:
+			seen_partial = true
+		if w.ads_blend >= 1.0:
+			break
+	await wait_frames(2)
+	assert_true(seen_partial, "조준경 화면은 한 번에 튀지 않고 넘어간다")
+	assert_near(w.scope_amount(), 1.0, 0.001)
+	assert_true(scope.visible, "조준경 화면")
+	assert_near(scope.amount, 1.0, 0.001)
+	assert_eq(ch.drawn_alpha(), 0.0, "조준경 화면에서는 흰 조준선이 없다")
+	w.simulate_aim(false)
+	await wait_seconds(0.6)
+	await wait_frames(2)
+	assert_false(scope.visible, "놓으면 조준경 화면이 걷힌다")
+	assert_gt(ch.drawn_alpha(), 0.95, "조준선이 돌아온다")
+
+
+## 정조준 중 예광선은 조준기 앞(눈앞 몇 m)을 지나지 않는다(흰 선이 화면 가운데를 세로로 긋지 않게).
+func test_ads_tracer_starts_beyond_the_sights() -> void:
+	world = TestWorld.create(runner)
+	var p := world.spawn_player(Vector3.ZERO)
+	await wait_physics_frames(3)
+	var w := p.weapons
+	w.select_slot(WeaponManager.Slot.PRIMARY)
+	await wait_seconds(0.8)
+	w.simulate_aim(true)
+	await wait_seconds(0.5)
+	assert_eq(w.ads_blend, 1.0)
+	var tree := runner.get_tree()
+	var root: Node = tree.current_scene if tree.current_scene else tree.root
+	var before := {}
+	for n in root.get_children():
+		before[n] = true
+	w.press_trigger()
+	await wait_physics_frames(1)
+	w.release_trigger()
+	var eye := p.get_aim_transform().origin
+	var tracers := 0
+	for n in root.get_children():
+		var mi := n as MeshInstance3D
+		if mi == null or before.has(n) or not (mi.mesh is BoxMesh):
+			continue
+		var box := mi.mesh as BoxMesh
+		if box.size.z < 1.0:
+			continue
+		tracers += 1
+		# 예광선 상자의 가까운 끝(가운데에서 뒤쪽으로 길이의 절반)
+		var near_end := mi.global_position + mi.global_basis.z.normalized() * box.size.z * 0.5
+		assert_gt(near_end.distance_to(eye), WeaponManager.ADS_TRACER_SKIP - 0.2, "정조준 예광선은 조준기 너머에서 시작한다")
+	assert_gt(float(tracers), 0.0, "예광선이 나간다")
+	w.simulate_aim(false)

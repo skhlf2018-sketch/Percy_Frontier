@@ -59,6 +59,16 @@ const GUARD_BREAK_TIME := 1.0
 ## 총기 사격이 출혈 행동 피해를 일으키는 최소 간격(연사로 과도하게 누적되지 않게 한다)
 const BLEED_SHOT_INTERVAL := 0.5
 const FLASH_TIME := 0.05
+## 조준경 화면이 덮이기 시작하는 정조준 정도
+const SCOPE_IN_FROM := 0.7
+## 조준경 화면일 때 1인칭 모델을 내려 두는 자리(화면 밖)
+const SCOPED_POSITION := Vector3(0.0, -0.6, -0.3)
+## 정조준 중의 예광선은 총구가 아니라 이만큼(m) 앞에서 시작한다(조준기 앞을 가로지르는 흰 선이 보이지 않게).
+const ADS_TRACER_SKIP := 4.0
+## 총을 올리고 내리는 도중의 곡선: 살짝 기울이고(도) 낮췄다가(m) 조준선에 붙인다. 양 끝에서는 0이다.
+const ADS_RAISE_ROLL := 6.0
+const ADS_RAISE_PITCH := -2.0
+const ADS_RAISE_DIP := Vector3(-0.01, -0.018, 0.012)
 
 var player: Player
 var primary: WeaponData
@@ -222,6 +232,20 @@ func is_scoped() -> bool:
 	return gun != null and gun.data.scope and ads_blend > 0.9
 
 
+## 화면 연출용 정조준 정도(0~1): 처음과 끝이 부드러운 곡선(총이 올라오고 시야가 좁아지는 움직임에 쓴다).
+## 규칙(탄퍼짐·이동 속도)은 ads_blend를 그대로 쓴다.
+func ads_ease() -> float:
+	return smoothstep(0.0, 1.0, ads_blend)
+
+
+## 조준경 화면이 덮이는 정도(0~1). 조준경이 있는 총만, 총을 거의 다 올렸을 때 짧게 넘어간다.
+func scope_amount() -> float:
+	var gun := current_gun()
+	if gun == null or not gun.data.scope or current_slot == Slot.MELEE or _quick_left > 0.0:
+		return 0.0
+	return smoothstep(SCOPE_IN_FROM, 1.0, ads_blend)
+
+
 func is_quick_meleeing() -> bool:
 	return _quick_left > 0.0
 
@@ -249,7 +273,7 @@ func fov_multiplier() -> float:
 	var gun := current_gun()
 	if gun == null:
 		return 1.0
-	return lerpf(1.0, gun.data.ads_fov_mult, ads_blend)
+	return lerpf(1.0, gun.data.ads_fov_mult, ads_ease())
 
 
 ## 현재 탄퍼짐(도). HUD 조준선이 쓴다.
@@ -498,7 +522,13 @@ func _hitscan(data: WeaponData, origin: Vector3, dir: Vector3, muzzle_pos: Vecto
 			end_point = hit.position
 			break
 		pierce_left -= 1
-	CombatFx.tracer(self, muzzle_pos, end_point, data.tracer_color)
+	var from := muzzle_pos
+	if ads_blend > 0.5:
+		# 정조준: 총구는 조준선 바로 아래라 예광선이 조준기 앞을 세로로 긋는 흰 선이 된다. 탄이 나가는 축 위의 먼 곳에서 시작한다.
+		if origin.distance_to(end_point) <= ADS_TRACER_SKIP + 0.3:
+			return
+		from = origin + dir * ADS_TRACER_SKIP
+	CombatFx.tracer(self, from, end_point, data.tracer_color)
 
 
 func _fire_projectile(data: WeaponData, origin: Vector3, dir: Vector3) -> void:
@@ -1102,7 +1132,8 @@ func _show_flash(data: WeaponData) -> void:
 		return
 	_flash_left = FLASH_TIME
 	_flash.visible = true
-	_flash.scale = Vector3.ONE * lerpf(0.6, 1.2, strength) * (1.4 if data.pellets > 1 else 1.0)
+	# 정조준 중에는 불꽃이 가늠쇠 바로 앞에서 터지므로 작게(조준점이 가려지지 않게).
+	_flash.scale = Vector3.ONE * lerpf(0.6, 1.2, strength) * (1.4 if data.pellets > 1 else 1.0) * lerpf(1.0, 0.5, ads_blend)
 	_flash.rotation.z = randf() * TAU
 	for child in _flash.get_children():
 		var mat: ShaderMaterial = child.material_override
@@ -1180,8 +1211,13 @@ func _process(delta: float) -> void:
 		var view: Dictionary = _views.get(gun.data.id, {})
 		var hip := Transform3D(Basis.IDENTITY, HIP_POSITION)
 		var ads_pose: Transform3D = view.get("ads_pose", hip)
-		base = hip.interpolate_with(ads_pose, ads_blend)
+		# 총을 눈앞 가운데로 끌어올린다: 처음과 끝이 부드러운 곡선으로 옮기고, 도중에는 살짝 기울였다가 조준선에 붙인다.
+		var e := ads_ease()
+		base = hip.interpolate_with(ads_pose, e)
 		pos = Vector3.ZERO
+		var raise := sin(e * PI)
+		pos += ADS_RAISE_DIP * raise
+		rot += Vector3(ADS_RAISE_PITCH, 0.0, ADS_RAISE_ROLL) * raise
 		aim_w = ads_blend
 		if player.sprinting:
 			pos += Vector3(-0.05, -0.05, 0.03)
@@ -1193,8 +1229,10 @@ func _process(delta: float) -> void:
 			rot += Vector3(-15.0 * dip, 0.0, 25.0 * dip)
 		if gun.overheated:
 			rot += Vector3(-10.0, 0.0, 10.0)
-		if is_scoped():
-			base = Transform3D(Basis.IDENTITY, Vector3(0.0, -0.6, -0.3))
+		var scope := scope_amount()
+		if scope > 0.0:
+			# 조준경에 눈을 대면 조준경 화면이 덮이고, 모델은 그 사이 화면 밖으로 내려 둔다.
+			base = base.interpolate_with(Transform3D(Basis.IDENTITY, SCOPED_POSITION), smoothstep(0.4, 1.0, scope))
 	if _equip_left > 0.0 or _lowered_left > 0.0 or _guard_broken_left > 0.0:
 		pos += Vector3(0.0, -0.25, 0.0)
 		rot += Vector3(-30.0, 0.0, 0.0)
