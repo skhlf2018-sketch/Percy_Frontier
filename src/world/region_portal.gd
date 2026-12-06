@@ -214,7 +214,7 @@ static func ro_particle(word: String) -> String:
 	return "로" if jong == 0 or jong == 8 else "으로"
 
 
-## 목적지별 빛깔: 세디아(대피라미드)는 모래빛 금색, 베르데온 밀림은 짙은 풀빛, 퍼시 외곽권은 숲빛 청록
+## 목적지별 빛깔: 세디아(대피라미드)는 모래빛 금색, 써디 정글은 짙은 풀빛, 퍼시 외곽권은 숲빛 청록
 static func portal_color(dest: StringName) -> Color:
 	if dest == RegionDB.JUNGLE:
 		return Color(0.42, 1.0, 0.36)

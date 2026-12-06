@@ -628,7 +628,7 @@ SPECIES += [
         stagger_duration=1.0, mass_kg=90, sight_range=16, sight_fov_deg=360, proximity_sense=3.4, hearing_mult=0.4,
         leash_radius=30,
         attacks=[
-            atk("chomp", "덥석 물기", LUNGE, min_range=1.8, max_range=5.5, windup=0.65, active_time=0.42, recovery=0.8,
+            atk("chomp", "덥석 물기", LUNGE, min_range=0.0, max_range=5.5, windup=0.65, active_time=0.42, recovery=0.8,
                 cooldown=2.2, damage=16, reach=1.5, hit_angle_deg=70, move_speed=10, knockback=4),
             atk("tongue_lash", "혀 휘감기", STRIKE, parryable=False, min_range=2.0, max_range=5.0, windup=0.8,
                 active_time=0.2, recovery=0.9, cooldown=4.0, damage=9, reach=5.0, hit_angle_deg=22, knockback=-6),
@@ -815,12 +815,12 @@ SPECIES += [
     ),
 ]
 
-# 3지역 베르데온 밀림(정글): 표는 tools/gen_enemy_data_jungle.py에 따로 둔다.
+# 3지역 써디 정글: 표는 tools/gen_enemy_data_jungle.py에 따로 둔다.
 __import__("sys").dont_write_bytecode = True
 SPECIES += __import__("gen_enemy_data_jungle").SPECIES
 
 DATA_FIELDS = [
-    "id", "display_name", "family", "threat_tier", "combat_role", "description", "model_id", "appears",
+    "id", "display_name", "family", "threat_tier", "combat_role", "description", "in_catalog", "model_id", "appears",
     "max_hp", "defense", "walk_speed", "run_speed", "turn_speed_deg", "poise", "stagger_duration", "mass_kg",
     "sight_range", "sight_fov_deg", "proximity_sense", "hearing_mult", "leash_radius", "pack_alert_radius",
     "burn_mult", "chill_mult", "shock_mult", "bleed_mult", "poison_mult", "boss_status_rules",

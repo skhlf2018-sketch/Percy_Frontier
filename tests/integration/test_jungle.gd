@@ -1,7 +1,8 @@
 extends TestCase
-## 3지역 베르데온 밀림(정글)과 정글 포탈: 스핑크스를 쓰러뜨린 캐릭터에게만 스핑크스의 방에 포탈이 보이고 탈 수 있다.
+## 3지역 써디 정글과 정글 포탈: 스핑크스를 쓰러뜨린 캐릭터에게만 스핑크스의 방에 포탈이 보이고 탈 수 있다.
 ## 포탈을 타면 밀림 관문에 도착하고(돌아가는 포탈도 있다), 어느 지역에 있었는지 저장되며, 나침반 해골은 보스가 있는
-## 짐승왕의 광장을 가리킨다. 보스 「동물의 왕-국」은 밀림의 생물을 종류마다 한 마리씩(정글투숭이는 한 쌍) 모두 부른다.
+## 짐승왕의 광장을 가리킨다. 보스 「동물의 왕-국」(Lv 20, 부르는 것도 모두 Lv 20)은 1단계에 밀림의 생물을 종류마다 한 마리씩
+## (정글투숭이는 한 쌍), 2단계에 정예 다섯, 3단계에 분신 셋 → 정글 고블린 열을 부르고, 부른 것이 남아 있으면 방벽으로 피해 0.
 
 const GAME := preload("res://src/main/game.tscn")
 const TEST_DIR := "user://test_saves_jungle"
@@ -91,6 +92,9 @@ func test_jungle_portal_hidden_without_sphinx_kill() -> void:
 	assert_true(RegionPortal.can_pass(game.player, &""), "열쇠 없는 문(출구)은 누구나 지난다")
 	assert_eq(RegionDB.unlock_boss(RegionDB.JUNGLE), &"sphinx")
 	assert_eq(RegionDB.region_number(RegionDB.JUNGLE), 3)
+	# 지역 이름(사장님 결정: 「써디 정글」). 포탈 이름표도 같은 이름을 쓴다.
+	assert_eq(RegionDB.region_name(RegionDB.JUNGLE), "써디 정글")
+	assert_eq(portal.label_text, "써디 정글 포탈")
 
 
 func test_portal_opens_when_sphinx_dies() -> void:
@@ -116,7 +120,7 @@ func test_travel_to_jungle_save_load_and_back() -> void:
 	await _travel_by_portal(portal)
 	assert_eq(changed, [RegionDB.JUNGLE] as Array[StringName], "정글로 옮겼다")
 	var j := game.jungle
-	assert_not_null(j, "베르데온 밀림")
+	assert_not_null(j, "써디 정글")
 	assert_null(game.pyramid)
 	assert_eq(GameState.current_region, RegionDB.JUNGLE)
 	assert_true(GameState.regions_visited.has(RegionDB.JUNGLE), "새 지역 발견 기록")
@@ -168,7 +172,7 @@ func test_jungle_places_and_layout() -> void:
 	await _start(_doc([&"mire_maw", &"sphinx"] as Array[StringName], RegionDB.JUNGLE, "Supply_jungle_gate"))
 	var j := game.jungle
 	assert_not_null(j)
-	assert_eq(j.region_name(), "베르데온 밀림")
+	assert_eq(j.region_name(), "써디 정글")
 	assert_near(j.half_extent() * 2.0, 896.0, 1.0, "세디아와 같은 크기(한 변 896m)")
 	assert_ge(JungleLayout.AREAS.size(), 8, "알아볼 수 있는 장소가 여럿")
 	var places := {&"monkey_rocks": JungleLayout.MONKEY_ROCKS, &"great_roots": JungleLayout.GREAT_TREE,
@@ -230,7 +234,7 @@ func test_jungle_places_and_layout() -> void:
 	assert_eq(game.menus.status_window._map_view.field, j, "지도가 밀림을 보인다")
 	game.menus.close_all()
 	await wait_frames(2)
-	assert_true(game.hud._area_label.text.begins_with("베르데온 밀림"), "지역 이름: %s" % game.hud._area_label.text)
+	assert_true(game.hud._area_label.text.begins_with("써디 정글"), "지역 이름: %s" % game.hud._area_label.text)
 
 
 # --- 나침반 해골 ---
@@ -249,7 +253,7 @@ func test_skull_marker_points_to_beast_plaza() -> void:
 			assert_true(String(mk.text).ends_with("m"), "거리(m)를 보인다")
 	assert_eq(skulls, 1, "나침반에 해골 하나")
 	# 쓰러뜨리면 사라진다.
-	j.arena.boss._apply_damage(j.arena.boss.hp + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+	_kill_boss(j.arena.boss)
 	await wait_frames(3)
 	assert_true(GameState.boss_defeated(&"beast_kingdom"))
 	assert_eq(j.boss_marker(), Vector2.INF, "잡았으면 해골이 없다")
@@ -270,6 +274,49 @@ func _wake_boss() -> BeastKingArena:
 	return arena
 
 
+## 플레이어를 살려 둔 채 조건이 맞을 때까지(최대 frames) 기다린다.
+func _hold_until(cond: Callable, frames: int) -> bool:
+	for i in frames:
+		if cond.call():
+			return true
+		await wait_physics_frames(1)
+		game.player.stats.hp = game.player.stats.max_hp
+	return bool(cond.call())
+
+
+func _kill(e: Enemy) -> void:
+	e._apply_damage(e.hp * 100.0 + 100.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+
+
+func _kill_all(boss: BeastKingdom) -> void:
+	for m in boss.minions.duplicate():
+		if is_instance_valid(m) and m.is_alive():
+			_kill(m)
+	await wait_physics_frames(3)
+
+
+## 방벽: 어떤 피해도 들어가지 않는다(총알·칼은 receive_hit, 화상·폭발은 _apply_damage).
+func _assert_barrier(boss: BeastKingdom, label: String) -> void:
+	assert_true(boss.guarded, "%s: 방벽" % label)
+	var before := boss.hp
+	var hit := boss.receive_hit(DamageInfo.create(500.0, DamageInfo.Kind.GUN, game.player), null)
+	assert_null(hit, "%s: 맞지 않는다" % label)
+	boss._apply_damage(500.0, DamageInfo.create(500.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+	assert_eq(boss.hp, before, "%s: 피해 0" % label)
+	assert_false(boss.heart_exposed(), "%s: 방벽 안에서는 심장이 드러나지 않는다" % label)
+	assert_true(String(game.jungle.arena.boss_bar_state().hint).begins_with("백성의 방패"),
+		"%s: 방벽 안내 — %s" % [label, game.jungle.arena.boss_bar_state().hint])
+
+
+## 레벨 20 고정(사장님 결정): 왕과 왕이 부른 모든 것
+func _assert_level20(boss: BeastKingdom, label: String) -> void:
+	assert_eq(boss.data.level, BeastKingdom.FIXED_LEVEL, "왕은 Lv 20")
+	for m in boss.alive_minions():
+		assert_eq(m.data.level, 20, "%s: %s Lv 20" % [label, m.data.id])
+		assert_true(m.display_label().contains("Lv 20"), "%s: 이름표 %s" % [label, m.display_label()])
+		assert_true(m.summoned, "%s: 소환수 표시(경험치만)" % label)
+
+
 func test_boss_summons_each_jungle_species_once() -> void:
 	await _start(_doc([&"mire_maw", &"sphinx"] as Array[StringName], RegionDB.JUNGLE, "Supply_jungle_gate"))
 	var arena := await _wake_boss()
@@ -278,16 +325,26 @@ func test_boss_summons_each_jungle_species_once() -> void:
 	await wait_frames(2)
 	assert_true(game.hud._boss_bar.visible, "보스 체력바")
 	assert_eq(boss.waves, 1, "왕국의 부름 한 번")
+	assert_eq(boss.stage, BeastKingdom.Stage.SUBJECTS)
 	var by_species := {}
 	for m in boss.minions:
-		assert_true(m.summoned, "소환수 표시")
 		by_species[m.data.id] = int(by_species.get(m.data.id, 0)) + 1
 	assert_eq(by_species.size(), JungleSpecies.SUBJECTS.size(), "밀림의 종을 모두 부른다(%d종)" % by_species.size())
 	assert_eq(JungleSpecies.SUBJECTS.size(), 8, "정글투숭이 + 7종")
+	assert_false(JungleSpecies.SUBJECTS.has(JungleSpecies.GOBLIN), "정글 고블린은 야외 종이 아니다(3단계에만)")
 	for id: StringName in JungleSpecies.SUBJECTS:
 		var want := 2 if id == &"jungle_monkey" else 1
 		assert_eq(int(by_species.get(id, 0)), want, "%s: 종류마다 하나(투숭이는 한 쌍)" % id)
 	assert_eq(boss.minions.size(), 9)
+	_assert_level20(boss, "1단계")
+	# 약하게 부른다: Lv 20 체력의 60%로 꽉 찬 채 나온다(체력바가 처음부터 비어 보이지 않게).
+	for m in boss.alive_minions():
+		var src := GameDB.enemy(m.data.id)
+		var want_hp := roundf(src.max_hp * EnemyLevel.hp_scale(src.level, 20) * BeastKingdom.SUMMON_HP_MULT)
+		assert_near(m.data.max_hp, want_hp, 1.0, "%s: Lv 20 체력 × 60%%" % m.data.id)
+		assert_near(m.hp, m.data.max_hp, 0.01, "%s: 꽉 찬 체력" % m.data.id)
+		assert_eq(src.level < 20, m.data.max_hp > src.max_hp * BeastKingdom.SUMMON_HP_MULT, "%s: 레벨만큼 세진다" % m.data.id)
+	assert_ne(GameDB.enemy(&"jungle_monkey").level, 20, "종의 데이터는 그대로다(불려 온 개체만 Lv 20)")
 	# 투숭이 한 쌍은 서로 짝이다.
 	var monkeys: Array[JungleMonkey] = []
 	for m in boss.minions:
@@ -295,40 +352,30 @@ func test_boss_summons_each_jungle_species_once() -> void:
 			monkeys.append(m)
 	assert_eq(monkeys[0].partner, monkeys[1], "소환된 투숭이 짝")
 	assert_eq(monkeys[1].partner, monkeys[0])
-	# 백성의 방패: 백성이 남아 있으면 받는 피해가 준다.
-	assert_true(boss.guarded, "백성의 방패")
-	var before := boss.hp
-	boss._apply_damage(100.0, null, Hurtbox.Zone.NORMAL)
-	assert_near(before - boss.hp, 100.0 * BeastKingdom.GUARD_DAMAGE_MULT, 0.5, "피해 감소")
-	assert_true(String(arena.boss_bar_state().hint).begins_with("백성의 방패"), "방패 안내: %s" % arena.boss_bar_state().hint)
+	# 방벽(스핑크스와 같다): 부른 것이 남아 있으면 피해 0
+	_assert_barrier(boss, "1단계")
+	assert_true(arena.boss_bar_state().hint.contains("밀림의 생물"), "무엇을 잡아야 하는지 안내")
 	# 소환수는 경험치만 준다(재료·은화·무기 없음).
 	var silver := GameState.silver
 	var items := GameState.inventory.duplicate()
-	for m in boss.minions.duplicate():
-		m._apply_damage(m.hp + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
-	await wait_physics_frames(3)
+	await _kill_all(boss)
 	for n in runner.get_tree().root.find_children("*", "Pickup", true, false):
 		var pk := n as Pickup
 		assert_true(pk.kind != Pickup.Kind.SILVER and pk.kind != Pickup.Kind.MATERIAL, "소환수는 은화·재료를 떨어뜨리지 않는다")
 	assert_eq(runner.get_tree().root.find_children("*", "WeaponPickup", true, false).size(), 0, "무기도 없다")
 	assert_eq(GameState.silver, silver, "은화를 떨어뜨리지 않는다")
 	assert_eq(GameState.inventory, items, "재료를 주지 않는다")
-	# 백성을 다 쓰러뜨리면 왕국이 흔들려 심장이 드러난다.
-	assert_false(boss.guarded, "방패가 사라졌다")
+	# 다 쓰러뜨리면 방벽이 풀리고 왕국이 흔들려 심장이 드러난다. 이제 맞는다.
+	assert_false(boss.guarded, "방벽이 풀렸다")
 	assert_true(boss.heart_exposed(), "「왕국의 심장」이 드러났다")
 	assert_true(String(arena.boss_bar_state().hint).contains("왕국의 심장"))
-	# 2단계로 넘어가면 다시 부른다(살아 있는 종은 빼고).
-	boss._apply_damage(boss.hp - boss.data.max_hp * 0.6, null, Hurtbox.Zone.NORMAL)
-	assert_eq(boss.phase, 2, "2단계")
-	for i in 400:
-		await wait_physics_frames(1)
-		game.player.stats.hp = game.player.stats.max_hp
-		if boss.waves >= 2:
-			break
-	assert_eq(boss.waves, 2, "단계가 바뀌면 다시 왕국의 부름")
-	assert_eq(boss.minions_alive(), 9, "다시 종류마다 하나씩")
+	var before := boss.hp
+	boss._apply_damage(100.0, null, Hurtbox.Zone.NORMAL)
+	assert_near(before - boss.hp, 100.0, 0.01, "방벽이 없으면 피해가 그대로 들어간다")
 	# 싸움이 처음으로 돌아가면 소환수가 사라진다(플레이어가 광장을 떠났을 때처럼 멀리 옮겨 둔다).
+	boss.summon_subjects()
 	var kept := boss.minions.duplicate()
+	assert_eq(kept.size(), 9)
 	game.player.global_position = arena.center + Vector3(0, 0.5, BeastKingArena.LEAVE_RADIUS + 6.0)
 	game.player.reset_physics_interpolation()
 	arena.reset_fight()
@@ -336,14 +383,114 @@ func test_boss_summons_each_jungle_species_once() -> void:
 	for m in kept:
 		assert_false(is_instance_valid(m) and not m.is_queued_for_deletion(), "소환수가 사라진다")
 	assert_true(boss.dormant, "다시 잠든다")
+	assert_false(boss.guarded)
 	assert_eq(boss.phase, 1)
+
+
+## 2단계 정예 다섯, 3단계 분신 셋 → 정글 고블린 열 → 그제야 본체를 칠 수 있다. 큰 한 방으로 단계를 건너뛰지 못한다.
+func test_boss_phases_elites_clones_goblins() -> void:
+	await _start(_doc([&"mire_maw", &"sphinx"] as Array[StringName], RegionDB.JUNGLE, "Supply_jungle_gate"))
+	var arena := await _wake_boss()
+	var boss := arena.boss
+	await _kill_all(boss)
+	assert_false(boss.guarded)
+	# --- 2단계: 아주 큰 한 방도 65%에서 멈추고 곧바로 방벽이 올라간다.
+	boss._apply_damage(boss.data.max_hp * 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+	assert_eq(boss.phase, 2, "2단계")
+	assert_true(boss.is_alive())
+	assert_near(boss.health_ratio(), BeastKingdom.PHASE2_RATIO, 0.002, "65%에서 멈춘다(정예 단계를 건너뛰지 못한다)")
+	assert_true(boss.guarded, "단계가 바뀌는 순간 방벽")
+	assert_eq(boss.stage, BeastKingdom.Stage.ELITES)
+	assert_true(await _hold_until(func() -> bool: return boss.waves >= 2, 900), "포효하며 정예 근위대를 부른다")
+	var elites := boss.alive_minions()
+	assert_eq(elites.size(), 5, "정예 다섯")
+	var ids: Array[StringName] = []
+	for m in elites:
+		ids.append(m.data.id)
+		assert_eq(m.data.threat_tier, EnemyData.ThreatTier.ELITE, "%s: 정예 등급" % m.data.id)
+		assert_true(m.display_label().contains("정예"), "이름표에 정예: %s" % m.display_label())
+		assert_true(JungleSpecies.SUBJECTS.has(m.data.id), "정글 종 가운데서 고른다")
+	ids.sort()
+	var want := BeastKingdom.ELITE_SQUAD.duplicate()
+	want.sort()
+	assert_eq(ids, want, "표범·철갑충·투숭이 한 쌍·왕부리새")
+	for m in elites:
+		if m is JungleMonkey:
+			assert_not_null((m as JungleMonkey).partner, "정예 투숭이도 짝이다")
+	var beetle: Enemy = null
+	for m in elites:
+		if m.data.id == &"rhino_beetle":
+			beetle = m
+	var src := GameDB.enemy(&"rhino_beetle")
+	assert_near(beetle.data.max_hp, roundf(src.max_hp * EnemyLevel.hp_scale(src.level, 20) * EnemyLevel.ELITE_HP), 1.0,
+		"정예 철갑충: Lv 20 체력 × 정예 1.6")
+	_assert_level20(boss, "2단계")
+	_assert_barrier(boss, "2단계")
+	assert_true(arena.boss_bar_state().hint.contains("정예 근위대"))
+	await _kill_all(boss)
+	assert_false(boss.guarded, "정예를 다 쓰러뜨리면 방벽이 풀린다")
+	assert_true(boss.heart_exposed())
+	# --- 3단계: 30%에서 멈추고 분신 셋
+	boss._apply_damage(boss.data.max_hp * 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+	assert_eq(boss.phase, 3, "3단계")
+	assert_near(boss.health_ratio(), BeastKingdom.PHASE3_RATIO, 0.002, "30%에서 멈춘다")
+	assert_eq(boss.stage, BeastKingdom.Stage.CLONES)
+	assert_true(await _hold_until(func() -> bool: return boss.waves >= 3, 900), "분신을 만든다")
+	var clones := boss.alive_minions()
+	assert_eq(clones.size(), BeastKingdom.CLONE_COUNT, "분신 셋")
+	for c in clones:
+		assert_true(c is BeastKingClone, "분신")
+		assert_eq(c.data.model_id, &"beast_kingdom_clone", "본체를 닮은 분신 모델")
+		assert_lt(c.data.max_hp, boss.data.max_hp * 0.2, "분신은 체력이 낮다")
+		assert_true(c.is_engaged(), "분신도 덤빈다")
+	_assert_level20(boss, "분신")
+	_assert_barrier(boss, "분신")
+	assert_true(arena.boss_bar_state().hint.contains("분신"))
+	# 분신을 다 쓰러뜨려도 방벽은 그대로이고, 왕이 정글 고블린 열을 부른다.
+	await _kill_all(boss)
+	assert_true(boss.guarded, "분신이 쓰러져도 아직 방벽")
+	assert_eq(boss.stage, BeastKingdom.Stage.GOBLINS)
+	_assert_barrier(boss, "고블린을 부르기 전")
+	assert_true(await _hold_until(func() -> bool: return boss.waves >= 4, 900), "정글 고블린을 부른다")
+	var goblins := boss.alive_minions()
+	assert_eq(goblins.size(), BeastKingdom.GOBLIN_COUNT, "정글 고블린 열")
+	for g in goblins:
+		assert_true(g is JungleGoblin, "정글 고블린")
+	_assert_level20(boss, "정글 고블린")
+	_assert_barrier(boss, "정글 고블린")
+	assert_true(arena.boss_bar_state().hint.contains("정글 고블린"))
+	# 하나만 남아도 방벽은 그대로
+	for g in goblins.slice(0, goblins.size() - 1):
+		_kill(g)
+	await wait_physics_frames(3)
+	assert_eq(boss.minions_alive(), 1)
+	_assert_barrier(boss, "고블린 하나 남음")
+	await _kill_all(boss)
+	# 고블린을 전부 잡아야 본체를 칠 수 있다.
+	assert_false(boss.guarded, "고블린을 다 잡으면 방벽이 풀린다")
+	assert_eq(boss.stage, BeastKingdom.Stage.NONE)
+	var hit := boss.receive_hit(DamageInfo.create(40.0, DamageInfo.Kind.GUN, game.player), null)
+	assert_not_null(hit, "본체가 맞는다")
+	assert_gt(hit.damage, 0.0, "피해가 들어간다")
+	boss._apply_damage(boss.hp + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+	await wait_physics_frames(3)
+	assert_false(boss.is_alive(), "3단계에서는 쓰러뜨릴 수 있다")
+	assert_true(GameState.boss_defeated(&"beast_kingdom"))
+
+
+## 시험용: 싸움 중인 보스를 곧바로 쓰러뜨린다(마지막 단계·방벽 없이).
+func _kill_boss(boss: BeastKingdom) -> void:
+	boss.despawn_minions(false)
+	boss.phase = 3
+	boss.guarded = false
+	boss.stage = BeastKingdom.Stage.NONE
+	boss._apply_damage(boss.hp * 10.0 + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
 
 
 func test_first_kill_rewards() -> void:
 	await _start(_doc([&"mire_maw", &"sphinx"] as Array[StringName], RegionDB.JUNGLE, "Supply_jungle_gate"))
 	var arena := await _wake_boss()
-	# 백성의 방패가 있어도 쓰러질 만큼 큰 피해
-	arena.boss._apply_damage(arena.boss.hp * 10.0 + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+	_kill_boss(arena.boss)
 	await wait_physics_frames(3)
 	assert_true(GameState.boss_defeated(&"beast_kingdom"), "처치 기록")
 	assert_true(GameState.titles.has(&"kingdom_breaker"), "칭호 「왕국을 무너뜨린 자」")

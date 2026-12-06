@@ -1,6 +1,6 @@
 class_name JungleItems
 extends RefCounted
-## 3지역 베르데온 밀림(정글)의 재료·증표와 몬스터별 재료 드롭·은화 범위. 형식은 ItemDB와 같고, ItemDB가 합쳐서 쓴다
+## 3지역 써디 정글의 재료·증표와 몬스터별 재료 드롭·은화 범위. 형식은 ItemDB와 같고, ItemDB가 합쳐서 쓴다
 ## (ItemDB.ITEMS·DROPS·SILVER). value는 시장가치다(판매가는 그 절반). 은화는 새 화폐 기준(예전 감각 값의 5배)이다.
 
 const ITEMS := {
@@ -30,6 +30,11 @@ const ITEMS := {
 		"desc": "검푸르게 반짝이는 딱지날개 조각."},
 	&"tortoise_scute": {"name": "거북 등딱지 조각", "value": 700, "color": Color(0.36, 0.3, 0.2),
 		"desc": "이끼섬 거북의 등딱지 판. 돌처럼 단단하다."},
+	# 정글 고블린(지금은 「동물의 왕-국」이 부를 때만 나오고, 불려 온 것은 재료를 떨어뜨리지 않는다. 야외에 둘 때를 위한 표)
+	&"goblin_dart": {"name": "고블린 독침", "value": 90, "color": Color(0.35, 0.7, 0.2),
+		"desc": "정글 고블린이 바람총으로 불던 가시 독침. 끝에 초록 독이 말라붙어 있다."},
+	&"wood_mask_shard": {"name": "나무 가면 조각", "value": 240, "color": Color(0.46, 0.3, 0.16),
+		"desc": "정글 고블린의 긴 코 나무 가면 조각. 흰 흙과 붉은 흙으로 칠한 무늬가 남아 있다."},
 	# 희귀 전리품·보스 증표
 	&"tortoise_moss": {"name": "이끼섬의 이끼", "value": 2600, "color": Color(0.25, 0.5, 0.15), "trophy": true,
 		"desc": "천년을 살았다는 거북 등에서 떼어 온 이끼 한 줌. 희귀 짐승을 쓰러뜨린 증표로, 잡화점이 값을 높이 쳐 준다."},
@@ -50,6 +55,7 @@ const DROPS := {
 	&"rhino_beetle": [[&"beetle_shell", 0.8, 1, 2], [&"beetle_horn", 0.35, 1, 1]],
 	&"moss_tortoise": [[&"tortoise_moss", 1.0, 1, 1], [&"tortoise_scute", 1.0, 2, 3]],
 	&"beast_kingdom": [[&"chimera_mane", 1.0, 2, 3]],
+	&"jungle_goblin": [[&"goblin_dart", 0.7, 1, 3], [&"wood_mask_shard", 0.35, 1, 1]],
 }
 
 ## 몬스터별 은화 범위
@@ -63,4 +69,5 @@ const SILVER := {
 	&"rhino_beetle": [150, 225],
 	&"moss_tortoise": [600, 800],
 	&"beast_kingdom": [2000, 2600],
+	&"jungle_goblin": [55, 85],
 }

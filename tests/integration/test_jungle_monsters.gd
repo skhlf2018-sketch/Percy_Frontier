@@ -1,9 +1,10 @@
 extends TestCase
-## 3지역 베르데온 밀림 몬스터: 데이터·몸·모델·드롭·카탈로그, 정글투숭이는 늘 짝(협공·분노), 종마다 다른 패턴과 약점
-## (독개구리 울음주머니, 덩굴흉내 뱀·파리지옥의 위장, 표범의 그늘 숨기, 철갑충 뒤집힘, 거북 숨기).
+## 3지역 써디 정글 몬스터: 데이터·몸·모델·드롭·카탈로그, 정글투숭이는 늘 짝(협공·분노), 종마다 다른 패턴과 약점
+## (독개구리 울음주머니, 덩굴흉내 뱀·파리지옥의 위장, 표범의 그늘 숨기, 철갑충 뒤집힘, 거북 숨기),
+## 보스가 부르는 정글 고블린(나무 가면·독 박·바람총·재주넘기)과 왕의 분신.
 
 const SPECIES: Array[StringName] = [&"jungle_monkey", &"dart_frog", &"vine_snake", &"shadow_jaguar", &"great_beak",
-	&"gulp_trap", &"rhino_beetle", &"moss_tortoise", &"beast_kingdom"]
+	&"gulp_trap", &"rhino_beetle", &"moss_tortoise", &"beast_kingdom", &"jungle_goblin"]
 
 var world: TestWorld
 
@@ -45,13 +46,26 @@ func test_registration_data_and_catalog() -> void:
 		assert_ge(data.level, 16, "%s: 스핑크스(Lv 15)를 쓰러뜨린 뒤의 레벨대" % id)
 		assert_true(data.description.length() > 40, "%s: 도감 설명" % id)
 	var prog := MonsterCatalog.region_progress(RegionDB.JUNGLE)
-	assert_eq(int(prog[&"normal"].made), 7, "3지역 일반 7(정글투숭이 포함)")
+	assert_eq(int(prog[&"normal"].made), 8, "3지역 일반 8(정글투숭이 + 야외 6종 + 정글 고블린)")
 	assert_eq(int(prog[&"rare"].made), 1, "3지역 희귀 1(이끼섬 거북)")
 	assert_eq(int(prog[&"boss"].made), 1, "동물의 왕-국")
 	assert_eq(GameDB.enemy(&"jungle_monkey").display_name, "정글투숭이", "사장님 지정 이름")
 	assert_eq(GameDB.enemy(&"beast_kingdom").display_name, "동물의 왕-국", "사장님 지정 이름")
 	assert_eq(GameDB.enemy(&"beast_kingdom").threat_tier, EnemyData.ThreatTier.BOSS)
 	assert_eq(RegionDB.boss_of(RegionDB.JUNGLE), &"beast_kingdom")
+	# 레벨 20 고정(사장님 결정): 왕, 정글 고블린, 분신은 데이터가 Lv 20이다(불려 온 밀림의 생물은 개체만 Lv 20으로 맞춘다).
+	for id: StringName in [&"beast_kingdom", &"jungle_goblin", &"beast_kingdom_clone"]:
+		assert_eq(GameDB.enemy(id).level, 20, "%s: Lv 20" % id)
+	assert_eq(GameDB.enemy(&"jungle_goblin").display_name, "정글 고블린")
+	# 야외 종은 정글투숭이 + 7종 그대로(정글 고블린은 왕이 부를 때만 나온다).
+	assert_eq(JungleSpecies.SUBJECTS.size(), 8)
+	for spec: Array in JungleLayout.new().encounter_specs():
+		for m: Array in spec[2]:
+			assert_ne(m[0], &"jungle_goblin", "정글 고블린은 야외 무리에 없다")
+	for zone: StringName in JungleLayout.ZONE_TABLES:
+		for row: Array in JungleLayout.ZONE_TABLES[zone]:
+			for m: Array in row[0]:
+				assert_ne(m[0], &"jungle_goblin", "구역 표에도 없다")
 	# 희귀 몬스터의 이름 있는 무기는 처음 쓰러뜨리면 반드시 떨어진다.
 	var first := WeaponDrops.roll(&"moss_tortoise", 1.0, true, RandomNumberGenerator.new())
 	assert_eq(first.size(), 1)
@@ -62,7 +76,8 @@ func test_registration_data_and_catalog() -> void:
 func test_species_differ_from_relatives() -> void:
 	var pairs := [[&"gulp_trap", &"snap_vine"], [&"rhino_beetle", &"sand_scarab"], [&"shadow_jaguar", &"ash_wolf"],
 		[&"great_beak", &"dune_vulture"], [&"dart_frog", &"bog_toad"], [&"vine_snake", &"mire_maw"],
-		[&"jungle_monkey", &"goblin_scout"]]
+		[&"jungle_monkey", &"goblin_scout"], [&"jungle_goblin", &"desert_goblin"], [&"jungle_goblin", &"goblin_thrower"],
+		[&"jungle_goblin", &"goblin_gunner"], [&"jungle_goblin", &"goblin_scout"]]
 	for pair: Array in pairs:
 		var a := GameDB.enemy(pair[0])
 		var b := GameDB.enemy(pair[1])
@@ -293,3 +308,73 @@ func test_tortoise_withdraws_and_hides_head() -> void:
 	assert_near(before - t.hp, 100.0 * MossTortoise.HIDE_DAMAGE_MULT, 0.5, "숨은 동안 받는 피해가 준다")
 	assert_eq(t.data.threat_tier, EnemyData.ThreatTier.RARE, "희귀 몬스터")
 	assert_not_null(t.rig().find_child("ShellGarden", true, false), "등딱지 위의 풀")
+
+
+# --- 보스가 부르는 것: 정글 고블린, 왕의 분신 ---
+
+func test_jungle_goblin_mask_gourd_blowgun_and_flip() -> void:
+	var p := world.spawn_player(Vector3(0, 0, 0))
+	var g := world.spawn_species(&"jungle_goblin", Vector3(0, 0, -2.5), 0.0) as JungleGoblin
+	world.bake()
+	await wait_physics_frames(3)
+	assert_not_null(g, "정글 고블린")
+	# 실루엣: 나무 가면(장갑), 허리 뒤의 독 박(약점), 바람총
+	var mask := g.find_children("MaskHurtbox", "Hurtbox", true, false)[0] as Hurtbox
+	assert_eq(mask.zone, Hurtbox.Zone.ARMOR, "나무 가면은 장갑")
+	assert_eq(mask.broken_zone, Hurtbox.Zone.WEAK_POINT, "가면을 부수면 맨얼굴이 약점")
+	var gourd := g.find_children("GourdHurtbox", "Hurtbox", true, false)[0] as Hurtbox
+	assert_eq(gourd.zone, Hurtbox.Zone.WEAK_POINT, "독 박이 약점")
+	assert_gt(g.to_local(gourd.global_position).z, 0.1, "독 박은 등 뒤에 있다(옆·뒤로 돌아 노린다)")
+	assert_not_null(g.find_child("Blowgun", true, false), "바람총")
+	# 패턴: 독침 바람총(곧게 빠르게, 독), 독침 찌르기(막을 수 있다), 뒤로 재주넘기
+	var dart := _attack(g, &"blow_dart")
+	assert_eq(dart.kind, EnemyAttackData.Kind.PROJECTILE)
+	assert_gt(dart.poison_buildup, 0.0, "독침")
+	assert_gt(dart.projectile_speed, 25.0, "빠른 독침")
+	assert_true(_attack(g, &"dart_stab").parryable, "찌르기는 막을 수 있다")
+	assert_eq(g.data.burn_mult, 1.5, "잎 망토는 불에 약하다")
+	assert_null(_attack(g, &"back_flip"), "재주넘기는 공격이 아니라 몸짓이다(전조 없음)")
+	# 곁에 붙으면 뒤로 재주를 넘어 물러난다(재사용 대기가 있다).
+	g.alert(p)
+	var before := g.global_position.distance_to(p.global_position)
+	for i in 60:
+		await wait_physics_frames(1)
+		p.stats.hp = p.stats.max_hp
+		if g.is_flipping():
+			break
+	assert_true(g.is_flipping(), "곁에 붙으면 재주를 넘는다")
+	assert_true(g.telegraph_info().is_empty(), "재주넘기는 공격 전조가 없다")
+	assert_false(g.start_flip(), "넘는 중에는 다시 넘지 않는다")
+	await _hold(p, 40)
+	assert_false(g.is_flipping())
+	assert_gt(g.global_position.distance_to(p.global_position), before + 2.5, "뒤로 넘어 거리를 벌린다")
+	assert_false(g.start_flip(), "재사용 대기")
+	# 거리를 두고 싸운다(가까우면 물러난다).
+	await _hold(p, 90)
+	assert_gt(g.global_position.distance_to(p.global_position), 5.0, "사수처럼 거리를 둔다")
+
+
+func test_beast_kingdom_clone_looks_like_king() -> void:
+	var p := world.spawn_player(Vector3(0, 0, 0))
+	var c := world.spawn_species(&"beast_kingdom_clone", Vector3(0, 0, -9), 0.0) as BeastKingClone
+	world.bake()
+	await wait_physics_frames(3)
+	assert_not_null(c, "분신")
+	assert_false(c.data.in_catalog, "카탈로그에 세지 않는다")
+	var king := GameDB.enemy(&"beast_kingdom")
+	assert_lt(c.data.max_hp, king.max_hp * 0.2, "체력이 낮다")
+	assert_ne(c.data.model_id, king.model_id, "따로 만든 작은 모델")
+	# 본체를 닮았다: 같은 뼈대(뿔·왕부리새 머리·날개·뱀 꼬리·심장)를 가진다.
+	for bone: StringName in [&"bird_head", &"wing_l", &"tail_head", &"head"]:
+		assert_ne(c.rig().bone_global_position(bone), c.rig().global_position, "본체와 같은 부위: %s" % bone)
+	var ids := c.data.attacks.map(func(x: EnemyAttackData) -> StringName: return x.id)
+	for id: StringName in [&"lion_claw", &"horn_charge", &"serpent_tail"]:
+		assert_true(ids.has(id), "본체의 공격 %s" % id)
+	var heart := c.find_children("HeartHurtbox", "Hurtbox", true, false)[0] as Hurtbox
+	assert_true(heart.is_enabled(), "심장이 늘 드러나 있다")
+	assert_eq(heart.zone, Hurtbox.Zone.WEAK_POINT)
+	assert_lt(SpeciesModels.template(c.data.model_id).custom_aabb.size.y, SpeciesModels.template(king.model_id).custom_aabb.size.y * 0.8,
+		"본체보다 작다")
+	c.alert(p)
+	await _hold(p, 120)
+	assert_true(c.is_alive() or c.state == Enemy.State.DEAD)

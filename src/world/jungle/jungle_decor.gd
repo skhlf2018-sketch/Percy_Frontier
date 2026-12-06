@@ -1,6 +1,6 @@
 class_name JungleDecor
 extends Node3D
-## 베르데온 밀림의 랜드마크와 풍경(배치만 여기서 정하고, 모양은 JungleTreeKit·RockKit·StructureKit이 만든다).
+## 써디 정글의 랜드마크와 풍경(배치만 여기서 정하고, 모양은 JungleTreeKit·RockKit·StructureKit이 만든다).
 ## - 관문 야영지(천막·상자·깃발·모닥불), 강 여울의 디딤돌
 ## - 「덩굴 신전」: 이끼 낀 돌로 쌓은 4단 계단식 신전(남쪽 계단으로 오른다), 꼭대기 사당, 무너진 기둥, 늘어진 덩굴
 ## - 「거목의 뿌리」: 하늘을 덮는 거목과 그 밑을 지나는 아치 뿌리(뿌리에 충돌체가 있다)

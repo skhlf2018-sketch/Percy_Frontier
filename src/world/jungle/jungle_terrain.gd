@@ -1,6 +1,6 @@
 class_name JungleTerrain
 extends TerrainGrid
-## 베르데온 밀림 지형. JungleLayout의 높이로 2m 격자를 만들고, 같은 격자로 메시(구역별, 멀수록 성긴 LOD)와 충돌체를 만든다
+## 써디 정글 지형. JungleLayout의 높이로 2m 격자를 만들고, 같은 격자로 메시(구역별, 멀수록 성긴 LOD)와 충돌체를 만든다
 ## (TerrainGrid, 결과는 WorldCache에 남는다). 가장자리에는 보이지 않는 벽을 세운다.
 ## 물: 높이 0m의 수면 한 장(강·폭포 웅덩이·늪, 늪은 흐린 녹갈색), 대지 위 샘과 물길의 수면, 대지 끝에서 웅덩이로
 ## 쏟아지는 폭포 물줄기와 물보라.
