@@ -19,6 +19,28 @@ const REGIONS := {
 }
 ## 지역 순서
 const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID]
+## 지역 배치의 판: 1 = 0.5까지(작은 지도), 2 = 넓이 8배로 넓힌 지도. 저장에 남겨 예전 저장을 옮길 때 쓴다.
+const LAYOUT_VERSION := 2
+
+
+## 지역의 반쪽 크기(m). 지역은 원점을 가운데로 한 변 2 × half_extent인 정사각형이다.
+static func half_extent(id: StringName) -> float:
+	match id:
+		PERCY:
+			return FieldLayout.HALF_SIZE
+		SEDIA:
+			return DesertLayout.HALF_SIZE
+	return 256.0
+
+
+## 예전 판(LAYOUT_VERSION 1)의 좌표를 지금 지도로 옮기는 배율(장소 사이 거리가 이만큼 늘었다)
+static func legacy_scale(id: StringName) -> float:
+	match id:
+		PERCY:
+			return FieldLayout.SCALE
+		SEDIA:
+			return DesertLayout.SCALE
+	return 1.0
 
 
 static func has_region(id: StringName) -> bool:

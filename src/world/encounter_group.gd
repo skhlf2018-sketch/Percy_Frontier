@@ -26,11 +26,19 @@ var is_night: Callable = Callable()
 ## 적을 붙일 노드(비우면 부모)
 @export var spawn_parent: NodePath
 
+## true면 시작할 때 만들지 않는다(RegionEncounters가 플레이어 가까이에서 만들고, 다치지 않은 채 멀어지면 치운다).
+var lazy: bool = false
+## lazy 무리를 지금 만들어도 되는지(플레이어가 가까운지) 알려 주는 함수(EncounterGroup → bool)
+var spawn_gate: Callable = Callable()
+## 지금 구성원을 만들어 두었는지
+var spawned: bool = false
+
 var members: Array[Enemy] = []
 
 
 func _ready() -> void:
-	spawn_all.call_deferred()
+	if not lazy:
+		spawn_all.call_deferred()
 
 
 func _night() -> bool:
@@ -81,6 +89,7 @@ func _make(id: StringName) -> Enemy:
 
 func spawn_all() -> void:
 	despawn_all()
+	spawned = true
 	if enemy_scene == null and species == &"" and mix.is_empty():
 		return
 	var parent: Node3D = get_node_or_null(spawn_parent) if not spawn_parent.is_empty() else get_parent()
@@ -111,10 +120,23 @@ func despawn_all() -> void:
 		if is_instance_valid(e):
 			e.queue_free()
 	members.clear()
+	spawned = false
 
 
+## 처음 상태로 되돌린다. lazy 무리가 플레이어에게서 멀면 만들지 않고 치워 둔다(가까이 오면 새로 생긴다).
 func reset() -> void:
+	if lazy and spawn_gate.is_valid() and not bool(spawn_gate.call(self)):
+		despawn_all()
+		return
 	spawn_all()
+
+
+## 처음 그대로인지(모두 살아 있고 다치지 않았고 싸우지 않는다). 이런 무리는 치웠다가 다시 만들어도 같다.
+func is_pristine() -> bool:
+	for e in members:
+		if not is_instance_valid(e) or not e.is_alive() or e.is_engaged() or e.health_ratio() < 0.999:
+			return false
+	return true
 
 
 func notify_engaged() -> void:

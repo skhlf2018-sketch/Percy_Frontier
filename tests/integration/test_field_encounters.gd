@@ -1,5 +1,6 @@
 extends TestCase
-## 퍼시 외곽권의 야외 무리: 배치, 내비게이션 구역, 먼 무리 멈추기, 처치 보상(재료·은화·경험치).
+## 퍼시 외곽권의 야외 무리: 배치, 내비게이션 구역, 먼 무리 멈추기·치우기, 처치 보상(재료·은화·경험치).
+## 넓은 지도라 무리는 플레이어 가까이에서만 생긴다(RegionEncounters).
 
 const GAME := preload("res://src/main/game.tscn")
 
@@ -34,7 +35,8 @@ func _nearest_group(to: Vector3) -> EncounterGroup:
 
 func test_groups_placed_and_navigation_baked() -> void:
 	var enc := game.field.encounters_node
-	assert_eq(enc.groups.size(), FieldLayout.ENCOUNTERS.size(), "무리가 모두 배치된다")
+	assert_eq(enc.groups.size(), game.field.layout.encounter_specs().size(), "무리가 모두 배치된다")
+	assert_gt(enc.groups.size(), FieldLayout.ENCOUNTERS.size() * 4, "넓어진 땅에도 무리가 산다")
 	var areas := enc.nav_areas()
 	for a in areas.size():
 		for b in range(a + 1, areas.size()):
@@ -48,8 +50,8 @@ func test_groups_placed_and_navigation_baked() -> void:
 		if enc.is_baked():
 			break
 		await wait_frames(1)
-	assert_true(enc.is_baked(), "구역을 모두 굽는다")
-	var g := enc.groups[0]
+	assert_true(enc.is_baked(), "플레이어 둘레의 구역을 모두 굽는다")
+	var g := _nearest_group(game.player.global_position)
 	var from := g.global_position
 	var to := game.field.terrain.point_at(Vector2(from.x + 12.0, from.z + 6.0))
 	var map := game.field.get_world_3d().navigation_map
@@ -70,13 +72,21 @@ func test_groups_placed_and_navigation_baked() -> void:
 func test_far_groups_pause() -> void:
 	await wait_physics_frames(75)
 	var p := game.player.global_position
-	var far := _nearest_group(Vector3(150, 0, -118))
+	var enc := game.field.encounters_node
+	var far := _nearest_group(Vector3(FieldLayout.MEADOW_CENTER.x, 0, FieldLayout.MEADOW_CENTER.y))
 	var near := _nearest_group(p)
-	assert_gt(far.global_position.distance_to(p), FieldEncounters.ACTIVE_DISTANCE)
-	for e in far.members:
-		assert_eq(e.process_mode, Node.PROCESS_MODE_DISABLED, "먼 무리는 멈춰 둔다")
+	assert_gt(far.global_position.distance_to(p), RegionEncounters.SPAWN_DISTANCE)
+	assert_false(far.spawned, "아주 먼 무리는 아직 만들지 않는다")
+	assert_true(near.spawned, "가까운 무리는 만들어져 있다")
 	for e in near.members:
 		assert_eq(e.process_mode, Node.PROCESS_MODE_INHERIT, "가까운 무리는 움직인다")
+	# 만들어 둔 무리 가운데 ACTIVE_DISTANCE보다 먼 것은 멈춰 있다.
+	for g in enc.groups:
+		if g.spawned and Vector2(g.global_position.x - p.x, g.global_position.z - p.z).length() > RegionEncounters.ACTIVE_DISTANCE + 5.0 \
+				and not g.is_engaged():
+			for e in g.members:
+				if is_instance_valid(e):
+					assert_eq(e.process_mode, Node.PROCESS_MODE_DISABLED, "먼 무리는 멈춰 둔다")
 
 
 func test_killed_enemy_drops_silver_and_materials() -> void:
@@ -106,6 +116,11 @@ func test_killed_enemy_drops_silver_and_materials() -> void:
 
 
 func test_oneeye_sniper_waits_on_watchtower_top() -> void:
+	# 감시탑 둘레로 가야 초소의 무리가 생긴다.
+	var p := game.player
+	p.global_position = game.field.terrain.point_at(FieldLayout.WATCHTOWER + Vector2(6, 60)) + Vector3.UP * 0.1
+	p.reset_physics_interpolation()
+	await wait_physics_frames(6)
 	var sniper: Goblin = null
 	for g in game.field.encounters_node.groups:
 		for e in g.members:
@@ -119,7 +134,6 @@ func test_oneeye_sniper_waits_on_watchtower_top() -> void:
 	assert_gt(sniper.global_position.y - ground, 3.0, "무너진 감시탑 위층에 서 있다")
 	assert_gt(sniper.perch_radius, 0.0, "탑 위 자리를 지킨다")
 	# 탑 아래 남쪽 30m에서 발견되면 가장자리로 가서 쏜다(탑을 내려오지 않는다).
-	var p := game.player
 	var below := game.field.terrain.point_at(FieldLayout.WATCHTOWER + Vector2(6, 30))
 	p.global_position = below + Vector3.UP * 0.1
 	p.reset_physics_interpolation()

@@ -1,7 +1,8 @@
 class_name FieldWorld
 extends RegionWorld
-## 퍼시 외곽권(기획서 §12 지역 1): 강하선 잔해에서 시작해 숲을 지나 퍼시 마을에 이르는 첫 지역.
-## 지형·식생·마을·랜드마크·시간을 조립하고, 플레이어 위치에 따라 풀밭과 숲의 어둠을 갱신한다.
+## 퍼시 외곽권(기획서 §12 지역 1): 강하선 잔해에서 시작해 숲을 지나 퍼시 마을에 이르는 첫 지역(한 변 1,440m).
+## 지형·식생·마을·랜드마크·시간을 조립하고, 플레이어 위치에 따라 풀밭·가까운 나무·들꽃·무리·내비게이션과
+## 숲의 어둠을 갱신한다(넓은 지도라 플레이어 둘레만 자세히 만든다).
 
 ## 지역 이름(발견 알림과 지도에 쓴다)
 const AREAS := {
@@ -16,6 +17,12 @@ const AREAS := {
 	&"camp": "북쪽 야영지",
 	&"river": "경계 강",
 	&"maw_hollow": "늪턱 구렁",
+	&"stone_hills": "흰돌 구릉",
+	&"reed_lake": "갈대 호수",
+	&"wind_hill": "바람 언덕",
+	&"cave_mouth": "동굴 어귀",
+	&"goblin_camp": "고블린 야영지",
+	&"east_fields": "동쪽 들판",
 }
 
 var layout: FieldLayout
@@ -33,14 +40,16 @@ var quest_items: Array[QuestItemSpot] = []
 ## 1지역 보스 전장(늪턱 구렁)
 var mire_arena: MireArena
 
-## 지도가 드러나는 반경(m)
-const MAP_REVEAL_RADIUS := 44.0
+## 지도가 드러나는 반경(m). 넓어진 지도에 맞춰 조금 넓다.
+const MAP_REVEAL_RADIUS := 56.0
 ## 지도에 이름을 적을 지역 자리
 const AREA_LABELS := {
-	&"drop_site": FieldLayout.DROP_SITE, &"border_forest": Vector2(-110, 70), &"shade_forest": FieldLayout.SHADE_CENTER,
-	&"meadow": FieldLayout.MEADOW_CENTER, &"percy": FieldLayout.TOWN_CENTER, &"pond": FieldLayout.POND_CENTER,
-	&"old_tree": FieldLayout.OLD_TREE, &"watchtower": FieldLayout.WATCHTOWER, &"camp": FieldLayout.CAMP,
-	&"river": Vector2(-40, 150), &"maw_hollow": FieldLayout.MAW_CENTER,
+	&"drop_site": FieldLayout.DROP_SITE, &"border_forest": Vector2(-110, 70) * FieldLayout.SCALE,
+	&"shade_forest": FieldLayout.SHADE_CENTER, &"meadow": FieldLayout.MEADOW_CENTER, &"percy": FieldLayout.TOWN_CENTER,
+	&"pond": FieldLayout.POND_CENTER, &"old_tree": FieldLayout.OLD_TREE, &"watchtower": FieldLayout.WATCHTOWER,
+	&"camp": FieldLayout.CAMP, &"river": Vector2(-84, 400), &"maw_hollow": FieldLayout.MAW_CENTER,
+	&"stone_hills": FieldLayout.STONE_HILLS, &"reed_lake": FieldLayout.REED_LAKE, &"wind_hill": FieldLayout.WIND_HILL,
+	&"cave_mouth": FieldLayout.CAVE_MOUTH, &"goblin_camp": FieldLayout.GOBLIN_CAMP, &"east_fields": Vector2(560, 250),
 }
 
 var _current_area: StringName = &""
@@ -79,6 +88,9 @@ func _ready() -> void:
 	mire_arena = MireArena.new()
 	mire_arena.setup(self)
 	add_child(mire_arena)
+	# 내비게이션은 건물·랜드마크·보스 전장의 충돌체만 읽는다(지형과 나무는 칸마다 따로 넣는다).
+	for n: Node in [town, landmarks, mire_arena]:
+		n.add_to_group(RegionEncounters.NAV_SOURCE_GROUP)
 	encounters_node = FieldEncounters.new()
 	encounters_node.name = "Encounters"
 	add_child(encounters_node)
@@ -161,6 +173,8 @@ func _clear_spot(at: Vector2, radius: float) -> Vector2:
 
 ## 휴식하면 야외 무리와 함께 보스도 제자리에 잠든다(싸우는 중이 아닐 때).
 func reset_all_encounters() -> void:
+	if encounters_node:
+		encounters_node.on_rest()
 	super.reset_all_encounters()
 	if mire_arena:
 		mire_arena.reset_if_idle()
@@ -189,6 +203,7 @@ func track_player(player: Player) -> void:
 	if player == null:
 		return
 	grass.focus = player
+	scatter.focus = player
 	ambience.player = player
 	encounters_node.focus = player
 	mire_arena.player = player
@@ -221,12 +236,24 @@ func area_at(p: Vector2) -> StringName:
 		return &"maw_hollow"
 	if p.distance_to(FieldLayout.POND_CENTER) < FieldLayout.POND_RADIUS + 18.0:
 		return &"pond"
+	if p.distance_to(FieldLayout.GOBLIN_CAMP) < FieldLayout.GOBLIN_CAMP_RADIUS + 20.0:
+		return &"goblin_camp"
+	if p.distance_to(FieldLayout.REED_LAKE) < FieldLayout.REED_LAKE_RADIUS + 26.0:
+		return &"reed_lake"
+	if p.distance_to(FieldLayout.WIND_HILL) < FieldLayout.WIND_HILL_RADIUS * 0.75:
+		return &"wind_hill"
+	if p.distance_to(FieldLayout.CAVE_MOUTH) < 46.0:
+		return &"cave_mouth"
+	if p.distance_to(FieldLayout.STONE_HILLS) < FieldLayout.STONE_RADIUS * 0.75:
+		return &"stone_hills"
 	if layout.shade_factor(p) > 0.55:
 		return &"shade_forest"
 	if layout.meadow_factor(p) > 0.5:
 		return &"meadow"
 	if layout.distance_to_river(p) < 9.0:
 		return &"river"
+	if p.x > 150.0 and p.y > -150.0:
+		return &"east_fields"
 	return &"border_forest"
 
 
@@ -235,44 +262,32 @@ func current_area() -> StringName:
 
 
 ## 지도 바탕 그림(지형 색, 음영, 물, 숲, 마을). 처음 부를 때 한 번 만든다(1픽셀 = 2m).
+## 지형 색·음영·물은 지형을 계산할 때 함께 구해 둔 것을 쓴다(TerrainGrid.map_rgb).
 func map_texture() -> ImageTexture:
 	if _map_texture:
 		return _map_texture
-	var n := FieldTerrain.CELLS
-	var side := FieldTerrain.SIDE
-	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
-	var water := Color(0.22, 0.42, 0.52)
-	for zi in n:
-		for xi in n:
-			var h := terrain.heights[zi * side + xi]
-			var col: Color
-			if h < FieldLayout.WATER_LEVEL - 0.05:
-				col = water.lerp(Color(0.12, 0.28, 0.38), clampf(-h, 0.0, 1.0))
-			else:
-				col = terrain.colors[zi * side + xi]
-				# 북서쪽에서 빛이 드는 음영
-				var h_nw := terrain.heights[maxi(zi - 1, 0) * side + maxi(xi - 1, 0)]
-				col = col * clampf(1.0 + (h - h_nw) * 0.22, 0.62, 1.3)
-			img.set_pixel(xi, zi, Color(col.r, col.g, col.b))
+	var img := terrain.map_image()
+	var n := terrain.cells
+	var cell := terrain.cell
+	var half := FieldLayout.HALF_SIZE
 	# 숲: 나무 자리를 짙게
 	for t in scatter.tree_positions:
-		var px := int((t.x + FieldLayout.HALF_SIZE) / FieldTerrain.CELL)
-		var pz := int((t.z + FieldLayout.HALF_SIZE) / FieldTerrain.CELL)
+		var px := int((t.x + half) / cell)
+		var pz := int((t.z + half) / cell)
 		if px >= 0 and pz >= 0 and px < n and pz < n:
 			img.set_pixel(px, pz, img.get_pixel(px, pz).darkened(0.35))
 	# 퍼시 목책 안쪽
 	var tc := FieldLayout.TOWN_CENTER
-	var r_px := int(PercyTown.PALISADE_RADIUS / FieldTerrain.CELL) + 2
-	var cx := int((tc.x + FieldLayout.HALF_SIZE) / FieldTerrain.CELL)
-	var cz := int((tc.y + FieldLayout.HALF_SIZE) / FieldTerrain.CELL)
+	var r_px := int(PercyTown.PALISADE_RADIUS / cell) + 2
+	var cx := int((tc.x + half) / cell)
+	var cz := int((tc.y + half) / cell)
 	for zi in range(maxi(cz - r_px, 0), mini(cz + r_px, n)):
 		for xi in range(maxi(cx - r_px, 0), mini(cx + r_px, n)):
-			var p := Vector2(-FieldLayout.HALF_SIZE + (xi + 0.5) * FieldTerrain.CELL, -FieldLayout.HALF_SIZE + (zi + 0.5) * FieldTerrain.CELL)
+			var p := Vector2(-half + (xi + 0.5) * cell, -half + (zi + 0.5) * cell)
 			var d := p.distance_to(tc)
 			if d < PercyTown.PALISADE_RADIUS + 1.0:
 				var c := img.get_pixel(xi, zi)
 				img.set_pixel(xi, zi, c.lerp(Color(0.78, 0.68, 0.52), 0.55) if d < PercyTown.PALISADE_RADIUS - 1.0 else Color(0.35, 0.24, 0.15))
-	img.resize(n * 2, n * 2, Image.INTERPOLATE_BILINEAR)
 	_map_texture = ImageTexture.create_from_image(img)
 	return _map_texture
 
@@ -287,7 +302,7 @@ func area_labels() -> Dictionary:
 	return AREA_LABELS
 
 
-func map_half_size() -> float:
+func half_extent() -> float:
 	return FieldLayout.HALF_SIZE
 
 
@@ -324,3 +339,5 @@ func arrival_point(_from_region: StringName) -> SupplyPoint:
 
 func fill_surroundings() -> void:
 	grass.fill_now()
+	scatter.fill_now()
+	encounters_node.fill_now()

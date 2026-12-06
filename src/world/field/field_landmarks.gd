@@ -1,7 +1,15 @@
 class_name FieldLandmarks
 extends Node3D
 ## 멀리서도 알아볼 수 있는 장소(기획서 §4.1, §23.2): 강하선 잔해(시작 지점), 북쪽 야영지, 고목,
-## 무너진 감시탑(오를 수 있는 전망 지점), 강을 건너는 나무다리. 안전 거점 비콘도 여기서 놓는다.
+## 무너진 감시탑(오를 수 있는 전망 지점), 강을 건너는 나무다리, 넓어진 땅의 새 장소(흰돌 구릉의 선돌,
+## 바람 언덕의 돌무더기, 동굴 어귀, 갈대 호수의 나루, 남쪽 고블린 야영지), 갈림길 이정표.
+## 안전 거점 비콘(공명 이동 거점)도 여기서 놓는다.
+
+## 비콘 이름
+const BEACON_NAMES := {
+	&"bridge": "다리 어귀", &"meadow": "북동 초원", &"stone_hills": "흰돌 구릉", &"reed_lake": "갈대 호숫가",
+	&"wind_hill": "바람 언덕",
+}
 
 var terrain: FieldTerrain
 var layout: FieldLayout
@@ -34,6 +42,13 @@ func build(field_terrain: FieldTerrain, field_layout: FieldLayout) -> void:
 	_build_old_tree()
 	_build_watchtower()
 	_build_bridge()
+	_build_beacons()
+	_build_signposts()
+	_build_stone_circle()
+	_build_wind_cairn()
+	_build_cave_mouth()
+	_build_reed_lake()
+	_build_goblin_camp()
 	var mi := MeshInstance3D.new()
 	mi.name = "LandmarkMesh"
 	mi.mesh = _solid.commit()
@@ -313,9 +328,10 @@ func _build_watchtower() -> void:
 func _build_bridge() -> void:
 	# 길을 따라가며 강에서 16m 떨어진 양쪽 지점을 찾는다.
 	var samples: Array[Vector2] = []
-	for i in FieldLayout.ROAD.size() - 1:
-		var a: Vector2 = FieldLayout.ROAD[i]
-		var b: Vector2 = FieldLayout.ROAD[i + 1]
+	var road := layout.road_line()
+	for i in road.size() - 1:
+		var a: Vector2 = road[i]
+		var b: Vector2 = road[i + 1]
 		var steps := int(a.distance_to(b) / 0.5)
 		for s in steps:
 			samples.append(a.lerp(b, float(s) / float(steps)))
@@ -375,3 +391,234 @@ func _build_bridge() -> void:
 		_wood.box((ra + rb) * 0.5 - Vector3.UP * 0.5, Vector3(0.08, 0.1, len), wood * 0.85, deck_basis)
 		_box_collider(Vector3(0.2, 1.3, len), Transform3D(deck_basis, (ra + rb) * 0.5 - Vector3.UP * 0.55))
 	spots["bridge"] = Transform3D(deck_basis, mid)
+
+
+# --- 넓어진 땅의 비콘과 이정표 ---
+
+## 가장 가까운 길 위의 점(이정표·비콘이 길을 바라보게)
+func _nearest_road_point(p: Vector2) -> Vector2:
+	var best := p
+	var best_d := INF
+	for line: Array[Vector2] in layout.path_lines():
+		var c := FieldLayout.closest_on_polyline(p, line)
+		var d := c.distance_squared_to(p)
+		if d < best_d:
+			best_d = d
+			best = c
+	return best
+
+
+## 보급 비콘: 거점 뒤편에 서서 길 쪽을 바라보게 놓는다.
+func _build_beacons() -> void:
+	for id: StringName in FieldLayout.BEACONS:
+		var at: Vector2 = FieldLayout.BEACONS[id]
+		var road := _nearest_road_point(at)
+		var look := road - at if road.distance_to(at) > 1.0 else Vector2(1, 0)
+		_supply(String(id), String(BEACON_NAMES.get(id, "보급 거점")), _ground(at), atan2(-look.x, -look.y) + PI)
+
+
+## 갈림길 이정표: 나무 기둥에 장소 쪽을 가리키는 판자와 이름·거리
+func _build_signposts() -> void:
+	var wood := Color(0.42, 0.31, 0.2)
+	for sign: Array in FieldLayout.SIGNPOSTS:
+		var at: Vector2 = sign[0]
+		var base := _ground(at)
+		_wood.frustum(base - Vector3.UP * 0.3, base + Vector3.UP * 2.6, 0.09, 0.08, 6, Color(wood * 0.8, 0.0))
+		_box_collider(Vector3(0.22, 2.6, 0.22), Transform3D(Basis.IDENTITY, base + Vector3.UP * 1.3))
+		var targets: Array = sign[1]
+		for i in targets.size():
+			var id: StringName = targets[i]
+			var dest := FieldLayout.place(id)
+			if dest == Vector2.INF:
+				continue
+			var dir := (dest - at).normalized()
+			var y := 2.25 - i * 0.42
+			var yaw := atan2(dir.x, dir.y)
+			var board_basis := Basis(Vector3.UP, yaw - PI * 0.5)
+			var center := base + Vector3(dir.x, 0, dir.y) * 0.55 + Vector3.UP * y
+			_wood.box(center, Vector3(1.0, 0.24, 0.06), wood * (0.95 + 0.05 * i), board_basis)
+			# 판자 끝을 뾰족하게(화살표)
+			var tip := base + Vector3(dir.x, 0, dir.y) * 1.12 + Vector3.UP * y
+			_wood.box(tip, Vector3(0.18, 0.17, 0.06), wood * 0.9, board_basis * Basis(Vector3.BACK, PI * 0.25))
+			var l := Label3D.new()
+			l.text = "%s %dm" % [String(FieldWorld.AREAS.get(id, String(id))), int(round(at.distance_to(dest) / 10.0) * 10.0)]
+			l.font_size = 40
+			l.pixel_size = 0.006
+			l.outline_size = 8
+			l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			l.modulate = Color(0.98, 0.94, 0.82)
+			l.position = center + Vector3.UP * 0.2
+			l.visibility_range_end = 40.0
+			add_child(l)
+
+
+# --- 흰돌 구릉: 언덕 위에 둥글게 선 흰 선돌 ---
+
+func _build_stone_circle() -> void:
+	var c2 := FieldLayout.STONE_HILLS + Vector2(-10, -24)
+	var c := _ground(c2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	var pale := Color(0.78, 0.77, 0.72)
+	for i in 9:
+		var a := TAU * float(i) / 9.0 + rng.randf_range(-0.08, 0.08)
+		var p2 := c2 + Vector2(cos(a), sin(a)) * 11.0
+		var g := _ground(p2)
+		var h := rng.randf_range(2.6, 4.2) if i % 3 != 2 else rng.randf_range(1.0, 1.6)
+		var basis := Basis(Vector3.UP, a + PI * 0.5) * Basis(Vector3.RIGHT, rng.randf_range(-0.08, 0.08))
+		_solid.box(g + Vector3.UP * (h * 0.5 - 0.3), Vector3(1.4, h, 0.7), pale * rng.randf_range(0.9, 1.05), basis)
+		_box_collider(Vector3(1.4, h, 0.7), Transform3D(basis, g + Vector3.UP * (h * 0.5 - 0.3)))
+	# 가운데 누운 돌판
+	_solid.box(c + Vector3.UP * 0.25, Vector3(2.6, 0.5, 1.5), pale * 0.85, Basis(Vector3.UP, 0.4))
+	_box_collider(Vector3(2.6, 0.5, 1.5), Transform3D(Basis(Vector3.UP, 0.4), c + Vector3.UP * 0.25))
+
+
+# --- 바람 언덕: 꼭대기의 돌무더기와 찢긴 깃발 ---
+
+func _build_wind_cairn() -> void:
+	var at := FieldLayout.WIND_HILL + Vector2(-6, -5)
+	var c := _ground(at)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 909
+	var stone := Color(0.5, 0.49, 0.46)
+	for i in 7:
+		var r := 1.1 - i * 0.13
+		_solid.blob(c + Vector3(rng.randf_range(-0.15, 0.15), 0.35 + i * 0.42, rng.randf_range(-0.15, 0.15)), r,
+			Color(stone * rng.randf_range(0.85, 1.1), 0.0), 0.0, rng, 0.25, Vector3(1.0, 0.55, 1.0))
+	_collider(_cyl(1.1, 3.2), Transform3D(Basis.IDENTITY, c + Vector3.UP * 1.6))
+	# 깃대와 바람에 찢긴 천
+	var top := c + Vector3(0.4, 5.6, 0.2)
+	_wood.frustum(c + Vector3(0.4, 2.5, 0.2), top, 0.06, 0.05, 6, Color(0.4, 0.3, 0.2, 0.0))
+	_solid.box(top + Vector3(0.75, -0.45, 0.0), Vector3(1.4, 0.8, 0.03), Color(0.62, 0.22, 0.18), Basis(Vector3.FORWARD, 0.08))
+
+
+static func _cyl(radius: float, height: float) -> CylinderShape3D:
+	var cyl := CylinderShape3D.new()
+	cyl.radius = radius
+	cyl.height = height
+	return cyl
+
+
+# --- 동굴 어귀: 북쪽 능선 기슭의 바위 사이로 열린 어두운 구멍 ---
+
+func _build_cave_mouth() -> void:
+	var at := FieldLayout.CAVE_MOUTH + Vector2(0, -26)
+	var c := _ground(at)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 313
+	var rock := Color(0.38, 0.37, 0.35)
+	# 말굽 모양으로 둘러선 큰 바위(남쪽이 트였다)
+	for i in 9:
+		var a := lerpf(PI * 1.1, PI * 1.9, float(i) / 8.0)
+		var p2 := at + Vector2(cos(a), sin(a)) * 6.5
+		var g := _ground(p2)
+		var r := rng.randf_range(2.0, 3.0)
+		_solid.blob(g + Vector3.UP * r * 0.55, r, Color(rock * rng.randf_range(0.85, 1.05), 0.0), 0.0, rng, 0.28,
+			Vector3(1.0, 1.25, 1.0))
+		_collider(_sphere(r * 0.9), Transform3D(Basis.IDENTITY, g + Vector3.UP * r * 0.55))
+	# 위를 덮은 바위(아치)
+	_solid.blob(c + Vector3(0, 5.2, -2.0), 4.2, Color(rock * 0.9, 0.0), 0.0, rng, 0.25, Vector3(1.4, 0.7, 1.0))
+	_collider(_sphere(3.6), Transform3D(Basis.IDENTITY, c + Vector3(0, 5.6, -2.5)))
+	# 안쪽의 어둠
+	_solid.box(c + Vector3(0, 1.6, -3.4), Vector3(5.0, 3.6, 0.4), Color(0.03, 0.03, 0.035))
+	_box_collider(Vector3(5.0, 3.6, 0.4), Transform3D(Basis.IDENTITY, c + Vector3(0, 1.6, -3.4)))
+
+
+static func _sphere(radius: float) -> SphereShape3D:
+	var sph := SphereShape3D.new()
+	sph.radius = radius
+	return sph
+
+
+# --- 갈대 호수: 물가의 갈대와 작은 나루 ---
+
+func _build_reed_lake() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 818
+	var kit := MeshKit.Builder.new()
+	var leaf := Color(0.38, 0.44, 0.22)
+	for k in 60:
+		var a := rng.randf() * TAU
+		var r := FieldLayout.REED_LAKE_RADIUS * rng.randf_range(0.88, 1.12)
+		var p := FieldLayout.REED_LAKE + Vector2(cos(a), sin(a)) * r
+		var base := _ground(p)
+		if base.y > 1.2 or base.y < -0.9:
+			continue
+		for i in rng.randi_range(5, 9):
+			var off := Vector3(rng.randf_range(-0.6, 0.6), 0.0, rng.randf_range(-0.6, 0.6))
+			var tip := base + off + Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(1.2, 2.1), rng.randf_range(-0.25, 0.25))
+			kit.frustum(base + off - Vector3.UP * 0.1, tip, 0.025, 0.004, 3, Color(leaf * rng.randf_range(0.8, 1.15), 0.0),
+				0.0, 0.6, false)
+			if rng.randf() < 0.4:
+				var head := base + off + (tip - base - off) * 0.78
+				kit.frustum(head, head + (tip - head).normalized() * 0.28, 0.045, 0.04, 5, Color(0.36, 0.24, 0.14, 0.5), 0.5, 0.6)
+	var mi := MeshInstance3D.new()
+	mi.name = "LakeReeds"
+	mi.mesh = kit.commit()
+	mi.material_override = MeshKit.foliage_material()
+	mi.visibility_range_end = 160.0
+	add_child(mi)
+	# 나루: 비콘 쪽 물가에서 호수로 뻗은 판자 길
+	var beacon: Vector2 = FieldLayout.BEACONS[&"reed_lake"]
+	var dir := (FieldLayout.REED_LAKE - beacon).normalized()
+	var start := FieldLayout.REED_LAKE - dir * (FieldLayout.REED_LAKE_RADIUS + 2.0)
+	var deck_y := maxf(_ground(start).y, 0.4) + 0.15
+	var basis := Basis(Vector3.UP, atan2(dir.x, dir.y))
+	var wood := Color(0.45, 0.34, 0.22)
+	for i in 14:
+		var q := start + dir * (i * 0.9)
+		_wood.box(Vector3(q.x, deck_y, q.y), Vector3(2.0, 0.1, 0.8), wood * rng.randf_range(0.85, 1.1), basis)
+	for i in 4:
+		for side: float in [-1.0, 1.0]:
+			var q := start + dir * (i * 4.0) + Vector2(dir.y, -dir.x) * side * 1.0
+			var g := terrain.height_at(q.x, q.y)
+			_wood.box(Vector3(q.x, (deck_y + g) * 0.5 - 0.3, q.y), Vector3(0.18, deck_y - g + 0.8, 0.18), wood * 0.7)
+	var deck_mid := start + dir * 6.0
+	_box_collider(Vector3(2.0, 0.2, 12.6), Transform3D(basis, Vector3(deck_mid.x, deck_y, deck_mid.y)))
+
+
+# --- 남쪽 고블린 야영지: 엉성한 목책, 가죽 천막, 모닥불, 해골 장대 ---
+
+func _build_goblin_camp() -> void:
+	var c2 := FieldLayout.GOBLIN_CAMP
+	var c := _ground(c2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 606
+	var hide := Color(0.48, 0.38, 0.26)
+	var stake := Color(0.33, 0.24, 0.15)
+	# 목책: 뾰족한 말뚝을 둘렀고 북쪽과 남동쪽이 트였다.
+	var radius := FieldLayout.GOBLIN_CAMP_RADIUS - 2.0
+	for i in 64:
+		var a := TAU * float(i) / 64.0
+		if absf(wrapf(a - PI * 1.5, -PI, PI)) < 0.28 or absf(wrapf(a - PI * 0.25, -PI, PI)) < 0.22:
+			continue
+		var p2 := c2 + Vector2(cos(a), sin(a)) * radius
+		var g := _ground(p2)
+		var h := rng.randf_range(2.0, 2.8)
+		var lean := Basis(Vector3.UP, a) * Basis(Vector3.FORWARD, rng.randf_range(-0.1, 0.1))
+		_wood.frustum(g - Vector3.UP * 0.3, g + lean * Vector3(0, h, 0), 0.16, 0.02, 5, Color(stake * rng.randf_range(0.85, 1.1), 0.0))
+		_collider(_cyl(0.2, h), Transform3D(Basis.IDENTITY, g + Vector3.UP * h * 0.5))
+	# 가죽 천막 셋
+	for i in 3:
+		var a := PI * 0.9 + i * 1.6
+		var p := c + Vector3(cos(a), 0.0, sin(a)) * 9.0
+		p.y = terrain.height_at(p.x, p.z)
+		var basis := Basis(Vector3.UP, a + PI * 0.5)
+		var w := 1.7
+		var l := 2.4
+		var h := 1.9
+		var pts: Array[Vector3] = [
+			p + basis * Vector3(-w, 0, -l), p + basis * Vector3(w, 0, -l), p + basis * Vector3(0, h, -l),
+			p + basis * Vector3(-w, 0, l), p + basis * Vector3(w, 0, l), p + basis * Vector3(0, h, l),
+		]
+		_solid.quad(pts[0], pts[3], pts[5], pts[2], Color(hide, 0.0), basis * Vector3(-1, 0.6, 0))
+		_solid.quad(pts[1], pts[4], pts[5], pts[2], Color(hide * 0.88, 0.0), basis * Vector3(1, 0.6, 0))
+		_solid.tri(pts[0], pts[1], pts[2], Color(hide * 0.75, 0.0), basis * Vector3(0, 0, -1))
+		_box_collider(Vector3(w * 2.0, h, l * 2.0), Transform3D(basis, p + Vector3.UP * h * 0.5))
+	_fire(c + Vector3(0.0, 0.05, 0.0), 1.2)
+	# 해골 장대(짐승 두개골을 꽂은 말뚝)
+	for i in 2:
+		var p2 := c2 + Vector2(-3.0 + i * 6.0, -radius + 1.5)
+		var g := _ground(p2)
+		_wood.frustum(g, g + Vector3.UP * 3.0, 0.08, 0.06, 6, Color(stake, 0.0))
+		_solid.blob(g + Vector3.UP * 3.15, 0.28, Color(0.86, 0.82, 0.72, 0.0), 0.0, rng, 0.1, Vector3(0.9, 0.8, 1.2))
