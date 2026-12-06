@@ -17,7 +17,7 @@ const ROLE_OF := {
 	&"goblin_thrower": Role.THROWER, &"goblin_shaman": Role.SHAMAN, &"goblin_chief": Role.CHIEF,
 	&"oneeye_sniper": Role.SNIPER,
 }
-## 역할별 무기: bases = [[기본 무기, 가중치]], drop = 떨어뜨릴 확률, tiers = 희귀도 가중치[표준, 개량, 희귀, 에픽, 전설]
+## 역할별 무기: bases = [[기본 무기, 가중치]], drop = 떨어뜨릴 확률, tiers = 등급 가중치[일반, 초일반, 레어, 에픽, 전설]
 const WEAPONS := {
 	Role.SCOUT: {"bases": [[&"goblin_cleaver", 1.0]], "drop": 0.35, "tiers": [60, 30, 10, 0, 0]},
 	Role.BRUTE: {"bases": [[&"hand_axe", 1.0]], "drop": 0.35, "tiers": [60, 30, 10, 0, 0]},
@@ -64,7 +64,7 @@ func _on_ready() -> void:
 		_anim.stance = &"block"
 
 
-## 역할에 맞는 무기를 희귀도 표에 따라 굴린다.
+## 역할에 맞는 무기를 등급 표에 따라 굴린다.
 static func roll_weapon(r: int, rng: RandomNumberGenerator) -> WeaponItem:
 	var spec: Dictionary = WEAPONS.get(r, {})
 	var bases: Array = spec.get("bases", [])

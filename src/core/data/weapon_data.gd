@@ -16,8 +16,9 @@ const CLASS_NAMES := ["권총", "SMG", "소총", "기관총", "저격총", "산�
 @export var slot: Slot = Slot.PRIMARY
 @export var rarity: ItemRarity.Tier = ItemRarity.Tier.STANDARD
 @export_multiline var description: String = ""
-## 퍼시 무기 공방의 기본 값(은화). 되팔 때는 희귀도에 따라 달라진다.
-@export var price: int = 150
+## 기준값: 일반 등급일 때의 시장가치(은화, 500~999). 등급이 오르면 등급 배수만큼 오른다(ItemRarity).
+## 무기는 가게에서 팔지 않는다. 공방이 사 갈 때는 시장가치의 절반이다.
+@export var price: int = 600
 
 @export_group("사격")
 @export var fire_mode: FireMode = FireMode.AUTO

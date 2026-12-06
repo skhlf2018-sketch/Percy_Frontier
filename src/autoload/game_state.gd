@@ -43,7 +43,8 @@ var melee_weapon: StringName:
 var appearance: Dictionary = {}
 ## 누적 플레이 시간(초)
 var play_time: float = 0.0
-## 재료·의뢰 물품 보관함(아이템 id → 개수)과 은화
+## 재료·의뢰 물품 보관함(아이템 id → 개수)과 돈. 돈은 은화 정수 하나로 두고, 화면에는 Money로
+## 큰 단위부터 나눠 적는다(은화 100 = 금화 1, 금화 10 = 플레탄화 1, 플레탄화 10 = 다이화 1).
 var inventory: Dictionary = {}
 var silver: int = 0
 ## 의뢰 진행
@@ -172,6 +173,7 @@ func to_dict() -> Dictionary:
 		"play_time": play_time,
 		"inventory": _string_keys(inventory),
 		"silver": silver,
+		"economy": Money.ECONOMY_VERSION,
 		"quests": quests.to_dict(),
 		"map": _pack_bits(map_of(RegionDB.PERCY)),
 		"maps": _other_maps_dict(),
@@ -235,6 +237,10 @@ func from_dict(d: Dictionary) -> void:
 		if ItemDB.has_item(id) and int(inv[k]) > 0:
 			inventory[id] = int(inv[k])
 	silver = maxi(int(d.get("silver", 0)), 0)
+	# 경제 판이 없는 저장(0.6.0까지)은 은화 값이 지금의 1/5이던 때의 것이다: 가게 값·보상과 같은 비율로 옮긴다.
+	# 무기 등급(예전 6단계 희귀도)은 무기마다 WeaponItem.from_dict가 옮긴다.
+	if int(d.get("economy", 1)) < Money.ECONOMY_VERSION:
+		silver *= Money.LEGACY_SILVER_SCALE
 	quests.from_dict(d.get("quests", {}))
 	# 지도 칸 수가 다르면(0.5까지의 작은 지도) 지역이 넓어진 만큼 칸 자리를 옮겨 드러낸다.
 	var grid := int(d.get("map_grid", LEGACY_MAP_CELLS))
@@ -786,7 +792,7 @@ func merge_blood_dagger(picked: WeaponItem) -> WeaponItem:
 	return twin
 
 
-## 두 피의 단검으로 쌍검을 만든다: 더 높은 희귀도, 두 자루의 특성(최대 셋, 희귀한 쪽 먼저), 더 높은 강화 단계.
+## 두 피의 단검으로 쌍검을 만든다: 더 높은 등급, 두 자루의 특성(최대 셋, 등급이 높은 쪽 먼저), 더 높은 강화 단계.
 static func make_blood_twin(a: WeaponItem, b: WeaponItem) -> WeaponItem:
 	var first := a if a.rarity >= b.rarity else b
 	var second := b if first == a else a
@@ -857,18 +863,12 @@ func _load_weapons(d: Dictionary) -> void:
 func _on_quest_completed(id: StringName) -> void:
 	var q := QuestDB.get_quest(id)
 	var reward: Dictionary = q.get("reward", {})
-	var parts: Array[String] = []
-	if int(reward.get("xp", 0)) > 0:
-		parts.append("경험치 %d" % int(reward.xp))
 	if int(reward.get("silver", 0)) > 0:
 		add_silver(int(reward.silver))
-		parts.append("은화 %d" % int(reward.silver))
 	var cons: Dictionary = reward.get("consumables", {})
 	for cid in cons:
 		GameEvents.consumable_granted.emit(cid, int(cons[cid]))
-		var c := GameDB.consumable(cid)
-		parts.append("%s %d" % [c.display_name if c else String(cid), int(cons[cid])])
-	GameEvents.announce("의뢰 완료 · %s" % QuestDB.title(id), " · ".join(parts), GameEvents.AnnounceKind.QUEST)
+	GameEvents.announce("의뢰 완료 · %s" % QuestDB.title(id), QuestDB.reward_text(reward), GameEvents.AnnounceKind.QUEST)
 	if q.has("done_text"):
 		GameEvents.notify(String(q.done_text), GameEvents.NoticeKind.INFO)
 	if int(reward.get("xp", 0)) > 0:

@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="MeleeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/melee_data.gd" id="1_m"]
+
+[resource]
+script = ExtResource("1_m")
+id = &"rainbow_mallet"
+display_name = "무지개 뿅망치"
+manufacturer = "출처 불명"
+description = "때리면 「뿅!」 하고 무지개 가루가 튄다. 이 장난감 같은 망치가 왜 세상에서 가장 비싼 무기인지는 아무도 모른다. 살인토끼가 아주아주 가끔 물고 다닌다는 소문이 있다."
+price = 999
+rarity = 11
+viewmodel_style = &"axe"
+body_color = Color(1, 0.45, 0.72, 1)
+accent_color = Color(1, 0.84, 0.22, 1)
+light_damage = 34.0
+light_windup = 0.12
+light_recovery = 0.38
+light_stagger = 22.0
+light_stamina = 7.0
+combo_finisher_mult = 1.4
+heavy_charge_time = 0.4
+heavy_damage = 92.0
+heavy_windup = 0.2
+heavy_recovery = 0.62
+heavy_stagger = 85.0
+heavy_stamina = 22.0
+reach = 2.5
+hit_radius = 1.0
+armor_damage_mult = 2.6
+block_reduction = 0.7
+parry_window = 0.2
+block_move_mult = 0.55
+quick_damage = 26.0
+quick_stagger = 24.0

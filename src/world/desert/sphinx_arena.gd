@@ -30,7 +30,7 @@ const LEAVE_TIME := 6.0
 ## 바깥 거점·출입구가 싸움터에서 떨어져 있어야 하는 거리(예전 원형 뜰의 싸움 반경)
 const FIGHT_RADIUS := 26.0
 const PILLAR_RADIUS := 1.3
-const FIRST_KILL_SILVER := 450
+const FIRST_KILL_SILVER := 2250
 const K := CreatureMaterials.Kind
 
 var world: RegionWorld
@@ -255,8 +255,8 @@ func _grant_first_kill() -> void:
 	GameState.add_silver(FIRST_KILL_SILVER)
 	GameState.grant_title(&"riddle_solver")
 	GameEvents.announce("보스 처치 · 스핑크스",
-		"유니크 반달 단검 「모래왕의 발톱」(무기 공방 창고) · 스핑크스의 핵 · 금빛 갈기 3 · 은화 %d · 칭호 「%s」" % [
-			FIRST_KILL_SILVER, TitleDB.title_name(&"riddle_solver")], GameEvents.AnnounceKind.DISCOVERY)
+		"유니크 반달 단검 「모래왕의 발톱」(무기 공방 창고) · 스핑크스의 핵 · 금빛 갈기 3 · %s · 칭호 「%s」" % [
+			Money.text(FIRST_KILL_SILVER), TitleDB.title_name(&"riddle_solver")], GameEvents.AnnounceKind.DISCOVERY)
 	Sfx.play_ui(&"unlock")
 
 

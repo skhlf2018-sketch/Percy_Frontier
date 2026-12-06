@@ -13,7 +13,7 @@ func test_every_weapon_has_a_drop_source() -> void:
 		all.append(w.id)
 	for m: MeleeData in GameDB.MELEE:
 		all.append(m.id)
-	assert_eq(all.size(), 18, "총 8종 · 근접 10종(피의 단검 둘 포함)")
+	assert_eq(all.size(), 19, "총 8종 · 근접 11종(피의 단검 둘·무지개 뿅망치 포함)")
 	for id in all:
 		var sources := WeaponDrops.sources_of(id)
 		assert_false(sources.is_empty(), "%s: 떨어뜨리는 몬스터가 있어야 한다" % id)
@@ -79,8 +79,10 @@ func test_killer_rabbit_drops_blood_dagger_five_percent() -> void:
 	for i in n:
 		var drops := WeaponDrops.roll(&"killer_rabbit", 1.0, i == 0, rng)
 		for it in drops:
-			assert_eq(it.base_id, &"blood_dagger")
-			got += 1
+			# 아주 드물게(0.02%) 무지개 뿅망치가 섞일 수 있다.
+			assert_true(it.base_id == &"blood_dagger" or it.base_id == &"rainbow_mallet", "살인토끼의 무기: %s" % it.base_id)
+			if it.base_id == &"blood_dagger":
+				got += 1
 	var ratio := float(got) / float(n)
 	assert_true(ratio > 0.04 and ratio < 0.06, "피의 단검 약 5%% (%.3f)" % ratio)
 	assert_eq(WeaponDrops.roll(&"training_dummy", 1.0, true, rng).size(), 0, "표에 없는 적은 무기를 떨어뜨리지 않는다")

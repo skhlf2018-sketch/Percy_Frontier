@@ -3,13 +3,16 @@ extends RefCounted
 ## 퍼시 주민과의 대화와 시설(기획서 §18.1): 의뢰 담당자·여관·잡화점·무기 공방·공명 연구소·경비·사냥꾼.
 ## 대화는 선택 메뉴로 보여 준다. 의뢰의 대화 단계는 말을 거는 순간 넘어간다.
 
-const SHOP_CONSUMABLES := [[&"field_suture", 35], [&"purge_ampoule", 50]]
-## 탄약 묶음: [종류, 양, 값]
-const SHOP_AMMO := [[&"pistol", 36, 12], [&"rifle", 60, 20], [&"shell", 12, 18], [&"sniper", 10, 25]]
-const UPGRADE_SILVER := [80, 160, 300]
+## 잡화점이 파는 소모품. 값은 소모품의 시장가치(ConsumableData.value). 무기는 팔지 않는다.
+## 돈 표기는 Money(은화 100 = 금화 1 …), 값 표: docs/design/아이템_등급_화폐_시장가치.md
+const SHOP_CONSUMABLES: Array[StringName] = [&"field_suture", &"purge_ampoule"]
+## 탄약 묶음: [종류, 양, 값(은화)]
+const SHOP_AMMO := [[&"pistol", 36, 60], [&"rifle", 60, 100], [&"shell", 12, 90], [&"sniper", 10, 125]]
+## 강화 단계별 은화(+1·+2·+3). 무기를 팔 때 이 은화의 절반을 더 쳐 준다(WeaponItem.sell_value).
+const UPGRADE_SILVER := WeaponItem.UPGRADE_SILVER
 const UPGRADE_GUN_ITEMS := [{&"stone_scale": 2}, {&"stone_scale": 3, &"spore_sac": 1}, {&"stone_scale": 3, &"charger_horn": 1}]
 const UPGRADE_MELEE_ITEMS := [{&"rabbit_fang": 3}, {&"rabbit_fang": 3, &"stone_scale": 2}, {&"charger_horn": 1, &"stone_scale": 2}]
-const RESET_COST_PER_LEVEL := 40
+const RESET_COST_PER_LEVEL := 200
 ## 거점에서 기다릴 수 있는 시각(기획서 §13.4)
 const WAIT_TIMES := [["아침 (06:00)", 6.0], ["한낮 (12:00)", 12.0], ["해 질 녘 (18:30)", 18.5], ["한밤 (23:00)", 23.0]]
 
@@ -82,7 +85,8 @@ func _clerk(npc: TownNpc, progressed: Array[StringName]) -> void:
 	var entries: Array = []
 	if q.state_of(&"main_signal") != QuestLog.State.INACTIVE:
 		_quest_offer(entries, &"rabbit_trouble",
-			"강하 지점과 다리 사이 풀숲에서 살인토끼가 길손을 덮칩니다. 여섯 마리만 쫓아 주세요. (보상: 은화 80, 경험치 90)")
+			"강하 지점과 다리 사이 풀숲에서 살인토끼가 길손을 덮칩니다. 여섯 마리만 쫓아 주세요. (보상: %s)"
+				% QuestDB.reward_text_of(&"rabbit_trouble"))
 	entries.append({"text": "퍼시에 대해 묻는다", "keep_open": true, "action": func() -> void:
 		_say(npc, "퍼시는 프론티어에서 가장 오래된 안전 지대에 세운 정착지입니다. 숲이 주는 것으로 먹고살지만, 숲이 언제 등을 돌릴지 모르죠. "
 			+ "그래서 우리 같은 사람들이 필요한 겁니다.", [])})
@@ -101,7 +105,8 @@ func _innkeeper(npc: TownNpc, progressed: Array[StringName]) -> void:
 		entries.append({"text": "휴식하고 저장한다", "detail": "HP·스태미나 회복, 탄약 보급, 이곳이 부활 지점이 됩니다. 야외 무리가 다시 나타납니다.",
 			"keep_open": true, "action": func() -> void: game.open_rest_menu(game.player, inn)})
 	_quest_offer(entries, &"herb_basket",
-		"약초를 캐러 갔다가 남서쪽 늪 연못가에 바구니를 두고 왔어요. 찾아 주면 약초로 만든 봉합제를 드릴게요. (보상: 응급 봉합제 2, 은화 30)")
+		"약초를 캐러 갔다가 남서쪽 늪 연못가에 바구니를 두고 왔어요. 찾아 주면 약초로 만든 봉합제를 드릴게요. (보상: %s)"
+			% QuestDB.reward_text_of(&"herb_basket"))
 	_say(npc, text, entries)
 
 
@@ -110,7 +115,8 @@ func _merchant(npc: TownNpc) -> void:
 		{"text": "물건을 산다", "keep_open": true, "action": func() -> void: open_shop(npc)},
 		{"text": "재료를 판다", "keep_open": true, "action": func() -> void: open_sell(npc)},
 	]
-	_say(npc, "필요한 건 다 있어. 은화만 있다면 말이지. 쓸 만한 재료를 가져오면 값을 쳐 주고. (가진 은화: %d)" % GameState.silver, entries)
+	_say(npc, "필요한 건 다 있어. 돈만 있다면 말이지. 쓸 만한 재료를 가져오면 시장가치의 절반을 쳐 주고. (가진 돈: %s)"
+		% Money.text(GameState.silver), entries)
 
 
 func _smith(npc: TownNpc, progressed: Array[StringName]) -> void:
@@ -137,7 +143,7 @@ func _researcher(npc: TownNpc) -> void:
 	var entries: Array = [
 		{"text": "분석 기록을 본다", "action": func() -> void: game.menus.open_status(StatusWindow.TAB_BESTIARY)},
 		{"text": "스킬 슬롯을 정리한다", "action": func() -> void: game.menus.open_status(StatusWindow.TAB_SKILLS)},
-		{"text": "능력치를 재설정한다 (은화 %d)" % cost,
+		{"text": "능력치를 재설정한다 (%s)" % Money.text(cost),
 			"detail": "분배한 능력 포인트를 모두 돌려받습니다. 시작 성향 보너스는 그대로입니다(기획서 §9.6).",
 			"enabled": GameState.silver >= cost and _allocated_total() > 0,
 			"keep_open": true, "action": func() -> void:
@@ -184,14 +190,13 @@ func _hunter(npc: TownNpc, progressed: Array[StringName]) -> void:
 func open_shop(npc: TownNpc) -> void:
 	var p := game.player
 	var entries: Array = [{"header": true, "text": "소모품"}]
-	for item in SHOP_CONSUMABLES:
-		var id: StringName = item[0]
-		var price: int = item[1]
+	for id in SHOP_CONSUMABLES:
 		var c := GameDB.consumable(id)
+		var price := c.value
 		var have := int(p.consumable_counts.get(id, 0))
 		var full := have >= c.max_carry
-		entries.append({"text": "%s  ·  은화 %d  (가진 수 %d/%d)" % [c.display_name, price, have, c.max_carry],
-			"detail": c.description if not full else "더 들 수 없습니다.",
+		entries.append({"text": "%s  ·  %s  (가진 수 %d/%d)" % [c.display_name, Money.text(price), have, c.max_carry],
+			"detail": ("%s\n%s" % [c.description, Money.market_text(price)]) if not full else "더 들 수 없습니다.",
 			"enabled": not full and GameState.silver >= price, "keep_open": true,
 			"action": func() -> void:
 				if GameState.spend_silver(price):
@@ -204,9 +209,9 @@ func open_shop(npc: TownNpc) -> void:
 		var amount: int = item[1]
 		var price: int = item[2]
 		var full := p.ammo.get_count(type) >= p.ammo.get_max(type)
-		entries.append({"text": "%s %d발  ·  은화 %d  (%d/%d)" % [AmmoInventory.type_name(type), amount, price,
+		entries.append({"text": "%s %d발  ·  %s  (%d/%d)" % [AmmoInventory.type_name(type), amount, Money.text(price),
 				p.ammo.get_count(type), p.ammo.get_max(type)],
-			"detail": "더 들 수 없습니다." if full else "",
+			"detail": "더 들 수 없습니다." if full else "한 묶음 %s" % Money.won_text(price),
 			"enabled": not full and GameState.silver >= price, "keep_open": true,
 			"action": func() -> void:
 				if GameState.spend_silver(price):
@@ -214,7 +219,7 @@ func open_shop(npc: TownNpc) -> void:
 					p.weapons.ammo_changed.emit()
 					Sfx.play_ui(&"pickup")
 				open_shop(npc)})
-	_menus().open_choice("잡화점 · 사기", "가진 은화: %d" % GameState.silver, entries)
+	_menus().open_choice("잡화점 · 사기", "가진 돈: %s" % Money.full_text(GameState.silver), entries)
 
 
 func open_sell(npc: TownNpc) -> void:
@@ -224,11 +229,12 @@ func open_sell(npc: TownNpc) -> void:
 		if ItemDB.is_quest_item(id):
 			continue
 		var count := GameState.item_count(id)
-		var value := ItemDB.value_of(id)
+		var value := ItemDB.sell_price_of(id)
 		if not ItemDB.is_keepsake(id):
 			total += count * value
-		entries.append({"text": "%s ×%d  ·  하나에 은화 %d" % [ItemDB.name_of(id), count, value],
-			"detail": String(ItemDB.ITEMS[id].desc) + "\n누르면 하나 팝니다. 의뢰나 강화에 쓸 재료는 남겨 두세요.",
+		entries.append({"text": "%s ×%d  ·  하나에 %s" % [ItemDB.name_of(id), count, Money.text(value)],
+			"detail": "%s\n%s\n누르면 하나 팝니다. 의뢰나 강화에 쓸 재료는 남겨 두세요." % [String(ItemDB.ITEMS[id].desc),
+				ItemDB.value_line(id)],
 			"keep_open": true, "action": func() -> void:
 				if GameState.remove_item(id, 1):
 					GameState.add_silver(value)
@@ -236,15 +242,15 @@ func open_sell(npc: TownNpc) -> void:
 	if entries.is_empty():
 		_menus().open_choice("잡화점 · 팔기", "팔 만한 재료가 없습니다. 몬스터를 쓰러뜨리면 재료가 떨어집니다.", [])
 		return
-	entries.append({"text": "모두 판다 (은화 %d)" % total, "detail": "희귀 전리품과 핵은 빼고 팝니다(하나씩은 팔 수 있습니다).",
+	entries.append({"text": "모두 판다 (%s)" % Money.text(total), "detail": "희귀 전리품과 핵은 빼고 팝니다(하나씩은 팔 수 있습니다).",
 		"keep_open": true, "action": func() -> void:
 		for id: StringName in GameState.inventory.keys():
 			if not ItemDB.is_keepsake(id):
 				var n := GameState.item_count(id)
 				if GameState.remove_item(id, n):
-					GameState.add_silver(n * ItemDB.value_of(id))
+					GameState.add_silver(n * ItemDB.sell_price_of(id))
 		open_sell(npc)})
-	_menus().open_choice("잡화점 · 팔기", "가진 은화: %d" % GameState.silver, entries)
+	_menus().open_choice("잡화점 · 팔기", "가진 돈: %s · 재료는 시장가치의 절반에 팝니다." % Money.text(GameState.silver), entries)
 
 
 # --- 무기 공방 ---
@@ -260,19 +266,21 @@ const WEAPON_SOURCES_TALK := "고블린은 쥐고 있던 걸 떨어뜨려. 척�
 	+ "희귀한 놈들, 그러니까 연쇄살인범토끼·은갈기 늑대·황금뿔 돌격수는 저마다 이름 있는 무기를 지녔고, 늪턱 구렁은 「늪턱의 송곳」을 품고 있지. " \
 	+ "아, 살인토끼가 가끔 피에 젖은 단검을 물고 있는데… 두 자루를 모으면 이상하게도 하나로 붙어 버린다더군. " \
 	+ "구렁 너머 사막 세디아에선 독전갈이 갈고리 단검을, 선인장 거인이 몸에 박힌 손도끼를, 모래굴 벌레가 삼킨 BF-A3를 내놓는다지. " \
-	+ "스핑크스는 「수수께끼의 눈」과 「모래왕의 발톱」을 지켰다고 하고."
+	+ "스핑크스는 「수수께끼의 눈」과 「모래왕의 발톱」을 지켰다고 하고. " \
+	+ "…그리고 이건 믿거나 말거나인데, 살인토끼 수천 마리 중 한 마리가 무지개빛 장난감 망치를 물고 다닌대. 세상에서 제일 비싼 무기라더군."
 
 
-## 선택 메뉴 한 줄: 이름(희귀도 색) · 분류 · 희귀도
+## 선택 메뉴 한 줄: 이름(등급 색) · 분류 · 등급
 static func item_label(it: WeaponItem) -> String:
 	return "%s  ·  %s  ·  %s" % [it.display_name(), it.class_label(), it.rarity_name()]
 
 
-## 무기 설명: 핵심 수치, 특성, 같은 칸에 든 무기와의 차이
+## 무기 설명: 핵심 수치, 특성, 시장가치, 같은 칸에 든 무기와의 차이
 static func item_detail(it: WeaponItem, compare_to: WeaponItem = null) -> String:
 	var lines: Array[String] = [it.stat_line()]
 	for pl in it.perk_lines():
 		lines.append("◆ " + pl)
+	lines.append("%s · 공방이 사 가는 값 %s" % [it.value_line(), Money.text(it.sell_value())])
 	if compare_to and compare_to != it:
 		lines.append("지금 든 무기: %s [%s] — %s" % [compare_to.display_name(), compare_to.rarity_name(), compare_to.stat_line()])
 	return "\n".join(lines)
@@ -331,7 +339,7 @@ func open_sell_weapons(npc: TownNpc) -> void:
 			var it: WeaponItem = list[i]
 			var idx := i
 			var value := it.sell_value()
-			entries.append({"text": "%s  ·  은화 %d" % [item_label(it), value], "detail": item_detail(it) + "\n누르면 팝니다.",
+			entries.append({"text": "%s  ·  %s" % [item_label(it), Money.text(value)], "detail": item_detail(it) + "\n누르면 팝니다.",
 				"color": it.color(), "keep_open": true,
 				"action": func() -> void:
 					var sold := GameState.take_from_bag(idx) if in_bag else GameState.remove_from_warehouse(idx)
@@ -342,7 +350,8 @@ func open_sell_weapons(npc: TownNpc) -> void:
 	if entries.is_empty():
 		_menus().open_choice("무기 공방 · 팔기", "가방이나 창고에 있는 무기만 팔 수 있습니다. 들고 있는 무기는 가방에서 다른 무기로 바꿔 든 뒤 파세요.", [])
 		return
-	_menus().open_choice("무기 공방 · 팔기", "가진 은화: %d. 희귀할수록, 강화할수록 값을 더 쳐 줍니다." % GameState.silver, entries)
+	_menus().open_choice("무기 공방 · 팔기", "가진 돈: %s. 공방은 시장가치의 절반에 사 가고, 강화에 쓴 은화도 절반을 더 쳐 줍니다."
+		% Money.text(GameState.silver), entries)
 
 
 func upgrade_cost(it: WeaponItem) -> Dictionary:
@@ -385,7 +394,7 @@ func open_upgrade(npc: TownNpc) -> void:
 		if cost.is_empty():
 			entries.append({"text": "%s (최대)" % it.display_name(), "color": it.color(), "enabled": false})
 			continue
-		var need: Array[String] = ["은화 %d" % int(cost.silver)]
+		var need: Array[String] = [Money.text(int(cost.silver))]
 		for item in cost.items:
 			need.append("%s %d (가진 %d)" % [ItemDB.name_of(item), int(cost.items[item]), GameState.item_count(item)])
 		var slot: int = s
