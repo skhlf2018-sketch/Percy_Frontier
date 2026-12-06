@@ -81,6 +81,30 @@ static func template(model_id: StringName) -> RigTemplate:
 			b = DesertModels.sphinx({"scale": 0.85, "mane": 1.1, "wings": 0.9, "eye": Color(0.3, 0.6, 1.0)})
 		&"sphinx":
 			b = DesertModels.sphinx({"scale": 3.0, "mane": 1.9, "wings": 1.2, "eye": Color(0.9, 0.7, 0.2)})
+		# 2지역 세디아 새 종(대피라미드·야외)
+		&"chest_mimic":
+			b = SediaModels.chest_mimic()
+		&"desert_goblin":
+			b = goblin(&"desert_goblin")
+		&"sand_lizard":
+			b = SediaModels.sand_lizard()
+		&"dune_fox":
+			b = wolf({"scale": 0.56, "top": Color(0.86, 0.72, 0.5), "bottom": Color(0.97, 0.93, 0.84),
+				"saddle": Color(0.74, 0.58, 0.38), "legs": Color(0.88, 0.74, 0.52), "mane": 0.9, "ears": 2.3,
+				"eye": Color(0.15, 0.1, 0.06)})
+		&"sand_scarab":
+			b = SediaModels.sand_scarab()
+		&"stone_guardian":
+			b = SediaModels.stone_guardian()
+		&"mummy_priest":
+			b = DesertModels.bandage_mummy({"priest": true})
+		# 1지역 퍼시 외곽권 새 종
+		&"gloom_owl":
+			b = WildModels.gloom_owl()
+		&"river_crayfish":
+			b = WildModels.river_crayfish()
+		&"snap_vine":
+			b = WildModels.snap_vine()
 		_:
 			if String(model_id).begins_with("goblin_") or model_id == &"oneeye_sniper":
 				b = goblin(model_id)
@@ -265,10 +289,12 @@ static func wolf(p: Dictionary) -> RigBuilder:
 		var ear_bone := StringName("ear_" + sn)
 		var eb := b.bone_pos(ear_bone)
 		b.fur = 0.5
+		# ears: 귀 크기 배율(사막 여우는 머리만 한 큰 귀)
+		var es: float = s * float(_v(p, "ears", 1.0))
 		var ear: Array[RigBuilder.P] = [
-			RigBuilder.pt(eb, 0.045 * s, 0.02 * s, ear_bone),
-			RigBuilder.pt(eb + Vector3(side * 0.015, 0.05, 0.01) * s, 0.037 * s, 0.014 * s, ear_bone),
-			RigBuilder.pt(eb + Vector3(side * 0.025, 0.1, 0.018) * s, 0.012 * s, 0.006 * s, ear_bone),
+			RigBuilder.pt(eb, 0.045 * es, 0.02 * es, ear_bone),
+			RigBuilder.pt(eb + Vector3(side * 0.015, 0.05, 0.01) * es, 0.037 * es, 0.014 * es, ear_bone),
+			RigBuilder.pt(eb + Vector3(side * 0.025, 0.1, 0.018) * es, 0.012 * es, 0.006 * es, ear_bone),
 		]
 		var ear_in := cream.lerp(tawny, 0.3)
 		b.loft(ear, K.FUR_THIN, top.darkened(0.25), top.darkened(0.25), 12, 3, Vector3.BACK, true, true,
@@ -499,6 +525,11 @@ static func goblin(role: StringName) -> RigBuilder:
 		&"goblin_scout":
 			s = 0.94
 			skin = Color(0.35, 0.37, 0.24)
+		&"desert_goblin":
+			# 사막 고블린: 햇볕에 그은 모래빛 피부(초록이 아니다), 조금 더 크고 마른 몸
+			s = 1.04
+			skin = Color(0.55, 0.42, 0.28)
+			belly = Color(0.7, 0.58, 0.42)
 	var b := RigBuilder.new()
 	var mot := mottle(0.1, 7.0)
 	var blotch := mottle(0.14, 2.2, Vector3(11, 3, 7))
@@ -688,6 +719,9 @@ static func goblin(role: StringName) -> RigBuilder:
 			cloth = Color(0.42, 0.14, 0.12)
 		&"oneeye_sniper":
 			cloth = Color(0.24, 0.28, 0.22)
+		&"desert_goblin":
+			cloth = Color(0.78, 0.7, 0.55)
+			leather = Color(0.4, 0.26, 0.14)
 	var skirt: Array[RigBuilder.P] = [
 		RigBuilder.pt(P.call(0, 0.66, -0.01), 0.148 * s, 0.14 * s, &"root"),
 		RigBuilder.pt(P.call(0, 0.58, 0.0), 0.16 * s, 0.15 * s, &"root"),
@@ -727,6 +761,8 @@ static func _goblin_role_gear(b: RigBuilder, role: StringName, s: float, skin: C
 	var metal := Color(0.45, 0.43, 0.4)
 	var bone_col := Color(0.86, 0.82, 0.7)
 	match role:
+		&"desert_goblin":
+			_desert_goblin_gear(b, s, cloth, leather)
 		&"goblin_scout":
 			# 두건: 머리를 덮는 천
 			var hood: Array[RigBuilder.P] = [
@@ -812,3 +848,56 @@ static func _goblin_role_gear(b: RigBuilder, role: StringName, s: float, skin: C
 				func(v: Vector3, _n: Vector3, c: Color) -> Color:
 					return c * (0.85 + 0.25 * noise3(v * Vector3(10.0, 1.5, 10.0))),
 				Vector2(deg_to_rad(125.0), deg_to_rad(415.0)))
+
+
+## 사막 고블린: 높이 감은 터번(꼬리 자락), 코와 입을 가린 얼굴 천, 어깨에 두른 겉옷, 붉은 허리 띠.
+## 곡도는 DesertGoblin이 오른손에 쥐여 준다.
+static func _desert_goblin_gear(b: RigBuilder, s: float, cloth: Color, leather: Color) -> void:
+	var P := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z) * s
+	var turban := Color(0.9, 0.84, 0.7)
+	var sash := Color(0.62, 0.16, 0.12)
+	# 터번: 머리를 감싼 굵은 천 고리 셋 + 위로 솟은 둥근 머리
+	for k in 3:
+		var y := 1.2 + k * 0.045
+		var r := (0.13 - k * 0.012) * s
+		var ring: Array[RigBuilder.P] = [
+			RigBuilder.pt(P.call(0, y, -0.19), r, r * 1.05, &"head"),
+			RigBuilder.pt(P.call(0, y + 0.04, -0.19), r * 0.96, r, &"head"),
+		]
+		b.loft(ring, K.CLOTH, turban.darkened(0.06 * k), turban.darkened(0.2), 18, 2, Vector3(0.2, 1.0, 0.0), true, true,
+			func(v: Vector3, _n: Vector3, c: Color) -> Color:
+				return Color(c * (0.86 + 0.14 * sin((v.x + v.z) * 70.0)), c.a))
+	b.ellipsoid(P.call(0, 1.35, -0.19), Vector3(0.1, 0.07, 0.11) * s, &"head", K.CLOTH, turban, turban.darkened(0.15))
+	b.ellipsoid(P.call(0.03, 1.29, -0.31), Vector3(0.03, 0.03, 0.015) * s, &"head", K.METAL, Color(0.9, 0.7, 0.3))
+	# 뒤로 늘어진 터번 꼬리
+	var tail: Array[RigBuilder.P] = [
+		RigBuilder.pt(P.call(0.04, 1.22, -0.07), 0.04 * s, 0.012 * s, &"head"),
+		RigBuilder.pt(P.call(0.06, 1.08, 0.0), 0.045 * s, 0.01 * s, &"neck"),
+		RigBuilder.pt(P.call(0.07, 0.92, 0.05), 0.04 * s, 0.008 * s, &"chest"),
+	]
+	b.loft(tail, K.CLOTH, turban.darkened(0.08), turban.darkened(0.2), 8, 3, Vector3.BACK)
+	# 얼굴 천(코 아래를 가린다)
+	var veil: Array[RigBuilder.P] = [
+		RigBuilder.pt(P.call(0, 1.13, -0.2), 0.105 * s, 0.11 * s, &"head"),
+		RigBuilder.pt(P.call(0, 1.06, -0.2), 0.1 * s, 0.12 * s, &"jaw"),
+	]
+	b.loft(veil, K.CLOTH, cloth.darkened(0.15), cloth.darkened(0.3), 16, 2, Vector3.FORWARD, false, false, Callable(),
+		Vector2(deg_to_rad(-40.0), deg_to_rad(220.0)))
+	# 어깨에 두른 겉옷(앞이 트였다)
+	var mantle: Array[RigBuilder.P] = [
+		RigBuilder.pt(P.call(0, 1.02, -0.09), 0.17 * s, 0.11 * s, &"chest"),
+		RigBuilder.pt(P.call(0, 0.9, -0.05), 0.19 * s, 0.13 * s, &"chest"),
+		RigBuilder.pt(P.call(0, 0.74, -0.02), 0.2 * s, 0.15 * s, &"spine"),
+	]
+	b.loft(mantle, K.CLOTH, cloth, cloth.darkened(0.25), 18, 3, Vector3.FORWARD, false, false,
+		func(v: Vector3, _n: Vector3, c: Color) -> Color:
+			return Color(c * (0.85 + 0.2 * noise3(v * Vector3(9.0, 2.0, 9.0))), c.a),
+		Vector2(deg_to_rad(120.0), deg_to_rad(420.0)))
+	# 붉은 허리띠와 늘어진 끝
+	var belt: Array[RigBuilder.P] = [
+		RigBuilder.pt(P.call(0, 0.7, -0.012), 0.158 * s, 0.148 * s, &"root"),
+		RigBuilder.pt(P.call(0, 0.66, -0.008), 0.16 * s, 0.15 * s, &"root"),
+	]
+	b.loft(belt, K.CLOTH, sash, sash.darkened(0.25), 16, 2, Vector3.FORWARD, false, false)
+	b.flap(P.call(0.1, 0.56, -0.14), Vector2(0.035, 0.11) * s, 0.008 * s, &"root", K.CLOTH, sash, Basis(Vector3.RIGHT, PI * 0.5 - 0.1))
+	b.ellipsoid(P.call(-0.14, 0.62, -0.06), Vector3(0.05, 0.06, 0.04) * s, &"root", K.LEATHER, leather)

@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"dash_bite"
+display_name = "질주 물기"
+kind = 2
+parryable = false
+min_range = 4.0
+max_range = 10.0
+windup = 0.8
+active_time = 0.7
+recovery = 0.6
+cooldown = 3.2
+damage = 12
+reach = 1.2
+hit_angle_deg = 60
+move_speed = 13
+knockback = 4
+wall_stun = 1.2
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"frill_spit"
+display_name = "목도리 펼쳐 모래 뱉기"
+kind = 3
+parryable = false
+min_range = 4.0
+max_range = 16.0
+windup = 1.1
+active_time = 0.1
+recovery = 0.6
+cooldown = 5.0
+damage = 9
+token_group = 2
+projectile_speed = 17
+projectile_gravity = 7
+projectile_blast_radius = 1.8
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"tail_whip"
+display_name = "꼬리 후려치기"
+kind = 0
+max_range = 2.0
+windup = 0.5
+active_time = 0.2
+recovery = 0.6
+cooldown = 2.2
+damage = 10
+reach = 2.0
+hit_angle_deg = 360
+knockback = 5
+
+[resource]
+script = ExtResource("2_data")
+id = &"sand_lizard"
+display_name = "모래 도마뱀"
+family = "도마뱀"
+threat_tier = 0
+combat_role = "돌격·견제"
+description = "모래 언덕을 쏜살같이 달리는 납작한 도마뱀. 낮에만 나온다. 멀리서 달려와 물고 지나가며, 목 둘레의 주름 목도리를 활짝 펼치면 모래를 뱉는다. 목도리를 펼친 동안은 목도리가 약점이다. 뒤에 서면 꼬리로 후려친다."
+model_id = &"sand_lizard"
+appears = "day"
+max_hp = 90
+defense = 0.05
+walk_speed = 2.4
+run_speed = 8.4
+turn_speed_deg = 520
+poise = 26
+stagger_duration = 0.8
+mass_kg = 18
+sight_range = 28
+sight_fov_deg = 200
+proximity_sense = 3.5
+hearing_mult = 1.2
+leash_radius = 40
+pack_alert_radius = 14
+burn_mult = 0.8
+chill_mult = 1.6
+level = 11
+xp_reward = 46
+resonance_on_kill = 5
+ammo_drop_chance = 0.35
+heal_drop_chance = 0.06
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

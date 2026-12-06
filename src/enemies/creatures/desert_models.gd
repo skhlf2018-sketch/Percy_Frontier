@@ -411,10 +411,12 @@ static func dune_vulture() -> RigBuilder:
 
 # --- 붕대 미라: 붕대를 감은 마른 사람(1.85m), 파랗게 빛나는 눈, 늘어진 붕대 자락 ---
 
-static func bandage_mummy() -> RigBuilder:
+## p: priest(미라 사제: 줄무늬 금빛 머리쓰개, 금 가면, 붉은 어깨걸이, 지팡이 자리)
+static func bandage_mummy(p: Dictionary = {}) -> RigBuilder:
 	var b := RigBuilder.new()
-	var cloth := Color(0.8, 0.74, 0.6)
-	var shadow := Color(0.55, 0.48, 0.36)
+	var priest: bool = p.get("priest", false)
+	var cloth := Color(0.8, 0.74, 0.6) if not priest else Color(0.62, 0.55, 0.44)
+	var shadow := Color(0.55, 0.48, 0.36) if not priest else Color(0.4, 0.34, 0.26)
 	b.pattern = func(v: Vector3, _n: Vector3, c: Color) -> Color:
 		# 비스듬히 감긴 붕대 띠와 그 사이 틈, 얼룩
 		var wrap := sin((v.y * 22.0 + atan2(v.x, v.z) * 2.0))
@@ -492,9 +494,50 @@ static func bandage_mummy() -> RigBuilder:
 	for i in 3:
 		b.flap(Vector3(-0.08 + i * 0.08, 0.72, 0.1), Vector2(0.03, 0.18), 0.006, &"root", K.CLOTH, cloth.darkened(0.15),
 			Basis(Vector3.RIGHT, PI * 0.5 - 0.1))
+	if priest:
+		_priest_gear(b)
 	b.socket(&"head", &"head", Transform3D(Basis(), Vector3(0, 0.04, -0.06)))
 	b.socket(&"hand_r", &"hand_r", Transform3D.IDENTITY)
 	return b
+
+
+## 미라 사제: 금·청금석 줄무늬 머리쓰개(어깨까지 늘어진 자락), 얼굴을 덮은 금 가면, 붉은 어깨걸이와 가슴 장식
+static func _priest_gear(b: RigBuilder) -> void:
+	var gold := Color(0.92, 0.72, 0.3)
+	var lapis := Color(0.12, 0.2, 0.5)
+	var red := Color(0.55, 0.12, 0.1)
+	var stripes := func(v: Vector3, _n: Vector3, c: Color) -> Color:
+		return Color(gold if sin(v.y * 90.0) > 0.0 else lapis, c.a)
+	var cap: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(0, 1.86, -0.06), 0.06, 0.06, &"head"),
+		RigBuilder.pt(Vector3(0, 1.8, -0.06), 0.13, 0.13, &"head"),
+		RigBuilder.pt(Vector3(0, 1.7, -0.04), 0.15, 0.14, &"head"),
+	]
+	b.loft(cap, K.METAL, gold, gold.darkened(0.2), 18, 3, Vector3.FORWARD, true, false, stripes)
+	for side: float in [-1.0, 1.0]:
+		var lap: Array[RigBuilder.P] = [
+			RigBuilder.pt(Vector3(side * 0.14, 1.7, -0.06), 0.05, 0.02, &"head"),
+			RigBuilder.pt(Vector3(side * 0.17, 1.55, -0.07), 0.07, 0.02, &"neck"),
+			RigBuilder.pt(Vector3(side * 0.18, 1.42, -0.08), 0.075, 0.018, &"chest"),
+		]
+		b.loft(lap, K.METAL, gold, gold.darkened(0.2), 10, 3, Vector3.FORWARD, true, true, stripes)
+	# 금 가면과 푸른 눈
+	b.ellipsoid(Vector3(0, 1.74, -0.15), Vector3(0.09, 0.11, 0.04), &"head", K.METAL, gold, gold.darkened(0.25))
+	for side: float in [-1.0, 1.0]:
+		b.ellipsoid(Vector3(side * 0.035, 1.77, -0.185), Vector3(0.022, 0.01, 0.008), &"head", K.GLOW, Color(0.3, 0.9, 1.0))
+	b.cone(Vector3(0, 1.66, -0.18), Vector3(0, 1.58, -0.17), 0.018, &"head", K.METAL, gold.darkened(0.2))
+	# 넓은 목장식과 붉은 어깨걸이
+	var collar: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(0, 1.53, -0.04), 0.2, 0.13, &"chest"),
+		RigBuilder.pt(Vector3(0, 1.47, -0.04), 0.21, 0.14, &"chest"),
+	]
+	b.loft(collar, K.METAL, gold, gold.darkened(0.2), 18, 2, Vector3.FORWARD, false, false, stripes)
+	var sash: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(-0.16, 1.5, -0.03), 0.03, 0.01, &"chest"),
+		RigBuilder.pt(Vector3(0.0, 1.2, -0.13), 0.05, 0.01, &"spine"),
+		RigBuilder.pt(Vector3(0.14, 0.92, -0.08), 0.05, 0.01, &"root"),
+	]
+	b.loft(sash, K.CLOTH, red, red.darkened(0.3), 8, 3, Vector3.FORWARD)
 
 
 # --- 스핑크스(사자 몸): 습힝킁승과 보스가 함께 쓴다 ---

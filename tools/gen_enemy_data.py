@@ -563,8 +563,9 @@ SPECIES += [
     ),
     dict(
         id="bandage_mummy", display_name="붕대 미라", family="언데드", threat_tier=NORMAL, combat_role="근접·끌어당김",
-        description="밤이 되면 무너진 신전에서 깨어나는 붕대 감은 미라. 느리지만 붕대를 길게 뻗어 사람을 끌어당긴 뒤 "
-        "두 손으로 움켜쥔다. 숨을 크게 들이쉬면 독이 섞인 저주 숨결을 내뿜는다. 마른 붕대라 불에 아주 약하다.",
+        description="밤이 되면 무너진 신전에서 깨어나는 붕대 감은 미라. 늘 어두운 대피라미드 안에서는 밤낮없이 돌아다닌다. "
+        "느리지만 붕대를 길게 뻗어 사람을 끌어당긴 뒤 두 손으로 움켜쥔다. 숨을 크게 들이쉬면 독이 섞인 저주 숨결을 내뿜는다. "
+        "마른 붕대라 불에 아주 약하다.",
         level=12, max_hp=150, defense=0.1, walk_speed=1.6, run_speed=3.2, turn_speed_deg=220, poise=60,
         stagger_duration=1.1, mass_kg=70, sight_range=24, sight_fov_deg=140, proximity_sense=3.0, hearing_mult=1.0,
         leash_radius=35, pack_alert_radius=15,
@@ -583,9 +584,10 @@ SPECIES += [
     # --- 2지역 보스 ---
     dict(
         id="sphinx", display_name="스핑크스", family="스핑크스", threat_tier=BOSS, combat_role="보스",
-        description="세디아 북쪽 끝 「스핑크스의 뜰」을 지키는 사자 몸의 수호자. 사람의 얼굴에 줄무늬 머릿수건을 쓰고, "
-        "등에 금빛 날개를 접고 있다. 싸우는 동안 30초마다 「퀴즈타임」을 열어 수학 문제를 낸다. 맞히면 크게 흔들리며 "
-        "이마의 보석이 드러나고, 틀리면 모래 번개를 내린다. 덮치다 오벨리스크에 부딪히면 정신을 잃는다. "
+        description="세디아 북쪽 끝 대피라미드 안, 미로 끝 「스핑크스의 방」에 잠든 사자 몸의 수호자. 사람의 얼굴에 "
+        "줄무늬 머릿수건을 쓰고, 등에 금빛 날개를 접고 있다. 깨어나면 미라와 사막 고블린을 불러내고 금빛 결계 안에 숨는다. "
+        "소환수를 모두 쓰러뜨려야 결계가 깨져 잠깐 공격할 수 있다. 싸우는 동안 30초마다 「퀴즈타임」을 열어 수학 문제를 낸다. "
+        "맞히면 크게 흔들리며 이마의 보석이 드러나고, 틀리면 모래 번개를 내린다. 덮치다 돌기둥에 부딪히면 정신을 잃는다. "
         "다치면 날갯바람과 모래 구슬을, 크게 다치면 이마의 보석에서 햇빛 광선을 쏜다.",
         level=15, max_hp=3600, defense=0.18, walk_speed=2.6, run_speed=6.5, turn_speed_deg=120, poise=380,
         stagger_duration=1.6, mass_kg=2800, sight_range=50, sight_fov_deg=220, proximity_sense=8.0, hearing_mult=1.0,
@@ -612,6 +614,204 @@ SPECIES += [
         ],
         burn_mult=0.8, chill_mult=0.9, shock_mult=1.1, bleed_mult=0.9, poison_mult=0.7, xp_reward=1400,
         resonance_on_kill=50, ammo_drop_chance=1.0, heal_drop_chance=1.0, model_id="sphinx",
+    ),
+]
+
+SPECIES += [
+    # --- 2지역 세디아 새 종: 대피라미드 안 ---
+    dict(
+        id="chest_mimic", display_name="보물상자 미믹", family="미믹", threat_tier=ENHANCED, combat_role="매복·추격",
+        description="대피라미드 미로의 보물상자 방에 놓인 상자. 가까이 가면 뚜껑을 열고 이빨과 긴 혀를 내밀며 "
+        "깡충깡충 쫓아온다. 그 순간 방의 문이 철창으로 잠겨, 쓰러뜨려야 나갈 수 있다. 덥석 물기는 막을 수 있고, "
+        "혀 휘감기는 막을 수 없다(끌려간다). 혀가 약점이고 나무 상자는 단단하다. 쓰러뜨리면 은화와 보물을 쏟아 낸다.",
+        level=13, max_hp=360, defense=0.15, walk_speed=2.0, run_speed=5.2, turn_speed_deg=300, poise=60,
+        stagger_duration=1.0, mass_kg=90, sight_range=16, sight_fov_deg=360, proximity_sense=3.4, hearing_mult=0.4,
+        leash_radius=30,
+        attacks=[
+            atk("chomp", "덥석 물기", LUNGE, min_range=1.8, max_range=5.5, windup=0.65, active_time=0.42, recovery=0.8,
+                cooldown=2.2, damage=16, reach=1.5, hit_angle_deg=70, move_speed=10, knockback=4),
+            atk("tongue_lash", "혀 휘감기", STRIKE, parryable=False, min_range=2.0, max_range=5.0, windup=0.8,
+                active_time=0.2, recovery=0.9, cooldown=4.0, damage=9, reach=5.0, hit_angle_deg=22, knockback=-6),
+            atk("coin_spit", "금화 뱉기", PROJECTILE, parryable=False, min_range=4.0, max_range=14.0, windup=0.8,
+                active_time=0.1, recovery=0.7, cooldown=5.5, damage=8, projectile_speed=16, projectile_gravity=8,
+                projectile_blast_radius=1.4, weight=0.7, token_group=TOKEN_RANGED),
+        ],
+        burn_mult=1.3, poison_mult=0.6, bleed_mult=0.8, xp_reward=120, resonance_on_kill=12, ammo_drop_chance=0.7,
+        heal_drop_chance=0.4, model_id="chest_mimic",
+    ),
+    dict(
+        id="desert_goblin", display_name="사막 고블린", family="고블린", threat_tier=NORMAL, combat_role="근접·회피",
+        description="터번을 높이 감고 얼굴을 천으로 가린 모래빛 고블린. 1지역 고블린과 달리 굽은 곡도 하나로 싸운다. "
+        "빠르게 베어 들어오고(막을 수 있다), 곡도를 휘두르며 팽이처럼 돌아 둘레를 벤다(막을 수 없다). "
+        "모래를 한 줌 뿌려 눈을 가리고, 맞으면 옆으로 재빠르게 굴러 피한다. 셋씩 무리 지어 다닌다.",
+        level=13, max_hp=120, defense=0.05, walk_speed=2.6, run_speed=5.6, turn_speed_deg=420, poise=32,
+        stagger_duration=0.85, mass_kg=38, sight_range=26, sight_fov_deg=150, proximity_sense=3.5, hearing_mult=1.2,
+        leash_radius=40, pack_alert_radius=18,
+        attacks=[
+            atk("scimitar_slash", "곡도 베기", STRIKE, max_range=2.2, windup=0.45, active_time=0.15, recovery=0.55,
+                cooldown=1.5, damage=12, reach=2.0, hit_angle_deg=90, knockback=2, bleed_buildup=15),
+            atk("whirl_slash", "회전 베기", STRIKE, parryable=False, max_range=2.6, windup=0.85, active_time=0.35,
+                recovery=0.9, cooldown=5.0, damage=16, reach=2.7, hit_angle_deg=360, knockback=5, weight=0.7),
+            atk("sand_toss", "모래 뿌리기", STRIKE, parryable=False, min_range=2.5, max_range=6.0, windup=0.8,
+                active_time=0.15, recovery=0.7, cooldown=7.0, damage=4, reach=6.0, hit_angle_deg=40, knockback=1,
+                weight=0.6, token_group=TOKEN_RANGED),
+        ],
+        burn_mult=1.1, chill_mult=1.2, xp_reward=58, resonance_on_kill=7, ammo_drop_chance=0.45, heal_drop_chance=0.12,
+        model_id="desert_goblin",
+    ),
+    dict(
+        id="sand_scarab", display_name="모래 풍뎅이", family="갑충", threat_tier=NORMAL, combat_role="방어·투척",
+        description="금빛이 도는 둥근 등딱지의 커다란 풍뎅이. 뒷다리로 굴리던 모래 공을 던지고, 이마의 뿔로 들이받는다"
+        "(벽에 부딪히면 뒤집혀 기절). 등딱지는 단단해서 총알이 잘 박히지 않는다. 머리와 몸 사이 마디가 약점이다. "
+        "피라미드 안과 무너진 신전에 산다.",
+        level=13, max_hp=140, defense=0.12, walk_speed=1.8, run_speed=4.6, turn_speed_deg=260, poise=50,
+        stagger_duration=0.9, mass_kg=60, sight_range=20, sight_fov_deg=160, proximity_sense=3.0, hearing_mult=1.0,
+        leash_radius=30, pack_alert_radius=10,
+        attacks=[
+            atk("horn_ram", "뿔 들이받기", CHARGE, parryable=False, min_range=3.5, max_range=10.0, windup=0.9,
+                active_time=0.9, recovery=0.9, cooldown=4.5, damage=15, reach=1.3, hit_angle_deg=60, move_speed=10,
+                knockback=7, wall_stun=2.4),
+            atk("sand_ball", "모래 공 던지기", PROJECTILE, parryable=False, min_range=4.0, max_range=16.0, windup=1.0,
+                active_time=0.1, recovery=0.7, cooldown=4.0, damage=12, projectile_speed=14, projectile_gravity=10,
+                projectile_blast_radius=1.8, token_group=TOKEN_RANGED),
+            atk("mandible_snap", "큰턱 물기", STRIKE, max_range=1.9, windup=0.55, active_time=0.15, recovery=0.6,
+                cooldown=1.8, damage=11, reach=1.8, hit_angle_deg=80, knockback=3),
+        ],
+        chill_mult=1.4, bleed_mult=0.5, poison_mult=0.6, xp_reward=56, resonance_on_kill=6, ammo_drop_chance=0.4,
+        heal_drop_chance=0.08, model_id="sand_scarab",
+    ),
+    dict(
+        id="stone_guardian", display_name="석상 수호자", family="석상", threat_tier=ELITE, combat_role="방어·근접",
+        description="승냥이 머리를 한 사암 석상. 신전과 피라미드 통로에 우뚝 서 있다가 가까이 가면 눈에 푸른 빛이 들고 "
+        "걸어 나온다. 돌 주먹으로 내려치고(막을 수 있다), 두 팔을 하늘로 쳐들었다가 땅을 내리쳐 둘레를 흔든다"
+        "(막을 수 없다). 팔을 쳐드는 순간 가슴의 푸른 보석이 빛나며 드러난다(약점). 몸은 돌이라 아주 단단하고 "
+        "불이 잘 듣지 않지만, 감전에는 금이 간다.",
+        level=14, max_hp=820, defense=0.25, walk_speed=1.6, run_speed=3.0, turn_speed_deg=130, poise=160,
+        stagger_duration=1.5, mass_kg=900, sight_range=22, sight_fov_deg=140, proximity_sense=5.0, hearing_mult=0.8,
+        leash_radius=30,
+        attacks=[
+            atk("stone_fist", "돌 주먹", STRIKE, max_range=3.4, windup=0.8, active_time=0.2, recovery=1.0, cooldown=2.4,
+                damage=24, reach=3.2, hit_angle_deg=100, knockback=7),
+            atk("quake_slam", "땅 내리치기", STRIKE, parryable=False, max_range=4.5, windup=1.3, active_time=0.25,
+                recovery=1.3, cooldown=6.0, damage=30, reach=5.2, hit_angle_deg=360, knockback=11, weight=0.8),
+            atk("pillar_charge", "돌진", CHARGE, parryable=False, min_range=5.0, max_range=11.0, windup=1.1,
+                active_time=1.0, recovery=1.2, cooldown=7.0, damage=26, reach=1.8, hit_angle_deg=60, move_speed=9,
+                knockback=10, wall_stun=3.0, weight=0.6),
+        ],
+        burn_mult=0.4, chill_mult=0.8, shock_mult=1.6, bleed_mult=0.2, poison_mult=0.0, xp_reward=320,
+        resonance_on_kill=18, ammo_drop_chance=0.9, heal_drop_chance=0.4, model_id="stone_guardian",
+    ),
+    dict(
+        id="mummy_priest", display_name="미라 사제", family="언데드", threat_tier=RARE, combat_role="소환·지원",
+        description="금 가면과 줄무늬 머리쓰개를 쓴 늙은 미라. 피라미드 미로 깊은 곳과 밤의 무너진 신전에서 미라들을 이끈다. "
+        "멀리서 저주의 구슬을 던지고, 모래 풍뎅이를 불러내며, 다친 미라를 되살리듯 치유한다(주문 중 경직시키면 끊긴다). "
+        "금 가면 쓴 머리가 약점이다. 처음 쓰러뜨리면 「태양 사제의 빛」을 반드시 떨어뜨린다.",
+        level=15, max_hp=520, defense=0.12, walk_speed=1.6, run_speed=3.0, turn_speed_deg=240, poise=80,
+        stagger_duration=1.2, mass_kg=60, sight_range=30, sight_fov_deg=180, proximity_sense=4.0, hearing_mult=1.2,
+        leash_radius=40, pack_alert_radius=20,
+        attacks=[
+            atk("curse_orb", "저주 구슬", PROJECTILE, parryable=False, min_range=3.0, max_range=24.0, windup=0.9,
+                active_time=0.1, recovery=0.6, cooldown=2.6, damage=14, projectile_speed=15, projectile_gravity=2,
+                projectile_blast_radius=1.8, poison_buildup=30, token_group=TOKEN_RANGED),
+            atk("call_scarabs", "풍뎅이 부르기", SPECIAL, min_range=0.0, max_range=30.0, windup=1.4, active_time=0.6,
+                recovery=0.6, cooldown=18.0, weight=0.8, token_group=TOKEN_NONE),
+            atk("embalm", "방부의 기도", SPECIAL, min_range=0.0, max_range=30.0, windup=1.6, active_time=0.6, recovery=0.6,
+                cooldown=14.0, weight=0.8, token_group=TOKEN_NONE),
+            atk("staff_strike", "지팡이 치기", STRIKE, max_range=2.4, windup=0.6, active_time=0.15, recovery=0.7,
+                cooldown=2.0, damage=14, reach=2.3, hit_angle_deg=90, knockback=6),
+        ],
+        burn_mult=1.8, bleed_mult=0.3, poison_mult=0.0, xp_reward=260, resonance_on_kill=20, ammo_drop_chance=0.9,
+        heal_drop_chance=0.4, model_id="mummy_priest", appears="night",
+    ),
+    # --- 2지역 세디아 새 종: 야외 ---
+    dict(
+        id="sand_lizard", display_name="모래 도마뱀", family="도마뱀", threat_tier=NORMAL, combat_role="돌격·견제",
+        description="모래 언덕을 쏜살같이 달리는 납작한 도마뱀. 낮에만 나온다. 멀리서 달려와 물고 지나가며, "
+        "목 둘레의 주름 목도리를 활짝 펼치면 모래를 뱉는다. 목도리를 펼친 동안은 목도리가 약점이다. "
+        "뒤에 서면 꼬리로 후려친다.",
+        level=11, max_hp=90, defense=0.05, walk_speed=2.4, run_speed=8.4, turn_speed_deg=520, poise=26,
+        stagger_duration=0.8, mass_kg=18, sight_range=28, sight_fov_deg=200, proximity_sense=3.5, hearing_mult=1.2,
+        leash_radius=40, pack_alert_radius=14,
+        attacks=[
+            atk("dash_bite", "질주 물기", CHARGE, parryable=False, min_range=4.0, max_range=10.0, windup=0.8,
+                active_time=0.7, recovery=0.6, cooldown=3.2, damage=12, reach=1.2, hit_angle_deg=60, move_speed=13,
+                knockback=4, wall_stun=1.2),
+            atk("frill_spit", "목도리 펼쳐 모래 뱉기", PROJECTILE, parryable=False, min_range=4.0, max_range=16.0,
+                windup=1.1, active_time=0.1, recovery=0.6, cooldown=5.0, damage=9, projectile_speed=17,
+                projectile_gravity=7, projectile_blast_radius=1.8, token_group=TOKEN_RANGED),
+            atk("tail_whip", "꼬리 후려치기", STRIKE, max_range=2.0, windup=0.5, active_time=0.2, recovery=0.6,
+                cooldown=2.2, damage=10, reach=2.0, hit_angle_deg=360, knockback=5),
+        ],
+        chill_mult=1.6, burn_mult=0.8, xp_reward=46, resonance_on_kill=5, ammo_drop_chance=0.35, heal_drop_chance=0.06,
+        model_id="sand_lizard", appears="day",
+    ),
+    dict(
+        id="dune_fox", display_name="사막 여우", family="여우", threat_tier=NORMAL, combat_role="기습·치고 빠지기",
+        description="머리만 한 큰 귀를 단 모래빛 여우. 밤에만 나온다. 귀가 아주 밝아 멀리서 나는 발소리도 듣는다. "
+        "재빠르게 물고는 곧바로 뒤로 물러났다가 다시 파고드는 것을 되풀이한다(물러날 때가 틈이다). 머리가 약점이다.",
+        level=11, max_hp=80, walk_speed=3.0, run_speed=8.8, turn_speed_deg=560, poise=20, stagger_duration=0.8,
+        mass_kg=10, sight_range=26, sight_fov_deg=200, proximity_sense=4.0, hearing_mult=2.2, leash_radius=40,
+        pack_alert_radius=16,
+        attacks=[
+            atk("nip", "재빠른 물기", STRIKE, max_range=1.7, windup=0.4, active_time=0.12, recovery=0.35, cooldown=1.2,
+                damage=9, reach=1.5, hit_angle_deg=80, knockback=1, bleed_buildup=18),
+            atk("leap_bite", "뛰어들어 물기", LUNGE, min_range=2.5, max_range=6.4, windup=0.5, active_time=0.4,
+                recovery=0.5, cooldown=2.6, damage=11, reach=1.3, hit_angle_deg=70, move_speed=12, knockback=2),
+        ],
+        burn_mult=1.2, xp_reward=44, resonance_on_kill=5, ammo_drop_chance=0.35, heal_drop_chance=0.08,
+        model_id="dune_fox", appears="night",
+    ),
+    # --- 1지역 퍼시 외곽권 새 종 ---
+    dict(
+        id="gloom_owl", display_name="그늘 올빼미", family="맹금류", threat_tier=NORMAL, combat_role="기습",
+        description="밤의 그늘 숲을 소리 없이 나는 커다란 올빼미. 높은 가지 높이로 맴돌다가 등 뒤를 보이면 내리꽂혀 "
+        "발톱으로 할퀸다(마주 보고 있으면 덮치지 않는다). 날카로운 울음은 잠깐 몸을 굳게 한다. 큰 눈이 박힌 머리가 약점이다.",
+        level=6, max_hp=65, walk_speed=3.5, run_speed=7.5, turn_speed_deg=520, poise=16, stagger_duration=0.8,
+        mass_kg=4, sight_range=34, sight_fov_deg=300, proximity_sense=5.0, hearing_mult=1.6, leash_radius=40,
+        pack_alert_radius=18,
+        attacks=[
+            atk("silent_dive", "소리 없는 덮치기", LUNGE, min_range=1.8, max_range=7.0, windup=0.45, active_time=0.5,
+                recovery=0.9, cooldown=3.0, damage=12, reach=1.4, hit_angle_deg=80, move_speed=13, knockback=3,
+                bleed_buildup=22),
+            atk("screech", "날카로운 울음", SPECIAL, parryable=False, min_range=0.0, max_range=12.0, windup=0.9,
+                active_time=0.3, recovery=0.5, cooldown=10.0, weight=0.5, token_group=TOKEN_NONE),
+        ],
+        burn_mult=1.3, xp_reward=34, resonance_on_kill=5, ammo_drop_chance=0.35, heal_drop_chance=0.08,
+        model_id="gloom_owl", appears="night",
+    ),
+    dict(
+        id="river_crayfish", display_name="강 가재", family="갑각류", threat_tier=NORMAL, combat_role="방어·반격",
+        description="경계 강과 늪가에 사는 커다란 가재. 정면에서 오는 공격은 붉은 큰 집게를 들어 막고, 막자마자 집게로 "
+        "되받아친다. 집게로 꽉 조이는 공격은 막을 수 없다. 옆이나 뒤로 돌아가 꼬리 마디를 노려라(약점).",
+        level=4, max_hp=110, defense=0.1, walk_speed=1.8, run_speed=4.4, turn_speed_deg=300, poise=40,
+        stagger_duration=0.9, mass_kg=30, sight_range=18, sight_fov_deg=160, proximity_sense=3.0, hearing_mult=0.9,
+        leash_radius=30, pack_alert_radius=10,
+        attacks=[
+            atk("pincer_snap", "집게 찝기", STRIKE, max_range=2.2, windup=0.5, active_time=0.15, recovery=0.6,
+                cooldown=1.6, damage=10, reach=2.0, hit_angle_deg=80, knockback=3),
+            atk("claw_crush", "집게 조이기", STRIKE, parryable=False, max_range=2.0, windup=0.9, active_time=0.25,
+                recovery=0.9, cooldown=4.5, damage=15, reach=1.9, hit_angle_deg=60, knockback=4, weight=0.7),
+        ],
+        chill_mult=0.7, shock_mult=1.5, bleed_mult=0.5, xp_reward=26, resonance_on_kill=4, ammo_drop_chance=0.35,
+        heal_drop_chance=0.06, model_id="river_crayfish",
+    ),
+    dict(
+        id="snap_vine", display_name="덩굴 아귀꽃", family="포식 식물", threat_tier=NORMAL, combat_role="매복",
+        description="그늘 숲 바닥에 핀 커다란 꽃처럼 보이는 육식 식물. 가까이 오면 고개를 들고 덩굴 줄기를 채찍처럼 뻗어 "
+        "이빨 달린 꽃머리로 문다. 멀어지면 씨앗을 뱉는다. 움직이지 못하지만 꽃머리가 닿는 곳은 넓다. "
+        "땅에 반쯤 묻힌 자줏빛 알뿌리가 약점이고, 불에 잘 탄다.",
+        level=5, max_hp=120, defense=0.05, walk_speed=0.0, run_speed=0.0, turn_speed_deg=200, poise=45,
+        stagger_duration=0.9, mass_kg=60, sight_range=18, sight_fov_deg=360, proximity_sense=5.0, hearing_mult=0.6,
+        leash_radius=20,
+        attacks=[
+            atk("vine_bite", "꽃머리 물기", STRIKE, max_range=4.6, windup=0.7, active_time=0.2, recovery=0.8, cooldown=1.8,
+                damage=12, reach=4.6, hit_angle_deg=50, knockback=3, poison_buildup=20),
+            atk("seed_spit", "씨앗 뱉기", PROJECTILE, parryable=False, min_range=5.0, max_range=16.0, windup=0.8,
+                active_time=0.1, recovery=0.6, cooldown=3.2, damage=8, projectile_speed=18, projectile_gravity=6,
+                projectile_blast_radius=1.4, token_group=TOKEN_RANGED),
+        ],
+        burn_mult=1.8, chill_mult=1.2, bleed_mult=0.4, xp_reward=30, resonance_on_kill=4, ammo_drop_chance=0.3,
+        heal_drop_chance=0.1, model_id="snap_vine",
     ),
 ]
 

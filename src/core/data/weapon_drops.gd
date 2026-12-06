@@ -32,6 +32,9 @@ const NAMED := {
 		"perks": [&"one_eye", &"keen", &"chain_weak"], "source": &"sphinx"},
 	&"sand_king_claw": {"base": &"twin_moon", "tier": ItemRarity.Tier.UNIQUE, "name": "모래왕의 발톱",
 		"perks": [&"counter_edge", &"venomous", &"quick_hands"], "source": &"sphinx"},
+	# 2지역 세디아 희귀 몬스터 미라 사제
+	&"priest_sunlight": {"base": &"energy_re2", "tier": ItemRarity.Tier.EPIC, "name": "태양 사제의 빛",
+		"perks": [&"incendiary", &"resonant", &"keen"], "source": &"mummy_priest"},
 }
 
 ## 몬스터별 무기 드롭. base: 기본 무기(희귀도를 굴린다) 또는 named: 이름 있는 무기,
@@ -56,6 +59,17 @@ const TABLE := {
 	&"dune_vulture": [{"base": &"scrap_smg", "chance": 0.05}],
 	&"bandage_mummy": [{"base": &"sword_survey", "chance": 0.08}],
 	&"baby_sphinx": [{"base": &"bolt_rifle", "chance": 0.06}],
+	# 대피라미드: 보물상자 미믹은 옛 탐사대의 무기를 삼켜 두었다(다른 상자마다 다른 무기).
+	&"chest_mimic": [{"base": &"twin_moon", "chance": 0.12, "tiers": TIERS_ELITE},
+		{"base": &"scrap_smg", "chance": 0.1, "tiers": TIERS_ELITE}, {"base": &"shotgun_logger", "chance": 0.06, "tiers": TIERS_ELITE}],
+	&"desert_goblin": [{"base": &"karambit_hook", "chance": 0.05}],
+	&"stone_guardian": [{"base": &"hand_axe", "chance": 0.2, "tiers": TIERS_ELITE}],
+	&"mummy_priest": [{"named": &"priest_sunlight", "chance": 0.2, "first": true}],
+	&"sand_scarab": [{"base": &"pipe_shotgun", "chance": 0.04}],
+	&"dune_fox": [{"base": &"twin_moon", "chance": 0.04}],
+	# 1지역 새 종
+	&"gloom_owl": [{"base": &"karambit_hook", "chance": 0.04}],
+	&"river_crayfish": [{"base": &"pistol_bf9", "chance": 0.04}],
 }
 
 ## 보스를 처음 쓰러뜨릴 때 그 자리에 놓는 이름 있는 무기(바닥의 무기: 주우면 가방으로)

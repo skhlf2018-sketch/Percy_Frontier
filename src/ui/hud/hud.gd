@@ -582,15 +582,10 @@ func _update_field(delta: float) -> void:
 		var cp2 := Vector2(cp.x, cp.z)
 		if cp2.distance_to(Vector2(pos.x, pos.z)) > 12.0:
 			markers.append({"bearing": CompassBar.bearing_deg(pos, cp2), "color": CompassBar.ACCENT, "kind": &"home", "text": ""})
-	# 지역 보스: 아직 쓰러뜨리지 않았으면 해골 표식과 거리(m)를 보여 준다.
-	for prop: String in ["mire_arena", "sphinx_arena"]:
-		var arena: Node3D = _region.get(prop) as Node3D
-		if arena == null:
-			continue
-		var boss: Enemy = arena.get("boss") as Enemy
-		if boss == null or not is_instance_valid(boss) or not boss.is_alive():
-			continue
-		var bp := Vector2(boss.global_position.x, boss.global_position.z)
+	# 지역 보스: 아직 쓰러뜨리지 않았으면 해골 표식과 거리(m)를 보여 준다(어디를 가리킬지는 지역이 정한다:
+	# 늪턱 구렁은 보스 자리, 세디아는 스핑크스가 있는 대피라미드. 피라미드 안에서는 보이지 않는다).
+	var bp := _region.boss_marker()
+	if bp != Vector2.INF:
 		markers.append({"bearing": CompassBar.bearing_deg(pos, bp), "color": CompassBar.BOSS_COLOR, "kind": &"boss",
 			"text": "%d m" % int(bp.distance_to(Vector2(pos.x, pos.z)))})
 	_compass.markers = markers

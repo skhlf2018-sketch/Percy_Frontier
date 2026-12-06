@@ -64,11 +64,11 @@ func _perceive() -> void:
 			if d <= sense:
 				alert(p)
 		_:
+			last_known_position = p.global_position
 			if _sees_target:
-				last_known_position = p.global_position
 				_lost_sight_time = 0.0
 				p.mark_combat()
-			if _beyond_leash(p):
+			if target == p and beyond_aggro_range(p):
 				_lose_target()
 	if not buried:
 		_check_observed(p)

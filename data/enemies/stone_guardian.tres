@@ -1,0 +1,90 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"stone_fist"
+display_name = "돌 주먹"
+kind = 0
+max_range = 3.4
+windup = 0.8
+active_time = 0.2
+recovery = 1.0
+cooldown = 2.4
+damage = 24
+reach = 3.2
+hit_angle_deg = 100
+knockback = 7
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"quake_slam"
+display_name = "땅 내리치기"
+kind = 0
+parryable = false
+max_range = 4.5
+windup = 1.3
+active_time = 0.25
+recovery = 1.3
+cooldown = 6.0
+damage = 30
+reach = 5.2
+hit_angle_deg = 360
+knockback = 11
+weight = 0.8
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"pillar_charge"
+display_name = "돌진"
+kind = 2
+parryable = false
+min_range = 5.0
+max_range = 11.0
+windup = 1.1
+active_time = 1.0
+recovery = 1.2
+cooldown = 7.0
+damage = 26
+reach = 1.8
+hit_angle_deg = 60
+move_speed = 9
+knockback = 10
+weight = 0.6
+wall_stun = 3.0
+
+[resource]
+script = ExtResource("2_data")
+id = &"stone_guardian"
+display_name = "석상 수호자"
+family = "석상"
+threat_tier = 3
+combat_role = "방어·근접"
+description = "승냥이 머리를 한 사암 석상. 신전과 피라미드 통로에 우뚝 서 있다가 가까이 가면 눈에 푸른 빛이 들고 걸어 나온다. 돌 주먹으로 내려치고(막을 수 있다), 두 팔을 하늘로 쳐들었다가 땅을 내리쳐 둘레를 흔든다(막을 수 없다). 팔을 쳐드는 순간 가슴의 푸른 보석이 빛나며 드러난다(약점). 몸은 돌이라 아주 단단하고 불이 잘 듣지 않지만, 감전에는 금이 간다."
+model_id = &"stone_guardian"
+max_hp = 820
+defense = 0.25
+walk_speed = 1.6
+run_speed = 3.0
+turn_speed_deg = 130
+poise = 160
+stagger_duration = 1.5
+mass_kg = 900
+sight_range = 22
+sight_fov_deg = 140
+proximity_sense = 5.0
+hearing_mult = 0.8
+leash_radius = 30
+burn_mult = 0.4
+chill_mult = 0.8
+shock_mult = 1.6
+bleed_mult = 0.2
+poison_mult = 0.0
+level = 14
+xp_reward = 320
+resonance_on_kill = 18
+ammo_drop_chance = 0.9
+heal_drop_chance = 0.4
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

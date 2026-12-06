@@ -299,6 +299,14 @@ func ground_point(p: Vector2) -> Vector3:
 	return terrain.point_at(p)
 
 
+## 나침반 해골: 아직 살아 있는 늪턱 구렁이 있는 자리
+func boss_marker() -> Vector2:
+	if mire_arena and mire_arena.is_boss_alive():
+		var b := mire_arena.boss.global_position
+		return Vector2(b.x, b.z)
+	return Vector2.INF
+
+
 func boss_bar_state() -> Dictionary:
 	return mire_arena.boss_bar_state() if mire_arena else {}
 

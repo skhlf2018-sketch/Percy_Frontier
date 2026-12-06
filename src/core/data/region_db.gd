@@ -2,17 +2,23 @@ class_name RegionDB
 extends RefCounted
 ## 이어진 세계의 지역 목록(기획서 §12). 지역 id·이름·보스와 지역 안의 장소 이름을 한곳에서 찾는다.
 ## 지역 사이는 보스 포탈로 오간다: 앞 지역의 보스를 쓰러뜨린 캐릭터에게만 포탈이 보이고 탈 수 있다(RegionPortal).
+## 실내 구역(대피라미드 안)도 지역 하나로 다룬다: 바깥 지역(parent)의 문으로 드나들고, 지도·거점·저장이 따로 있다.
 
 const PERCY := &"percy_outskirts"
 const SEDIA := &"sedia"
+## 세디아의 대피라미드 안(미로와 스핑크스의 방). 피라미드 입구의 문으로 드나든다.
+const PYRAMID := &"sedia_pyramid"
 
-## id → {name, number(지역 번호), boss, unlock_boss(이 지역으로 가는 포탈을 여는 보스)}
+## id → {name, number(지역 번호), boss, unlock_boss(이 지역으로 가는 포탈을 여는 보스),
+##   parent(실내 구역이면 바깥 지역), subtitle(처음 들어갈 때의 알림 아랫줄)}
 const REGIONS := {
 	PERCY: {"name": "퍼시 외곽권", "number": 1, "boss": &"mire_maw", "unlock_boss": &""},
 	SEDIA: {"name": "세디아", "number": 2, "boss": &"sphinx", "unlock_boss": &"mire_maw"},
+	PYRAMID: {"name": "대피라미드", "number": 2, "boss": &"sphinx", "unlock_boss": &"", "parent": SEDIA,
+		"subtitle": "세디아 · 스핑크스가 잠든 미로"},
 }
 ## 지역 순서
-const ORDER: Array[StringName] = [PERCY, SEDIA]
+const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID]
 
 
 static func has_region(id: StringName) -> bool:
@@ -32,6 +38,27 @@ static func unlock_boss(id: StringName) -> StringName:
 	return REGIONS[id].unlock_boss if REGIONS.has(id) else &""
 
 
+## 이 지역의 보스
+static func boss_of(id: StringName) -> StringName:
+	return REGIONS[id].boss if REGIONS.has(id) else &""
+
+
+## 실내 구역이면 바깥 지역, 아니면 &""
+static func parent_of(id: StringName) -> StringName:
+	return REGIONS[id].get("parent", &"") if REGIONS.has(id) else &""
+
+
+static func is_interior(id: StringName) -> bool:
+	return parent_of(id) != &""
+
+
+## 처음 들어갈 때 알림의 아랫줄(정해 두지 않았으면 "n지역")
+static func region_subtitle(id: StringName) -> String:
+	if not REGIONS.has(id):
+		return ""
+	return String(REGIONS[id].get("subtitle", "%d지역" % region_number(id)))
+
+
 ## 지역 안의 장소: id → 이름
 static func areas(id: StringName) -> Dictionary:
 	match id:
@@ -39,6 +66,8 @@ static func areas(id: StringName) -> Dictionary:
 			return FieldWorld.AREAS
 		SEDIA:
 			return DesertLayout.AREAS
+		PYRAMID:
+			return PyramidLayout.AREAS
 	return {}
 
 

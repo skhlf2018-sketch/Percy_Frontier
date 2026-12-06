@@ -4,7 +4,8 @@ extends TestCase
 
 const SPECIES: Array[StringName] = [
 	&"needle_cactus", &"barrel_cactus", &"cactus_giant", &"venom_scorpion", &"baby_sphinx", &"sand_worm",
-	&"dune_vulture", &"bandage_mummy", &"sphinx",
+	&"dune_vulture", &"bandage_mummy", &"chest_mimic", &"desert_goblin", &"sand_scarab", &"stone_guardian",
+	&"mummy_priest", &"sand_lizard", &"dune_fox", &"sphinx",
 ]
 
 var world: TestWorld
@@ -60,6 +61,10 @@ func test_species_fight_without_errors() -> void:
 		await wait_physics_frames(2)
 		if e is CactusMimic:
 			(e as CactusMimic).wake(p)
+		elif e is ChestMimic:
+			(e as ChestMimic).wake(p)
+		elif e is StoneGuardian:
+			(e as StoneGuardian).wake(p)
 		elif e is Sphinx:
 			(e as Sphinx).awaken(p)
 		else:
@@ -200,7 +205,15 @@ func test_sand_worm_hides_then_bursts() -> void:
 	assert_lt(near, 4.0, "발밑에서 솟는다")
 
 
+## 스핑크스가 불러낸 소환수를 곧바로 쓰러뜨린다(퀴즈 시험에서 결계를 걷어 낸다).
+func _clear_minions(sx: Sphinx) -> void:
+	for m in sx.minions:
+		if is_instance_valid(m) and m.is_alive():
+			m._apply_damage(m.hp + 10.0, null, Hurtbox.Zone.NORMAL)
+
+
 ## 스핑크스의 「퀴즈타임」: 싸움 30초마다 문제, 숫자 키·화면 버튼(클릭)으로 답한다. 맞히면 흔들리고 보석이 드러난다.
+## 소환수가 남아 있는 동안(결계)에는 내지 않으므로 여기서는 소환수를 곧바로 쓰러뜨린다.
 func test_sphinx_quiz_time_every_30_seconds() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 12))
 	var sx := world.spawn_species(&"sphinx", Vector3(0, 0, -6), 0.0) as Sphinx
@@ -211,17 +224,18 @@ func test_sphinx_quiz_time_every_30_seconds() -> void:
 	var clock := [0.0]
 	sx.quiz_started.connect(func(_s: QuizSession) -> void: started.append(clock[0]))
 	sx.awaken(p)
-	# 30초 남짓 싸운다(플레이어는 쓰러지지 않게 채워 준다).
-	for i in int(32.0 * 60.0):
+	# 30초 남짓 싸운다(플레이어는 쓰러지지 않게 채워 준다). 결계가 깨질 때 3초 휘청이는 동안에는 기다린다.
+	for i in int(36.0 * 60.0):
 		await wait_physics_frames(1)
 		clock[0] += 1.0 / 60.0
 		p.stats.hp = p.stats.max_hp
+		_clear_minions(sx)
 		if p.is_answering_quiz():
 			break
 	assert_eq(started.size(), 1, "퀴즈타임이 열렸다")
 	if started.is_empty():
 		return
-	assert_between(started[0], Sphinx.QUIZ_INTERVAL - 1.0, Sphinx.QUIZ_INTERVAL + 3.0, "30초 뒤")
+	assert_between(started[0], Sphinx.QUIZ_INTERVAL - 1.0, Sphinx.QUIZ_INTERVAL + Sphinx.OPEN_STAGGER + 2.0, "30초 뒤")
 	var q := p.quiz
 	assert_eq(q.title, "퀴즈타임!")
 	assert_near(q.time_limit, Sphinx.QUIZ_LIMIT, 0.01, "10초")
@@ -252,6 +266,7 @@ func test_sphinx_quiz_time_every_30_seconds() -> void:
 	for i in int(12.0 * 60.0):
 		await wait_physics_frames(1)
 		p.stats.hp = p.stats.max_hp
+		_clear_minions(sx)
 		if p.is_answering_quiz():
 			break
 	assert_true(p.is_answering_quiz(), "다시 퀴즈타임")
@@ -275,6 +290,7 @@ func test_sphinx_quiz_timeout_counts_real_seconds() -> void:
 	for i in 600:
 		await wait_physics_frames(1)
 		p.stats.hp = p.stats.max_hp
+		_clear_minions(sx)
 		if p.is_answering_quiz():
 			break
 	assert_true(p.is_answering_quiz())

@@ -1,0 +1,100 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"curse_orb"
+display_name = "저주 구슬"
+kind = 3
+parryable = false
+min_range = 3.0
+max_range = 24.0
+windup = 0.9
+active_time = 0.1
+recovery = 0.6
+cooldown = 2.6
+damage = 14
+token_group = 2
+projectile_speed = 15
+projectile_gravity = 2
+projectile_blast_radius = 1.8
+poison_buildup = 30
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"call_scarabs"
+display_name = "풍뎅이 부르기"
+kind = 5
+min_range = 0.0
+max_range = 30.0
+windup = 1.4
+active_time = 0.6
+recovery = 0.6
+cooldown = 18.0
+weight = 0.8
+token_group = 0
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"embalm"
+display_name = "방부의 기도"
+kind = 5
+min_range = 0.0
+max_range = 30.0
+windup = 1.6
+active_time = 0.6
+recovery = 0.6
+cooldown = 14.0
+weight = 0.8
+token_group = 0
+
+[sub_resource type="Resource" id="Atk_3"]
+script = ExtResource("1_atk")
+id = &"staff_strike"
+display_name = "지팡이 치기"
+kind = 0
+max_range = 2.4
+windup = 0.6
+active_time = 0.15
+recovery = 0.7
+cooldown = 2.0
+damage = 14
+reach = 2.3
+hit_angle_deg = 90
+knockback = 6
+
+[resource]
+script = ExtResource("2_data")
+id = &"mummy_priest"
+display_name = "미라 사제"
+family = "언데드"
+threat_tier = 2
+combat_role = "소환·지원"
+description = "금 가면과 줄무늬 머리쓰개를 쓴 늙은 미라. 피라미드 미로 깊은 곳과 밤의 무너진 신전에서 미라들을 이끈다. 멀리서 저주의 구슬을 던지고, 모래 풍뎅이를 불러내며, 다친 미라를 되살리듯 치유한다(주문 중 경직시키면 끊긴다). 금 가면 쓴 머리가 약점이다. 처음 쓰러뜨리면 「태양 사제의 빛」을 반드시 떨어뜨린다."
+model_id = &"mummy_priest"
+appears = "night"
+max_hp = 520
+defense = 0.12
+walk_speed = 1.6
+run_speed = 3.0
+turn_speed_deg = 240
+poise = 80
+stagger_duration = 1.2
+mass_kg = 60
+sight_range = 30
+sight_fov_deg = 180
+proximity_sense = 4.0
+hearing_mult = 1.2
+leash_radius = 40
+pack_alert_radius = 20
+burn_mult = 1.8
+bleed_mult = 0.3
+poison_mult = 0.0
+level = 15
+xp_reward = 260
+resonance_on_kill = 20
+ammo_drop_chance = 0.9
+heal_drop_chance = 0.4
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2"), SubResource("Atk_3")])

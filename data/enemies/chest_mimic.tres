@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"chomp"
+display_name = "덥석 물기"
+kind = 1
+min_range = 1.8
+max_range = 5.5
+windup = 0.65
+active_time = 0.42
+recovery = 0.8
+cooldown = 2.2
+damage = 16
+reach = 1.5
+hit_angle_deg = 70
+move_speed = 10
+knockback = 4
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"tongue_lash"
+display_name = "혀 휘감기"
+kind = 0
+parryable = false
+min_range = 2.0
+max_range = 5.0
+windup = 0.8
+active_time = 0.2
+recovery = 0.9
+cooldown = 4.0
+damage = 9
+reach = 5.0
+hit_angle_deg = 22
+knockback = -6
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"coin_spit"
+display_name = "금화 뱉기"
+kind = 3
+parryable = false
+min_range = 4.0
+max_range = 14.0
+windup = 0.8
+active_time = 0.1
+recovery = 0.7
+cooldown = 5.5
+damage = 8
+weight = 0.7
+token_group = 2
+projectile_speed = 16
+projectile_gravity = 8
+projectile_blast_radius = 1.4
+
+[resource]
+script = ExtResource("2_data")
+id = &"chest_mimic"
+display_name = "보물상자 미믹"
+family = "미믹"
+threat_tier = 1
+combat_role = "매복·추격"
+description = "대피라미드 미로의 보물상자 방에 놓인 상자. 가까이 가면 뚜껑을 열고 이빨과 긴 혀를 내밀며 깡충깡충 쫓아온다. 그 순간 방의 문이 철창으로 잠겨, 쓰러뜨려야 나갈 수 있다. 덥석 물기는 막을 수 있고, 혀 휘감기는 막을 수 없다(끌려간다). 혀가 약점이고 나무 상자는 단단하다. 쓰러뜨리면 은화와 보물을 쏟아 낸다."
+model_id = &"chest_mimic"
+max_hp = 360
+defense = 0.15
+walk_speed = 2.0
+run_speed = 5.2
+turn_speed_deg = 300
+poise = 60
+stagger_duration = 1.0
+mass_kg = 90
+sight_range = 16
+sight_fov_deg = 360
+proximity_sense = 3.4
+hearing_mult = 0.4
+leash_radius = 30
+burn_mult = 1.3
+bleed_mult = 0.8
+poison_mult = 0.6
+level = 13
+xp_reward = 120
+resonance_on_kill = 12
+ammo_drop_chance = 0.7
+heal_drop_chance = 0.4
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

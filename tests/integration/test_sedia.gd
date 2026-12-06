@@ -184,13 +184,12 @@ func test_sedia_has_outpost_arena_and_cactus_monsters() -> void:
 	await wait_physics_frames(10)
 	var d := game.desert
 	assert_not_null(d.supply_point_by_name("Supply_sedia_gate"), "도착 거점")
-	assert_not_null(d.supply_point_by_name("Supply_sphinx"), "보스전 직전 거점")
-	assert_true(d.arena.is_boss_alive(), "스핑크스가 잠들어 있다")
-	assert_true(d.arena.boss.dormant)
+	assert_not_null(d.supply_point_by_name("Supply_sphinx"), "대피라미드 앞 거점")
+	assert_not_null(d.pyramid, "스핑크스의 뜰에 대피라미드가 선다(스핑크스는 그 안에 있다)")
 	var sp := d.supply_point_by_name("Supply_sphinx")
-	assert_gt(Vector2(sp.global_position.x, sp.global_position.z).distance_to(DesertLayout.SPHINX_CENTER), SphinxArena.FIGHT_RADIUS,
-		"직전 거점은 싸움터 밖")
-	assert_eq(d.arena.obelisks.size(), 4, "오벨리스크 넷")
+	assert_gt(Vector2(sp.global_position.x, sp.global_position.z).distance_to(DesertLayout.SPHINX_CENTER), d.pyramid.half_base + 4.0,
+		"거점은 피라미드 밖")
+	assert_true(d.boss_bar_state().is_empty(), "사막 바깥에는 보스 싸움이 없다")
 	assert_eq(d.area_at(DesertLayout.SPHINX_CENTER), &"sphinx_court")
 	assert_eq(d.areas().size(), DesertLayout.AREAS.size())
 	assert_not_null(d.map_texture(), "지도 그림")
@@ -217,25 +216,28 @@ func test_sedia_has_outpost_arena_and_cactus_monsters() -> void:
 func test_sphinx_fight_shows_boss_bar_and_quiz_panel() -> void:
 	await _start(_defeated_doc())
 	game.change_region(RegionDB.SEDIA)
+	await wait_physics_frames(6)
+	game.change_region(RegionDB.PYRAMID)
 	await wait_physics_frames(10)
-	var arena := game.desert.arena
+	var arena := game.pyramid.arena
 	var p := game.player
-	p.global_position = game.desert.terrain.point_at(DesertLayout.SPHINX_CENTER + Vector2(0, 12)) + Vector3.UP * 0.2
+	assert_true(arena.is_boss_alive(), "스핑크스가 방 안에 잠들어 있다")
+	assert_true(arena.boss.dormant)
+	var c := arena.rect.get_center()
+	p.global_position = Vector3(c.x, 0.2, arena.rect.end.y - 6.0)
 	p.reset_physics_interpolation()
-	for i in 30:
-		await wait_physics_frames(1)
-	assert_true(arena.fighting, "뜰 안으로 들어서면 깨어난다")
-	await wait_frames(2)
-	assert_true(game.hud._boss_bar.visible, "보스 체력바")
-	# 깨어나며 포효하는 동안은 보석이 드러난다. 포효가 끝나면 다음 퀴즈까지 남은 시간을 알린다.
-	for i in 240:
+	for i in 300:
 		await wait_physics_frames(1)
 		p.stats.hp = p.stats.max_hp
-		if String(arena.boss_bar_state().get("hint", "")).begins_with("다음 퀴즈타임까지"):
+		if arena.boss.guarded:
 			break
-	assert_true(String(arena.boss_bar_state().hint).begins_with("다음 퀴즈타임까지"), "다음 퀴즈까지 남은 시간: %s" %
-		arena.boss_bar_state().hint)
+	assert_true(arena.fighting, "방에 들어서면 깨어난다")
+	await wait_frames(2)
+	assert_true(game.hud._boss_bar.visible, "보스 체력바")
+	# 소환수를 다 쓰러뜨리면 결계가 깨지고 퀴즈타임이 온다(30초가 지났다고 친다).
 	arena.boss._quiz_clock = Sphinx.QUIZ_INTERVAL
+	for m in arena.boss.minions:
+		m._apply_damage(m.hp + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, p), Hurtbox.Zone.NORMAL)
 	for i in 400:
 		await wait_physics_frames(1)
 		p.stats.hp = p.stats.max_hp
@@ -246,6 +248,7 @@ func test_sphinx_fight_shows_boss_bar_and_quiz_panel() -> void:
 	assert_true(game.hud.quiz_panel.visible, "화면에 퀴즈 창")
 	assert_true(String(arena.boss_bar_state().hint).begins_with("퀴즈타임"))
 	var q := p.quiz
+	assert_eq(game.hud.quiz_panel._buttons[0].text, "1. %d" % q.problem.choices[0], "보기는 「1. 답」")
 	game.hud.quiz_panel._buttons[q.problem.answer_index].pressed.emit()
 	await wait_frames(2)
 	assert_eq(q.outcome, QuizSession.Outcome.CORRECT, "화면 버튼으로 답했다")

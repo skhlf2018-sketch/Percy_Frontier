@@ -316,6 +316,103 @@ const PLANS := {
 			["BodyHurtbox", N, 1.0, "몸통", ["box", Vector3(1.4, 1.5, 3.3)], Vector3(0, 1.7, 0.15), {}],
 		],
 	},
+	# --- 2지역 세디아 새 종(대피라미드 안·야외) ---
+	&"chest_mimic": {
+		"script": "res://src/enemies/desert/chest_mimic.gd", "data": "res://data/enemies/chest_mimic.tres",
+		"body": B.STATIC, "leg": 0.4, "run": 5.0, "collision": [0.42, 0.9, 0.45], "eye": 0.6,
+		"hurtboxes": [
+			["TongueHurtbox", W, 2.5, "혀", ["sphere", 0.18], &"tongue", {"disabled": true}],
+			["LidHurtbox", N, 0.8, "뚜껑", ["box", Vector3(1.12, 0.22, 0.74)], &"lid", {}],
+			["BodyHurtbox", N, 0.7, "나무 상자", ["box", Vector3(1.1, 0.62, 0.72)], Vector3(0, 0.31, 0), {}],
+		],
+	},
+	&"desert_goblin": {
+		"script": "res://src/enemies/desert/desert_goblin.gd", "data": "res://data/enemies/desert_goblin.tres",
+		"body": B.BIPED, "leg": 0.57, "run": 5.0, "collision": [0.3, 1.25, 0.62], "eye": 1.14,
+		"hurtboxes": [
+			["HeadHurtbox", W, 2.2, "머리", ["sphere", 0.14], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["capsule", 0.22, 0.95], Vector3(0, 0.75, 0), {}],
+		],
+	},
+	&"sand_scarab": {
+		"script": "res://src/enemies/desert/sand_scarab.gd", "data": "res://data/enemies/sand_scarab.tres",
+		"body": B.CRAWLER, "leg": 0.6, "run": 4.6, "collision": [0.5, 1.0, 0.5], "eye": 0.55,
+		"hurtboxes": [
+			["NeckHurtbox", W, 2.2, "머리 마디", ["sphere", 0.14], &"head", {}],
+			["ShellHurtbox", A, 1.0, "등딱지", ["box", Vector3(1.0, 0.3, 1.2)], &"back",
+				{"armor": 120.0, "pass": 0.15, "broken_zone": N, "broken_mult": 1.2}],
+			["BodyHurtbox", N, 1.0, "몸통", ["box", Vector3(0.9, 0.36, 1.1)], Vector3(0, 0.36, 0.05), {}],
+		],
+	},
+	&"stone_guardian": {
+		"script": "res://src/enemies/desert/stone_guardian.gd", "data": "res://data/enemies/stone_guardian.tres",
+		"body": B.BIPED, "leg": 1.25, "run": 3.0, "collision": [0.45, 2.5, 1.25], "eye": 2.5,
+		"hurtboxes": [
+			["CoreHurtbox", W, 2.6, "가슴의 청금석", ["sphere", 0.18], &"core", {"disabled": true}],
+			["HeadHurtbox", N, 1.2, "승냥이 머리", ["sphere", 0.24], &"head", {}],
+			["BodyHurtbox", A, 1.0, "돌 몸", ["capsule", 0.42, 1.5], Vector3(0, 1.8, 0),
+				{"armor": 380.0, "pass": 0.35, "broken_zone": N, "broken_mult": 1.2}],
+			["LegsHurtbox", N, 0.9, "다리", ["box", Vector3(0.7, 1.3, 0.45)], Vector3(0, 0.65, 0), {}],
+		],
+	},
+	&"mummy_priest": {
+		"script": "res://src/enemies/desert/mummy_priest.gd", "data": "res://data/enemies/mummy_priest.tres",
+		"body": B.BIPED, "leg": 0.85, "run": 3.0, "collision": [0.3, 1.85, 0.92], "eye": 1.72,
+		"hurtboxes": [
+			["HeadHurtbox", W, 2.2, "금 가면", ["sphere", 0.16], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["capsule", 0.23, 1.2], Vector3(0, 1.15, 0), {}],
+			["LegsHurtbox", N, 0.9, "다리", ["box", Vector3(0.4, 0.9, 0.3)], Vector3(0, 0.5, 0), {}],
+		],
+	},
+	&"sand_lizard": {
+		"script": "res://src/enemies/desert/sand_lizard.gd", "data": "res://data/enemies/sand_lizard.tres",
+		"body": B.CRAWLER, "leg": 0.45, "run": 7.0, "collision": [0.3, 0.6, 0.3], "eye": 0.36,
+		"hurtboxes": [
+			["FrillHurtbox", W, 2.4, "목도리", ["sphere", 0.22], &"frill", {"disabled": true}],
+			["HeadHurtbox", N, 1.3, "머리", ["sphere", 0.1], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["box", Vector3(0.4, 0.22, 0.9)], Vector3(0, 0.28, 0.05), {}],
+		],
+	},
+	&"dune_fox": {
+		"script": "res://src/enemies/desert/dune_fox.gd", "data": "res://data/enemies/dune_fox.tres",
+		"body": B.QUADRUPED, "leg": 0.42, "run": 7.0, "collision": [0.2, 0.55, 0.32], "eye": 0.48,
+		"hurtboxes": [
+			["HeadHurtbox", W, 2.0, "머리", ["sphere", 0.1], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["box", Vector3(0.2, 0.26, 0.55)], Vector3(0, 0.35, 0.03), {}],
+		],
+	},
+	# --- 1지역 퍼시 외곽권 새 종 ---
+	&"gloom_owl": {
+		"script": "res://src/enemies/gloom_owl.gd", "data": "res://data/enemies/gloom_owl.tres",
+		"body": B.FLYER, "leg": 0.3, "run": 7.5, "collision": [0.22, 0.44, 0.0], "eye": 0.25,
+		"hurtboxes": [
+			["HeadHurtbox", W, 2.4, "머리", ["sphere", 0.13], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["sphere", 0.2], Vector3(0, 0.0, 0.0), {}],
+			["WingHurtbox", N, 0.7, "날개", ["box", Vector3(2.0, 0.08, 0.4)], Vector3(0, 0.08, 0.04), {}],
+		],
+	},
+	&"river_crayfish": {
+		"script": "res://src/enemies/river_crayfish.gd", "data": "res://data/enemies/river_crayfish.tres",
+		"body": B.CRAWLER, "leg": 0.5, "run": 4.4, "collision": [0.35, 0.8, 0.4], "eye": 0.45,
+		"hurtboxes": [
+			["TailHurtbox", W, 2.2, "꼬리 마디", ["sphere", 0.16], &"tail", {}],
+			["ClawLHurtbox", A, 1.0, "왼 집게", ["box", Vector3(0.26, 0.2, 0.5)], &"claw_l",
+				{"armor": 70.0, "pass": 0.1, "broken_zone": N, "broken_mult": 1.0}],
+			["ClawRHurtbox", A, 1.0, "오른 집게", ["box", Vector3(0.26, 0.2, 0.5)], &"claw_r",
+				{"armor": 70.0, "pass": 0.1, "broken_zone": N, "broken_mult": 1.0}],
+			["HeadHurtbox", N, 1.2, "머리", ["sphere", 0.14], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["box", Vector3(0.5, 0.3, 0.8)], Vector3(0, 0.38, -0.12), {}],
+		],
+	},
+	&"snap_vine": {
+		"script": "res://src/enemies/snap_vine.gd", "data": "res://data/enemies/snap_vine.tres",
+		"body": B.STATIC, "leg": 0.5, "run": 1.0, "collision": [0.4, 1.0, 0.5], "eye": 1.6,
+		"hurtboxes": [
+			["BulbHurtbox", W, 2.2, "알뿌리", ["sphere", 0.34], &"bulb", {}],
+			["HeadHurtbox", N, 1.2, "꽃머리", ["sphere", 0.27], &"head", {}],
+			["StemHurtbox", N, 0.8, "덩굴 줄기", ["capsule", 0.1, 1.2], Vector3(0, 0.9, -0.1), {}],
+		],
+	},
 	&"oneeye_sniper": {
 		"script": "res://src/enemies/goblin.gd", "data": "res://data/enemies/oneeye_sniper.tres",
 		"body": B.BIPED, "leg": 0.57, "run": 5.2, "collision": [0.31, 1.25, 0.62], "eye": 1.15,

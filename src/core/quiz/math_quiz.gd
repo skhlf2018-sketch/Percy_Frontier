@@ -30,6 +30,15 @@ class Problem:
 	func is_correct(index: int) -> bool:
 		return index == answer_index
 
+	## 화면에 보일 보기 글(번호와 점): "1. 42"
+	func choice_text(index: int) -> String:
+		return MathQuiz.choice_label(index, choices[index]) if index >= 0 and index < choices.size() else ""
+
+
+## 보기 표기(사장님 결정): 번호와 점, 그리고 답. 0번 보기 → "1. 42"
+static func choice_label(index: int, value: int) -> String:
+	return "%d. %d" % [index + 1, value]
+
 
 ## 단계에 따라 낼 수 있는 연산(EASY는 단계와 상관없이 덧셈·뺄셈)
 static func ops_for(level: int, phase: int = 1) -> Array[int]:

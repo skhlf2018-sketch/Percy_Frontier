@@ -38,7 +38,8 @@ const TIER_NAMES := ["일반", "강화", "희귀", "정예", "보스"]
 ## 이 거리 안에서는 시야각과 무관하게 알아챈다
 @export var proximity_sense: float = 2.5
 @export var hearing_mult: float = 1.0
-## 거점(처음 위치)에서 이 거리를 넘어 추적하지 않는다
+## (쓰지 않음) 예전의 "처음 위치에서 이 거리를 넘어 추적하지 않는다" 규칙. 지금은 모든 종이
+## Enemy의 어그로 규칙(플레이어가 30걸음 넘게 떨어질 때만 풀린다)을 따른다. 예전 데이터를 읽으려고 남겨 둔다.
 @export var leash_radius: float = 35.0
 ## 무리 경고 반경(0이면 무리 행동 없음)
 @export var pack_alert_radius: float = 0.0

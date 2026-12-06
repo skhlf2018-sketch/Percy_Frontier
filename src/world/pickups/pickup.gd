@@ -18,6 +18,9 @@ var consumable_id: StringName = &""
 var item_id: StringName = &""
 ## 재료 개수 또는 은화 양
 var amount: int = 1
+## 주인(쓰러뜨린 플레이어의 id). 비어 있으면 누구나. 지금은 싱글플레이라 늘 화면의 플레이어가 주인이다.
+## 멀티플레이가 되면 주인에게만 보이고 주인만 주울 수 있다(is_for).
+var loot_owner: StringName = &""
 
 var _life: float = LIFETIME
 var _time: float = 0.0
@@ -25,6 +28,22 @@ var _velocity := Vector3.ZERO
 var _grounded: bool = false
 var _mesh: Node3D
 var _blocked_notice_cooldown: float = 0.0
+
+
+## 드롭의 주인 id: 플레이어면 그 플레이어의 id, 아니면 &""(누구나)
+static func owner_id_of(node: Node) -> StringName:
+	if node != null and is_instance_valid(node) and node.has_method("loot_owner_id"):
+		return node.call("loot_owner_id")
+	return &""
+
+
+## 이 플레이어에게 보이고 이 플레이어가 주울 수 있는지(주인이 없으면 누구나)
+static func is_owned_by(owner_id: StringName, viewer: Node) -> bool:
+	return owner_id == &"" or owner_id_of(viewer) == owner_id
+
+
+func is_for(viewer: Node) -> bool:
+	return Pickup.is_owned_by(loot_owner, viewer)
 
 
 static func spawn_ammo(ctx: Node, position: Vector3) -> Pickup:
@@ -128,10 +147,13 @@ func _physics_process(delta: float) -> void:
 		return
 	var players := get_tree().get_nodes_in_group(&"player")
 	var player: Player = players[0] if players.size() > 0 else null
+	# 주인이 아닌 사람에게는 보이지 않는다(멀티플레이 대비).
+	if _mesh:
+		_mesh.visible = player == null or is_for(player)
 	var to_player := Vector3.ZERO
 	if player and player.alive:
 		to_player = player.get_chest_position() - global_position
-	if player and player.alive and to_player.length() < MAGNET_RADIUS and _can_accept(player):
+	if player and player.alive and to_player.length() < MAGNET_RADIUS and is_for(player) and _can_accept(player):
 		if to_player.length() < COLLECT_RADIUS:
 			_give(player)
 			queue_free()

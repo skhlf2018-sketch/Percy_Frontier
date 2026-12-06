@@ -289,7 +289,7 @@ func discover_region(region_id: StringName, subtitle: String = "", xp: int = 120
 	regions_visited.append(region_id)
 	if region_id != RegionDB.PERCY:
 		GameEvents.announce("새 지역 · %s" % RegionDB.region_name(region_id),
-			subtitle if subtitle != "" else "%d지역" % RegionDB.region_number(region_id), GameEvents.AnnounceKind.DISCOVERY)
+			subtitle if subtitle != "" else RegionDB.region_subtitle(region_id), GameEvents.AnnounceKind.DISCOVERY)
 		grant_xp(xp, "새 지역 발견")
 	return true
 

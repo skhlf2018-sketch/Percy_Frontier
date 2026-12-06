@@ -8,6 +8,37 @@ signal area_entered(area_id: StringName, area_name: String)
 
 ## 시간과 조명(지역마다 하나). 지역을 옮겨도 시각은 이어진다(Game이 넘긴다).
 var day_night: DayNight
+## 새 종의 야외 무리(ExtraSpawns의 비율 좌표로 만든다). 표가 없는 지역이면 null.
+var extra_spawns: ExtraSpawns
+
+
+## 하위 클래스(_ready)가 지형과 기존 무리를 다 만든 뒤에 불린다(부모의 알림은 자식 _ready 다음에 온다).
+## 새 종의 야외 무리는 지역 크기에 대한 비율 좌표로 적혀 있어, 지역 크기가 바뀌어도 같은 자리 비율에 생긴다.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_READY and not Engine.is_editor_hint():
+		spawn_extra_encounters()
+
+
+## 비율 좌표 표(ExtraSpawns.SPAWNS)대로 새 종의 무리를 만든다. 이미 만들었으면 다시 만들지 않는다.
+func spawn_extra_encounters() -> void:
+	if extra_spawns != null or not ExtraSpawns.has_spawns(region_id()):
+		return
+	extra_spawns = ExtraSpawns.new()
+	extra_spawns.name = "ExtraEncounters"
+	add_child(extra_spawns)
+	extra_spawns.build(self)
+	register_contents(extra_spawns)
+
+
+## 무리를 세워도 되는 자리인지(물속이 아닌 땅). 기본은 지면이 높이 0.3m보다 높은 곳.
+func is_spawnable(p: Vector2) -> bool:
+	return ground_point(p).y > 0.3
+
+
+## 나침반의 지역 보스 해골 표식이 가리킬 곳(x, z). 보이지 않으면 Vector2.INF.
+## 아직 쓰러뜨리지 않은 이 지역 보스가 있는 곳을 가리킨다(실내 구역 안에서는 보이지 않는다).
+func boss_marker() -> Vector2:
+	return Vector2.INF
 
 
 ## 지역 id(RegionDB)

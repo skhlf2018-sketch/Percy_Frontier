@@ -348,6 +348,11 @@ func has_defeated_boss(boss_id: StringName) -> bool:
 	return GameState.boss_defeated(boss_id)
 
 
+## 드롭·처치 기록의 주인 id. 지금은 싱글플레이라 캐릭터 하나뿐이다(멀티플레이가 되면 접속한 플레이어마다 다른 id).
+func loot_owner_id() -> StringName:
+	return &"local"
+
+
 func move_ratio() -> float:
 	return clampf(Vector2(velocity.x, velocity.z).length() / SPRINT_SPEED, 0.0, 1.0)
 

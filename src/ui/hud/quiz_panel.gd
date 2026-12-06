@@ -118,7 +118,7 @@ func show_quiz(s: QuizSession, p: Player) -> void:
 	_question.text = s.problem.text()
 	for i in _buttons.size():
 		var b := _buttons[i]
-		b.text = "%d   %d" % [i + 1, s.problem.choices[i]]
+		b.text = s.problem.choice_text(i)
 		b.disabled = false
 		b.modulate = Color(1, 1, 1)
 	visible = true

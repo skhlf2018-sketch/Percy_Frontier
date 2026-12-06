@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"horn_ram"
+display_name = "뿔 들이받기"
+kind = 2
+parryable = false
+min_range = 3.5
+max_range = 10.0
+windup = 0.9
+active_time = 0.9
+recovery = 0.9
+cooldown = 4.5
+damage = 15
+reach = 1.3
+hit_angle_deg = 60
+move_speed = 10
+knockback = 7
+wall_stun = 2.4
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"sand_ball"
+display_name = "모래 공 던지기"
+kind = 3
+parryable = false
+min_range = 4.0
+max_range = 16.0
+windup = 1.0
+active_time = 0.1
+recovery = 0.7
+cooldown = 4.0
+damage = 12
+token_group = 2
+projectile_speed = 14
+projectile_gravity = 10
+projectile_blast_radius = 1.8
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"mandible_snap"
+display_name = "큰턱 물기"
+kind = 0
+max_range = 1.9
+windup = 0.55
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.8
+damage = 11
+reach = 1.8
+hit_angle_deg = 80
+knockback = 3
+
+[resource]
+script = ExtResource("2_data")
+id = &"sand_scarab"
+display_name = "모래 풍뎅이"
+family = "갑충"
+threat_tier = 0
+combat_role = "방어·투척"
+description = "금빛이 도는 둥근 등딱지의 커다란 풍뎅이. 뒷다리로 굴리던 모래 공을 던지고, 이마의 뿔로 들이받는다(벽에 부딪히면 뒤집혀 기절). 등딱지는 단단해서 총알이 잘 박히지 않는다. 머리와 몸 사이 마디가 약점이다. 피라미드 안과 무너진 신전에 산다."
+model_id = &"sand_scarab"
+max_hp = 140
+defense = 0.12
+walk_speed = 1.8
+run_speed = 4.6
+turn_speed_deg = 260
+poise = 50
+stagger_duration = 0.9
+mass_kg = 60
+sight_range = 20
+sight_fov_deg = 160
+proximity_sense = 3.0
+hearing_mult = 1.0
+leash_radius = 30
+pack_alert_radius = 10
+chill_mult = 1.4
+bleed_mult = 0.5
+poison_mult = 0.6
+level = 13
+xp_reward = 56
+resonance_on_kill = 6
+ammo_drop_chance = 0.4
+heal_drop_chance = 0.08
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

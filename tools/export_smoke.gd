@@ -199,7 +199,8 @@ func _play_field() -> void:
 		_failures.append("몬스터 스킬을 %d종밖에 시전하지 못했습니다" % cast)
 	else:
 		print("필드 점검: 주민 %d명, 몬스터 스킬 %d종 시전, 피의 단검 합치기" % [field.npcs.size(), cast])
-	# 2지역 세디아: 늪턱 구렁을 쓰러뜨린 캐릭터로 포탈을 타고 건너가 스핑크스의 퀴즈타임에 답해 본다.
+	# 2지역 세디아: 늪턱 구렁을 쓰러뜨린 캐릭터로 포탈을 타고 건너가, 대피라미드 안 미로를 지나
+	# 보물상자 방의 미믹(철창)과 스핑크스의 방(소환 → 결계 → 퀴즈타임)을 거친다.
 	game_state.record_boss(&"mire_maw", "defeated")
 	game.change_region(&"sedia")
 	await _frames(30)
@@ -211,14 +212,61 @@ func _play_field() -> void:
 			game.menus.open_status(tab)
 			await _frames(2)
 		game.menus.close_all()
-		var arena: Node = desert.arena
-		p.global_position = desert.terrain.point_at(Vector2(-4, -100)) + Vector3.UP * 0.2
-		for i in 60:
+		if desert.get("pyramid") == null:
+			_failures.append("세디아에 대피라미드가 없습니다")
+		else:
+			# 피라미드 입구 문으로 들어간다.
+			var door: Node = desert.pyramid.door
+			if not game.use_portal(p, door):
+				_failures.append("피라미드 입구 문을 탈 수 없습니다")
+			await _frames(30)
+	var pyramid: Node = game.pyramid
+	if pyramid == null:
+		_failures.append("대피라미드 안으로 들어가지 못했습니다")
+	else:
+		game.menus.open_status(1)
+		await _frames(3)
+		game.menus.close_all()
+		# 보물상자 방: 다가가면 미믹이 깨어나 문이 잠기고, 쓰러뜨리면 열린다.
+		var room: Node = pyramid.rooms[0]
+		for i in 10:
 			await _frames(1)
-			p.stats.hp = p.stats.max_hp
+			if room.mimic:
+				break
+		var locked_ok := false
+		if room.mimic:
+			var inside: Vector3 = room.door_center - room.door_normal * 3.0
+			var to_chest: Vector3 = (room.mimic.global_position - inside).normalized()
+			p.global_position = room.mimic.global_position - to_chest * 2.4 + Vector3.UP * 0.2
+			p.reset_physics_interpolation()
+			for i in 20:
+				await _frames(1)
+				p.stats.hp = p.stats.max_hp
+			var was_locked: bool = room.is_locked
+			room.mimic.call("_apply_damage", float(room.mimic.hp) + 10.0, null, 0)
+			for i in 6:
+				await _frames(1)
+			locked_ok = was_locked and not room.is_locked
+		if not locked_ok:
+			_failures.append("보물상자 방의 철창이 잠기고 열리지 않았습니다")
+		# 스핑크스의 방
+		var arena: Node = pyramid.arena
+		var rect: Rect2 = arena.rect
+		p.global_position = Vector3(rect.get_center().x, 0.2, rect.end.y - 6.0)
+		p.reset_physics_interpolation()
 		var answered := false
+		var guarded_seen := false
 		if arena.boss:
+			for i in 240:
+				await _frames(1)
+				p.stats.hp = p.stats.max_hp
+				if arena.boss.guarded:
+					guarded_seen = true
+					break
 			arena.boss._quiz_clock = 30.0
+			for m: Node in arena.boss.minions:
+				if is_instance_valid(m):
+					m.call("_apply_damage", float(m.hp) + 10.0, null, 0)
 			for i in 400:
 				await _frames(1)
 				p.stats.hp = p.stats.max_hp
@@ -226,10 +274,12 @@ func _play_field() -> void:
 					game.hud.quiz_panel.choose(p.quiz.problem.answer_index)
 					answered = true
 					break
-		if not answered:
+		if not guarded_seen:
+			_failures.append("스핑크스가 소환수를 부르지 않았습니다")
+		elif not answered:
 			_failures.append("스핑크스의 퀴즈타임이 열리지 않았습니다")
 		else:
-			print("세디아 점검: 지역 이동, 공명 장치 창, 퀴즈타임")
+			print("세디아 점검: 지역 이동, 공명 장치 창, 대피라미드(미믹 철창·소환 결계·퀴즈타임)")
 	game.queue_free()
 	await _frames(2)
 

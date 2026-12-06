@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"vine_bite"
+display_name = "꽃머리 물기"
+kind = 0
+max_range = 4.6
+windup = 0.7
+active_time = 0.2
+recovery = 0.8
+cooldown = 1.8
+damage = 12
+reach = 4.6
+hit_angle_deg = 50
+knockback = 3
+poison_buildup = 20
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"seed_spit"
+display_name = "씨앗 뱉기"
+kind = 3
+parryable = false
+min_range = 5.0
+max_range = 16.0
+windup = 0.8
+active_time = 0.1
+recovery = 0.6
+cooldown = 3.2
+damage = 8
+token_group = 2
+projectile_speed = 18
+projectile_gravity = 6
+projectile_blast_radius = 1.4
+
+[resource]
+script = ExtResource("2_data")
+id = &"snap_vine"
+display_name = "덩굴 아귀꽃"
+family = "포식 식물"
+threat_tier = 0
+combat_role = "매복"
+description = "그늘 숲 바닥에 핀 커다란 꽃처럼 보이는 육식 식물. 가까이 오면 고개를 들고 덩굴 줄기를 채찍처럼 뻗어 이빨 달린 꽃머리로 문다. 멀어지면 씨앗을 뱉는다. 움직이지 못하지만 꽃머리가 닿는 곳은 넓다. 땅에 반쯤 묻힌 자줏빛 알뿌리가 약점이고, 불에 잘 탄다."
+model_id = &"snap_vine"
+max_hp = 120
+defense = 0.05
+walk_speed = 0.0
+run_speed = 0.0
+turn_speed_deg = 200
+poise = 45
+stagger_duration = 0.9
+mass_kg = 60
+sight_range = 18
+sight_fov_deg = 360
+proximity_sense = 5.0
+hearing_mult = 0.6
+leash_radius = 20
+burn_mult = 1.8
+chill_mult = 1.2
+bleed_mult = 0.4
+level = 5
+xp_reward = 30
+resonance_on_kill = 4
+ammo_drop_chance = 0.3
+heal_drop_chance = 0.1
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

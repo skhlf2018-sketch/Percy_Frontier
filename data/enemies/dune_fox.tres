@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"nip"
+display_name = "재빠른 물기"
+kind = 0
+max_range = 1.7
+windup = 0.4
+active_time = 0.12
+recovery = 0.35
+cooldown = 1.2
+damage = 9
+reach = 1.5
+hit_angle_deg = 80
+knockback = 1
+bleed_buildup = 18
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"leap_bite"
+display_name = "뛰어들어 물기"
+kind = 1
+min_range = 2.5
+max_range = 6.4
+windup = 0.5
+active_time = 0.4
+recovery = 0.5
+cooldown = 2.6
+damage = 11
+reach = 1.3
+hit_angle_deg = 70
+move_speed = 12
+knockback = 2
+
+[resource]
+script = ExtResource("2_data")
+id = &"dune_fox"
+display_name = "사막 여우"
+family = "여우"
+threat_tier = 0
+combat_role = "기습·치고 빠지기"
+description = "머리만 한 큰 귀를 단 모래빛 여우. 밤에만 나온다. 귀가 아주 밝아 멀리서 나는 발소리도 듣는다. 재빠르게 물고는 곧바로 뒤로 물러났다가 다시 파고드는 것을 되풀이한다(물러날 때가 틈이다). 머리가 약점이다."
+model_id = &"dune_fox"
+appears = "night"
+max_hp = 80
+walk_speed = 3.0
+run_speed = 8.8
+turn_speed_deg = 560
+poise = 20
+stagger_duration = 0.8
+mass_kg = 10
+sight_range = 26
+sight_fov_deg = 200
+proximity_sense = 4.0
+hearing_mult = 2.2
+leash_radius = 40
+pack_alert_radius = 16
+burn_mult = 1.2
+level = 11
+xp_reward = 44
+resonance_on_kill = 5
+ammo_drop_chance = 0.35
+heal_drop_chance = 0.08
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

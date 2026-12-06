@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"scimitar_slash"
+display_name = "곡도 베기"
+kind = 0
+max_range = 2.2
+windup = 0.45
+active_time = 0.15
+recovery = 0.55
+cooldown = 1.5
+damage = 12
+reach = 2.0
+hit_angle_deg = 90
+knockback = 2
+bleed_buildup = 15
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"whirl_slash"
+display_name = "회전 베기"
+kind = 0
+parryable = false
+max_range = 2.6
+windup = 0.85
+active_time = 0.35
+recovery = 0.9
+cooldown = 5.0
+damage = 16
+reach = 2.7
+hit_angle_deg = 360
+knockback = 5
+weight = 0.7
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"sand_toss"
+display_name = "모래 뿌리기"
+kind = 0
+parryable = false
+min_range = 2.5
+max_range = 6.0
+windup = 0.8
+active_time = 0.15
+recovery = 0.7
+cooldown = 7.0
+damage = 4
+reach = 6.0
+hit_angle_deg = 40
+knockback = 1
+weight = 0.6
+token_group = 2
+
+[resource]
+script = ExtResource("2_data")
+id = &"desert_goblin"
+display_name = "사막 고블린"
+family = "고블린"
+threat_tier = 0
+combat_role = "근접·회피"
+description = "터번을 높이 감고 얼굴을 천으로 가린 모래빛 고블린. 1지역 고블린과 달리 굽은 곡도 하나로 싸운다. 빠르게 베어 들어오고(막을 수 있다), 곡도를 휘두르며 팽이처럼 돌아 둘레를 벤다(막을 수 없다). 모래를 한 줌 뿌려 눈을 가리고, 맞으면 옆으로 재빠르게 굴러 피한다. 셋씩 무리 지어 다닌다."
+model_id = &"desert_goblin"
+max_hp = 120
+defense = 0.05
+walk_speed = 2.6
+run_speed = 5.6
+turn_speed_deg = 420
+poise = 32
+stagger_duration = 0.85
+mass_kg = 38
+sight_range = 26
+sight_fov_deg = 150
+proximity_sense = 3.5
+hearing_mult = 1.2
+leash_radius = 40
+pack_alert_radius = 18
+burn_mult = 1.1
+chill_mult = 1.2
+level = 13
+xp_reward = 58
+resonance_on_kill = 7
+ammo_drop_chance = 0.45
+heal_drop_chance = 0.12
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

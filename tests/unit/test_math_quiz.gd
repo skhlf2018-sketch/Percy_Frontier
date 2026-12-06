@@ -107,3 +107,22 @@ func test_session_correct_wrong_timeout_cancel() -> void:
 	assert_eq(c.outcome, QuizSession.Outcome.CANCELLED)
 	assert_false(c.answer(0))
 	assert_eq(got, [QuizSession.Outcome.CORRECT] as Array[int], "결과 신호는 한 번만")
+
+
+## 보기는 "1. 답", "2. 답", "3. 답"처럼 번호와 점으로 보인다(스핑크스·습힝킁승 같은 창).
+func test_choice_labels_use_number_and_dot() -> void:
+	assert_eq(MathQuiz.choice_label(0, 42), "1. 42")
+	assert_eq(MathQuiz.choice_label(2, 7), "3. 7")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var p := MathQuiz.make(MathQuiz.Level.BOSS, rng, 2)
+	for i in 3:
+		assert_eq(p.choice_text(i), "%d. %d" % [i + 1, p.choices[i]])
+	var panel := QuizPanel.new()
+	runner.add_child(panel)
+	var s := QuizSession.create(p, 10.0, "퀴즈타임!")
+	panel.show_quiz(s, null)
+	for i in 3:
+		assert_eq(panel._buttons[i].text, "%d. %d" % [i + 1, p.choices[i]], "화면 보기 %d" % (i + 1))
+	s.cancel()
+	panel.queue_free()

@@ -11,6 +11,13 @@ func _on_ready() -> void:
 	flying = true
 	fly_height = randf_range(2.2, 3.4)
 	_orbit_sign = 1.0 if randf() < 0.5 else -1.0
+	take_off()
+
+
+## 공중에서 시작한다. 땅(무리 자리)에 몸이 반쯤 묻힌 채 생기면 물리가 지형 아래로 밀어 넣는다(얇은 높이 지도).
+func take_off() -> void:
+	global_position += Vector3.UP * maxf(fly_height * 0.6, 1.2)
+	reset_physics_interpolation()
 
 
 ## 공중에서는 길찾기 없이 곧장 난다.

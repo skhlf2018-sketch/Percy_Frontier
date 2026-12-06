@@ -38,8 +38,9 @@ func test_no_unique_monsters_remain() -> void:
 		assert_true(e.threat_tier <= EnemyData.ThreatTier.BOSS, "%s: 유니크 등급이 없다" % e.id)
 	assert_eq(EnemyData.TIER_NAMES.size(), EnemyData.ThreatTier.size())
 	var prog := MonsterCatalog.progress()
-	# 1지역 퍼시 외곽권 25종 + 2지역 세디아 9종(선인장 셋·독전갈·습힝킁승·모래굴 벌레·모래 독수리·붕대 미라·스핑크스)
-	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 25 + 9, "1지역 25종 + 2지역 9종")
+	# 1지역 퍼시 외곽권 28종(25 + 그늘 올빼미·강 가재·덩굴 아귀꽃)
+	# + 2지역 세디아 16종(9 + 보물상자 미믹·사막 고블린·모래 풍뎅이·석상 수호자·미라 사제·모래 도마뱀·사막 여우)
+	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 28 + 16, "1지역 28종 + 2지역 16종")
 	assert_eq(int(prog[&"boss"].made), 2, "늪턱 구렁과 스핑크스")
 
 
@@ -52,3 +53,34 @@ func test_every_catalog_species_has_distinct_identity() -> void:
 		assert_false(names.has(e.display_name), "이름 중복: %s" % e.display_name)
 		ids[e.id] = true
 		names[e.display_name] = true
+
+
+
+## 지역별로 채운다(§25.3): 카탈로그의 모든 종이 사는 지역이 정해져 있고, 지역별 현황이 맞다.
+func test_every_species_has_region_and_region_counts() -> void:
+	for e: EnemyData in GameDB.ENEMIES:
+		if not e.in_catalog:
+			continue
+		assert_true(RegionDB.has_region(MonsterCatalog.region_of(e)), "%s: 사는 지역" % e.id)
+	var percy := MonsterCatalog.region_progress(RegionDB.PERCY)
+	assert_eq(int(percy[&"normal"].made), 23, "1지역 일반 23(목표 20)")
+	assert_eq(int(percy[&"rare"].made), 4, "1지역 희귀 4")
+	assert_eq(int(percy[&"boss"].made), 1)
+	var sedia := MonsterCatalog.region_progress(RegionDB.SEDIA)
+	assert_eq(int(sedia[&"normal"].made), 14, "2지역 일반 14(목표 22)")
+	assert_eq(int(sedia[&"rare"].made), 1, "2지역 희귀 1(미라 사제)")
+	assert_eq(int(sedia[&"boss"].made), 1, "스핑크스")
+	assert_eq(int(sedia[&"normal"].target), 22)
+
+
+## 새 종은 색·능력치만 바꾼 것이 아니다(§14.1~14.2): 같은 족(family)의 종끼리도 모델·공격 구성이 다르다.
+func test_new_species_differ_from_relatives() -> void:
+	var pairs := [[&"desert_goblin", &"goblin_scout"], [&"dune_fox", &"ash_wolf"], [&"mummy_priest", &"bandage_mummy"],
+		[&"gloom_owl", &"cave_bat"], [&"gloom_owl", &"dune_vulture"], [&"chest_mimic", &"barrel_cactus"]]
+	for pair: Array in pairs:
+		var a := GameDB.enemy(pair[0])
+		var b := GameDB.enemy(pair[1])
+		assert_ne(a.model_id, b.model_id, "%s ↔ %s: 실루엣(모델)" % pair)
+		var ids_a := a.attacks.map(func(x: EnemyAttackData) -> StringName: return x.id)
+		var ids_b := b.attacks.map(func(x: EnemyAttackData) -> StringName: return x.id)
+		assert_ne(ids_a, ids_b, "%s ↔ %s: 패턴(공격)" % pair)

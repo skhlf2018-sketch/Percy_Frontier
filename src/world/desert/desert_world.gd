@@ -1,7 +1,8 @@
 class_name DesertWorld
 extends RegionWorld
 ## 2지역 「세디아」(사막, 약 300m). 1지역 늪턱 구렁을 쓰러뜨린 캐릭터만 포탈로 들어온다.
-## 모래 언덕과 바위 탁자, 무너진 신전, 선인장 골짜기, 북쪽 끝의 보스 전장 「스핑크스의 뜰」.
+## 모래 언덕과 바위 탁자, 무너진 신전, 선인장 골짜기, 북쪽 끝 「스핑크스의 뜰」에 선 대피라미드.
+## 보스 스핑크스는 대피라미드 안(실내 구역 PyramidWorld) 미로 끝의 방에 있다. 피라미드 입구 문으로 드나든다.
 ## 도착 지점 「세디아 관문」에 거점(휴식·부활·저장)과 퍼시 외곽권으로 돌아가는 포탈이 있다.
 ## 사막에 서 있는 선인장은 장식이 아니라 모두 몬스터다(DesertLayout.ENCOUNTERS).
 
@@ -10,7 +11,8 @@ const MAP_REVEAL_RADIUS := 40.0
 var layout: DesertLayout
 var terrain: DesertTerrain
 var decor: DesertDecor
-var arena: SphinxArena
+## 스핑크스의 뜰에 선 대피라미드(바깥)와 입구 문
+var pyramid: PyramidExterior
 var encounters_node: DesertEncounters
 ## 퍼시 외곽권으로 돌아가는 포탈(늪턱 구렁을 쓰러뜨린 캐릭터에게만 보인다)
 var return_portal: RegionPortal
@@ -36,9 +38,9 @@ func _ready() -> void:
 	add_child(decor)
 	decor.build(terrain, layout)
 	_place_gate()
-	arena = SphinxArena.new()
-	arena.setup(self)
-	add_child(arena)
+	pyramid = PyramidExterior.new()
+	pyramid.setup(self)
+	add_child(pyramid)
 	encounters_node = DesertEncounters.new()
 	encounters_node.name = "Encounters"
 	add_child(encounters_node)
@@ -89,34 +91,39 @@ func ground_point(p: Vector2) -> Vector3:
 	return terrain.point_at(p)
 
 
+## 보스 싸움은 피라미드 안에서 한다(바깥에는 보스 체력바가 없다).
 func boss_bar_state() -> Dictionary:
-	return arena.boss_bar_state() if arena else {}
+	return {}
+
+
+## 나침반 해골: 아직 스핑크스를 쓰러뜨리지 않았으면 스핑크스가 있는 대피라미드를 가리킨다.
+func boss_marker() -> Vector2:
+	if pyramid == null or GameState.boss_defeated(RegionDB.boss_of(RegionDB.SEDIA)):
+		return Vector2.INF
+	return pyramid.marker_point()
 
 
 func default_respawn() -> Transform3D:
 	return return_portal.exit_transform() if return_portal else Transform3D(Basis(), terrain.point_at(DesertLayout.GATE))
 
 
-func arrival_transform(_from_region: StringName) -> Transform3D:
+## 피라미드 안에서 나오면 입구 앞, 다른 지역에서 오면 관문 포탈 앞
+func arrival_transform(from_region: StringName) -> Transform3D:
+	if from_region == RegionDB.PYRAMID and pyramid:
+		return pyramid.arrival_transform()
 	return default_respawn()
 
 
-func arrival_point(_from_region: StringName) -> SupplyPoint:
+func arrival_point(from_region: StringName) -> SupplyPoint:
+	if from_region == RegionDB.PYRAMID and pyramid:
+		return pyramid.supply
 	return gate_supply
-
-
-## 휴식하면 야외 무리와 함께 보스도 제자리에 엎드린다(싸우는 중이 아닐 때).
-func reset_all_encounters() -> void:
-	super.reset_all_encounters()
-	if arena:
-		arena.reset_if_idle()
 
 
 func track_player(player: Player) -> void:
 	if player == null:
 		return
 	encounters_node.focus = player
-	arena.player = player
 	var p := Vector2(player.global_position.x, player.global_position.z)
 	_area_timer -= get_process_delta_time()
 	if _area_timer <= 0.0:

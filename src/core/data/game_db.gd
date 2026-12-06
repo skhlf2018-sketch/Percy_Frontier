@@ -70,6 +70,10 @@ const ENEMIES := [
 	preload("res://data/enemies/bloat_pod.tres"),
 	preload("res://data/enemies/spore_mother.tres"),
 	preload("res://data/enemies/mire_maw.tres"),
+	# 1지역 새 종(그늘 숲·강가)
+	preload("res://data/enemies/gloom_owl.tres"),
+	preload("res://data/enemies/river_crayfish.tres"),
+	preload("res://data/enemies/snap_vine.tres"),
 	# 2지역 세디아
 	preload("res://data/enemies/needle_cactus.tres"),
 	preload("res://data/enemies/barrel_cactus.tres"),
@@ -80,6 +84,14 @@ const ENEMIES := [
 	preload("res://data/enemies/dune_vulture.tres"),
 	preload("res://data/enemies/bandage_mummy.tres"),
 	preload("res://data/enemies/sphinx.tres"),
+	# 2지역 세디아 새 종(대피라미드 안·야외)
+	preload("res://data/enemies/chest_mimic.tres"),
+	preload("res://data/enemies/desert_goblin.tres"),
+	preload("res://data/enemies/sand_scarab.tres"),
+	preload("res://data/enemies/stone_guardian.tres"),
+	preload("res://data/enemies/mummy_priest.tres"),
+	preload("res://data/enemies/sand_lizard.tres"),
+	preload("res://data/enemies/dune_fox.tres"),
 ]
 const CONSUMABLES := [
 	preload("res://data/consumables/field_suture.tres"),

@@ -6,6 +6,31 @@ extends RefCounted
 const CATEGORIES: Array[StringName] = [&"normal", &"rare", &"boss"]
 const TARGETS := {&"normal": 250, &"rare": 50, &"boss": 12}
 const NAMES := {&"normal": "일반", &"rare": "희귀", &"boss": "보스"}
+## 지역별 목표(기획서 §25.3: 한 번에 다 만들지 않고 지역별로 채운다). 문서의 「지역별 배분」 표와 같다.
+## 지금 만든 지역만 적는다(1지역 퍼시 외곽권, 2지역 세디아 — 대피라미드 안은 세디아에 센다).
+const REGION_TARGETS := {
+	&"percy_outskirts": {&"normal": 20, &"rare": 4, &"boss": 1},
+	&"sedia": {&"normal": 22, &"rare": 4, &"boss": 1},
+}
+## 이 빌드에 있는 종이 사는 지역(도감 지역별 현황). 새 종을 만들면 여기에 적는다(테스트가 빠진 종을 찾는다).
+const SPECIES_REGION := {
+	# 1지역 퍼시 외곽권
+	&"killer_rabbit": &"percy_outskirts", &"horn_rabbit": &"percy_outskirts", &"serial_rabbit": &"percy_outskirts",
+	&"mossback_calf": &"percy_outskirts", &"rock_charger": &"percy_outskirts", &"goldhorn_charger": &"percy_outskirts",
+	&"thorn_boar": &"percy_outskirts", &"bog_toad": &"percy_outskirts", &"spore_spitter": &"percy_outskirts",
+	&"bloat_pod": &"percy_outskirts", &"spore_mother": &"percy_outskirts", &"ash_wolf": &"percy_outskirts",
+	&"wolf_alpha": &"percy_outskirts", &"silvermane": &"percy_outskirts", &"bark_mantis": &"percy_outskirts",
+	&"cave_spider": &"percy_outskirts", &"cave_bat": &"percy_outskirts", &"goblin_scout": &"percy_outskirts",
+	&"goblin_brute": &"percy_outskirts", &"goblin_gunner": &"percy_outskirts", &"goblin_thrower": &"percy_outskirts",
+	&"goblin_shaman": &"percy_outskirts", &"goblin_chief": &"percy_outskirts", &"oneeye_sniper": &"percy_outskirts",
+	&"mire_maw": &"percy_outskirts", &"gloom_owl": &"percy_outskirts", &"river_crayfish": &"percy_outskirts",
+	&"snap_vine": &"percy_outskirts",
+	# 2지역 세디아(대피라미드 포함)
+	&"needle_cactus": &"sedia", &"barrel_cactus": &"sedia", &"cactus_giant": &"sedia", &"venom_scorpion": &"sedia",
+	&"baby_sphinx": &"sedia", &"sand_worm": &"sedia", &"dune_vulture": &"sedia", &"bandage_mummy": &"sedia",
+	&"sphinx": &"sedia", &"chest_mimic": &"sedia", &"desert_goblin": &"sedia", &"sand_scarab": &"sedia",
+	&"stone_guardian": &"sedia", &"mummy_priest": &"sedia", &"sand_lizard": &"sedia", &"dune_fox": &"sedia",
+}
 
 
 ## 위협 등급으로 카탈로그 구분을 정한다(일반·강화·정예는 일반 카탈로그).
@@ -35,3 +60,20 @@ static func progress() -> Dictionary:
 
 static func is_found(data: EnemyData) -> bool:
 	return GameState.bestiary.is_discovered(data.id)
+
+
+## 종이 사는 지역(모르면 &"")
+static func region_of(data: EnemyData) -> StringName:
+	return SPECIES_REGION.get(data.id, &"")
+
+
+## 지역의 구분별 {"target": 목표, "made": 이 빌드에 있는 종 수}
+static func region_progress(region_id: StringName) -> Dictionary:
+	var out := {}
+	var targets: Dictionary = REGION_TARGETS.get(region_id, {})
+	for c in CATEGORIES:
+		out[c] = {"target": int(targets.get(c, 0)), "made": 0}
+	for data: EnemyData in GameDB.ENEMIES:
+		if data.in_catalog and region_of(data) == region_id:
+			out[category_of(data)].made += 1
+	return out

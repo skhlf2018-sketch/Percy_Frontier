@@ -8,6 +8,8 @@ extends Interactable
 var item: WeaponItem
 ## 보스가 처음 쓰러질 때 놓은 무기면 그 보스 id(주우면 보스 기록의 "아직 줍지 않음"을 지운다)
 var boss_loot: StringName = &""
+## 주인(쓰러뜨린 플레이어의 id, Pickup.loot_owner와 같다). 비어 있으면 누구나 줍는다.
+var loot_owner: StringName = &""
 
 var _model: Node3D
 var _beam_mat: StandardMaterial3D
@@ -100,7 +102,9 @@ func get_prompt(_player: Node) -> String:
 
 
 ## 가방이 가득 차면 줍지 못한다(합쳐지는 피의 단검은 칸을 쓰지 않는다).
-func get_block_reason(_player: Node) -> String:
+func get_block_reason(player: Node) -> String:
+	if not Pickup.is_owned_by(loot_owner, player):
+		return "다른 사람의 전리품입니다."
 	if item and GameState.bag_full() and GameState.blood_merge_source(item).is_empty():
 		return "가방이 가득 찼습니다 (%d/%d) — 공명 장치(Tab) → 가방에서 버리거나 퍼시 공방 창고에 맡기세요" % [
 			GameState.bag.size(), GameState.BAG_SIZE]
@@ -110,6 +114,8 @@ func get_block_reason(_player: Node) -> String:
 ## 줍는다: 가방에 넣는다(지금 든 무기는 그대로). 피의 단검은 짝과 합쳐진다. 가방이 가득 차면 그대로 둔다.
 func interact(player: Node) -> void:
 	if item == null or not is_instance_valid(self) or is_queued_for_deletion():
+		return
+	if not Pickup.is_owned_by(loot_owner, player):
 		return
 	var twin := GameState.merge_blood_dagger(item)
 	if twin:
@@ -143,6 +149,12 @@ func _consume(player: Node) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	# 주인이 아닌 사람에게는 보이지 않고 판정도 없다(멀티플레이 대비. 지금은 늘 화면의 플레이어가 주인이다).
+	var players := get_tree().get_nodes_in_group(&"player")
+	var mine := players.is_empty() or Pickup.is_owned_by(loot_owner, players[0])
+	if visible != mine:
+		visible = mine
+		collision_layer = CombatLayers.INTERACTABLE if mine else 0
 	if _beam_mat and item:
 		_beam_mat.albedo_color.a = (0.2 + 0.06 * item.rarity) * (0.8 + 0.2 * sin(_t * 2.5))
 	if _label:

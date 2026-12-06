@@ -104,6 +104,9 @@ func _run() -> void:
 	if only == "desert" or only.begins_with("desert:"):
 		await _desert_shots()
 		return
+	if only == "pyramid" or only.begins_with("pyramid:"):
+		await _pyramid_only()
+		return
 	game = GAME.instantiate()
 	game.mode = Game.Mode.FIELD
 	add_child(game)
@@ -391,7 +394,8 @@ func _boss_shots() -> void:
 # --- 2지역 세디아(--only=desert, 몇 장만: --only=desert:91_,96_) ---
 
 ## 늪턱 구렁을 쓰러뜨린 캐릭터로 시작해 구렁의 포탈을 보고, 세디아로 건너가 도착 지점·선인장 괴물·독전갈·
-## 습힝킁승의 퀴즈·스핑크스의 뜰과 「퀴즈타임」 화면·지도를 찍는다.
+## 습힝킁승의 퀴즈·대피라미드(바깥, 입구, 안의 큰방·미로·보물상자 방의 미믹과 철창·스핑크스의 소환과 「퀴즈타임」·미로 지도)·
+## 세디아 지도·새 종 열 가지를 찍는다(--only=desert:99_,10 처럼 일부만).
 func _desert_shots() -> void:
 	only = only.substr(7) if only.begins_with("desert:") else ""
 	GameState.reset_session()
@@ -423,7 +427,7 @@ func _desert_shots() -> void:
 	await _dview("93_sedia_dusk_mesas", DesertLayout.MESAS + Vector2(50, 20), DesertLayout.MESAS, 18.7, 2.0, 1.5)
 	# 선인장 괴물: 선인장인 척하는 모습과 깨어난 모습
 	var cactus := _nearest_species(d, &"needle_cactus", DesertLayout.GATE + Vector2(28, -38))
-	if cactus:
+	if cactus and _want("94_", "95_"):
 		var cp := Vector2(cactus.global_position.x, cactus.global_position.z)
 		await _dview("94_cactus_pretending", cp + Vector2(0, 9), cp, 11.0, 4.0)
 		game.hud.visible = true
@@ -439,6 +443,46 @@ func _desert_shots() -> void:
 	# 독전갈(바위 대지)
 	game.hud.visible = true
 	var sp := DesertLayout.MESAS + Vector2(30, 30)
+	if _want("97_"):
+		await _scorpion_shot(d, pl, sp)
+	# 습힝킁승의 퀴즈
+	if _want("98_"):
+		await _baby_sphinx_shot(d, pl)
+	# 대피라미드(바깥): 뜰 남쪽 거점에서 본 모습과 입구
+	game.hud.visible = false
+	var py := d.pyramid
+	var sc := DesertLayout.SPHINX_CENTER
+	await _dview("99_pyramid_outside", DesertLayout.SPHINX_REST + Vector2(-14, 18), sc, 16.5, 4.0, 1.0)
+	var porch := Vector2(py.porch_front.x, py.porch_front.z)
+	game.hud.visible = true
+	await _dview("100_pyramid_entrance", porch + Vector2(-5, 13), porch + Vector2(0, -2), 17.5, 6.0, 0.5)
+	# 피라미드 안: 입구 큰방 → 미로 → 보물상자 방(미믹) → 스핑크스의 방(소환·결계·퀴즈타임) → 지도
+	if _want_any(["101_", "102_", "103_", "104_", "105_", "106_", "107_", "108_"]):
+		await _pyramid_shots()
+		game.change_region(RegionDB.SEDIA)
+		await _frames(20)
+		d = game.desert
+		pl = game.player
+	# 지도
+	if not _want_any(["109_", "110_", "111_"]):
+		return
+	for i in 30:
+		var t := float(i) / 29.0
+		var idx := t * (DesertLayout.PATH.size() - 1)
+		var a := DesertLayout.PATH[int(floor(idx))]
+		var b := DesertLayout.PATH[mini(int(floor(idx)) + 1, DesertLayout.PATH.size() - 1)]
+		GameState.reveal_map(a.lerp(b, idx - floor(idx)), DesertWorld.MAP_REVEAL_RADIUS)
+	for area in [&"sedia_gate", &"dune_sea", &"sphinx_court"]:
+		if not GameState.discovered_areas.has(area):
+			GameState.discovered_areas.append(area)
+	game.menus.open_status(StatusWindow.TAB_MAP)
+	await _menu_shot("109_sedia_map")
+	game.menus.close_all()
+	await _species_lineup()
+
+
+## 독전갈(바위 대지)
+func _scorpion_shot(d: DesertWorld, pl: Player, sp: Vector2) -> void:
 	await _dview("97_scorpion", sp, sp + Vector2(0, -8), 11.0, -8.0)
 	var scorp := _spawn_near(d, &"venom_scorpion", pl, 5.0)
 	for i in 30:
@@ -452,7 +496,10 @@ func _desert_shots() -> void:
 	await _frames(4)
 	await _shot("97_scorpion")
 	scorp.queue_free()
-	# 습힝킁승의 퀴즈
+
+
+## 습힝킁승의 퀴즈
+func _baby_sphinx_shot(d: DesertWorld, pl: Player) -> void:
 	var tp := DesertLayout.RUINS + Vector2(-16, 18)
 	await _dview("98_baby_sphinx_quiz", tp, DesertLayout.RUINS, 10.5, -6.0)
 	var baby := _spawn_near(d, &"baby_sphinx", pl, 4.5) as BabySphinx
@@ -472,46 +519,247 @@ func _desert_shots() -> void:
 		pl.answer_quiz(pl.quiz.problem.answer_index)
 	await _frames(4)
 	baby.queue_free()
-	# 스핑크스의 뜰과 퀴즈타임
+
+
+## 이 이름(들) 중 하나라도 찍을 차례인지(--only가 비었으면 모두)
+func _want(a: String, b: String = "") -> bool:
+	return only == "" or _matches(a) or (b != "" and _matches(b))
+
+
+func _want_any(names: Array) -> bool:
+	if only == "":
+		return true
+	for n: String in names:
+		if _matches(n):
+			return true
+	return false
+
+
+## 대피라미드 안만 찍는다(--only=pyramid, 몇 장만: --only=pyramid:106_,107_). 필드·사막을 불러오지 않아 메모리가 적게 든다.
+## 피라미드 안에서 저장한 것처럼 곧바로 안에서 시작하고, 끝에 새 종 열 가지를 입구 큰방에 세워 찍는다.
+func _pyramid_only() -> void:
+	only = only.substr(8) if only.begins_with("pyramid:") else ""
+	GameState.reset_session()
+	GameState.progress.character_name = "하람"
+	GameState.record_boss(&"mire_maw", "seen")
+	GameState.record_boss(&"mire_maw", "defeated")
+	var doc := {"game": {"mode": "field", "region": String(RegionDB.PYRAMID), "state": GameState.to_dict(), "player": {},
+		"checkpoint": "Supply_pyramid_gate", "time": 12.0}}
+	game = GAME.instantiate()
+	game.load_doc = doc
+	add_child(game)
+	await _frames(20)
+	game.menus.close_all()
+	await _pyramid_shots()
+	if not _want_any(["110_", "111_"]):
+		return
+	var py := game.pyramid
+	var pl := game.player
 	game.hud.visible = false
-	var sc := DesertLayout.SPHINX_CENTER
-	await _dview("99_sphinx_court", DesertLayout.SPHINX_REST + Vector2(-6, 0), sc, 16.0, -6.0, 1.0)
-	game.hud.visible = true
-	var arena := d.arena
-	pl.global_position = d.terrain.point_at(sc + Vector2(3, 14)) + Vector3.UP * 0.1
+	var hall := PyramidLayout.world_rect(PyramidLayout.HALL)
+	var ids: Array[StringName] = [&"chest_mimic", &"desert_goblin", &"sand_scarab", &"stone_guardian", &"mummy_priest",
+		&"sand_lizard", &"dune_fox", &"gloom_owl", &"river_crayfish", &"snap_vine"]
+	# 사진용 밝은 빛(게임에는 없다)
+	var lamp := OmniLight3D.new()
+	lamp.light_energy = 2.5
+	lamp.omni_range = 26.0
+	lamp.light_color = Color(1.0, 0.92, 0.8)
+	py.add_child(lamp)
+	lamp.position = Vector3(hall.get_center().x, 5.5, hall.get_center().y + 1.0)
+	var made: Array[Enemy] = []
+	for i in ids.size():
+		var e := EnemyBody.create(ids[i])
+		py.add_child(e)
+		e.global_position = Vector3(hall.position.x + 1.6 + i * 2.4, 1.4 if ids[i] == &"gloom_owl" else 0.05,
+			hall.position.y + 2.8)
+		e.rotation.y = PI
+		e.reset_physics_interpolation()
+		e.set_physics_process(false)
+		made.append(e)
+	for e in made:
+		if e.has_method("wake"):
+			e.call("wake", null)
+	await _frames(6)
+	pl.global_position = Vector3(hall.get_center().x, 0.1, hall.end.y - 1.2)
+	pl.yaw = 0.0
+	pl.pitch = deg_to_rad(-8.0)
 	pl.reset_physics_interpolation()
-	for i in 40:
-		await get_tree().physics_frame
-		pl.stats.hp = pl.stats.max_hp
-	if arena.boss:
+	await _frames(12)
+	await _shot("110_new_species_lineup")
+	for k in 5:
+		var x := hall.position.x + 1.6 + (k * 2 + 0.5) * 2.4
+		pl.global_position = Vector3(x, 0.1, hall.position.y + 6.6)
+		pl.yaw = 0.0
+		pl.pitch = deg_to_rad(-14.0)
+		pl.reset_physics_interpolation()
+		await _frames(8)
+		await _shot("111_species_close_%d" % k)
+
+
+## 대피라미드 안(실내 구역): 큰방, 횃불 미로, 보물상자 방의 미믹과 철창, 스핑크스의 소환과 결계, 퀴즈타임, 미로 지도
+func _pyramid_shots() -> void:
+	game.change_region(RegionDB.PYRAMID)
+	await _frames(30)
+	var py := game.pyramid
+	var pl := game.player
+	game.hud.visible = true
+	var hall := PyramidLayout.world_rect(PyramidLayout.HALL)
+	await _pview("101_pyramid_hall", Vector2(hall.get_center().x + 6.0, hall.end.y - 3.0),
+		PyramidLayout.door_point(PyramidLayout.HALL_DOOR[0], PyramidLayout.HALL_DOOR[1]), 0.0)
+	# 미로: 미라 무리 쪽 통로
+	var g := _pyramid_group(py, &"bandage_mummy")
+	var gp := Vector2(g.global_position.x, g.global_position.z) if g else PyramidLayout.cell_center(Vector2i(7, 11))
+	var gc := PyramidLayout.cell_at(gp)
+	var from := gp + Vector2(0, 8.0)
+	for nb in py.layout.neighbors(gc):
+		from = PyramidLayout.cell_center(nb) + Vector2(nb - gc) * 2.0
+		break
+	await _pview("102_pyramid_maze", from, gp, -4.0)
+	# 보물상자 방
+	var room := py.rooms[0]
+	for i in 10:
+		await _frames(1)
+		if room.mimic:
+			break
+	if room.mimic and _want_any(["103_", "104_", "105_"]):
+		var inside := room.door_center - room.door_normal * 1.6
+		var chest := Vector2(room.mimic.global_position.x, room.mimic.global_position.z)
+		await _pview("103_mimic_chest", Vector2(inside.x, inside.z), chest, -12.0)
+		var near := room.mimic.global_position + (inside - room.mimic.global_position).normalized() * 2.9
+		pl.global_position = Vector3(near.x, 0.1, near.z)
+		pl.reset_physics_interpolation()
+		for i in 40:
+			await get_tree().physics_frame
+			pl.stats.hp = pl.stats.max_hp
+		# 돌아서서 철창이 내려온 문을 한 장, 미믹을 한 장
+		pl.global_position = inside + (room.mimic.global_position - inside) * 0.35 + Vector3.UP * 0.1
+		pl.reset_physics_interpolation()
+		pl.yaw = _yaw_to(pl, room.mimic.global_position)
+		pl.pitch = deg_to_rad(-10.0)
+		for i in 12:
+			await get_tree().physics_frame
+			pl.stats.hp = pl.stats.max_hp
+		await _shot("104_mimic_awake")
+		pl.yaw = _yaw_to(pl, room.door_center)
+		pl.pitch = deg_to_rad(4.0)
+		await _frames(8)
+		await _shot("105_mimic_gate_locked")
+		room.mimic._apply_damage(room.mimic.hp + 10.0, null, Hurtbox.Zone.NORMAL)
+		await _frames(30)
+	# 스핑크스의 방: 소환과 결계
+	var arena := py.arena
+	if not _want_any(["106_", "107_"]):
+		arena = null
+	if arena and arena.boss:
+		var rc := arena.rect
+		pl.global_position = Vector3(rc.get_center().x + 5.0, 0.1, rc.end.y - 5.0)
+		pl.reset_physics_interpolation()
+		for i in 200:
+			await get_tree().physics_frame
+			pl.stats.hp = pl.stats.max_hp
+			if arena.boss.guarded:
+				break
+		for i in 40:
+			await get_tree().physics_frame
+			pl.stats.hp = pl.stats.max_hp
+		pl.yaw = _yaw_to(pl, arena.boss.global_position)
+		pl.pitch = deg_to_rad(6.0)
+		await _frames(6)
+		await _shot("106_sphinx_summons")
+		# 소환수를 걷어 내면 결계가 깨지고 퀴즈타임
 		arena.boss._quiz_clock = Sphinx.QUIZ_INTERVAL
+		for m in arena.boss.minions:
+			if is_instance_valid(m) and m.is_alive():
+				m._apply_damage(m.hp + 10.0, null, Hurtbox.Zone.NORMAL)
 		for i in 600:
 			await get_tree().physics_frame
 			pl.stats.hp = pl.stats.max_hp
 			if pl.is_answering_quiz():
 				break
 		pl.yaw = _yaw_to(pl, arena.boss.global_position)
-		pl.pitch = deg_to_rad(4.0)
+		pl.pitch = deg_to_rad(6.0)
 		await _frames(8)
-		await _shot("100_sphinx_quiz_time")
+		await _shot("107_sphinx_quiz_time")
 		if pl.is_answering_quiz():
 			pl.answer_quiz(pl.quiz.problem.answer_index)
-		for i in 30:
-			await get_tree().physics_frame
-			pl.stats.hp = pl.stats.max_hp
-		await _shot("101_sphinx_dazed")
-	# 지도
-	for i in 30:
-		var t := float(i) / 29.0
-		var idx := t * (DesertLayout.PATH.size() - 1)
-		var a := DesertLayout.PATH[int(floor(idx))]
-		var b := DesertLayout.PATH[mini(int(floor(idx)) + 1, DesertLayout.PATH.size() - 1)]
-		GameState.reveal_map(a.lerp(b, idx - floor(idx)), DesertWorld.MAP_REVEAL_RADIUS)
-	for area in [&"sedia_gate", &"dune_sea", &"sphinx_court"]:
+		await _frames(4)
+	# 미로 지도: 입구에서 방까지 걸은 길을 드러낸다.
+	var path := py.layout.path(PyramidLayout.EXIT_CELL, Vector2i(5, 3))
+	for c in path:
+		GameState.reveal_map(PyramidLayout.cell_center(c), PyramidWorld.MAP_REVEAL_RADIUS)
+	for area: StringName in PyramidLayout.AREAS:
 		if not GameState.discovered_areas.has(area):
 			GameState.discovered_areas.append(area)
 	game.menus.open_status(StatusWindow.TAB_MAP)
-	await _menu_shot("102_sedia_map")
+	await _menu_shot("108_pyramid_map")
+	game.menus.close_all()
+
+
+func _pyramid_group(py: PyramidWorld, id: StringName) -> EncounterGroup:
+	for g in py.maze_groups:
+		for e in g.members:
+			if is_instance_valid(e) and e.data.id == id:
+				return g
+	return null
+
+
+## 피라미드 안에서 p(x, z)에 서서 target(x, z)을 바라본다(바닥 높이 0).
+func _pview(shot_name: String, p: Vector2, target: Vector2, pitch_deg: float) -> void:
+	if only != "" and not _matches(shot_name):
+		return
+	var pl := game.player
+	pl.global_position = Vector3(p.x, 0.1, p.y)
+	pl.velocity = Vector3.ZERO
+	var dir := Vector3(target.x, 0, target.y) - Vector3(p.x, 0, p.y)
+	pl.yaw = atan2(-dir.x, -dir.z)
+	pl.pitch = deg_to_rad(pitch_deg)
+	pl.reset_physics_interpolation()
+	await _frames(14)
+	await _shot(shot_name)
+
+
+## 새 종 열 가지를 한 줄로 세워 모습을 확인한다(세디아 바위 탁자 그늘, 낮).
+func _species_lineup() -> void:
+	if not _want_any(["110_", "111_"]):
+		return
+	var d := game.desert
+	var pl := game.player
+	game.hud.visible = false
+	var base := DesertLayout.GATE + Vector2(22, -10)
+	d.day_night.advance_to(11.0)
+	var ids: Array[StringName] = [&"chest_mimic", &"desert_goblin", &"sand_scarab", &"stone_guardian", &"mummy_priest",
+		&"sand_lizard", &"dune_fox", &"gloom_owl", &"river_crayfish", &"snap_vine"]
+	var made: Array[Enemy] = []
+	for i in ids.size():
+		var at := base + Vector2(-13.5 + i * 3.0, 0)
+		var e := EnemyBody.create(ids[i])
+		d.add_child(e)
+		e.global_position = d.terrain.point_at(at) + Vector3.UP * (1.6 if ids[i] == &"gloom_owl" else 0.05)
+		e.rotation.y = 0.0
+		e.reset_physics_interpolation()
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+		made.append(e)
+	await _frames(4)
+	for e in made:
+		e.process_mode = Node.PROCESS_MODE_INHERIT
+		e.set_physics_process(false)
+	pl.global_position = d.terrain.point_at(base + Vector2(0, -12)) + Vector3.UP * 0.1
+	pl.yaw = _yaw_to(pl, d.terrain.point_at(base))
+	pl.pitch = deg_to_rad(-6.0)
+	pl.reset_physics_interpolation()
+	await _frames(12)
+	await _shot("110_new_species_lineup")
+	# 가까이서 둘씩
+	for k in 5:
+		var mid := base + Vector2(-12.0 + k * 6.0, 0)
+		pl.global_position = d.terrain.point_at(mid + Vector2(0, -4.2)) + Vector3.UP * 0.1
+		pl.yaw = _yaw_to(pl, d.terrain.point_at(mid))
+		pl.pitch = deg_to_rad(-12.0)
+		pl.reset_physics_interpolation()
+		await _frames(8)
+		await _shot("111_species_close_%d" % k)
+	for e in made:
+		e.queue_free()
 
 
 ## 세디아에서 p(x, z)에 서서 target(x, z)을 바라본다.

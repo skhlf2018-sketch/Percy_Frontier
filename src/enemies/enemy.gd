@@ -5,7 +5,9 @@ extends CharacterBody3D
 ## - 공격은 전조(windup) → 판정(active) → 회복(recovery). 전조는 모양·색·소리로 패링 가능 여부를 알린다.
 ## - 생성 직후와 벽 너머에서는 공격하지 않는다.
 ## - 경직 저항이 있어 무한 경직이 불가능하다.
-## - 거점에서 너무 멀어지면 순간이동하지 않고 걸어서 돌아간다.
+## - 어그로 규칙(사장님 결정, 모든 종 같음): 한번 플레이어를 쫓기 시작하면 시간이 지나도, 보이지 않아도 포기하지 않고
+##   죽을 때까지 쫓는다. 플레이어가 AGGRO_RELEASE_STEPS걸음(1걸음 STEP_LENGTH m, 22.5m)보다 멀리 떨어질 때만 풀린다.
+##   풀리면 순간이동하지 않고 걸어서 제자리로 돌아간다. 보스는 이 규칙 대신 싸움터 규칙(떠나면 처음으로)을 따른다.
 ## 종별 행동은 하위 클래스가 가상 함수를 덮어써서 정한다.
 
 signal died(enemy: Enemy)
@@ -17,7 +19,12 @@ enum AttackPhase { NONE, WINDUP, ACTIVE, RECOVERY }
 const GRAVITY := 20.0
 const SPAWN_GRACE := 1.5
 const PERCEPTION_INTERVAL := 0.15
-const LOSE_TARGET_TIME := 4.0
+## 어그로가 풀리는 거리: AGGRO_RELEASE_STEPS걸음 × STEP_LENGTH m(= 22.5m). 모든 종이 같은 값을 쓴다.
+const AGGRO_RELEASE_STEPS := 30
+const STEP_LENGTH := 0.75
+## 풀리는 거리보다 멀리서 알아챈 경우(넓은 시야·총소리·저격): 처음 거리 + 이만큼을 넘어 멀어지면 풀린다.
+## 다가올수록 이 한도도 줄어 22.5m까지 내려온다(최초 감지 거리는 종마다 그대로 둔다).
+const AGGRO_FAR_MARGIN := 3.0
 const INVESTIGATE_WAIT := 3.0
 const ALERT_DELAY := 0.4
 const PACK_CALL_DELAY := 0.35
@@ -61,10 +68,18 @@ var awareness: float = 0.0
 var poise: float = 0.0
 ## 생성한 야외 무리(EncounterGroup). 없을 수 있다.
 var encounter: Node = null
+## 보스가 불러낸 소환수(스핑크스의 미라·사막 고블린): 처치해도 재료·은화·무기를 떨어뜨리지 않는다(경험치·도감은 그대로).
+var summoned: bool = false
+## 주는 피해 배율(소환수는 약하게 부른다)
+var damage_mult: float = 1.0
+## 이 적을 쓰러뜨린 플레이어(처치·드롭의 주인). 멀티플레이가 되면 드롭은 이 플레이어에게만 보이고 주워진다.
+var killed_by: Node = null
 
 var _state_time: float = 0.0
 var _perception_timer: float = 0.0
 var _lost_sight_time: float = 0.0
+## 이번 어그로가 풀리는 거리(멀리서 알아챘으면 처음엔 더 크고, 다가올수록 aggro_release_distance까지 준다)
+var _aggro_limit: float = INF
 var _spawn_grace: float = SPAWN_GRACE
 var _stagger_mult: float = 1.0
 var _stagger_mult_timer: float = 0.0
@@ -315,12 +330,36 @@ func _fly(delta: float) -> void:
 	_ground_timer -= delta
 	if _ground_timer <= 0.0:
 		_ground_timer = 0.25
+		var space := get_world_3d().direct_space_state
+		unbury(space)
 		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 2.0, global_position + Vector3.DOWN * 30.0,
 			CombatLayers.WORLD)
-		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		var hit := space.intersect_ray(q)
 		_ground_y = hit.position.y if not hit.is_empty() else global_position.y - fly_height
 	var want := _fly_target_y()
 	velocity.y = clampf((want - global_position.y) * 3.0, -7.0, 7.0)
+
+
+## 지형(높이 지도)은 두께 없는 면이라, 몸이 그 밑으로 빠지면 위로 날아도 면 뒤쪽에 막혀 못 올라온다
+## (모래 독수리가 땅에 끼어 날갯짓만 하던 버그). 위로 쏜 광선이 면의 뒤쪽에만 닿으면 땅속이므로 면 위로 꺼낸다.
+## 천장처럼 앞면이 아래를 보는 면은 앞면으로 닿으므로 건드리지 않는다. 꺼냈으면 true.
+func unbury(space: PhysicsDirectSpaceState3D) -> bool:
+	var from := global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 8.0, CombatLayers.WORLD)
+	q.hit_back_faces = true
+	var back := space.intersect_ray(q)
+	if back.is_empty():
+		return false
+	var back_y := (back.position as Vector3).y
+	q.hit_back_faces = false
+	var front := space.intersect_ray(q)
+	if not front.is_empty() and (front.position as Vector3).y <= back_y + 0.01:
+		return false
+	global_position.y = back_y + 0.8
+	velocity.y = maxf(velocity.y, 0.0)
+	_ground_y = back_y
+	reset_physics_interpolation()
+	return true
 
 
 func _fly_target_y() -> float:
@@ -504,7 +543,8 @@ func _process_chase(delta: float) -> void:
 
 func _process_return(delta: float) -> void:
 	hp = minf(data.max_hp, hp + data.max_hp * RETURN_HEAL_PER_SEC * delta)
-	if global_position.distance_to(home_position) > 1.2:
+	# 땅 위 거리로 잰다(날아다니는 적은 제자리 위 공중에 머문다).
+	if Vector2(global_position.x - home_position.x, global_position.z - home_position.z).length() > 1.2:
 		_move_toward(home_position, data.run_speed * 0.8, delta)
 		return
 	_stop(delta)
@@ -515,9 +555,13 @@ func _process_return(delta: float) -> void:
 	_set_state(State.IDLE)
 
 
+## 잠깐 물러난다(크게 다친 늑대·토끼). 어그로 규칙에 따라 포기하지 않고 곧 다시 쫓는다.
 func _process_flee(delta: float) -> void:
-	if target == null or _state_time > 3.5:
-		_set_state(State.RETURN)
+	if target == null or not is_instance_valid(target) or not target.alive:
+		_lose_target()
+		return
+	if _state_time > 3.5:
+		_set_state(State.CHASE)
 		return
 	var away := global_position - target.global_position
 	away.y = 0.0
@@ -575,24 +619,45 @@ func _perceive() -> void:
 					alert(p)
 			else:
 				awareness = maxf(0.0, awareness - 0.25 * PERCEPTION_INTERVAL)
-		State.ALERT, State.CHASE, State.ATTACK, State.STAGGER, State.STUNNED:
+		State.ALERT, State.CHASE, State.ATTACK, State.STAGGER, State.STUNNED, State.FLEE:
+			# 어그로가 끌린 동안은 보이지 않아도 쫓는다(시간이 지나 포기하지 않는다). 공격은 보일 때만 한다.
+			last_known_position = p.global_position
 			if _sees_target:
-				last_known_position = p.global_position
 				_lost_sight_time = 0.0
 				p.mark_combat()
 			else:
 				_lost_sight_time += PERCEPTION_INTERVAL
-				if _lost_sight_time > LOSE_TARGET_TIME and state == State.CHASE:
-					_investigate(last_known_position)
-					target = null
-			if _beyond_leash(p):
+			if target == p and beyond_aggro_range(p):
 				_lose_target()
 
 
+## 어그로가 풀리는 기본 거리(m): 30걸음 × 0.75m = 22.5m
+static func aggro_release_distance() -> float:
+	return float(AGGRO_RELEASE_STEPS) * STEP_LENGTH
 
-func _beyond_leash(p: Player) -> bool:
-	return global_position.distance_to(home_position) > data.leash_radius \
-		and p.global_position.distance_to(home_position) > data.leash_radius
+
+## 플레이어와의 땅 위 거리
+func flat_distance_to(point: Vector3) -> float:
+	return Vector2(point.x - global_position.x, point.z - global_position.z).length()
+
+
+## 이 종이 거리 규칙으로 어그로를 푸는지(보스는 싸움터 규칙을 따른다)
+func releases_aggro_by_distance() -> bool:
+	return data.threat_tier != EnemyData.ThreatTier.BOSS
+
+
+## 플레이어가 어그로가 풀리는 거리보다 멀리 떨어졌는지(풀리는 한도는 다가올수록 22.5m까지 준다).
+func beyond_aggro_range(p: Player) -> bool:
+	if p == null or not releases_aggro_by_distance():
+		return false
+	var dist := flat_distance_to(p.global_position)
+	_aggro_limit = maxf(aggro_release_distance(), minf(_aggro_limit, dist + AGGRO_FAR_MARGIN))
+	return dist > _aggro_limit
+
+
+## 지금 어그로가 풀리는 거리(테스트·표시용)
+func aggro_limit() -> float:
+	return _aggro_limit
 
 
 ## 플레이어가 이 적을 충분히 보았으면 도감에 관찰로 기록한다.
@@ -648,7 +713,7 @@ func _on_disturbed() -> void:
 func alert(p: Player) -> void:
 	if state == State.DEAD or p == null:
 		return
-	var was_engaged := is_engaged()
+	var was_engaged := is_engaged() or state == State.FLEE
 	target = p
 	last_known_position = p.global_position
 	awareness = 1.0
@@ -656,6 +721,8 @@ func alert(p: Player) -> void:
 	p.mark_combat()
 	_on_disturbed()
 	if not was_engaged:
+		# 새 어그로: 멀리서 알아챘으면 그 거리 + 여유까지는 풀리지 않는다.
+		_aggro_limit = maxf(aggro_release_distance(), flat_distance_to(p.global_position) + AGGRO_FAR_MARGIN)
 		_set_state(State.ALERT)
 		if data.pack_alert_radius > 0.0:
 			_pack_call_pending = PACK_CALL_DELAY
@@ -687,6 +754,7 @@ func _lose_target() -> void:
 		_end_attack(false)
 	target = null
 	_sees_target = false
+	_aggro_limit = INF
 	_set_state(State.RETURN)
 
 
@@ -928,7 +996,7 @@ func _try_hit_target(a: EnemyAttackData) -> bool:
 	if not CombatQuery.has_line_of_sight(get_world_3d(), eye, target.get_chest_position()):
 		return false
 	_attack_hit_done = true
-	var info := DamageInfo.create(a.damage, DamageInfo.Kind.ENEMY_MELEE, self)
+	var info := DamageInfo.create(a.damage * damage_mult, DamageInfo.Kind.ENEMY_MELEE, self)
 	info.parryable = a.parryable
 	info.status_buildup = a.status_buildup()
 	info.knockback = a.knockback
@@ -980,8 +1048,9 @@ func _launch_projectile(a: EnemyAttackData, origin: Vector3, aim_point: Vector3)
 	var attack := a
 	var attacker_ref: WeakRef = weakref(self)
 	var sound := _projectile_blast_sound()
-	p.on_hit = func(hit: Dictionary) -> void: Enemy.projectile_blast(p, attack, hit.position, attacker_ref, color, sound)
-	p.on_expire = func() -> void: Enemy.projectile_blast(p, attack, p.global_position, attacker_ref, color, sound)
+	var mult := damage_mult
+	p.on_hit = func(hit: Dictionary) -> void: Enemy.projectile_blast(p, attack, hit.position, attacker_ref, color, sound, mult)
+	p.on_expire = func() -> void: Enemy.projectile_blast(p, attack, p.global_position, attacker_ref, color, sound, mult)
 	var parent: Node = get_tree().current_scene if get_tree().current_scene else get_tree().root
 	p.launch(parent, origin, vel)
 
@@ -1001,7 +1070,7 @@ func _projectile_blast_sound() -> StringName:
 
 ## 투사체 폭발: 범위 안의 플레이어에게 방어·패링할 수 없는 피해(회피 무적으로 피할 수 있다).
 static func projectile_blast(ctx: Node3D, a: EnemyAttackData, position: Vector3, attacker_ref: WeakRef,
-		color := Color(1.0, 0.5, 0.15), sound := &"sac_burst") -> void:
+		color := Color(1.0, 0.5, 0.15), sound := &"sac_burst", dmg_mult: float = 1.0) -> void:
 	CombatFx.explosion(ctx, position, a.projectile_blast_radius, color)
 	Sfx.play_at(sound, position)
 	if ctx == null or not ctx.is_inside_tree():
@@ -1017,7 +1086,7 @@ static func projectile_blast(ctx: Node3D, a: EnemyAttackData, position: Vector3,
 		return
 	if not CombatQuery.has_line_of_sight(p.get_world_3d(), center, p.get_chest_position()):
 		return
-	var info := DamageInfo.create(a.damage, DamageInfo.Kind.ENEMY_PROJECTILE, attacker_ref.get_ref())
+	var info := DamageInfo.create(a.damage * dmg_mult, DamageInfo.Kind.ENEMY_PROJECTILE, attacker_ref.get_ref())
 	info.parryable = false
 	info.status_buildup = a.status_buildup()
 	info.knockback = a.knockback
@@ -1054,7 +1123,7 @@ func _fire_shot(a: EnemyAttackData) -> void:
 	var closest := Geometry3D.get_closest_point_to_segment(chest, from, end)
 	if closest.distance_to(chest) > 0.5:
 		return
-	var info := DamageInfo.create(a.damage, DamageInfo.Kind.ENEMY_PROJECTILE, self)
+	var info := DamageInfo.create(a.damage * damage_mult, DamageInfo.Kind.ENEMY_PROJECTILE, self)
 	info.parryable = false
 	info.knockback = a.knockback
 	info.direction = dir
@@ -1315,6 +1384,7 @@ func _die(info: DamageInfo, zone: int) -> void:
 	_clear_overlay()
 	_corpse_timer = CORPSE_TIME
 	var by_player := info != null and info.is_from_player()
+	killed_by = info.attacker if by_player and info.attacker is Player else target
 	if by_player or (target != null):
 		_reward(info, zone)
 	Sfx.play_at(&"kill", global_position + Vector3.UP * eye_height, -2.0)
@@ -1338,25 +1408,37 @@ func _reward(info: DamageInfo, zone: int) -> void:
 	if p:
 		p.stats.add_resonance(data.resonance_on_kill * progress.resonance_gain_mult())
 	if data.xp_reward > 0:
-		GameState.grant_xp(data.xp_reward, data.display_name)
+		GameState.grant_xp(data.xp_reward if not summoned else maxi(1, data.xp_reward / 3), data.display_name)
+	# 소환수는 경험치만 준다(보스 싸움에서 재료를 끝없이 얻지 않게).
+	if summoned:
+		if randf() < 0.25:
+			Pickup.spawn_ammo(self, global_position + Vector3.UP * 0.4)
+		return
 	var drop_origin := global_position + Vector3.UP * 0.4
 	var luck := progress.drop_chance_mult()
+	# 떨어진 것의 주인: 쓰러뜨린 플레이어(멀티플레이가 되면 그 사람에게만 보이고 주워진다)
+	var owner_id := Pickup.owner_id_of(killed_by)
+	var drops: Array[Node] = []
 	if randf() < data.ammo_drop_chance * luck:
-		Pickup.spawn_ammo(self, drop_origin)
+		drops.append(Pickup.spawn_ammo(self, drop_origin))
 	if randf() < data.heal_drop_chance * luck:
-		Pickup.spawn_consumable(self, drop_origin + Vector3(0.4, 0.0, 0.0), &"field_suture")
+		drops.append(Pickup.spawn_consumable(self, drop_origin + Vector3(0.4, 0.0, 0.0), &"field_suture"))
 	# 재료와 은화(기획서 §11.1: 일반 몬스터는 탄약·회복 재료·몬스터 재료 중심)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	for drop in ItemDB.roll_drops(data.id, luck, rng):
-		Pickup.spawn_material(self, drop_origin + Vector3(rng.randf_range(-0.4, 0.4), 0.1, rng.randf_range(-0.4, 0.4)), drop[0], drop[1])
-	Pickup.spawn_silver(self, drop_origin + Vector3(-0.3, 0.1, 0.2), ItemDB.roll_silver(data.id, rng))
+		drops.append(Pickup.spawn_material(self, drop_origin + Vector3(rng.randf_range(-0.4, 0.4), 0.1, rng.randf_range(-0.4, 0.4)),
+			drop[0], drop[1]))
+	drops.append(Pickup.spawn_silver(self, drop_origin + Vector3(-0.3, 0.1, 0.2), ItemDB.roll_silver(data.id, rng)))
 	# 무기(기획서 §11.1): 무기는 몬스터에게서만 얻는다. 이름 있는 무기는 그 종을 처음 쓰러뜨리면 반드시 떨어진다.
 	var entry := GameState.bestiary.get_entry(data.id)
 	var first_kill := entry != null and entry.kills <= 1
 	var weapons := WeaponDrops.roll(data.id, luck, first_kill, rng)
 	for i in weapons.size():
-		_drop_weapon(weapons[i], global_position + global_basis.x * (-0.6 - 0.5 * i) + global_basis.z * 0.3)
+		drops.append(_drop_weapon(weapons[i], global_position + global_basis.x * (-0.6 - 0.5 * i) + global_basis.z * 0.3))
+	for d in drops:
+		if d != null and "loot_owner" in d:
+			d.set(&"loot_owner", owner_id)
 
 
 ## 무기를 바닥에 떨어뜨리고, 희귀 이상이거나 이름 있는 무기면 알린다.

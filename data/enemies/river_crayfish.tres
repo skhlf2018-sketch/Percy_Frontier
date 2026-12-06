@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"pincer_snap"
+display_name = "집게 찝기"
+kind = 0
+max_range = 2.2
+windup = 0.5
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.6
+damage = 10
+reach = 2.0
+hit_angle_deg = 80
+knockback = 3
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"claw_crush"
+display_name = "집게 조이기"
+kind = 0
+parryable = false
+max_range = 2.0
+windup = 0.9
+active_time = 0.25
+recovery = 0.9
+cooldown = 4.5
+damage = 15
+reach = 1.9
+hit_angle_deg = 60
+knockback = 4
+weight = 0.7
+
+[resource]
+script = ExtResource("2_data")
+id = &"river_crayfish"
+display_name = "강 가재"
+family = "갑각류"
+threat_tier = 0
+combat_role = "방어·반격"
+description = "경계 강과 늪가에 사는 커다란 가재. 정면에서 오는 공격은 붉은 큰 집게를 들어 막고, 막자마자 집게로 되받아친다. 집게로 꽉 조이는 공격은 막을 수 없다. 옆이나 뒤로 돌아가 꼬리 마디를 노려라(약점)."
+model_id = &"river_crayfish"
+max_hp = 110
+defense = 0.1
+walk_speed = 1.8
+run_speed = 4.4
+turn_speed_deg = 300
+poise = 40
+stagger_duration = 0.9
+mass_kg = 30
+sight_range = 18
+sight_fov_deg = 160
+proximity_sense = 3.0
+hearing_mult = 0.9
+leash_radius = 30
+pack_alert_radius = 10
+chill_mult = 0.7
+shock_mult = 1.5
+bleed_mult = 0.5
+level = 4
+xp_reward = 26
+resonance_on_kill = 4
+ammo_drop_chance = 0.35
+heal_drop_chance = 0.06
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

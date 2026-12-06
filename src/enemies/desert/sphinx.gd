@@ -1,24 +1,34 @@
 class_name Sphinx
 extends Enemy
-## 스핑크스(세디아 보스, 기획서 §16): 사자 몸에 줄무늬 머릿수건, 금빛 날개, 이마의 보석.
+## 스핑크스(세디아 보스, 기획서 §16): 사자 몸에 줄무늬 머릿수건, 금빛 날개, 이마의 보석. 대피라미드 안 「스핑크스의 방」.
+## 소환과 결계(사장님 결정): 깨어나 포효하자마자 미라 3마리와 사막 고블린 5마리를 불러낸다.
+##  - 소환수가 하나라도 남아 있으면 금빛 결계 안에서 제자리에 엎드려 지켜본다(맞지 않고 공격하지도 않는다).
+##  - 소환수를 다 쓰러뜨리면 결계가 깨지며 3초 동안 휘청이고(이마의 보석이 드러난다) 12초 동안 공격할 수 있다.
+##    그동안은 아래의 단계별 패턴으로 맞서 싸운다. 시간이 다 되면 다시 포효하고 소환을 되풀이한다.
+##  - 소환수는 약하게 부른다(HP 60%, 주는 피해 70%). 처치하면 경험치만 준다.
 ## 스킬 「퀴즈타임」: 싸우는 동안 30초마다(퀴즈 시간은 세지 않는다) 수학 문제를 낸다(MathQuiz.Level.BOSS).
+##  - 결계 안에 있는 동안은 내지 않고 기다렸다가, 결계가 깨지면 낸다(소환수에 둘러싸여 답하지 않게).
 ##  - 보기 셋 중 하나를 고른다: 숫자 키 1·2·3 또는 화면의 보기 버튼(마우스 클릭·터치). 제한 시간 10초(실제 시간).
 ##  - 퀴즈 동안의 공정성: 스핑크스는 공격을 멈추고 앉아서 기다리며 맞지도 않는다. 게임은 0.3배속으로 느려지고
 ##    (날아오던 것도 느려진다), 플레이어는 움직이고 피할 수 있지만 무기·스킬은 쓰지 않는다.
 ##  - 맞히면: 스핑크스가 크게 흔들려 6초 동안 정신을 잃고 이마의 보석(약점, 배율 2.8)이 드러난다. 공명 +30.
+##    공격할 수 있는 시간도 8초 늘어난다.
 ##  - 틀리거나 시간이 다 되면: 「수수께끼의 벌」 모래 번개(피할 수 없는 피해 26)와 3초 둔화.
 ##  - 문제는 단계마다 늘어난다: 1단계 두 자리 덧셈·뺄셈 → 2단계 구구단 곱셈 → 3단계 나눗셈.
 ## 퀴즈 말고도 세 단계 패턴이 있다:
 ##  - 1단계: 앞발 할퀴기(정면·패링 가능), 덮치기(패링 불가, 오벨리스크에 부딪히면 기절), 꼬리 채찍(옆·뒤에 있을 때만)
 ##  - 2단계(HP 65% 미만): 포효 뒤 날갯바람(밀쳐 내기)과 모래 구슬 세 발이 더해진다.
 ##  - 3단계(HP 30% 미만): 포효 뒤 이마의 보석에서 햇빛 광선(붉은 조준선 전조)이 더해지고 모든 전조가 짧아진다.
-## 싸움터 밖으로 나간 상대는 쫓지 않는다(밖에서 쏘기만 하면 날개로 몸을 감싸 상처를 아물린다).
+## 싸움터(방) 밖으로 나간 상대는 쫓지 않는다(밖에서 쏘기만 하면 날개로 몸을 감싸 상처를 아물린다).
 
 signal phase_changed(phase: int)
 signal awakened
 ## 퀴즈를 냈다 / 퀴즈가 끝났다(테스트·연출용)
 signal quiz_started(session: QuizSession)
 signal quiz_finished(session: QuizSession)
+## 소환수를 불러냈다 / 결계가 깨졌다
+signal minions_summoned(minions: Array)
+signal guard_broken
 
 const PHASE2_RATIO := 0.65
 const PHASE3_RATIO := 0.30
@@ -35,6 +45,17 @@ const ORB_COUNT := 3
 const ORB_SPREAD_DEG := 14.0
 const HIDE_REGEN := 0.02
 const HIDE_DELAY := 2.5
+## 소환(사장님 결정: 미라 3마리와 사막 고블린 5마리)
+const SUMMON_MUMMY := &"bandage_mummy"
+const SUMMON_GOBLIN := &"desert_goblin"
+const SUMMON_MUMMIES := 3
+const SUMMON_GOBLINS := 5
+const SUMMON_HP_MULT := 0.6
+const SUMMON_DAMAGE_MULT := 0.7
+## 결계가 깨진 뒤 공격할 수 있는 시간, 깨질 때 휘청이는 시간, 퀴즈를 맞히면 늘어나는 시간
+const VULNERABLE_TIME := 12.0
+const OPEN_STAGGER := 3.0
+const QUIZ_WINDOW_BONUS := 8.0
 
 var phase: int = 1
 ## 석상처럼 엎드려 잠들어 있다(싸움터가 깨운다).
@@ -47,6 +68,16 @@ var quiz: QuizSession = null
 ## 퀴즈를 낸 횟수·맞힌 횟수(이번 싸움)
 var quizzes_asked: int = 0
 var quizzes_solved: int = 0
+## 결계 안(소환수가 남아 있다): 맞지 않고 공격하지 않는다.
+var guarded: bool = false
+## 지금 살아 있는 소환수와 불러낸 횟수
+var minions: Array[Enemy] = []
+var waves: int = 0
+## 소환수가 나오는 자리(싸움터가 정한다. 비어 있으면 둘레에 반원으로)
+var mummy_points: Array[Vector3] = []
+var goblin_points: Array[Vector3] = []
+## 사각형 싸움터(방). 크기가 0이면 원형(arena_radius, fight_radius)을 쓴다.
+var arena_rect := Rect2()
 
 var _gem: Hurtbox = null
 var _gem_light: OmniLight3D = null
@@ -61,7 +92,11 @@ var _arena_set: bool = false
 var _wing_spread: float = 0.0
 var _rng := RandomNumberGenerator.new()
 var _barrier: MeshInstance3D = null
+var _barrier_mat: ShaderMaterial = null
 var _dead_time: float = 0.0
+var _window_left: float = 0.0
+var _pending_summon: bool = false
+var _block_notice: float = 0.0
 
 
 func _on_ready() -> void:
@@ -77,6 +112,15 @@ func set_arena(center: Vector3, floor_radius: float, fight_r: float) -> void:
 	arena_center = center
 	arena_radius = floor_radius
 	fight_radius = fight_r
+
+
+## 사각형 방을 싸움터로 쓴다(대피라미드의 스핑크스의 방). r은 스핑크스가 다닐 수 있는 바닥.
+func set_arena_rect(r: Rect2) -> void:
+	_arena_set = true
+	arena_rect = r
+	arena_center = Vector3(r.get_center().x, arena_center.y, r.get_center().y)
+	arena_radius = minf(r.size.x, r.size.y) * 0.5
+	fight_radius = r.size.length() * 0.5
 
 
 func _on_body_built(rig_node: CreatureRig) -> void:
@@ -116,17 +160,38 @@ func _on_body_built(rig_node: CreatureRig) -> void:
 	bs.radius = 3.4
 	bs.height = 5.2
 	_barrier.mesh = bs
-	var bm := StandardMaterial3D.new()
-	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	bm.albedo_color = Color(1.0, 0.78, 0.3, 0.12)
+	# 가장자리만 금빛으로 빛나는 막(가운데는 비쳐 스핑크스가 보인다)
+	var bm := ShaderMaterial.new()
+	bm.shader = _barrier_shader()
 	_barrier.material_override = bm
+	_barrier_mat = bm
 	_barrier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_barrier.position = Vector3(0, 2.0, -0.4)
 	_barrier.visible = false
 	add_child(_barrier)
+
+
+static var _barrier_shader_cache: Shader = null
+
+
+## 결계 셰이더: 바라보는 방향과 비스듬한 가장자리일수록 밝고, 가로 빛 띠가 천천히 흐른다.
+static func _barrier_shader() -> Shader:
+	if _barrier_shader_cache:
+		return _barrier_shader_cache
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
+uniform vec4 tint : source_color = vec4(1.0, 0.78, 0.3, 1.0);
+uniform float strength = 1.0;
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
+	float band = 0.5 + 0.5 * sin(UV.y * 48.0 - TIME * 2.5);
+	ALBEDO = tint.rgb;
+	ALPHA = clamp((0.006 + rim * 0.6 + band * rim * 0.25) * strength, 0.0, 1.0);
+}
+"""
+	_barrier_shader_cache = sh
+	return sh
 
 
 # --- 공개 조회 ---
@@ -154,6 +219,20 @@ func quiz_time_left() -> float:
 	return maxf(0.0, QUIZ_INTERVAL - _quiz_clock)
 
 
+## 결계가 깨진 뒤 남은 공격 시간(초). 결계 안이면 0.
+func window_left() -> float:
+	return 0.0 if guarded else maxf(_window_left, 0.0)
+
+
+## 살아 있는 소환수 수
+func minions_alive() -> int:
+	var n := 0
+	for m in minions:
+		if is_instance_valid(m) and m.is_alive():
+			n += 1
+	return n
+
+
 func telegraph_info() -> Dictionary:
 	if _attack and (_attack.id == &"roar" or _attack.id == &"quiz_time"):
 		return {}
@@ -167,6 +246,7 @@ func awaken(p: Player) -> void:
 	dormant = false
 	_quiz_clock = 0.0
 	_pending_roar = true
+	_pending_summon = true
 	Sfx.play_at(&"maw_roar", global_position + Vector3.UP * 3.0, 3.0, 1.25)
 	awakened.emit()
 	if p:
@@ -198,6 +278,11 @@ func reset_fight() -> void:
 	_quiz_clock = 0.0
 	quizzes_asked = 0
 	quizzes_solved = 0
+	despawn_minions()
+	guarded = false
+	waves = 0
+	_window_left = 0.0
+	_pending_summon = false
 	if phase != 1:
 		phase = 1
 		phase_changed.emit(phase)
@@ -245,6 +330,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if not dormant and not is_quizzing() and state != State.IDLE:
 		_quiz_clock += delta
+	_block_notice = maxf(0.0, _block_notice - delta)
+	_tick_summons(delta)
 	var exposed := (state == State.STUNNED or state == State.STAGGER) \
 		or (state == State.ATTACK and _attack != null and _attack.id == &"roar")
 	if _gem and _gem.is_enabled() != exposed:
@@ -255,7 +342,9 @@ func _physics_process(delta: float) -> void:
 			_glow_mat.albedo_color.a = 0.3 + 0.2 * sin(_clock * 9.0)
 			_gem_light.light_energy = 2.0
 	if _barrier:
-		_barrier.visible = is_quizzing()
+		_barrier.visible = is_quizzing() or guarded
+		if _barrier_mat:
+			_barrier_mat.set_shader_parameter(&"strength", 1.0 + 0.25 * sin(_clock * 5.0) if guarded else 0.7)
 	if state != State.STUNNED:
 		_dazed = false
 
@@ -285,6 +374,14 @@ func _process_chase(delta: float) -> void:
 		_pending_roar = false
 		_force_attack(&"roar")
 		return
+	# 결계 안: 제자리에 엎드려 지켜본다(공격·퀴즈 없음).
+	if guarded:
+		if _flat_distance(home_position) > 1.5:
+			_move_toward(home_position, data.walk_speed, delta)
+		else:
+			_stop(delta)
+			_face_toward(target.global_position, delta)
+		return
 	# 퀴즈타임: 30초마다. 상대가 다른 퀴즈에 답하고 있으면 끝날 때까지 기다린다.
 	if _quiz_clock >= QUIZ_INTERVAL and not target.is_answering_quiz():
 		_force_attack(&"quiz_time")
@@ -308,10 +405,15 @@ func _flat_distance(point: Vector3) -> float:
 
 
 func _outside_fight(point: Vector3) -> bool:
+	if arena_rect.size != Vector2.ZERO:
+		return not arena_rect.grow(4.0).has_point(Vector2(point.x, point.z))
 	return Vector2(point.x - arena_center.x, point.z - arena_center.z).length() > fight_radius
 
 
 func _clamp_to_floor(point: Vector3, margin: float) -> Vector3:
+	if arena_rect.size != Vector2.ZERO:
+		var r := arena_rect.grow(-margin)
+		return Vector3(clampf(point.x, r.position.x, r.end.x), point.y, clampf(point.z, r.position.y, r.end.y))
 	var off := Vector2(point.x - arena_center.x, point.z - arena_center.z)
 	var r := maxf(arena_radius - margin, 1.0)
 	if off.length() > r:
@@ -322,6 +424,9 @@ func _clamp_to_floor(point: Vector3, margin: float) -> Vector3:
 # --- 단계 ---
 
 func _apply_damage(amount: float, info: DamageInfo, zone: int) -> void:
+	# 결계 안에서는 어떤 피해(화상·폭발 포함)도 받지 않는다.
+	if guarded:
+		return
 	super._apply_damage(amount, info, zone)
 	if state == State.DEAD:
 		return
@@ -341,7 +446,21 @@ func receive_hit(info: DamageInfo, hurtbox: Hurtbox) -> HitResult:
 	# 퀴즈 동안은 금빛 결계 안에 있다(맞지 않는다).
 	if is_quizzing():
 		return null
+	# 소환수가 남아 있으면 결계가 막는다(막힌 자리에 금빛이 튄다).
+	if guarded:
+		_blocked(info)
+		return null
 	return super.receive_hit(info, hurtbox)
+
+
+func _blocked(info: DamageInfo) -> void:
+	var at := info.hit_position if info.hit_position != Vector3.ZERO else global_position + Vector3.UP * 2.5
+	CombatFx.impact(self, at, Color(1.0, 0.82, 0.35), 0.35, 0.18)
+	Sfx.play_at(&"hit_armor", at, -2.0, 1.3)
+	if _block_notice <= 0.0 and info.is_from_player():
+		_block_notice = 6.0
+		GameEvents.notify("금빛 결계가 막는다 — 소환된 미라와 사막 고블린을 먼저 쓰러뜨려라 (남은 %d)" % minions_alive(),
+			GameEvents.NoticeKind.INFO)
 
 
 # --- 퀴즈타임 ---
@@ -374,6 +493,8 @@ func _on_quiz_resolved(session: QuizSession) -> void:
 		QuizSession.Outcome.CORRECT:
 			quizzes_solved += 1
 			_daze()
+			if not guarded:
+				_window_left += QUIZ_WINDOW_BONUS
 		QuizSession.Outcome.WRONG, QuizSession.Outcome.TIMEOUT:
 			_riddle_penalty()
 	quiz_finished.emit(session)
@@ -420,7 +541,7 @@ func _cancel_quiz() -> void:
 # --- 공격 ---
 
 func _attack_allowed(a: EnemyAttackData) -> bool:
-	if target == null:
+	if target == null or guarded:
 		return false
 	var ang := facing_angle_to(target.global_position)
 	match a.id:
@@ -474,6 +595,9 @@ func _on_attack_active(a: EnemyAttackData) -> void:
 	match a.id:
 		&"roar":
 			_roar()
+			if _pending_summon:
+				_pending_summon = false
+				summon_wave()
 		&"quiz_time":
 			_start_quiz()
 		&"wing_gust":
@@ -622,6 +746,8 @@ func _animate(delta: float) -> void:
 
 func _die(info: DamageInfo, zone: int) -> void:
 	_cancel_quiz()
+	guarded = false
+	despawn_minions()
 	super._die(info, zone)
 	if _gem_glow:
 		_gem_glow.visible = false
@@ -640,3 +766,117 @@ func _process_dead(delta: float) -> void:
 		_visual.position.y = -maxf(_dead_time - 12.0, 0.0) * 0.25
 	if _dead_time > 20.0:
 		queue_free()
+
+
+# --- 소환과 결계 ---
+
+## 미라와 사막 고블린을 불러내고 결계를 두른다.
+func summon_wave() -> void:
+	if state == State.DEAD:
+		return
+	guarded = true
+	waves += 1
+	_window_left = 0.0
+	if _attack and _attack.id != &"roar":
+		_end_attack(false)
+	var alive: Array[Enemy] = []
+	for m in minions:
+		if is_instance_valid(m) and m.is_alive():
+			alive.append(m)
+	minions = alive
+	var mp: Array[Vector3] = mummy_points if not mummy_points.is_empty() else _ring_points(SUMMON_MUMMIES, 9.0, 0.0)
+	var gp: Array[Vector3] = goblin_points if not goblin_points.is_empty() else _ring_points(SUMMON_GOBLINS, 7.0, 0.35)
+	for i in SUMMON_MUMMIES:
+		_spawn_minion(SUMMON_MUMMY, mp[i % mp.size()] + _spread(i))
+	for i in SUMMON_GOBLINS:
+		_spawn_minion(SUMMON_GOBLIN, gp[i % gp.size()] + _spread(i + 3))
+	Sfx.play_at(&"maw_roar", global_position + Vector3.UP * 3.0, 2.0, 1.5)
+	Sfx.play_at(&"mud_burst", global_position, 2.0, 0.7)
+	GameEvents.notify("%s이(가) 미라와 사막 고블린을 불러냈다 — 모두 쓰러뜨려야 금빛 결계가 깨진다" % data.display_name,
+		GameEvents.NoticeKind.WARNING)
+	minions_summoned.emit(minions.duplicate())
+
+
+## 소환수가 다 쓰러지면 결계가 깨지고, 공격할 수 있는 시간이 지나면 다시 부른다.
+func _tick_summons(delta: float) -> void:
+	if dormant or state == State.DEAD:
+		return
+	if guarded:
+		if minions_alive() == 0:
+			_break_guard()
+		return
+	if _window_left > 0.0 and not is_quizzing() and target != null:
+		_window_left -= delta
+		if _window_left <= 0.0 and not _pending_summon:
+			_window_left = 0.0
+			_pending_roar = true
+			_pending_summon = true
+
+
+func _break_guard() -> void:
+	guarded = false
+	minions.clear()
+	_window_left = VULNERABLE_TIME
+	if _attack:
+		_end_attack(false)
+	_state_timer = OPEN_STAGGER
+	_set_state(State.STUNNED)
+	Sfx.play_at(&"armor_break", global_position + Vector3.UP * 3.0, 4.0, 0.7)
+	CombatFx.explosion(self, global_position + Vector3.UP * 2.0, 3.4, Color(1.0, 0.8, 0.35, 0.5))
+	var p := _find_player()
+	if p:
+		p.camera_rig.add_trauma(0.2)
+	GameEvents.notify("금빛 결계가 깨졌다! %d초 동안 %s을(를) 공격할 수 있다" % [int(VULNERABLE_TIME), data.display_name],
+		GameEvents.NoticeKind.INFO)
+	guard_broken.emit()
+
+
+func _spawn_minion(id: StringName, at: Vector3) -> Enemy:
+	var parent := get_parent() as Node3D
+	if parent == null:
+		return null
+	var e := EnemyBody.create(id)
+	if e == null:
+		return null
+	e.summoned = true
+	e.damage_mult = SUMMON_DAMAGE_MULT
+	e.position = parent.to_local(at)
+	e.rotation.y = rotation.y
+	parent.add_child(e)
+	e.reset_physics_interpolation()
+	e.hp = e.data.max_hp * SUMMON_HP_MULT
+	if target and target.alive:
+		e.alert(target)
+	CombatFx.explosion(self, at + Vector3.UP * 0.6, 1.3, Color(0.92, 0.8, 0.52, 0.7))
+	minions.append(e)
+	return e
+
+
+## 소환 자리가 없을 때: 스핑크스 앞쪽 반원
+func _ring_points(n: int, radius: float, phase_off: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var fwd := -global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
+	for i in n:
+		var a := lerpf(-1.2, 1.2, (float(i) + 0.5) / float(n)) + phase_off
+		out.append(global_position + fwd.rotated(Vector3.UP, a) * radius)
+	return out
+
+
+static func _spread(i: int) -> Vector3:
+	return Vector3(sin(float(i) * 2.3), 0.0, cos(float(i) * 2.3)) * 0.8
+
+
+## 소환수를 모두 없앤다(싸움이 처음으로 돌아갈 때, 스핑크스가 쓰러질 때).
+func despawn_minions(fx: bool = true) -> void:
+	for m in minions:
+		if is_instance_valid(m) and not m.is_queued_for_deletion():
+			if fx and m.is_inside_tree():
+				CombatFx.explosion(m, m.global_position + Vector3.UP * 0.6, 1.0, Color(0.92, 0.8, 0.52, 0.5))
+			m.queue_free()
+	minions.clear()
+
+
+func _exit_tree() -> void:
+	despawn_minions(false)
