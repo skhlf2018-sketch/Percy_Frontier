@@ -55,9 +55,25 @@ func map_texture() -> ImageTexture:
 	return null
 
 
+## 지역의 반쪽 크기(m): 지역은 원점을 가운데로 한 변 2 × half_extent()인 정사각형이다.
+## 지역 크기에 대한 비율 좌표(-1..1)를 월드 좌표로 바꿀 때 쓴다: from_unit(u) = u × half_extent().
+func half_extent() -> float:
+	return 256.0
+
+
+## 지역 크기 비율 좌표(-1..1, -Y가 북쪽) → 월드 좌표(x, z)
+func from_unit(u: Vector2) -> Vector2:
+	return u * half_extent()
+
+
+## 월드 좌표(x, z) → 지역 크기 비율 좌표(-1..1)
+func to_unit(p: Vector2) -> Vector2:
+	return p / half_extent()
+
+
 ## 지도가 그리는 범위의 절반(지도 가운데가 원점, m)
 func map_half_size() -> float:
-	return 256.0
+	return half_extent()
 
 
 ## 지도가 드러나는 반경(m)
@@ -84,6 +100,18 @@ func arrival_transform(_from_region: StringName) -> Transform3D:
 ## 다른 지역에서 왔을 때 부활 지점이 되는 거점(없으면 null)
 func arrival_point(_from_region: StringName) -> SupplyPoint:
 	return null
+
+
+## 위치(x, z)에서 가장 가까운 거점
+func nearest_supply_point(p: Vector2) -> SupplyPoint:
+	var best: SupplyPoint = null
+	var best_d := INF
+	for sp in supply_points:
+		var d := Vector2(sp.global_position.x, sp.global_position.z).distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = sp
+	return best
 
 
 ## 순간이동한 뒤 둘레(풀밭 등)를 곧바로 채운다.

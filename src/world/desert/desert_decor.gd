@@ -1,8 +1,20 @@
 class_name DesertDecor
 extends Node3D
-## 세디아의 풍경: 사암 바위, 무너진 신전의 기둥과 벽, 관문의 천막 야영지, 흩어진 뼈, 마른 덤불.
+## 세디아의 풍경: 사암 바위, 무너진 신전의 기둥과 벽, 관문의 천막 야영지, 흩어진 뼈, 마른 덤불,
+## 푸른 샘의 야자, 거인의 뼈 골짜기의 커다란 갈비뼈.
 ## 선인장은 하나도 두지 않는다(사막의 선인장은 모두 몬스터다: DesertLayout.ENCOUNTERS).
 ## 모양은 알아볼 수 있는 정도로 단순하게 만든다(그래픽 담당이 다듬는다).
+## 넓은 지도(896m)라 바위·뼈·덤불은 구역별 MultiMesh로 묶고 거리(visibility range)에 따라 그리지 않는다.
+
+## 흩어진 것들의 수(지역 넓이에 맞춰 0.5의 8배)
+const ROCK_COUNT := 560
+const BONE_COUNT := 96
+const SHRUB_COUNT := 320
+## 구역 크기와 보이는 거리
+const DECOR_CHUNK := 128.0
+const ROCK_END := 280.0
+const BONE_END := 220.0
+const SHRUB_END := 140.0
 
 const SANDSTONE := Color(0.72, 0.52, 0.36)
 const PALE_STONE := Color(0.84, 0.74, 0.58)
@@ -12,6 +24,7 @@ var layout: DesertLayout
 ## 무너진 신전 기둥 자리(충돌체가 있다)
 var ruin_columns: Array[Vector3] = []
 
+var _bone_mesh: Mesh
 var _stone_mat: StandardMaterial3D
 var _pale_mat: StandardMaterial3D
 var _solid: StaticBody3D
@@ -34,6 +47,8 @@ func build(t: DesertTerrain, l: DesertLayout) -> void:
 	_build_outpost()
 	_scatter_bones(rng)
 	_scatter_shrubs(rng)
+	_build_palms(rng)
+	_build_giant_bones()
 
 
 ## 사암 재질(물체 공간 삼면 투영의 돌 결)
@@ -88,7 +103,49 @@ func _blocked(p: Vector2, margin: float) -> bool:
 		return true
 	if p.distance_to(DesertLayout.SPHINX_REST) < 10.0 or p.distance_to(DesertLayout.RUINS) < 14.0:
 		return true
+	if p.distance_to(DesertLayout.OASIS) < DesertLayout.OASIS_RADIUS + 4.0:
+		return true
+	for id: StringName in DesertLayout.BEACONS:
+		if p.distance_to(DesertLayout.BEACONS[id]) < 8.0:
+			return true
 	return absf(p.x) > DesertLayout.HALF_SIZE - 20.0 or absf(p.y) > DesertLayout.HALF_SIZE - 20.0
+
+
+## 흩어진 것의 자리(지도 가장자리 20m 안쪽)
+static func _random_spot(rng: RandomNumberGenerator) -> Vector2:
+	var r := DesertLayout.HALF_SIZE - 20.0
+	return Vector2(rng.randf_range(-r, r), rng.randf_range(-r, r))
+
+
+## 변환 목록을 구역(DECOR_CHUNK)별 MultiMesh로 나눠 붙인다(멀면 그리지 않는다).
+func _emit_chunked(mesh: Mesh, xforms: Array, node_name: String, vis_end: float, mat: Material = null,
+		shadow: bool = true) -> void:
+	var buckets := {}
+	for t: Transform3D in xforms:
+		var key := Vector2i(int(floor((t.origin.x + DesertLayout.HALF_SIZE) / DECOR_CHUNK)),
+			int(floor((t.origin.z + DesertLayout.HALF_SIZE) / DECOR_CHUNK)))
+		if not buckets.has(key):
+			buckets[key] = []
+		(buckets[key] as Array).append(t)
+	for key: Vector2i in buckets:
+		var list: Array = buckets[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "%s_%d_%d" % [node_name, key.x, key.y]
+		mmi.multimesh = mm
+		mmi.visibility_range_end = vis_end
+		mmi.visibility_range_end_margin = 20.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		if mat:
+			mmi.material_override = mat
+		if not shadow:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
 
 
 func _scatter_rocks(rng: RandomNumberGenerator) -> void:
@@ -100,13 +157,14 @@ func _scatter_rocks(rng: RandomNumberGenerator) -> void:
 		per_mesh.append([])
 	var placed := 0
 	var tries := 0
-	while placed < 70 and tries < 600:
+	while placed < ROCK_COUNT and tries < ROCK_COUNT * 9:
 		tries += 1
-		var p := Vector2(rng.randf_range(-140, 140), rng.randf_range(-140, 140))
+		var p := _random_spot(rng)
 		if _blocked(p, 3.0):
 			continue
-		# 바위 탁자 둘레와 골짜기에 더 많이
-		var near_mesa := p.distance_to(DesertLayout.MESAS) < 60.0 or p.distance_to(DesertLayout.CACTUS_VALLEY) < 45.0
+		# 바위 탁자 둘레와 골짜기, 마른 물길, 뼈 골짜기에 더 많이
+		var near_mesa := p.distance_to(DesertLayout.MESAS) < 170.0 or p.distance_to(DesertLayout.CACTUS_VALLEY) < 120.0 \
+			or layout.distance_to_wadi(p) < 20.0 or p.distance_to(DesertLayout.BONE_VALLEY) < DesertLayout.BONE_RADIUS + 30.0
 		if not near_mesa and rng.randf() < 0.55:
 			continue
 		var s := rng.randf_range(0.5, 2.4) if near_mesa else rng.randf_range(0.4, 1.4)
@@ -124,18 +182,8 @@ func _scatter_rocks(rng: RandomNumberGenerator) -> void:
 		placed += 1
 	for k in meshes.size():
 		var list: Array = per_mesh[k]
-		if list.is_empty():
-			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = meshes[k]
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "Rocks_%d" % k
-		mmi.multimesh = mm
-		add_child(mmi)
+		if not list.is_empty():
+			_emit_chunked(meshes[k], list, "Rocks_%d" % k, ROCK_END)
 
 
 ## 무너진 신전: 둥글게 늘어선 부러진 기둥, 문틀이 남은 벽, 쓰러진 석상의 머리, 바닥 돌판
@@ -331,47 +379,106 @@ func _scatter_bones(rng: RandomNumberGenerator) -> void:
 			b.cone(at, at + Vector3(0.1, 0.55, side * 0.6), 0.04, &"root", CreatureMaterials.Kind.HORN, bone_col, Vector3(0, 0.1, side * 0.15), 6)
 	b.ellipsoid(Vector3(-1.6, 0.05, 0), Vector3(0.28, 0.22, 0.4), &"root", CreatureMaterials.Kind.HORN, bone_col, bone_col.darkened(0.2))
 	var mesh := b.build().mesh
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	var xfs: Array[Transform3D] = []
+	_bone_mesh = mesh
+	var xfs: Array = []
 	var tries := 0
-	while xfs.size() < 12 and tries < 200:
+	while xfs.size() < BONE_COUNT and tries < BONE_COUNT * 16:
 		tries += 1
-		var p := Vector2(rng.randf_range(-135, 135), rng.randf_range(-135, 135))
+		var p := _random_spot(rng)
 		if _blocked(p, 2.0):
 			continue
 		xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.4)),
 			_ground(p) - Vector3.UP * 0.12))
-	mm.instance_count = xfs.size()
-	for i in xfs.size():
-		mm.set_instance_transform(i, xfs[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "Bones"
-	mmi.multimesh = mm
-	add_child(mmi)
+	_emit_chunked(mesh, xfs, "Bones", BONE_END)
 
 
 ## 마른 덤불(선인장이 아닌, 잎 없는 가지 뭉치)
 func _scatter_shrubs(rng: RandomNumberGenerator) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = TreeKit.dead(7333)
-	var xfs: Array[Transform3D] = []
+	var xfs: Array = []
 	var tries := 0
-	while xfs.size() < 40 and tries < 400:
+	while xfs.size() < SHRUB_COUNT and tries < SHRUB_COUNT * 10:
 		tries += 1
-		var p := Vector2(rng.randf_range(-140, 140), rng.randf_range(-140, 140))
+		var p := _random_spot(rng)
 		if _blocked(p, 1.5):
 			continue
 		var s := rng.randf_range(0.16, 0.3)
 		xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * 0.7, s)), _ground(p) - Vector3.UP * 0.1))
-	mm.instance_count = xfs.size()
-	for i in xfs.size():
-		mm.set_instance_transform(i, xfs[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "DryShrubs"
-	mmi.multimesh = mm
-	mmi.material_override = TreeKit.material()
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+	_emit_chunked(TreeKit.dead(7333), xfs, "DryShrubs", SHRUB_END, TreeKit.material(), false)
+
+
+## 푸른 샘의 야자: 휜 줄기와 늘어진 잎
+func _build_palms(rng: RandomNumberGenerator) -> void:
+	var kit := MeshKit.Builder.new()
+	var trunk := Color(0.45, 0.36, 0.26)
+	var leaf := Color(0.3, 0.46, 0.2)
+	for i in 9:
+		var a := TAU * float(i) / 9.0 + rng.randf_range(-0.2, 0.2)
+		var p := DesertLayout.OASIS + Vector2(cos(a), sin(a)) * (DesertLayout.OASIS_RADIUS + rng.randf_range(3.0, 9.0))
+		var base := _ground(p)
+		var h := rng.randf_range(6.0, 9.0)
+		var lean := Vector3(cos(a + 0.4), 0.0, sin(a + 0.4)) * rng.randf_range(0.8, 1.8)
+		var prev := base - Vector3.UP * 0.3
+		for k in 6:
+			var t := float(k + 1) / 6.0
+			var q := base + Vector3.UP * h * t + lean * t * t
+			kit.frustum(prev, q, lerpf(0.26, 0.17, t - 1.0 / 6.0), lerpf(0.26, 0.17, t), 7, Color(trunk * (0.9 + 0.05 * (k % 2)), 0.0))
+			prev = q
+		for f in 8:
+			var fa := TAU * float(f) / 8.0 + rng.randf_range(-0.2, 0.2)
+			var dir := Vector3(cos(fa), 0.0, sin(fa))
+			var mid := prev + dir * 1.6 + Vector3.UP * 0.35
+			var tip := prev + dir * 3.2 - Vector3.UP * 1.0
+			var side := dir.cross(Vector3.UP).normalized() * 0.45
+			kit.quad(prev, mid + side, tip, mid - side, Color(leaf * rng.randf_range(0.85, 1.1), 0.0), Vector3.UP + dir * 0.3)
+			kit.quad(prev, mid - side, tip, mid + side, Color(leaf * rng.randf_range(0.8, 1.0), 0.0), -Vector3.UP)
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.3
+		cyl.height = h
+		cs.shape = cyl
+		cs.position = base + Vector3.UP * h * 0.5 + lean * 0.3
+		_solid.add_child(cs)
+	var mi := MeshInstance3D.new()
+	mi.name = "OasisPalms"
+	mi.mesh = kit.commit()
+	mi.material_override = MeshKit.solid_material()
+	mi.visibility_range_end = 420.0
+	add_child(mi)
+
+
+## 거인의 뼈 골짜기: 모래에 반쯤 묻힌 커다란 짐승의 갈비뼈와 두개골(멀리서도 보이는 표지)
+func _build_giant_bones() -> void:
+	if _bone_mesh == null:
+		return
+	var at := DesertLayout.BONE_VALLEY
+	var scale := 7.5
+	var yaw := 0.6
+	var mi := MeshInstance3D.new()
+	mi.name = "GiantBones"
+	mi.mesh = _bone_mesh
+	mi.position = _ground(at) - Vector3.UP * 0.8
+	mi.rotation.y = yaw
+	mi.scale = Vector3.ONE * scale
+	add_child(mi)
+	var basis := Basis(Vector3.UP, yaw)
+	# 등뼈와 두개골, 갈비뼈 끝(걸어서 사이로 지나갈 수 있다)
+	_add_box(mi.position + basis * Vector3(0.05, 0.15, 0.1) * scale, Vector3(2.6 * scale, 0.7, 0.9), basis)
+	var skull := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.32 * scale
+	skull.shape = sph
+	skull.position = mi.position + basis * Vector3(-1.6, 0.1, 0.0) * scale
+	_solid.add_child(skull)
+	for i in 6:
+		for side: float in [-1.0, 1.0]:
+			var rib := mi.position + basis * Vector3(-1.0 + i * 0.42 + 0.05, 0.3, side * 0.55) * scale
+			_add_box(rib, Vector3(0.5, 0.55 * scale, 0.5), basis)
+
+
+func _add_box(center: Vector3, size: Vector3, basis: Basis) -> void:
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	cs.transform = Transform3D(basis, center)
+	_solid.add_child(cs)

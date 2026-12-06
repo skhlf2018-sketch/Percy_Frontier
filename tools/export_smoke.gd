@@ -212,7 +212,7 @@ func _play_field() -> void:
 			await _frames(2)
 		game.menus.close_all()
 		var arena: Node = desert.arena
-		p.global_position = desert.terrain.point_at(Vector2(-4, -100)) + Vector3.UP * 0.2
+		p.global_position = desert.terrain.point_at(DesertLayout.SPHINX_CENTER + Vector2(0, 14)) + Vector3.UP * 0.2
 		for i in 60:
 			await _frames(1)
 			p.stats.hp = p.stats.max_hp

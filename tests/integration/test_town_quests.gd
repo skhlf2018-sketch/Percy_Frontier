@@ -204,14 +204,27 @@ func test_workshop_sells_no_weapons_but_stores_and_upgrades() -> void:
 	assert_eq(GameState.silver, before + value)
 
 
-func test_travel_after_tower_fixed() -> void:
+func _reveal_at(sp: SupplyPoint) -> void:
+	GameState.reveal_map(Vector2(sp.global_position.x, sp.global_position.z), 12.0)
+
+
+func test_travel_between_beacons_and_inn_after_tower() -> void:
 	var inn := game.field.supply_point_by_name("Supply_inn")
+	var drop := game.field.supply_point_by_name("Supply_drop_site")
 	var camp := game.field.supply_point_by_name("Supply_camp")
-	assert_true(game.travel_targets(inn).is_empty(), "통신탑을 고치기 전에는 공명 이동이 없다")
+	var lake := game.field.supply_point_by_name("Supply_reed_lake")
+	assert_not_null(lake, "넓어진 땅의 비콘")
+	assert_true(game.travel_targets(inn).is_empty(), "통신탑을 고치기 전에는 여관에서 공명 이동이 없다")
+	_reveal_at(camp)
+	_reveal_at(inn)
+	var from_drop := game.travel_targets(drop)
+	assert_true(from_drop.has(camp), "가 본 비콘으로는 처음부터 이동할 수 있다")
+	assert_false(from_drop.has(lake), "가 보지 않은 비콘으로는 갈 수 없다")
+	assert_false(from_drop.has(inn), "여관은 통신탑을 고친 뒤부터")
 	GameState.quests.from_dict({"quests": {"main_signal": {"state": QuestLog.State.DONE, "step": 4, "count": 0}}})
-	GameState.discovered_areas.append(&"camp")
+	assert_true(game.travel_targets(drop).has(inn), "통신탑을 고치면 여관으로도 간다")
 	var targets := game.travel_targets(inn)
-	assert_true(targets.has(camp), "발견한 거점으로 이동할 수 있다")
+	assert_true(targets.has(camp), "여관에서 가 본 비콘으로 이동할 수 있다")
 	game.travel_to(game.player, camp)
 	await wait_physics_frames(3)
 	assert_lt(game.player.global_position.distance_to(camp.respawn_transform().origin), 1.5, "거점으로 이동한다")
@@ -224,7 +237,7 @@ func test_map_reveals_and_opens() -> void:
 	assert_true(GameState.is_map_revealed(start), "서 있는 곳은 지도에 드러난다")
 	assert_false(GameState.is_map_revealed(FieldLayout.CAMP), "가 보지 않은 곳은 가려져 있다")
 	var tex := game.field.map_texture()
-	assert_eq(tex.get_width(), FieldTerrain.CELLS * 2)
+	assert_eq(tex.get_width(), FieldTerrain.CELLS, "1픽셀 = 2m 지도 그림")
 	var ev := InputEventAction.new()
 	ev.action = &"map"
 	ev.pressed = true

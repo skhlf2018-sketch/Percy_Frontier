@@ -62,9 +62,12 @@ var titles: Array[StringName] = []
 ## loot: 처음 쓰러뜨릴 때 떨어뜨린 이름 있는 무기를 아직 줍지 않았다(다시 들어오면 그 자리에 다시 놓인다).
 var bosses: Dictionary = {}
 
-const MAP_CELLS := 64
+## 지도 칸: 8m 칸 180×180(1,440m). 가장 넓은 지역(퍼시 외곽권)을 덮고, 작은 지역은 가운데만 쓴다.
+const MAP_CELLS := 180
 const MAP_CELL_SIZE := 8.0
 const MAP_HALF := MAP_CELLS * MAP_CELL_SIZE * 0.5
+## 0.5까지의 저장(작은 지도)의 지도 칸: 8m 칸 64×64(512m)
+const LEGACY_MAP_CELLS := 64
 
 
 func _ready() -> void:
@@ -77,6 +80,8 @@ func _exit_tree() -> void:
 	TerrainTextures.clear_cache()
 	FoliageTextures.clear_cache()
 	TreeKit.clear_cache()
+	FieldScatter.clear_cache()
+	WorldCache.clear_memory()
 	MeshKit.clear_cache()
 	GearTextures.clear_cache()
 	HandModel.clear_cache()
@@ -166,6 +171,7 @@ func to_dict() -> Dictionary:
 		"quests": quests.to_dict(),
 		"map": _pack_bits(map_of(RegionDB.PERCY)),
 		"maps": _other_maps_dict(),
+		"map_grid": MAP_CELLS,
 		"regions": regions_visited.map(func(x: StringName) -> String: return String(x)),
 		"titles": titles.map(func(x: StringName) -> String: return String(x)),
 		"bosses": _string_keys(bosses),
@@ -225,12 +231,14 @@ func from_dict(d: Dictionary) -> void:
 			inventory[id] = int(inv[k])
 	silver = maxi(int(d.get("silver", 0)), 0)
 	quests.from_dict(d.get("quests", {}))
-	map_cells = _unpack_bits(String(d.get("map", "")), MAP_CELLS * MAP_CELLS)
+	# 지도 칸 수가 다르면(0.5까지의 작은 지도) 지역이 넓어진 만큼 칸 자리를 옮겨 드러낸다.
+	var grid := int(d.get("map_grid", LEGACY_MAP_CELLS))
+	map_cells = _load_map(String(d.get("map", "")), grid, RegionDB.PERCY)
 	var maps: Dictionary = d.get("maps", {})
 	for k in maps:
 		var rid := StringName(k)
 		if RegionDB.has_region(rid) and rid != RegionDB.PERCY:
-			_region_maps[rid] = _unpack_bits(String(maps[k]), MAP_CELLS * MAP_CELLS)
+			_region_maps[rid] = _load_map(String(maps[k]), grid, rid)
 	for r in d.get("regions", []):
 		if RegionDB.has_region(StringName(r)) and not regions_visited.has(StringName(r)):
 			regions_visited.append(StringName(r))
@@ -323,6 +331,32 @@ func _other_maps_dict() -> Dictionary:
 		var cells := map_of(id)
 		if cells.count(1) > 0:
 			out[String(id)] = _pack_bits(cells)
+	return out
+
+
+## 저장된 지도 칸을 읽는다. grid가 지금 칸 수와 다르면 예전 지도(작은 지역)로 보고 지금 크기로 옮긴다.
+static func _load_map(text: String, grid: int, region_id: StringName) -> PackedByteArray:
+	if grid == MAP_CELLS:
+		return _unpack_bits(text, MAP_CELLS * MAP_CELLS)
+	return convert_legacy_map(_unpack_bits(text, grid * grid), grid, RegionDB.legacy_scale(region_id))
+
+
+## 예전 지도 칸(grid×grid, 8m, 원점이 가운데)을 지금 지도로 옮긴다: 장소 사이 거리가 scale배가 되었으므로
+## 예전에 드러난 칸이 덮던 땅(scale배로 넓어진 사각형)을 드러낸다.
+static func convert_legacy_map(old: PackedByteArray, grid: int, scale: float) -> PackedByteArray:
+	var out := _blank_map()
+	var old_half := grid * MAP_CELL_SIZE * 0.5
+	for iz in grid:
+		for ix in grid:
+			if old[iz * grid + ix] == 0:
+				continue
+			var lo := Vector2(ix * MAP_CELL_SIZE - old_half, iz * MAP_CELL_SIZE - old_half) * scale
+			var hi := lo + Vector2(MAP_CELL_SIZE, MAP_CELL_SIZE) * scale
+			var c0 := _map_cell(lo + Vector2(0.5, 0.5))
+			var c1 := _map_cell(hi - Vector2(0.5, 0.5))
+			for z in range(c0.y, c1.y + 1):
+				for x in range(c0.x, c1.x + 1):
+					out[z * MAP_CELLS + x] = 1
 	return out
 
 
@@ -442,15 +476,21 @@ func is_map_revealed(p: Vector2) -> bool:
 	return map_cells[c.y * MAP_CELLS + c.x] != 0
 
 
-## 드러난 칸의 비율(0..1)
+## 지금 지역에서 드러난 칸의 비율(0..1). 지역 밖(작은 지역의 둘레) 칸은 세지 않는다.
 func map_explored_ratio() -> float:
+	var half := minf(RegionDB.half_extent(current_region), MAP_HALF)
+	var c0 := _map_cell(Vector2(-half, -half) + Vector2(0.5, 0.5))
+	var c1 := _map_cell(Vector2(half, half) - Vector2(0.5, 0.5))
 	var n := 0
-	for v in map_cells:
-		n += v
-	return float(n) / float(map_cells.size())
+	var total := 0
+	for iz in range(c0.y, c1.y + 1):
+		for ix in range(c0.x, c1.x + 1):
+			n += map_cells[iz * MAP_CELLS + ix]
+			total += 1
+	return float(n) / float(maxi(total, 1))
 
 
-func _map_cell(p: Vector2) -> Vector2i:
+static func _map_cell(p: Vector2) -> Vector2i:
 	return Vector2i(clampi(int(floor((p.x + MAP_HALF) / MAP_CELL_SIZE)), 0, MAP_CELLS - 1),
 		clampi(int(floor((p.y + MAP_HALF) / MAP_CELL_SIZE)), 0, MAP_CELLS - 1))
 

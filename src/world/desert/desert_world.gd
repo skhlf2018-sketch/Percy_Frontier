@@ -1,11 +1,16 @@
 class_name DesertWorld
 extends RegionWorld
-## 2지역 「세디아」(사막, 약 300m). 1지역 늪턱 구렁을 쓰러뜨린 캐릭터만 포탈로 들어온다.
-## 모래 언덕과 바위 탁자, 무너진 신전, 선인장 골짜기, 북쪽 끝의 보스 전장 「스핑크스의 뜰」.
+## 2지역 「세디아」(사막, 한 변 896m). 1지역 늪턱 구렁을 쓰러뜨린 캐릭터만 포탈로 들어온다.
+## 모래 언덕과 바위 탁자, 무너진 신전, 선인장 골짜기, 푸른 샘, 거인의 뼈 골짜기, 마른 물길,
+## 북쪽 끝의 보스 전장 「스핑크스의 뜰」. 곳곳의 보급 비콘끼리 공명 이동으로 오갈 수 있다.
 ## 도착 지점 「세디아 관문」에 거점(휴식·부활·저장)과 퍼시 외곽권으로 돌아가는 포탈이 있다.
 ## 사막에 서 있는 선인장은 장식이 아니라 모두 몬스터다(DesertLayout.ENCOUNTERS).
 
-const MAP_REVEAL_RADIUS := 40.0
+const MAP_REVEAL_RADIUS := 52.0
+## 보급 비콘 이름
+const BEACON_NAMES := {
+	&"oasis": "푸른 샘", &"mesa_shade": "바위 탁자 그늘", &"temple_steps": "신전 앞", &"bone_valley": "뼈 골짜기 어귀",
+}
 
 var layout: DesertLayout
 var terrain: DesertTerrain
@@ -36,9 +41,13 @@ func _ready() -> void:
 	add_child(decor)
 	decor.build(terrain, layout)
 	_place_gate()
+	_place_beacons()
 	arena = SphinxArena.new()
 	arena.setup(self)
 	add_child(arena)
+	# 내비게이션은 장식·관문·전장의 충돌체만 읽는다(지형은 칸마다 따로 넣는다).
+	for n: Node in [decor, arena]:
+		n.add_to_group(RegionEncounters.NAV_SOURCE_GROUP)
 	encounters_node = DesertEncounters.new()
 	encounters_node.name = "Encounters"
 	add_child(encounters_node)
@@ -67,6 +76,26 @@ func _place_gate() -> void:
 	add_child(return_portal)
 
 
+## 넓어진 땅의 보급 비콘: 길 쪽을 바라보게 놓는다.
+func _place_beacons() -> void:
+	for id: StringName in DesertLayout.BEACONS:
+		var at: Vector2 = DesertLayout.BEACONS[id]
+		var sp := SupplyPoint.new()
+		sp.name = "Supply_%s" % id
+		sp.label_text = String(BEACON_NAMES.get(id, "보급 거점"))
+		var road := at
+		var best := INF
+		for line: Array[Vector2] in layout.path_lines():
+			var c := FieldLayout.closest_on_polyline(at, line)
+			if c.distance_to(at) < best:
+				best = c.distance_to(at)
+				road = c
+		var look := road - at if best > 1.0 else Vector2(1, 0)
+		sp.rotation.y = atan2(-look.x, -look.y) + PI
+		sp.position = terrain.point_at(at)
+		add_child(sp)
+
+
 # --- 지역 공통(RegionWorld) ---
 
 func region_id() -> StringName:
@@ -77,7 +106,7 @@ func area_labels() -> Dictionary:
 	return DesertLayout.AREA_LABELS
 
 
-func map_half_size() -> float:
+func half_extent() -> float:
 	return DesertLayout.HALF_SIZE
 
 
@@ -107,6 +136,8 @@ func arrival_point(_from_region: StringName) -> SupplyPoint:
 
 ## 휴식하면 야외 무리와 함께 보스도 제자리에 엎드린다(싸우는 중이 아닐 때).
 func reset_all_encounters() -> void:
+	if encounters_node:
+		encounters_node.on_rest()
 	super.reset_all_encounters()
 	if arena:
 		arena.reset_if_idle()
@@ -133,14 +164,20 @@ func area_at(p: Vector2) -> StringName:
 		return &"sphinx_court"
 	if p.distance_to(DesertLayout.GATE) < 30.0:
 		return &"sedia_gate"
-	if p.distance_to(DesertLayout.RUINS) < 32.0:
+	if p.distance_to(DesertLayout.RUINS) < 40.0:
 		return &"sunken_temple"
-	if p.distance_to(DesertLayout.CACTUS_VALLEY) < 46.0:
+	if p.distance_to(DesertLayout.CACTUS_VALLEY) < 46.0 * DesertLayout.SCALE * 0.7:
 		return &"cactus_valley"
-	if p.distance_to(DesertLayout.MESAS) < 56.0:
+	if p.distance_to(DesertLayout.MESAS) < 56.0 * DesertLayout.SCALE * 0.7:
 		return &"mesa_plateau"
-	if p.distance_to(DesertLayout.WORM_FLATS) < 38.0:
+	if p.distance_to(DesertLayout.WORM_FLATS) < 38.0 * DesertLayout.SCALE * 0.7:
 		return &"singing_sands"
+	if p.distance_to(DesertLayout.OASIS) < DesertLayout.OASIS_RADIUS + 40.0:
+		return &"oasis"
+	if p.distance_to(DesertLayout.BONE_VALLEY) < DesertLayout.BONE_RADIUS + 20.0:
+		return &"bone_valley"
+	if layout.distance_to_wadi(p) < DesertLayout.WADI_HALF_WIDTH + 8.0:
+		return &"dry_wadi"
 	return &"dune_sea"
 
 
@@ -148,20 +185,14 @@ func current_area() -> StringName:
 	return _current_area
 
 
-## 지도 바탕 그림(1픽셀 = 2m): 모래 색, 북서에서 드는 음영, 길, 바위 탁자, 신전, 뜰
+## 지도 바탕 그림(1픽셀 = 2m): 모래 색, 북서에서 드는 음영, 길, 바위 탁자, 신전, 뜰, 샘
+## (지형을 계산할 때 함께 구해 둔 것을 쓴다: TerrainGrid.map_rgb)
 func map_texture() -> ImageTexture:
 	if _map_texture:
 		return _map_texture
-	var n := DesertTerrain.CELLS
-	var side := DesertTerrain.SIDE
-	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
-	for zi in n:
-		for xi in n:
-			var h := terrain.heights[zi * side + xi]
-			var col := terrain.colors[zi * side + xi]
-			var h_nw := terrain.heights[maxi(zi - 1, 0) * side + maxi(xi - 1, 0)]
-			col = col * clampf(1.0 + (h - h_nw) * 0.2, 0.6, 1.3)
-			img.set_pixel(xi, zi, Color(col.r, col.g, col.b))
-	img.resize(n * 2, n * 2, Image.INTERPOLATE_BILINEAR)
-	_map_texture = ImageTexture.create_from_image(img)
+	_map_texture = ImageTexture.create_from_image(terrain.map_image())
 	return _map_texture
+
+
+func fill_surroundings() -> void:
+	encounters_node.fill_now()

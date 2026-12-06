@@ -393,28 +393,32 @@ func open_rest_menu(p: Player, point: SupplyPoint) -> void:
 		})
 	var targets := travel_targets(point)
 	if not targets.is_empty():
-		entries.append({"header": true, "text": "공명 이동 (통신탑 복구)"})
+		entries.append({"header": true, "text": "공명 이동"})
 		for sp: SupplyPoint in targets:
 			var dest := sp
 			entries.append({
 				"text": "%s(으)로 이동" % _point_title(dest),
-				"detail": "복구한 통신탑의 신호를 타고 발견한 거점으로 이동합니다. 도착한 거점에서 휴식합니다.",
+				"detail": "공명 장치가 비콘끼리 신호를 이어 가 본 거점으로 이동합니다. 도착한 거점에서 휴식합니다.",
 				"action": func() -> void: travel_to(p, dest),
 			})
 	var clock := region.day_night.clock_text() if region else ""
 	menus.open_choice(_point_title(point), "안전한 거점입니다. 지금 시각 %s." % clock, entries)
 
 
-## 공명 이동으로 갈 수 있는 거점: 통신탑을 고친 뒤, 발견한 지역에 있는 다른 거점
+## 공명 이동으로 갈 수 있는 거점: 같은 지역에서 지도에 드러난(가 본) 다른 보급 비콘.
+## 넓은 지역을 오가는 시간을 줄이려고 처음부터 쓸 수 있다. 비콘이 없는 퍼시 여관은 통신탑을 고친 뒤
+## (메인 의뢰 「구조 신호」 완료) 통신탑이 신호를 이어 주어 출발·도착할 수 있다.
 func travel_targets(from: SupplyPoint) -> Array[SupplyPoint]:
 	var out: Array[SupplyPoint] = []
-	if region == null or not GameState.quests.is_done(&"main_signal"):
+	if region == null or from == null:
+		return out
+	var tower := GameState.quests.is_done(&"main_signal")
+	if not from.show_beacon and not tower:
 		return out
 	for sp in region.supply_points:
-		if sp == from:
+		if sp == from or (not sp.show_beacon and not tower):
 			continue
-		var area := region.area_at(Vector2(sp.global_position.x, sp.global_position.z))
-		if GameState.discovered_areas.has(area):
+		if GameState.is_map_revealed(Vector2(sp.global_position.x, sp.global_position.z)):
 			out.append(sp)
 	return out
 
@@ -462,7 +466,7 @@ func _on_enemy_killed(enemy: Node) -> void:
 func _on_quest_completed(quest_id: StringName) -> void:
 	if quest_id == &"main_signal" and field:
 		field.town.fix_tower()
-		GameEvents.announce("통신탑 복구", "공명 이동 해금 · 거점에서 발견한 다른 거점으로 이동할 수 있습니다",
+		GameEvents.announce("통신탑 복구", "퍼시 여관도 공명 이동 거점이 됩니다 · 비콘에서 여관으로, 여관에서 비콘으로",
 			GameEvents.AnnounceKind.SYSTEM)
 		GameState.quests.start(&"mire_maw_hunt")
 	request_autosave()
@@ -596,6 +600,7 @@ func collect_save() -> Dictionary:
 	return {
 		"mode": "field",
 		"region": String(region.region_id()) if region else String(RegionDB.PERCY),
+		"layout": RegionDB.LAYOUT_VERSION,
 		"state": GameState.to_dict(),
 		"player": {
 			"pos": [p.global_position.x, p.global_position.y, p.global_position.z],
@@ -620,9 +625,18 @@ func save_to(slot: String) -> bool:
 func _apply_loaded(game_data: Dictionary) -> void:
 	var pd: Dictionary = game_data.get("player", {})
 	var pos: Array = pd.get("pos", [])
-	if pos.size() == 3:
+	var legacy := int(game_data.get("layout", 1)) < RegionDB.LAYOUT_VERSION
+	if pos.size() == 3 and legacy:
+		# 지도가 넓어지기 전의 저장: 그때 있던 곳(넓어진 배율로 옮긴 자리)에서 가장 가까운 거점에서 시작한다.
+		var k := RegionDB.legacy_scale(region.region_id())
+		var near := region.nearest_supply_point(Vector2(float(pos[0]), float(pos[2])) * k)
+		var t := near.respawn_transform() if near else region.default_respawn()
+		player.global_position = t.origin + Vector3.UP * 0.1
+		player.yaw = t.basis.get_euler().y
+		hud.notify("지역이 넓어져 예전에 있던 곳에서 가장 가까운 거점에서 시작합니다.", GameEvents.NoticeKind.INFO)
+	elif pos.size() == 3:
 		player.global_position = Vector3(float(pos[0]), float(pos[1]) + 0.1, float(pos[2]))
-	player.yaw = float(pd.get("yaw", player.yaw))
+		player.yaw = float(pd.get("yaw", player.yaw))
 	player.velocity = Vector3.ZERO
 	player.reset_physics_interpolation()
 	player.stats.hp = clampf(float(pd.get("hp", player.stats.max_hp)), 1.0, player.stats.max_hp)

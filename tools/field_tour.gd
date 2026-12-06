@@ -56,7 +56,8 @@ func _view(shot_name: String, p: Vector2, target: Vector2, hour: float, pitch_de
 	pl.yaw = atan2(-d.x, -d.z)
 	pl.pitch = deg_to_rad(pitch_deg)
 	pl.reset_physics_interpolation()
-	f.grass.fill_now()
+	# 넓은 지도라 둘레의 풀·가까운 나무·무리를 그 자리에서 채운다.
+	f.fill_surroundings()
 	await _frames(12)
 	await _shot(shot_name)
 
@@ -121,6 +122,9 @@ func _run() -> void:
 		return
 	if only == "melee":
 		await _melee_shots()
+		return
+	if only == "wide" or only.begins_with("wide:"):
+		await _wide_shots()
 		return
 	var t := game.field.landmarks.spots["new_game"] as Transform3D
 	var start := Vector2(t.origin.x, t.origin.z)
@@ -239,6 +243,34 @@ func _melee_shots() -> void:
 	pl.reset_physics_interpolation()
 	await _frames(20)
 	await _shot("73_melee_drops")
+
+
+## 넓어진 퍼시 외곽권(8배)의 새 장소와 먼 풍경, 모두 드러낸 지도(--only=wide, 몇 장만: --only=wide:60_,67_)
+func _wide_shots() -> void:
+	only = only.substr(5) if only.begins_with("wide:") else ""
+	var lake_beacon: Vector2 = FieldLayout.BEACONS[&"reed_lake"]
+	await _view("60_stone_circle", FieldLayout.STONE_HILLS + Vector2(-30, -12), FieldLayout.STONE_HILLS + Vector2(-10, -24), 15.0, -4.0)
+	await _view("61_reed_lake", lake_beacon + Vector2(-4, -6), FieldLayout.REED_LAKE, 17.5, -3.0)
+	await _view("62_wind_hill", FieldLayout.WIND_HILL + Vector2(26, 40), FieldLayout.WIND_HILL, 10.0, 5.0)
+	await _view("63_wind_hill_view", FieldLayout.WIND_HILL + Vector2(4, 4), FieldLayout.SHADE_CENTER, 9.0, -3.0, 1.5)
+	await _view("64_goblin_camp", FieldLayout.GOBLIN_CAMP + Vector2(-16, -44), FieldLayout.GOBLIN_CAMP, 11.0, -4.0)
+	await _view("65_cave_mouth", FieldLayout.CAVE_MOUTH + Vector2(4, -2), FieldLayout.CAVE_MOUTH + Vector2(0, -26), 13.0, 4.0)
+	await _view("66_long_view", FieldLayout.WATCHTOWER, FieldLayout.MEADOW_CENTER, 16.5, -2.0, 4.1)
+	# 지도: 모두 드러내고 모든 장소를 발견한 상태
+	if only == "" or _matches("67_"):
+		var step := 40.0
+		var y := -FieldLayout.HALF_SIZE
+		while y <= FieldLayout.HALF_SIZE:
+			var x := -FieldLayout.HALF_SIZE
+			while x <= FieldLayout.HALF_SIZE:
+				GameState.reveal_map(Vector2(x, y), 60.0)
+				x += step
+			y += step
+		for area: StringName in FieldWorld.AREAS:
+			if not GameState.discovered_areas.has(area):
+				GameState.discovered_areas.append(area)
+		game.menus.open_status(StatusWindow.TAB_MAP)
+		await _menu_shot("67_full_map", 10)
 
 
 ## 퍼시 주민·시설·의뢰·지도 화면

@@ -29,7 +29,7 @@ const PILLAR_RADIUS := 1.5
 ## 돌기둥 자리(가운데에서 본 각도, 도). 연못 쪽 입구(북동)는 비워 둔다.
 const PILLAR_ANGLES: Array[float] = [150.0, 215.0, 285.0, 20.0]
 ## 보스전 직전 거점(구렁 동쪽 둔덕)
-const REST_SPOT := Vector2(-156, 210)
+const REST_SPOT := FieldLayout.MAW_REST
 const FIRST_KILL_SILVER := 300
 ## 세디아 포탈 자리(구렁 가운데에서 본 각도·거리): 돌기둥 사이 남쪽, 입구(북동)에서 들어오면 정면에 보인다.
 const PORTAL_ANGLE_DEG := 80.0

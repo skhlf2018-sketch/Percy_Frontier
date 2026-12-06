@@ -363,3 +363,57 @@ static func bush(seed_value: int, detail: int = 1) -> ArrayMesh:
 		k._leaf_cluster(rng, at, 8 if detail > 0 else 3, 1.0 if detail > 0 else 1.5, crown, 0.7, tint, KIND_LEAF)
 	k._leaf_cluster(rng, crown + Vector3(0, 0.35, 0), 7 if detail > 0 else 3, 1.0, crown, 0.7, tint * 1.05, KIND_LEAF)
 	return k.commit()
+
+
+## 아주 먼 모델(200m 밖, 큰 구역 하나로 묶어 그린다): 세 면 줄기와 큰 잎 카드 몇 장(삼각형 40개 안팎).
+## 가까운·먼 모델과 키·수관 크기를 맞춰 실루엣과 색이 이어지게 한다. kind: 0 활엽수, 1 침엽수, 2 마른 나무
+static func distant(kind: int, seed_value: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var k := TreeKit.new()
+	match kind:
+		1:
+			var height := 11.0
+			k.tube([Vector3.ZERO, Vector3(0, height, 0)] as Array[Vector3], [0.26, 0.03] as Array[float], 3, BARK_PINE,
+				[0.0, 0.3] as Array[float])
+			# 층마다 네 장, 위로 갈수록 작다(원뿔 실루엣)
+			for tier in 4:
+				var t := float(tier) / 4.0
+				var y := lerpf(height * 0.25, height * 0.86, t)
+				var length := lerpf(3.2, 1.1, t)
+				for i in 4:
+					var a := TAU * float(i) / 4.0 + tier * 0.8
+					var out := Vector3(cos(a), 0.0, sin(a))
+					var dir := (out - Vector3.UP * 0.3).normalized()
+					var right := out.cross(Vector3.UP).normalized()
+					k.card(Vector3(0, y, 0) + dir * length * 0.5, right, dir, length * 1.1, length,
+						(out * 0.8 + Vector3.UP * 0.6).normalized(), PINE_TINT * rng.randf_range(0.9, 1.05), KIND_NEEDLE,
+						rng.randf(), 0.35, 0.9)
+		2:
+			var height := 7.0
+			k.tube([Vector3.ZERO, Vector3(0, height, 0)] as Array[Vector3], [0.24, 0.05] as Array[float], 3, BARK_DEAD,
+				[0.0, 0.3] as Array[float])
+			for i in 4:
+				var a := TAU * float(i) / 4.0 + 0.4
+				var from := Vector3(0, height * lerpf(0.45, 0.85, float(i) / 3.0), 0)
+				var tip := from + Vector3(cos(a), 0.7, sin(a)) * 2.2
+				k.tube([from, tip] as Array[Vector3], [0.08, 0.02] as Array[float], 3, BARK_DEAD, [0.2, 0.5] as Array[float])
+		_:
+			var height := 8.0
+			var crown := Vector3(0, height * 0.72, 0)
+			var crown_r := height * 0.33
+			k.tube([Vector3.ZERO, crown] as Array[Vector3], [0.3, 0.12] as Array[float], 3, BARK_BROWN, [0.0, 0.3] as Array[float])
+			var tint := LEAF_TINTS[0]
+			# 수관 둘레에 바깥을 향한 큰 카드 여덟 장과 위를 덮는 두 장
+			for i in 8:
+				var a := TAU * float(i) / 8.0
+				var out := Vector3(cos(a), 0.15 * float(i % 2), sin(a)).normalized()
+				var c := crown + out * crown_r * 0.55 + Vector3.UP * (0.4 * float(i % 2))
+				var right := out.cross(Vector3.UP).normalized()
+				k.card(c, right, (Vector3.UP * 0.8 + out * 0.4).normalized(), crown_r * 1.5, crown_r * 1.4, out,
+					tint * rng.randf_range(0.88, 1.08), KIND_LEAF, rng.randf(), 0.55, 1.0)
+			for i in 2:
+				var right := Vector3(cos(i * PI * 0.5), 0.0, sin(i * PI * 0.5))
+				k.card(crown + Vector3.UP * crown_r * 0.6, right, right.cross(Vector3.UP), crown_r * 1.6, crown_r * 1.6,
+					Vector3.UP, tint, KIND_LEAF, rng.randf(), 0.55, 1.0)
+	return k.commit()
