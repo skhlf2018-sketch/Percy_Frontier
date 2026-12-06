@@ -5,6 +5,8 @@ shader_type spatial;
 render_mode diffuse_burley;
 
 uniform sampler2D detail : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+// 색 얼룩(곱하는 색, detail과 같은 UV). 주지 않으면 흰색이라 바뀌지 않는다(돌 쌓기의 돌마다 다른 빛).
+uniform sampler2D tone : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 // 텍스처 한 장이 덮는 길이(미터)
 uniform float tile_m = 1.0;
 uniform float normal_depth = 1.0;
@@ -53,7 +55,7 @@ void fragment() {
 	float big = texture(detail, uv * 0.23 + vec2(0.37, 0.11)).a;
 	float h = t.a;
 	vec3 base = srgb_to_linear(COLOR.rgb);
-	vec3 col = base * mix(1.0 - height_shade, 1.0, h) * (0.92 + 0.16 * big);
+	vec3 col = base * texture(tone, uv).rgb * mix(1.0 - height_shade, 1.0, h) * (0.92 + 0.16 * big);
 
 	// 때와 물얼룩: 세로로 흘러내린 자국이 섞인 큰 얼룩
 	vec2 gp = vec2(wpos.x + wpos.z, wpos.y * 0.35);

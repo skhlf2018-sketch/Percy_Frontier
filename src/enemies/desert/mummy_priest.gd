@@ -23,17 +23,20 @@ func _on_ready() -> void:
 
 func _on_body_built(rig_node: CreatureRig) -> void:
 	# 지팡이: 긴 나무 자루 위에 금빛 해 원반
+	# (검게 그은 나무 자루에 금 고리 띠, 끝의 금 물미, 위에는 갈래진 금 받침이 빛나는 고리를 받친다)
 	var staff := Node3D.new()
 	var shaft := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.02
-	cm.bottom_radius = 0.025
-	cm.height = 1.7
-	shaft.mesh = cm
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.3, 0.2, 0.12)
-	shaft.material_override = wood
-	shaft.position = Vector3(0, 0.25, 0)
+	var sb := MeshKit.Builder.new()
+	var wood := Color(0.26, 0.17, 0.1)
+	var gold := Color(0.9, 0.7, 0.32)
+	sb.frustum(Vector3(0, -0.6, 0), Vector3(0, 1.08, 0), 0.026, 0.021, 8, wood)
+	sb.frustum(Vector3(0, -0.66, 0), Vector3(0, -0.56, 0), 0.012, 0.03, 8, gold)
+	for y: float in [-0.2, 0.25, 0.7, 1.0]:
+		sb.frustum(Vector3(0, y, 0), Vector3(0, y + 0.05, 0), 0.031, 0.031, 8, gold)
+	for side: float in [-1.0, 1.0]:
+		sb.frustum(Vector3(0, 1.06, 0), Vector3(side * 0.1, 1.16, 0), 0.016, 0.012, 6, gold)
+	shaft.mesh = sb.commit()
+	shaft.material_override = MeshKit.solid_material()
 	staff.add_child(shaft)
 	var disc := MeshInstance3D.new()
 	var tm := TorusMesh.new()

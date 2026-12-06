@@ -15,8 +15,10 @@ const WAKE_TIME := 0.8
 const RESETTLE_TIME := 3.0
 const SIZE := SediaModels.CHEST_SIZE
 const HINGE := SediaModels.CHEST_HINGE
-const WOOD := Color(0.42, 0.26, 0.14)
-const IRON := Color(0.3, 0.28, 0.26)
+const WOOD := Color(0.56, 0.37, 0.21)
+const WOOD_DARK := Color(0.4, 0.26, 0.15)
+const IRON := Color(0.34, 0.32, 0.3)
+const BRASS := Color(0.9, 0.7, 0.34)
 
 ## 상자인 척하고 있다.
 var disguised: bool = true
@@ -35,68 +37,182 @@ func _on_ready() -> void:
 	_set_tongue(false)
 
 
+## 진짜 보물상자처럼: 판자를 가로로 댄 벽(판자마다 결과 빛이 조금 다르고 이음매가 파였다), 네 귀의 모서리 기둥과 받침,
+## 모서리를 감싼 ㄱ자 쇠, 위·아래 쇠테와 세로 쇠띠(징 박힘), 양옆 손잡이, 앞의 놋쇠 자물쇠판(열쇠 구멍)과
+## 뚜껑에서 내려온 걸쇠. 뚜껑은 판자를 둥글게 이어 붙인 둥근 지붕이고 쇠띠가 그 위를 넘어간다.
 func _on_body_built(rig_node: CreatureRig) -> void:
-	var base := MeshKit.Builder.new()
-	base.tangents = true
-	base.grain = true
-	base.default_bevel = 0.015
-	var iron := MeshKit.Builder.new()
-	iron.tangents = true
-	iron.grain = false
-	iron.default_bevel = 0.006
+	var wood := _builder(0.01, true)
+	var iron := _builder(0.005, false)
+	var brass := _builder(0.004, false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4401
 	var hx := SIZE.x * 0.5
 	var hz := SIZE.z * 0.5
 	var h := SIZE.y
-	var t := 0.06
-	# 바닥과 네 벽(위는 트였다: 뚜껑이 열리면 입속이 보인다)
-	base.box(Vector3(0, t * 0.5, 0), Vector3(SIZE.x, t, SIZE.z), WOOD)
+	var t := SediaModels.CHEST_WALL
+	# 바닥판과 네 귀의 받침
+	wood.box(Vector3(0, 0.075, 0), Vector3(SIZE.x - 0.06, 0.05, SIZE.z - 0.06), WOOD_DARK)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			wood.box(Vector3(sx * (hx - 0.05), 0.025, sz * (hz - 0.05)), Vector3(0.11, 0.05, 0.11), WOOD_DARK.darkened(0.1))
+	# 벽: 가로 판자 셋(안쪽에는 얇은 덧판을 대 틈으로 속이 비치지 않게 한다)
+	var planks := 3
+	var y0 := 0.05
+	var ph := (h - y0) / planks
+	for k in planks:
+		var cy := y0 + ph * (k + 0.5)
+		for s: float in [-1.0, 1.0]:
+			wood.box(Vector3(0, cy, s * (hz - t * 0.5)), Vector3(SIZE.x - 0.1, ph - 0.006, t), _plank(rng))
+			wood.box(Vector3(s * (hx - t * 0.5), cy, 0), Vector3(t, ph - 0.006, SIZE.z - 0.1), _plank(rng))
 	for s: float in [-1.0, 1.0]:
-		base.box(Vector3(0, h * 0.5, s * (hz - t * 0.5)), Vector3(SIZE.x, h, t), WOOD.lightened(0.04))
-		base.box(Vector3(s * (hx - t * 0.5), h * 0.5, 0), Vector3(t, h, SIZE.z - t * 2.0), WOOD.darkened(0.04))
-	# 쇠띠: 세로 둘 + 위 테두리
-	for s: float in [-0.36, 0.36]:
-		iron.box(Vector3(s, h * 0.5, -hz - 0.006), Vector3(0.07, h + 0.01, 0.014), IRON)
-		iron.box(Vector3(s, h * 0.5, hz + 0.006), Vector3(0.07, h + 0.01, 0.014), IRON)
+		wood.box(Vector3(0, h * 0.5, s * (hz - t - 0.004)), Vector3(SIZE.x - t * 2.0, h - 0.06, 0.008), WOOD_DARK, Basis.IDENTITY,
+			Color(0, 0, 0, 0), 0.0)
+		wood.box(Vector3(s * (hx - t - 0.004), h * 0.5, 0), Vector3(0.008, h - 0.06, SIZE.z - t * 2.0), WOOD_DARK, Basis.IDENTITY,
+			Color(0, 0, 0, 0), 0.0)
+	# 모서리 기둥
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			wood.box(Vector3(sx * (hx - 0.035), h * 0.5 + 0.02, sz * (hz - 0.035)), Vector3(0.075, h - 0.04, 0.075), WOOD_DARK)
+	# 쇠: 모서리를 감싼 ㄱ자 쇠, 위·아래 쇠테, 앞뒤 세로 쇠띠, 징
+	var o := 0.008
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			iron.box(Vector3(sx * (hx - 0.05), h * 0.5, sz * (hz + o)), Vector3(0.12, h + 0.01, 0.012), IRON)
+			iron.box(Vector3(sx * (hx + o), h * 0.5, sz * (hz - 0.05)), Vector3(0.012, h + 0.01, 0.12), IRON)
+			for y: float in [0.1, h * 0.5, h - 0.08]:
+				_rivet(iron, Vector3(sx * (hx - 0.05), y, sz * (hz + o + 0.008)), Vector3(0, 0, sz))
+				_rivet(iron, Vector3(sx * (hx + o + 0.008), y, sz * (hz - 0.05)), Vector3(sx, 0, 0))
+	for y: float in [0.11, h - 0.035]:
+		var bh := 0.05 if y > 0.2 else 0.045
+		for s: float in [-1.0, 1.0]:
+			iron.box(Vector3(0, y, s * (hz + o * 0.5)), Vector3(SIZE.x - 0.24, bh, 0.01), IRON.lightened(0.05))
+			iron.box(Vector3(s * (hx + o * 0.5), y, 0), Vector3(0.01, bh, SIZE.z - 0.24), IRON.lightened(0.05))
+	for x: float in [-0.3, 0.3]:
+		for s: float in [-1.0, 1.0]:
+			iron.box(Vector3(x, h * 0.5, s * (hz + o)), Vector3(0.065, h - 0.02, 0.012), IRON)
+			for y: float in [0.2, 0.34, 0.48]:
+				_rivet(iron, Vector3(x, y, s * (hz + o + 0.008)), Vector3(0, 0, s))
+	# 양옆 손잡이(쇠 고리: 받침판 둘과 가로 손잡이)
 	for s: float in [-1.0, 1.0]:
-		iron.box(Vector3(s * (hx + 0.006), h * 0.5, 0), Vector3(0.014, h + 0.01, 0.08), IRON)
-	_attach_part(rig_node, &"body", base.commit(), &"wood")
-	_attach_part(rig_node, &"body", iron.commit(), &"iron")
-	# 자물쇠(금빛)
-	var lock := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.14, 0.16, 0.04)
-	lock.mesh = bm
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = Color(0.92, 0.72, 0.3)
-	gold.metallic = 0.85
-	gold.roughness = 0.3
-	lock.material_override = gold
-	rig_node.attach(&"body", lock, Transform3D(Basis(), Vector3(0, h - 0.14, -hz - 0.02) - _bone_rest(rig_node, &"body")))
-	# 뚜껑: 경첩(뒤쪽 위)을 축으로 열린다. 둥근 지붕처럼 가운데가 높다.
-	var lid := MeshKit.Builder.new()
-	lid.tangents = true
-	lid.grain = true
-	lid.default_bevel = 0.015
-	var lid_iron := MeshKit.Builder.new()
-	lid_iron.tangents = true
-	lid_iron.grain = false
-	lid_iron.default_bevel = 0.006
-	var y0 := HINGE.y
-	lid.box(Vector3(0, y0 + 0.05, 0), Vector3(SIZE.x + 0.02, 0.1, SIZE.z + 0.02), WOOD.lightened(0.06))
-	lid.box(Vector3(0, y0 + 0.14, 0), Vector3(SIZE.x * 0.98, 0.1, SIZE.z * 0.7), WOOD.lightened(0.02))
-	lid.box(Vector3(0, y0 + 0.21, 0), Vector3(SIZE.x * 0.96, 0.06, SIZE.z * 0.38), WOOD)
-	for s: float in [-0.36, 0.36]:
-		lid_iron.box(Vector3(s, y0 + 0.12, 0), Vector3(0.075, 0.2, SIZE.z + 0.04), IRON)
-	lid_iron.box(Vector3(0, y0 + 0.04, -hz - 0.012), Vector3(0.12, 0.1, 0.02), IRON.lightened(0.2))
-	_attach_part(rig_node, &"lid", lid.commit(), &"wood")
-	_attach_part(rig_node, &"lid", lid_iron.commit(), &"iron")
+		for z: float in [-0.09, 0.09]:
+			iron.box(Vector3(s * (hx + 0.016), 0.44, z), Vector3(0.012, 0.07, 0.04), IRON.darkened(0.1))
+			iron.box(Vector3(s * (hx + 0.04), 0.4, z), Vector3(0.05, 0.016, 0.016), IRON)
+		iron.box(Vector3(s * (hx + 0.065), 0.4, 0), Vector3(0.018, 0.02, 0.22), IRON.lightened(0.08))
+	# 앞의 놋쇠 자물쇠판(열쇠 구멍)
+	var lock_c := Vector3(0, h - 0.17, -hz - 0.016)
+	brass.box(lock_c, Vector3(0.17, 0.2, 0.016), BRASS)
+	brass.box(lock_c + Vector3(0, 0, -0.01), Vector3(0.12, 0.15, 0.012), BRASS.lightened(0.08))
+	brass.disc(lock_c + Vector3(0, 0.02, -0.0175), 0.017, 10, Color(0.04, 0.03, 0.02), Vector3.FORWARD)
+	brass.box(lock_c + Vector3(0, -0.012, -0.017), Vector3(0.012, 0.04, 0.004), Color(0.04, 0.03, 0.02), Basis.IDENTITY,
+		Color(0, 0, 0, 0), 0.0)
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			_rivet(brass, lock_c + Vector3(sx * 0.068, sy * 0.082, -0.01), Vector3(0, 0, -1), BRASS.darkened(0.2))
+	_attach_part(rig_node, &"body", wood.commit(), DesertProps.material(&"wood"))
+	_attach_part(rig_node, &"body", iron.commit(), StructureKit.material(&"iron"))
+	_attach_part(rig_node, &"body", brass.commit(), _brass_material())
+	# 뚜껑: 경첩(뒤쪽 위)을 축으로 열린다. 아랫단 테두리 위에 판자 일곱 장을 둥글게 이어 붙였다.
+	var lid := _builder(0.008, true)
+	var lid_iron := _builder(0.005, false)
+	var lid_brass := _builder(0.004, false)
+	var ly := HINGE.y
+	var skirt := 0.065
+	for s: float in [-1.0, 1.0]:
+		lid.box(Vector3(0, ly + skirt * 0.5, s * (hz + 0.008 - t * 0.5)), Vector3(SIZE.x + 0.016, skirt, t), _plank(rng))
+		lid.box(Vector3(s * (hx + 0.008 - t * 0.5), ly + skirt * 0.5, 0), Vector3(t, skirt, SIZE.z + 0.016 - t * 2.0), _plank(rng))
+	# 둥근 지붕: 활꼴(현 = 상자 깊이, 높이 = sag)
+	var base_y := ly + skirt
+	var half := hz + 0.008
+	var sag := 0.15
+	var r := (half * half + sag * sag) / (2.0 * sag)
+	var cy := base_y + sag - r
+	var th := asin(half / r)
+	var n := 7
+	var lw := SIZE.x + 0.016 - 0.07
+	for k in n:
+		var a := lerpf(-th, th, (float(k) + 0.5) / n)
+		var span := 2.0 * th / n
+		var radial := Vector3(0, cos(a), sin(a))
+		var c := Vector3(0, cy, 0) + radial * (r - 0.022)
+		lid.box(c, Vector3(lw, 0.044, 2.0 * r * sin(span * 0.5) - 0.004), _plank(rng), Basis(Vector3.RIGHT, a))
+	# 양 끝 마구리(활꼴 판): 바깥면과 안쪽면
+	for s: float in [-1.0, 1.0]:
+		var x := s * (hx + 0.008 - 0.035)
+		var arc: Array[Vector3] = []
+		for i in 13:
+			var a := lerpf(-th, th, float(i) / 12.0)
+			arc.append(Vector3(x, cy + cos(a) * r, sin(a) * r))
+		for face: float in [-1.0, 1.0]:
+			var off := Vector3(face * 0.034, 0, 0)
+			var col := WOOD_DARK if face * s > 0.0 else WOOD_DARK.darkened(0.3)
+			var center := Vector3(x, base_y, 0) + off
+			for i in 12:
+				lid.tri(center, arc[i] + off, arc[i + 1] + off, col, Vector3(face, 0, 0))
+	# 뚜껑 쇠: 지붕을 넘어가는 쇠띠 둘(징), 아랫단 쇠테, 귀퉁이 쇠, 앞의 걸쇠
+	for x: float in [-0.3, 0.3]:
+		for k in 12:
+			var a := lerpf(-th, th, (float(k) + 0.5) / 12.0)
+			var span := 2.0 * th / 12.0
+			var c := Vector3(x, cy, 0) + Vector3(0, cos(a), sin(a)) * (r + 0.004)
+			lid_iron.box(c, Vector3(0.065, 0.012, 2.0 * r * sin(span * 0.5) + 0.004), IRON, Basis(Vector3.RIGHT, a))
+			if k % 3 == 1:
+				_rivet(lid_iron, Vector3(x, cy, 0) + Vector3(0, cos(a), sin(a)) * (r + 0.012), Vector3(0, cos(a), sin(a)))
+	for s: float in [-1.0, 1.0]:
+		lid_iron.box(Vector3(0, ly + skirt * 0.5, s * (hz + 0.016)), Vector3(SIZE.x - 0.2, 0.04, 0.01), IRON.lightened(0.05))
+		lid_iron.box(Vector3(s * (hx + 0.016), ly + skirt * 0.5, 0), Vector3(0.01, 0.04, SIZE.z - 0.2), IRON.lightened(0.05))
+		for sz: float in [-1.0, 1.0]:
+			lid_iron.box(Vector3(s * (hx - 0.04), ly + skirt * 0.5, sz * (hz + 0.017)), Vector3(0.11, skirt + 0.008, 0.012), IRON)
+			lid_iron.box(Vector3(s * (hx + 0.017), ly + skirt * 0.5, sz * (hz - 0.04)), Vector3(0.012, skirt + 0.008, 0.11), IRON)
+	lid_brass.box(Vector3(0, ly - 0.04, -hz - 0.042), Vector3(0.07, 0.16, 0.012), BRASS.darkened(0.08))
+	lid_brass.box(Vector3(0, ly - 0.1, -hz - 0.05), Vector3(0.05, 0.03, 0.02), BRASS.darkened(0.2))
+	_attach_part(rig_node, &"lid", lid.commit(), DesertProps.material(&"wood"))
+	_attach_part(rig_node, &"lid", lid_iron.commit(), StructureKit.material(&"iron"))
+	_attach_part(rig_node, &"lid", lid_brass.commit(), _brass_material())
+
+
+static func _builder(bevel: float, grain: bool) -> MeshKit.Builder:
+	var b := MeshKit.Builder.new()
+	b.tangents = true
+	b.grain = grain
+	b.default_bevel = bevel
+	return b
+
+
+## 판자 하나의 빛(결이 조금씩 다르다)
+static func _plank(rng: RandomNumberGenerator) -> Color:
+	var k := rng.randf_range(0.86, 1.1)
+	return Color(WOOD.r * k, WOOD.g * k * rng.randf_range(0.97, 1.03), WOOD.b * k)
+
+
+## 둥근 징 머리(작은 깎은 상자)
+static func _rivet(b: MeshKit.Builder, at: Vector3, out: Vector3, col: Color = Color(0.22, 0.2, 0.19)) -> void:
+	var basis := Basis.looking_at(-out, Vector3.UP if absf(out.y) < 0.9 else Vector3.BACK)
+	b.box(at, Vector3(0.022, 0.022, 0.012), col, basis, Color(0, 0, 0, 0), 0.006)
+
+
+static var _brass: StandardMaterial3D
+
+
+static func _brass_material() -> StandardMaterial3D:
+	if _brass == null:
+		_brass = StandardMaterial3D.new()
+		_brass.vertex_color_use_as_albedo = true
+		_brass.vertex_color_is_srgb = true
+		_brass.metallic = 0.8
+		_brass.roughness = 0.32
+		_brass.normal_enabled = true
+		_brass.normal_texture = CreatureMaterials.normal_texture(&"rust")
+		_brass.normal_scale = 0.35
+		_brass.uv1_triplanar = true
+		_brass.uv1_scale = Vector3(4, 4, 4)
+	return _brass
 
 
 ## 모델 공간 좌표로 만든 메시를 뼈에 붙인다(뼈의 쉬는 자리를 빼서 모델 공간과 맞춘다).
-func _attach_part(rig_node: CreatureRig, bone: StringName, mesh: Mesh, kind: StringName) -> void:
+func _attach_part(rig_node: CreatureRig, bone: StringName, mesh: Mesh, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = StructureKit.material(kind)
+	mi.material_override = mat
 	rig_node.attach(bone, mi, Transform3D(Basis(), -_bone_rest(rig_node, bone)))
 
 
@@ -252,29 +368,34 @@ func _animate(delta: float) -> void:
 	var want := 0.0
 	var tongue := 0.0
 	if not disguised:
-		want = 0.45 + 0.15 * sin(_clock * 7.0)
-		tongue = 0.6
+		# 입을 크게 벌린 채 숨 쉬듯 들썩인다(입천장의 눈과 윗니가 앞에서 보이게).
+		want = 0.62 + 0.12 * sin(_clock * 7.0)
+		tongue = 1.0
 		if state == State.ATTACK and _attack:
 			if _attack_phase == AttackPhase.WINDUP:
 				want = 1.0
-				tongue = 0.2
+				tongue = 0.8
 			elif _attack.id == &"tongue_lash":
 				want = 0.9
 				tongue = 1.6
 			else:
-				want = 0.15
-				tongue = 0.3
+				want = 0.12
+				tongue = 0.7
 		elif state == State.STAGGER or state == State.STUNNED:
-			want = 0.7 + 0.2 * sin(_clock * 20.0)
+			want = 0.75 + 0.2 * sin(_clock * 20.0)
 	open = move_toward(open, want, delta * 6.0)
 	_tongue_out = move_toward(_tongue_out, tongue, delta * 5.0)
 	_rig.rot(&"lid", Vector3(open * 1.15, 0, 0))
-	# 혀: 밖으로 늘어뜨려 흔든다(접혀 있으면 입속에 숨는다).
-	var wag := sin(_clock * 5.0) * 0.25 * _tongue_out
-	_rig.rot(&"tongue1", Vector3(-0.5 + _tongue_out * 0.35, wag * 0.5, 0))
-	_rig.rot(&"tongue2", Vector3(0.6 * _tongue_out - 0.3, wag, 0))
-	_rig.rot(&"tongue3", Vector3(0.4 * _tongue_out, wag * 1.4, 0))
-	_rig.scale_bone(&"tongue1", Vector3.ONE * clampf(0.3 + _tongue_out * 0.6, 0.3, 1.3))
+	# 혀: 모델은 앞 가장자리를 넘어 늘어진 모습이다. 숨길 때는 혀뿌리 쪽으로 줄여 입속에 넣고,
+	# 휘감기 때는 늘어진 끝을 앞으로 곧게 뻗는다. 늘어져 있는 동안은 끝이 느릿하게 꿈틀거린다.
+	var shown := clampf(_tongue_out / 0.5, 0.0, 1.0)
+	var lash := clampf((_tongue_out - 1.0) / 0.6, 0.0, 1.0)
+	var wag := sin(_clock * 5.0) * 0.22 * shown
+	var curl := sin(_clock * 3.1) * shown * (1.0 - lash)
+	_rig.rot(&"tongue1", Vector3(0.22 * lash + 0.03 * curl, wag * 0.4, 0))
+	_rig.rot(&"tongue2", Vector3(0.45 * lash + 0.08 * curl, wag, 0))
+	_rig.rot(&"tongue3", Vector3(1.05 * lash + 0.18 * curl, wag * 1.5, 0))
+	_rig.scale_bone(&"tongue1", Vector3.ONE * (lerpf(0.25, 1.0, shown) + 0.3 * lash))
 	# 깡충 뛰기
 	if hv > 0.3 and not disguised:
 		_hop = fmod(_hop + delta * hv / 1.2, 1.0)

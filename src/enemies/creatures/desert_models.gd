@@ -773,38 +773,87 @@ static func _priest_gear(b: RigBuilder) -> void:
 	var gold := Color(0.92, 0.72, 0.3)
 	var lapis := Color(0.12, 0.2, 0.5)
 	var red := Color(0.55, 0.12, 0.1)
+	var turq := Color(0.2, 0.55, 0.52)
 	var stripes := func(v: Vector3, _n: Vector3, c: Color) -> Color:
 		return Color(gold if sin(v.y * 90.0) > 0.0 else lapis, c.a)
+	# 머리쓰개: 정수리를 덮고 뒤로 묶어 내린 줄무늬 천, 이마에 금 띠
 	var cap: Array[RigBuilder.P] = [
-		RigBuilder.pt(Vector3(0, 1.86, -0.06), 0.06, 0.06, &"head"),
-		RigBuilder.pt(Vector3(0, 1.8, -0.06), 0.13, 0.13, &"head"),
-		RigBuilder.pt(Vector3(0, 1.7, -0.04), 0.15, 0.14, &"head"),
+		RigBuilder.pt(Vector3(0, 1.87, -0.05), 0.06, 0.06, &"head"),
+		RigBuilder.pt(Vector3(0, 1.82, -0.06), 0.125, 0.125, &"head"),
+		RigBuilder.pt(Vector3(0, 1.72, -0.04), 0.145, 0.135, &"head"),
+		RigBuilder.pt(Vector3(0, 1.62, 0.02), 0.11, 0.09, &"neck"),
 	]
 	b.loft(cap, K.METAL, gold, gold.darkened(0.2), 18, 3, Vector3.FORWARD, true, false, stripes)
+	var band: Array[RigBuilder.P] = []
+	for i in 7:
+		var a := lerpf(-1.1, 1.1, float(i) / 6.0)
+		band.append(RigBuilder.pt(Vector3(sin(a) * 0.13, 1.81, -0.06 - cos(a) * 0.122), 0.006, 0.013, &"head"))
+	b.loft(band, K.METAL, gold, gold.darkened(0.2), 8, 2, Vector3.UP)
+	# 얼굴 양옆으로 내려와 가슴에 닿는 넓은 자락(위가 좁고 아래가 넓다)
 	for side: float in [-1.0, 1.0]:
 		var lap: Array[RigBuilder.P] = [
-			RigBuilder.pt(Vector3(side * 0.14, 1.7, -0.06), 0.05, 0.02, &"head"),
-			RigBuilder.pt(Vector3(side * 0.17, 1.55, -0.07), 0.07, 0.02, &"neck"),
-			RigBuilder.pt(Vector3(side * 0.18, 1.42, -0.08), 0.075, 0.018, &"chest"),
+			RigBuilder.pt(Vector3(side * 0.13, 1.76, -0.08), 0.014, 0.04, &"head"),
+			RigBuilder.pt(Vector3(side * 0.155, 1.62, -0.08), 0.016, 0.06, &"neck"),
+			RigBuilder.pt(Vector3(side * 0.16, 1.5, -0.085), 0.016, 0.07, &"chest"),
+			RigBuilder.pt(Vector3(side * 0.155, 1.42, -0.09), 0.014, 0.068, &"chest"),
 		]
 		b.loft(lap, K.METAL, gold, gold.darkened(0.2), 10, 3, Vector3.FORWARD, true, true, stripes)
-	# 금 가면과 푸른 눈
-	b.ellipsoid(Vector3(0, 1.74, -0.15), Vector3(0.09, 0.11, 0.04), &"head", K.METAL, gold, gold.darkened(0.25))
-	for side: float in [-1.0, 1.0]:
-		b.ellipsoid(Vector3(side * 0.035, 1.77, -0.185), Vector3(0.022, 0.01, 0.008), &"head", K.GLOW, Color(0.3, 0.9, 1.0))
-	b.cone(Vector3(0, 1.66, -0.18), Vector3(0, 1.58, -0.17), 0.018, &"head", K.METAL, gold.darkened(0.2))
-	# 넓은 목장식과 붉은 어깨걸이
-	var collar: Array[RigBuilder.P] = [
-		RigBuilder.pt(Vector3(0, 1.53, -0.04), 0.2, 0.13, &"chest"),
-		RigBuilder.pt(Vector3(0, 1.47, -0.04), 0.21, 0.14, &"chest"),
+	# 금 가면: 갸름한 얼굴, 눈두덩·콧날·입술이 도드라지고 눈은 검게 테를 둘렀다(그 안에 푸른 눈빛)
+	b.ellipsoid(Vector3(0, 1.735, -0.15), Vector3(0.088, 0.11, 0.04), &"head", K.METAL, gold, gold.darkened(0.25))
+	var nose: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(0, 1.77, -0.19), 0.008, 0.006, &"head"),
+		RigBuilder.pt(Vector3(0, 1.73, -0.198), 0.012, 0.01, &"head"),
+		RigBuilder.pt(Vector3(0, 1.715, -0.19), 0.016, 0.008, &"head"),
 	]
-	b.loft(collar, K.METAL, gold, gold.darkened(0.2), 18, 2, Vector3.FORWARD, false, false, stripes)
+	b.loft(nose, K.METAL, gold.lightened(0.05), gold.darkened(0.2), 10, 3, Vector3.FORWARD)
+	b.ellipsoid(Vector3(0, 1.692, -0.186), Vector3(0.026, 0.007, 0.01), &"head", K.METAL, gold.darkened(0.1))
+	b.ellipsoid(Vector3(0, 1.68, -0.184), Vector3(0.022, 0.006, 0.01), &"head", K.METAL, gold.darkened(0.05))
+	for side: float in [-1.0, 1.0]:
+		b.ellipsoid(Vector3(side * 0.036, 1.786, -0.182), Vector3(0.03, 0.006, 0.01), &"head", K.METAL, gold.darkened(0.15), gold, 8,
+			Basis(Vector3.BACK, side * -0.12))
+		b.ellipsoid(Vector3(side * 0.036, 1.766, -0.184), Vector3(0.028, 0.012, 0.008), &"head", K.SKIN, Color(0.04, 0.03, 0.04))
+		b.ellipsoid(Vector3(side * 0.06, 1.762, -0.18), Vector3(0.018, 0.0035, 0.006), &"head", K.SKIN, Color(0.04, 0.03, 0.04), Color(0, 0, 0, 0),
+			8, Basis(Vector3.BACK, side * 0.15))
+		b.ellipsoid(Vector3(side * 0.035, 1.766, -0.19), Vector3(0.012, 0.008, 0.006), &"head", K.GLOW, Color(0.3, 0.9, 1.0))
+	# 턱 아래의 땋은 수염(금·청금석 마디)
+	for k in 3:
+		b.ellipsoid(Vector3(0, 1.64 - k * 0.025, -0.165 + k * 0.004), Vector3(0.016, 0.014, 0.014) * (1.0 - k * 0.1), &"jaw", K.METAL,
+			gold if k % 2 == 0 else lapis, gold.darkened(0.2), 8)
+	# 넓은 목장식: 어깨를 덮는 반달꼴 띠 여러 줄(금·청록·청금석·홍옥수)과 아래 끝의 물방울 구슬
+	var rings := func(v: Vector3, _n: Vector3, c: Color) -> Color:
+		var r := Vector2(v.x, (v.z + 0.04) * 1.5).length()
+		var k := int(floor(r * 40.0))
+		return Color([gold, turq, gold, lapis, gold, red][k % 6], c.a)
+	var collar: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(0, 1.56, -0.045), 0.11, 0.085, &"chest"),
+		RigBuilder.pt(Vector3(0, 1.52, -0.045), 0.18, 0.112, &"chest"),
+		RigBuilder.pt(Vector3(0, 1.45, -0.045), 0.188, 0.12, &"chest"),
+	]
+	b.loft(collar, K.METAL, gold, gold.darkened(0.2), 22, 3, Vector3.FORWARD, false, false, rings)
+	for k in 13:
+		var a := lerpf(-1.3, 1.3, float(k) / 12.0)
+		b.ellipsoid(Vector3(sin(a) * 0.188, 1.435, -0.045 - cos(a) * 0.12), Vector3(0.011, 0.018, 0.009), &"chest", K.METAL,
+			turq if k % 2 == 0 else red, gold, 6)
+	# 붉은 어깨걸이와 금 허리띠, 앞으로 늘어진 줄무늬 앞치마
 	var sash: Array[RigBuilder.P] = [
 		RigBuilder.pt(Vector3(-0.16, 1.5, -0.03), 0.03, 0.01, &"chest"),
 		RigBuilder.pt(Vector3(0.0, 1.2, -0.13), 0.05, 0.01, &"spine"),
 		RigBuilder.pt(Vector3(0.14, 0.92, -0.08), 0.05, 0.01, &"root"),
 	]
 	b.loft(sash, K.CLOTH, red, red.darkened(0.3), 8, 3, Vector3.FORWARD)
+	var belt: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(0, 0.95, -0.005), 0.158, 0.118, &"root"),
+		RigBuilder.pt(Vector3(0, 0.91, -0.005), 0.16, 0.12, &"root"),
+	]
+	b.loft(belt, K.METAL, gold, gold.darkened(0.25), 18, 2, Vector3.FORWARD, false, false)
+	var apron := func(v: Vector3, _n: Vector3, c: Color) -> Color:
+		return Color(red if fposmod(v.y * 22.0, 1.0) < 0.3 else (gold if fposmod(v.y * 22.0, 1.0) < 0.5 else lapis), c.a)
+	var flap: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(0, 0.9, -0.12), 0.035, 0.006, &"root"),
+		RigBuilder.pt(Vector3(0, 0.78, -0.13), 0.045, 0.006, &"root"),
+		RigBuilder.pt(Vector3(0, 0.66, -0.125), 0.05, 0.006, &"root"),
+	]
+	b.loft(flap, K.CLOTH, gold, gold, 8, 3, Vector3.FORWARD, true, true, apron)
 
 
 # --- 스핑크스(사자 몸): 습힝킁승과 보스가 함께 쓴다 ---
@@ -818,8 +867,10 @@ static func sphinx(p: Dictionary) -> RigBuilder:
 	var eye_col: Color = p.get("eye", Color(0.35, 0.7, 1.0))
 	var tawny := Color(0.74, 0.56, 0.32)
 	var cream := Color(0.9, 0.78, 0.56)
+	# 큰 몸은 늑대형 머리 대신 사람 얼굴(_sphinx_face)을 붙인다. 뼈대(head, jaw, ear_l/r)는 같다.
 	var b := SpeciesModels.wolf({"scale": s, "top": tawny, "bottom": cream, "saddle": tawny.darkened(0.12),
-		"legs": tawny.lerp(cream, 0.3), "mane": float(p.get("mane", 1.6)), "eye": p.get("eye", Color(0.35, 0.7, 1.0))})
+		"legs": tawny.lerp(cream, 0.3), "mane": float(p.get("mane", 1.6)), "eye": p.get("eye", Color(0.35, 0.7, 1.0)),
+		"no_head": not baby})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8800 + int(s * 10.0)
 	var head := b.bone_pos(&"head")
@@ -849,28 +900,35 @@ static func sphinx(p: Dictionary) -> RigBuilder:
 		RigBuilder.pt(head + Vector3(0, -0.02, 0.16) * s, 0.11 * s * hw, 0.065 * s, &"head"),
 	]
 	if not baby:
-		hood.append(RigBuilder.pt(head + Vector3(0, -0.07, 0.22) * s, 0.06 * s, 0.04 * s, &"neck"))
+		# 큰 몸: 이마를 덮고 정수리에서 둥글게 부푼 두건(얼굴 위를 감싼다) → 뒤통수 → 등으로 땋아 내린 꼬리
+		hood = [
+			RigBuilder.pt(head + Vector3(0, 0.082, -0.094) * s, 0.082 * s, 0.03 * s, &"head"),
+			RigBuilder.pt(head + Vector3(0, 0.104, -0.05) * s, 0.098 * s, 0.062 * s, &"head"),
+			RigBuilder.pt(head + Vector3(0, 0.098, 0.03) * s, 0.112 * s, 0.08 * s, &"head"),
+			RigBuilder.pt(head + Vector3(0, 0.04, 0.11) * s, 0.112 * s, 0.075 * s, &"head"),
+			RigBuilder.pt(head + Vector3(0, -0.04, 0.17) * s, 0.075 * s, 0.05 * s, &"neck"),
+			RigBuilder.pt(head + Vector3(0, -0.1, 0.22) * s, 0.04 * s, 0.03 * s, &"neck"),
+		]
+		_sphinx_face(b, head, s, eye_col, gold, blue, stripes)
 	b.loft(hood, K.CLOTH, blue, blue, 18, 3, Vector3.UP, true, true, stripes)
 	# 이마 띠(금)
 	var band: Array[RigBuilder.P] = [
 		RigBuilder.pt(head + Vector3(0, 0.06, -0.1) * s, 0.085 * s, 0.016 * s, &"head"),
 		RigBuilder.pt(head + Vector3(0, 0.064, -0.08) * s, 0.09 * s, 0.018 * s, &"head"),
 	]
-	b.loft(band, K.METAL, gold, gold.darkened(0.25), 16, 2, Vector3.UP, true, true)
+	if not baby:
+		# 큰 몸: 두건 앞자락을 따라 이마를 둥글게 두른 금 띠(보석이 그 가운데에 박힌다)
+		band = []
+		for i in 9:
+			var a := lerpf(-1.25, 1.25, float(i) / 8.0)
+			band.append(RigBuilder.pt(head + Vector3(0.09 * sin(a), 0.071, -0.048 - 0.074 * cos(a)) * s, 0.006 * s, 0.013 * s, &"head"))
+	b.loft(band, K.METAL, gold, gold.darkened(0.25), 16 if baby else 8, 2, Vector3.UP, true, true)
 	for side: float in [-1.0, 1.0]:
 		var sn := "l" if side < 0.0 else "r"
 		var ear := StringName("ear_" + sn)
 		if baby:
 			var flap_c := head + Vector3(side * 0.09, -0.06, 0.0) * s
 			b.ellipsoid(flap_c, Vector3(0.022, 0.08, 0.05) * s, ear, K.CLOTH, blue, blue, 10, Basis.IDENTITY, stripes)
-		else:
-			# 어깨 앞까지 늘어진 넓은 자락(위는 좁고 아래로 넓어진다)
-			var lap: Array[RigBuilder.P] = [
-				RigBuilder.pt(head + Vector3(side * 0.12, 0.02, 0.0) * s, 0.02 * s, 0.05 * s, ear),
-				RigBuilder.pt(head + Vector3(side * 0.13, -0.08, -0.02) * s, 0.022 * s, 0.07 * s, &"neck"),
-				RigBuilder.pt(head + Vector3(side * 0.13, -0.18, -0.03) * s, 0.024 * s, 0.085 * s, &"neck"),
-			]
-			b.loft(lap, K.CLOTH, blue, blue, 10, 3, Vector3.FORWARD, true, true, stripes)
 	# 이마 보석(약점): 금 받침에 박힌 큰 푸른 보석과 둘레의 금 빛살. 드러나면 따로 붙인 빛이 켜진다.
 	var gem := head + Vector3(0, 0.072, -0.128) * s
 	var gr := 0.024 if baby else 0.03
@@ -885,10 +943,11 @@ static func sphinx(p: Dictionary) -> RigBuilder:
 			b.cone(gem + d * (gr + 0.012) * s + Vector3(0, 0, 0.004) * s, gem + d * (gr + 0.04) * s + Vector3(0, 0, 0.012) * s,
 				0.006 * s, &"head", K.METAL, gold, Vector3.ZERO, 4)
 		# 땋은 금빛 턱수염(마디마다 파란 띠)
-		var chin := head + Vector3(0, -0.08, -0.19) * s
-		for k in 4:
-			var c := chin + Vector3(0, -0.028 * k, 0.006 * k) * s
-			b.ellipsoid(c, Vector3(0.018, 0.016, 0.018) * s * (1.0 - k * 0.08), &"jaw", K.METAL, gold if k % 2 == 0 else blue, gold.darkened(0.2), 10)
+		var chin := head + Vector3(0, -0.132, -0.088) * s
+		for k in 5:
+			var c := chin + Vector3(0, -0.024 * k, 0.004 * k) * s
+			b.ellipsoid(c, Vector3(0.017, 0.015, 0.016) * s * (1.0 - k * 0.07), &"jaw", K.METAL, gold if k % 2 == 0 else blue, gold.darkened(0.2), 10)
+		b.ellipsoid(chin + Vector3(0, -0.122, 0.022) * s, Vector3(0.019, 0.008, 0.017) * s, &"jaw", K.METAL, gold, gold.darkened(0.25), 10)
 	else:
 		# 큰 눈(반짝이는 점)과 통통한 뺨, 분홍 코끝
 		for side: float in [-1.0, 1.0]:
@@ -921,3 +980,89 @@ static func sphinx(p: Dictionary) -> RigBuilder:
 	b.socket(&"wing_r", &"wing_r", Transform3D(Basis(), Vector3(0.08, 0.1, 0.2) * s * wing_size))
 	b.socket(&"body", &"chest", Transform3D(Basis(), Vector3(0, -0.05, 0.25) * s))
 	return b
+
+
+## 큰 스핑크스의 사람 얼굴(머리 뼈 head·jaw에 붙는다): 짧고 납작한 얼굴, 도톰한 입술과 곧은 코, 검은 눈화장의 아몬드 눈,
+## 그리고 얼굴 양옆을 감싸 어깨 앞까지 내려오는 줄무늬 머릿수건 자락(관자놀이에서 넓게 벌어진다).
+## 머리 위·뒤의 두건과 이마 띠·보석·턱수염은 sphinx()가 만든다. 좌표는 머리 뼈 기준(× s).
+static func _sphinx_face(b: RigBuilder, head: Vector3, s: float, eye_col: Color, gold: Color, blue: Color, stripes: Callable) -> void:
+	var F := func(x: float, y: float, z: float) -> Vector3: return head + Vector3(x, y, z) * s
+	var skin := Color(0.82, 0.63, 0.42)
+	var shade := Color(0.6, 0.43, 0.28)
+	var lip := Color(0.66, 0.38, 0.3)
+	var kohl := Color(0.06, 0.05, 0.06)
+	# 피부: 볼과 콧날은 밝고, 눈두덩·입가는 조금 짙다(햇빛에 그은 금빛 살결).
+	var skin_paint := func(v: Vector3, n: Vector3, c: Color) -> Color:
+		var local := (v - head) / s
+		var socket := smoothstep(0.03, 0.0, Vector2(absf(local.x) - 0.032, (local.y - 0.018) * 1.4).length())
+		var col := c.lerp(c.darkened(0.18), socket * 0.6)
+		col = col.lerp(col.lightened(0.08), smoothstep(0.3, 0.9, -n.z) * 0.5)
+		return Color(col, c.a)
+	b.fur = 0.0
+	# 머리뼈(두건 속)와 목 앞
+	b.ellipsoid(F.call(0, 0.03, -0.005), Vector3(0.082, 0.088, 0.098) * s, &"head", K.SKIN, skin, shade, 14)
+	# 얼굴: 턱끝에서 이마까지 세로로 이은 납작한 달걀꼴(앞뒤가 얕다)
+	var face: Array[RigBuilder.P] = [
+		RigBuilder.pt(F.call(0, -0.122, -0.074), 0.022 * s, 0.02 * s, &"jaw"),
+		RigBuilder.pt(F.call(0, -0.108, -0.078), 0.04 * s, 0.034 * s, &"jaw"),
+		RigBuilder.pt(F.call(0, -0.078, -0.072), 0.057 * s, 0.05 * s, &"jaw"),
+		RigBuilder.pt(F.call(0, -0.055, -0.068), 0.066 * s, 0.056 * s, &"head"),
+		RigBuilder.pt(F.call(0, -0.022, -0.062), 0.079 * s, 0.062 * s, &"head"),
+		RigBuilder.pt(F.call(0, 0.018, -0.058), 0.084 * s, 0.065 * s, &"head"),
+		RigBuilder.pt(F.call(0, 0.055, -0.055), 0.082 * s, 0.062 * s, &"head"),
+		RigBuilder.pt(F.call(0, 0.088, -0.048), 0.068 * s, 0.05 * s, &"head"),
+	]
+	b.loft(face, K.SKIN, skin, shade, 22, 4, Vector3.FORWARD, true, true, skin_paint)
+	# 광대와 턱선
+	for side: float in [-1.0, 1.0]:
+		b.ellipsoid(F.call(side * 0.04, -0.01, -0.106), Vector3(0.022, 0.015, 0.016) * s, &"head", K.SKIN, skin.lightened(0.04), shade)
+	# 코: 곧은 콧대, 둥근 코끝과 콧방울
+	var nose: Array[RigBuilder.P] = [
+		RigBuilder.pt(F.call(0, 0.036, -0.118), 0.011 * s, 0.007 * s, &"head"),
+		RigBuilder.pt(F.call(0, 0.004, -0.129), 0.013 * s, 0.011 * s, &"head"),
+		RigBuilder.pt(F.call(0, -0.02, -0.139), 0.017 * s, 0.014 * s, &"head"),
+		RigBuilder.pt(F.call(0, -0.031, -0.13), 0.018 * s, 0.009 * s, &"head"),
+	]
+	b.loft(nose, K.SKIN, skin.lightened(0.05), shade, 12, 3, Vector3.FORWARD, true, true)
+	for side: float in [-1.0, 1.0]:
+		b.ellipsoid(F.call(side * 0.015, -0.027, -0.127), Vector3(0.009, 0.007, 0.009) * s, &"head", K.SKIN, skin, shade)
+		b.ellipsoid(F.call(side * 0.008, -0.033, -0.132), Vector3(0.004, 0.0025, 0.003) * s, &"head", K.SKIN, Color(0.2, 0.12, 0.08))
+	# 입술: 도톰한 윗입술·아랫입술과 그 사이 어두운 선, 입꼬리
+	b.ellipsoid(F.call(0, -0.051, -0.126), Vector3(0.027, 0.008, 0.011) * s, &"head", K.SKIN, lip, lip.darkened(0.2))
+	b.ellipsoid(F.call(0, -0.067, -0.122), Vector3(0.023, 0.009, 0.012) * s, &"jaw", K.SKIN, lip.lightened(0.05), lip.darkened(0.15))
+	b.ellipsoid(F.call(0, -0.0585, -0.126), Vector3(0.026, 0.0022, 0.008) * s, &"head", K.SKIN, Color(0.18, 0.08, 0.06))
+	for side: float in [-1.0, 1.0]:
+		b.ellipsoid(F.call(side * 0.027, -0.059, -0.118), Vector3(0.004, 0.004, 0.004) * s, &"head", K.SKIN, shade.darkened(0.2))
+	# 눈: 아몬드꼴 눈(금빛 홍채), 두툼한 윗눈꺼풀, 눈꼬리로 길게 뺀 검은 눈화장과 가는 눈썹
+	for side: float in [-1.0, 1.0]:
+		var ec := F.call(side * 0.034, 0.017, -0.111) as Vector3
+		b.eye(ec, 0.0118 * s, &"head", Vector3(side * 0.12, -0.05, -1.0), eye_col, Color(0.93, 0.89, 0.8), 0.32, 0.72)
+		b.ellipsoid(ec + Vector3(0, 0.0085, -0.002) * s, Vector3(0.017, 0.0065, 0.012) * s, &"head", K.SKIN, skin, shade, 12,
+			Basis(Vector3.BACK, side * -0.12))
+		b.ellipsoid(ec + Vector3(side * 0.004, 0.004, -0.009) * s, Vector3(0.019, 0.0024, 0.004) * s, &"head", K.SKIN, kohl, kohl, 10,
+			Basis(Vector3.BACK, side * -0.1))
+		b.ellipsoid(ec + Vector3(side * 0.02, 0.0, -0.006) * s, Vector3(0.012, 0.0022, 0.004) * s, &"head", K.SKIN, kohl, kohl, 8,
+			Basis(Vector3.BACK, side * 0.12))
+		b.ellipsoid(ec + Vector3(side * 0.002, -0.0065, -0.007) * s, Vector3(0.015, 0.0018, 0.004) * s, &"head", K.SKIN, kohl, kohl, 8)
+		b.ellipsoid(F.call(side * 0.036, 0.039, -0.113), Vector3(0.021, 0.0035, 0.006) * s, &"head", K.SKIN, Color(0.16, 0.1, 0.07),
+			Color(0.16, 0.1, 0.07), 8, Basis(Vector3.BACK, side * -0.14))
+	# 머릿수건 자락: 관자놀이에서 얼굴 양옆을 감싸고(넓은 날개) 어깨 앞으로 내려오는 줄무늬 판
+	for side: float in [-1.0, 1.0]:
+		var lap: Array[RigBuilder.P] = [
+			RigBuilder.pt(F.call(side * 0.086, 0.085, -0.072), 0.012 * s, 0.03 * s, &"head"),
+			RigBuilder.pt(F.call(side * 0.096, 0.04, -0.06), 0.014 * s, 0.055 * s, &"head"),
+			RigBuilder.pt(F.call(side * 0.103, -0.03, -0.05), 0.015 * s, 0.07 * s, &"head"),
+			RigBuilder.pt(F.call(side * 0.112, -0.11, -0.052), 0.015 * s, 0.075 * s, &"neck"),
+			RigBuilder.pt(F.call(side * 0.12, -0.2, -0.06), 0.013 * s, 0.062 * s, &"neck"),
+			RigBuilder.pt(F.call(side * 0.12, -0.24, -0.062), 0.012 * s, 0.05 * s, &"neck"),
+		]
+		b.loft(lap, K.CLOTH, blue, blue, 12, 3, Vector3.FORWARD, true, true, stripes)
+		# 자락 가장자리의 금 테
+		var edge: Array[RigBuilder.P] = [
+			RigBuilder.pt(F.call(side * 0.088, 0.085, -0.1), 0.006 * s, 0.006 * s, &"head"),
+			RigBuilder.pt(F.call(side * 0.096, 0.04, -0.114), 0.006 * s, 0.006 * s, &"head"),
+			RigBuilder.pt(F.call(side * 0.103, -0.03, -0.12), 0.006 * s, 0.006 * s, &"head"),
+			RigBuilder.pt(F.call(side * 0.112, -0.11, -0.126), 0.006 * s, 0.006 * s, &"neck"),
+			RigBuilder.pt(F.call(side * 0.12, -0.24, -0.11), 0.006 * s, 0.006 * s, &"neck"),
+		]
+		b.loft(edge, K.METAL, gold, gold.darkened(0.2), 8, 3, Vector3.FORWARD, true, true)

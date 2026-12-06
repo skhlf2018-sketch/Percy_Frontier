@@ -343,19 +343,12 @@ func _build_outpost() -> void:
 	root.add_child(ps)
 
 
-## 짐승 뼈: 모래에 반쯤 묻힌 갈비뼈와 두개골
+## 짐승 뼈: 모래에 반쯤 묻힌 등뼈(마디마다 위로 솟은 가시)와 활처럼 휜 갈비뼈, 뿔 달린 긴 두개골.
+## 같은 메시를 작게(흩어진 뼈)도, 크게(거인의 뼈 골짜기)도 쓴다. 땅에 묻힌 아래쪽은 모래빛으로 바랬다.
+## 흩어진 뼈는 수십 개를 그리므로 거칠게(fine = false), 거인의 뼈는 하나라 곱게 만든다.
 func _scatter_bones(rng: RandomNumberGenerator) -> void:
-	var b := RigBuilder.new()
-	b.bone(&"root", &"", Vector3.ZERO)
-	var bone_col := Color(0.88, 0.84, 0.74)
-	b.cone(Vector3(-1.2, 0.0, 0), Vector3(1.3, 0.1, 0.2), 0.09, &"root", CreatureMaterials.Kind.HORN, bone_col, Vector3(0, 0.1, 0), 8)
-	for i in 6:
-		var at := Vector3(-1.0 + i * 0.42, 0.0, 0.0)
-		for side: float in [-1.0, 1.0]:
-			b.cone(at, at + Vector3(0.1, 0.55, side * 0.6), 0.04, &"root", CreatureMaterials.Kind.HORN, bone_col, Vector3(0, 0.1, side * 0.15), 6)
-	b.ellipsoid(Vector3(-1.6, 0.05, 0), Vector3(0.28, 0.22, 0.4), &"root", CreatureMaterials.Kind.HORN, bone_col, bone_col.darkened(0.2))
-	var mesh := b.build().mesh
-	_bone_mesh = mesh
+	_bone_mesh = _make_bone_mesh(true)
+	var mesh := _make_bone_mesh(false)
 	var xfs: Array = []
 	var tries := 0
 	while xfs.size() < BONE_COUNT and tries < BONE_COUNT * 16:
@@ -366,6 +359,66 @@ func _scatter_bones(rng: RandomNumberGenerator) -> void:
 		xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.4)),
 			_ground(p) - Vector3.UP * 0.12))
 	_emit_chunked(mesh, xfs, "Bones", BONE_END)
+
+
+static func _make_bone_mesh(fine: bool) -> Mesh:
+	var b := RigBuilder.new()
+	b.bone(&"root", &"", Vector3.ZERO)
+	var bone_col := Color(0.9, 0.86, 0.76)
+	var HK := CreatureMaterials.Kind.HORN
+	b.pattern = func(v: Vector3, n: Vector3, c: Color) -> Color:
+		var crack := smoothstep(0.04, 0.0, absf(SpeciesModels.noise3(v * Vector3(4.0, 9.0, 4.0))))
+		var col := c.lerp(c.darkened(0.4), crack * 0.5)
+		col = col.lerp(Color(0.72, 0.6, 0.44), smoothstep(0.12, -0.05, v.y) * 0.6)
+		return Color(col.lerp(Color(0.62, 0.55, 0.45), smoothstep(-0.2, -0.8, n.y) * 0.4), c.a)
+	# 등뼈: 마디 열넷(가운데가 부푼 마디, 위로 솟은 가시돌기, 양옆 가로돌기)
+	var vn := 14 if fine else 7
+	for k in vn:
+		var t := float(k) / float(vn - 1)
+		var x := lerpf(-1.25, 1.3, t)
+		var y := 0.02 + 0.12 * sin(t * PI) - 0.06 * t
+		var r := lerpf(0.1, 0.06, t)
+		b.ellipsoid(Vector3(x, y, 0), Vector3(0.075, r, r * 1.05), &"root", HK, bone_col, bone_col.darkened(0.15), 10 if fine else 6)
+		b.cone(Vector3(x, y + r * 0.6, 0), Vector3(x + 0.04, y + r + lerpf(0.22, 0.08, t), 0), 0.03, &"root", HK, bone_col, Vector3.ZERO, 6 if fine else 4)
+		for side: float in [-1.0, 1.0]:
+			b.cone(Vector3(x, y, side * r * 0.7), Vector3(x + 0.02, y + 0.02, side * (r + 0.08)), 0.022, &"root", HK, bone_col, Vector3.ZERO, 5 if fine else 3)
+	# 갈비뼈 여섯 쌍: 등뼈에서 나와 위로 크게 휘었다가 끝이 안쪽으로 오므라든다(가운데가 가장 길다).
+	for i in 6:
+		var x := -1.0 + i * 0.42
+		var k := 1.0 - absf(float(i) - 2.5) / 3.5 * 0.35
+		for side: float in [-1.0, 1.0]:
+			var rib: Array[RigBuilder.P] = [
+				RigBuilder.pt(Vector3(x, 0.1, side * 0.06), 0.03, 0.04, &"root"),
+				RigBuilder.pt(Vector3(x + 0.02, 0.2 * k, side * 0.36 * k), 0.022, 0.042, &"root"),
+				RigBuilder.pt(Vector3(x + 0.05, 0.42 * k, side * 0.6 * k), 0.02, 0.038, &"root"),
+				RigBuilder.pt(Vector3(x + 0.08, 0.6 * k, side * 0.56 * k), 0.018, 0.03, &"root"),
+				RigBuilder.pt(Vector3(x + 0.1, 0.66 * k, side * 0.4 * k), 0.014, 0.018, &"root"),
+			]
+			b.loft(rib, HK, bone_col, bone_col.darkened(0.12), 8 if fine else 5, 3 if fine else 2, Vector3(1, 0, 0))
+	# 두개골: 둥근 머리뼈와 길게 뻗은 주둥이, 텅 빈 눈구멍, 뒤로 휜 뿔 둘, 벌어진 아래턱과 이빨
+	b.ellipsoid(Vector3(-1.55, 0.14, 0), Vector3(0.26, 0.2, 0.22), &"root", HK, bone_col, bone_col.darkened(0.2), 14)
+	var snout: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(-1.7, 0.12, 0), 0.17, 0.13, &"root"),
+		RigBuilder.pt(Vector3(-1.95, 0.08, 0), 0.12, 0.09, &"root"),
+		RigBuilder.pt(Vector3(-2.18, 0.03, 0), 0.08, 0.06, &"root"),
+	]
+	b.loft(snout, HK, bone_col, bone_col.darkened(0.2), 12, 3, Vector3.UP, false, true)
+	var jaw: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(-1.5, -0.02, 0), 0.15, 0.04, &"root"),
+		RigBuilder.pt(Vector3(-1.85, -0.07, 0), 0.1, 0.035, &"root"),
+		RigBuilder.pt(Vector3(-2.1, -0.1, 0), 0.06, 0.03, &"root"),
+	]
+	b.loft(jaw, HK, bone_col.darkened(0.05), bone_col.darkened(0.25), 10, 3, Vector3.UP)
+	for side: float in [-1.0, 1.0]:
+		b.ellipsoid(Vector3(-1.66, 0.19, side * 0.15), Vector3(0.07, 0.06, 0.05), &"root", HK, Color(0.16, 0.12, 0.09))
+		b.ellipsoid(Vector3(-2.18, 0.06, side * 0.04), Vector3(0.03, 0.02, 0.02), &"root", HK, Color(0.18, 0.14, 0.1))
+		b.cone(Vector3(-1.45, 0.26, side * 0.13), Vector3(-1.0, 0.5, side * 0.42), 0.075, &"root", HK, bone_col.darkened(0.08),
+			Vector3(0.05, 0.12, side * 0.04), 8, Color(0.5, 0.42, 0.32))
+		for t in 4:
+			var tx := -1.8 - t * 0.09
+			b.cone(Vector3(tx, 0.0, side * 0.06), Vector3(tx, -0.06, side * 0.065), 0.014, &"root", HK, Color(0.92, 0.88, 0.76), Vector3.ZERO, 5)
+	b.pattern = Callable()
+	return b.build().mesh
 
 
 ## 마른 덤불(선인장이 아닌, 잎 없는 가지 뭉치)
@@ -382,10 +435,12 @@ func _scatter_shrubs(rng: RandomNumberGenerator) -> void:
 	_emit_chunked(TreeKit.dead(7333), xfs, "DryShrubs", SHRUB_END, TreeKit.material(), false)
 
 
-## 푸른 샘의 야자: 휜 줄기와 늘어진 잎
+## 푸른 샘의 야자: 잎자루가 떨어져 나간 고리 자국이 층층이 난 휜 줄기(위로 갈수록 가늘다),
+## 꼭대기에서 사방으로 휘어 늘어진 깃꼴 잎(가운데 잎줄기를 따라 잔잎이 아래로 처진다), 잎 밑의 열매 송이.
 func _build_palms(rng: RandomNumberGenerator) -> void:
 	var kit := MeshKit.Builder.new()
-	var trunk := Color(0.45, 0.36, 0.26)
+	var trunk := Color(0.5, 0.4, 0.29)
+	var scar := Color(0.36, 0.28, 0.2)
 	var leaf := Color(0.3, 0.46, 0.2)
 	for i in 9:
 		var a := TAU * float(i) / 9.0 + rng.randf_range(-0.2, 0.2)
@@ -393,20 +448,53 @@ func _build_palms(rng: RandomNumberGenerator) -> void:
 		var base := _ground(p)
 		var h := rng.randf_range(6.0, 9.0)
 		var lean := Vector3(cos(a + 0.4), 0.0, sin(a + 0.4)) * rng.randf_range(0.8, 1.8)
+		# 줄기: 짧은 마디(고리 자국)를 쌓는다. 밑동은 조금 굵게 부풀었다.
+		var segs := int(h / 0.32)
 		var prev := base - Vector3.UP * 0.3
-		for k in 6:
-			var t := float(k + 1) / 6.0
+		for k in segs:
+			var t := float(k + 1) / segs
 			var q := base + Vector3.UP * h * t + lean * t * t
-			kit.frustum(prev, q, lerpf(0.26, 0.17, t - 1.0 / 6.0), lerpf(0.26, 0.17, t), 7, Color(trunk * (0.9 + 0.05 * (k % 2)), 0.0))
+			var r0 := lerpf(0.3, 0.17, sqrt(float(k) / segs)) + (0.08 if k < 2 else 0.0)
+			var r1 := lerpf(0.3, 0.17, sqrt(t))
+			kit.frustum(prev, q.lerp(prev, 0.25), r0 * 0.94, r1 * 1.02, 8, Color(scar, 0.0))
+			kit.frustum(q.lerp(prev, 0.25), q, r1 * 1.02, r1 * 0.94, 8, Color(trunk * rng.randf_range(0.92, 1.05), 0.0))
 			prev = q
-		for f in 8:
-			var fa := TAU * float(f) / 8.0 + rng.randf_range(-0.2, 0.2)
+		var top := prev
+		kit.blob(top, 0.32, Color(trunk.darkened(0.2), 0.0), 0.0, rng, 0.2, Vector3(1.0, 0.8, 1.0))
+		# 열매 송이
+		for c in 7:
+			var ca := rng.randf() * TAU
+			kit.blob(top + Vector3(cos(ca) * 0.3, -0.35 - rng.randf() * 0.2, sin(ca) * 0.3), 0.11, Color(0.45, 0.32, 0.12, 0.0), 0.0, rng,
+				0.1)
+		# 깃꼴 잎 열둘: 잎줄기는 위로 솟았다가 바깥으로 휘어 처지고, 마디마다 양옆으로 잔잎이 늘어진다.
+		for f in 12:
+			var fa := TAU * float(f) / 12.0 + rng.randf_range(-0.15, 0.15)
 			var dir := Vector3(cos(fa), 0.0, sin(fa))
-			var mid := prev + dir * 1.6 + Vector3.UP * 0.35
-			var tip := prev + dir * 3.2 - Vector3.UP * 1.0
-			var side := dir.cross(Vector3.UP).normalized() * 0.45
-			kit.quad(prev, mid + side, tip, mid - side, Color(leaf * rng.randf_range(0.85, 1.1), 0.0), Vector3.UP + dir * 0.3)
-			kit.quad(prev, mid - side, tip, mid + side, Color(leaf * rng.randf_range(0.8, 1.0), 0.0), -Vector3.UP)
+			var side := dir.cross(Vector3.UP).normalized()
+			var length := rng.randf_range(2.8, 3.6)
+			var rise := rng.randf_range(0.2, 0.9) if f % 2 == 0 else rng.randf_range(-0.2, 0.4)
+			var col := leaf * rng.randf_range(0.82, 1.1)
+			var steps := 14
+			var pts: Array[Vector3] = []
+			for k in steps + 1:
+				var t := float(k) / steps
+				pts.append(top + dir * length * t + Vector3.UP * (rise * sin(t * PI * 0.9) * 1.6 - t * t * 1.4))
+			for k in steps:
+				var a0 := pts[k]
+				var a1 := pts[k + 1]
+				kit.frustum(a0, a1, 0.035 * (1.0 - float(k) / steps) + 0.008, 0.035 * (1.0 - float(k + 1) / steps) + 0.008, 4,
+					Color(0.42, 0.42, 0.22, 0.0), 0.0, 0.0, false)
+				if k == 0:
+					continue
+				var t := float(k) / steps
+				var ll := 0.85 * sin(t * PI * 0.95) + 0.15
+				for sg: float in [-1.0, 1.0]:
+					var root := a0.lerp(a1, 0.5)
+					var tip := root + side * sg * ll * 0.75 + dir * ll * 0.3 - Vector3.UP * ll * 0.65
+					var w := (a1 - a0) * 0.22
+					var c := Color(col * (0.9 + 0.12 * float(k % 2)), 0.0)
+					kit.tri(root - w, root + w, tip, c, Vector3.UP)
+					kit.tri(root - w, root + w, tip, c.darkened(0.15), -Vector3.UP)
 		var cs := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
 		cyl.radius = 0.3

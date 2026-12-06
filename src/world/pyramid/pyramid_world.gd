@@ -12,8 +12,11 @@ const MAP_PX := 0.5
 const RESPAWN_TIME := 300.0
 const RESPAWN_DISTANCE := 30.0
 const TORCH_COLOR := Color(1.0, 0.6, 0.28)
-const SANDSTONE := Color(0.74, 0.62, 0.45)
+const SANDSTONE := Color(0.8, 0.68, 0.5)
 const STONE_DARK := Color(0.5, 0.42, 0.32)
+## 문틀 둘레의 칠한 띠(옛 안료: 청금석 파랑·황토 빨강)
+const PAINT_BLUE := Color(0.2, 0.34, 0.52)
+const PAINT_RED := Color(0.6, 0.26, 0.16)
 ## 스핑크스의 방 문 앞 거점이 서는 칸
 const ANTE_CELL := Vector2i(5, 6)
 
@@ -48,8 +51,8 @@ func _ready() -> void:
 	day_night = PyramidDayNight.new()
 	day_night.name = "DayNight"
 	add_child(day_night)
-	_wall_mat = _stone_material(3.2, 0.32)
-	_floor_mat = _stone_material(3.6, 0.45)
+	_wall_mat = ashlar_material(DesertTextures.ASHLAR_M, 0.45)
+	_floor_mat = ashlar_material(3.2, 0.8)
 	_build_structure()
 	_build_hall()
 	_build_torches()
@@ -65,18 +68,22 @@ func _ready() -> void:
 
 # --- 재질 ---
 
-## 사암 블록 결(구조물 셰이더의 돌 쌓기 결을 크게, 이끼 없이 모래 때만)
-static func _stone_material(tile: float, grime: float) -> ShaderMaterial:
+## 다듬은 사암 돌 쌓기(벽·바닥·천장): 큰 돌 줄과 가는 줄눈, 이 빠진 모서리, 돌마다 다른 빛(DesertTextures.ashlar).
+## 바닥 줄눈과 벽 밑동에는 바람에 날려 들어온 모래가 쌓인다(structure.gdshader의 sand, ground_y = 0).
+static func ashlar_material(tile: float, sand: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = StructureKit.SHADER
-	m.set_shader_parameter(&"detail", StructureTextures.get_texture(&"stone"))
+	m.set_shader_parameter(&"detail", DesertTextures.get_texture(&"ashlar"))
+	m.set_shader_parameter(&"tone", DesertTextures.get_texture(&"ashlar_tone"))
 	m.set_shader_parameter(&"tile_m", tile)
-	m.set_shader_parameter(&"normal_depth", 1.3)
-	m.set_shader_parameter(&"height_shade", 0.55)
+	m.set_shader_parameter(&"normal_depth", 1.25)
+	m.set_shader_parameter(&"height_shade", 0.5)
 	m.set_shader_parameter(&"roughness_base", 0.9)
-	m.set_shader_parameter(&"grime", grime)
+	m.set_shader_parameter(&"grime", 0.3)
 	m.set_shader_parameter(&"moss", 0.0)
-	m.set_shader_parameter(&"grime_color", Color(0.42, 0.33, 0.22))
+	m.set_shader_parameter(&"grime_color", Color(0.42, 0.32, 0.22))
+	m.set_shader_parameter(&"sand", sand)
+	m.set_shader_parameter(&"sand_color", DesertProps.SAND)
 	return m
 
 
@@ -112,7 +119,9 @@ func _build_structure() -> void:
 		var col := SANDSTONE * rng.randf_range(0.9, 1.06)
 		walls.box(Vector3(c.x, h * 0.5, c.y), size, Color(col, 1.0))
 		_add_box_shape(body, Vector3(c.x, h * 0.5, c.y), size)
-	# 문 둘레(문설주·상인방)
+	# 문 둘레(문설주·상인방)와 그 앞뒤의 돌 문틀(충돌 없음)
+	var trims := DesertProps._builder()
+	trims.default_bevel = 0.025
 	for d: Array in layout.doors():
 		var inner: Vector2i = d[0]
 		var outer: Vector2i = d[1]
@@ -121,6 +130,7 @@ func _build_structure() -> void:
 			var ps: Vector3 = piece[1]
 			walls.box(pc, ps, Color(STONE_DARK.lerp(SANDSTONE, 0.6), 1.0))
 			_add_box_shape(body, pc, ps)
+		_door_trim(trims, PyramidLayout.door_point(inner, outer), PyramidLayout.door_normal(inner, outer))
 	# 천장: 구역마다 높이가 다르다(미로 5m, 입구 큰방 7m, 스핑크스의 방 12m).
 	var maze_rect := PyramidLayout.world_rect(Rect2i(0, PyramidLayout.MAZE_ROWS.x, PyramidLayout.COLS,
 		PyramidLayout.MAZE_ROWS.y - PyramidLayout.MAZE_ROWS.x + 1))
@@ -134,7 +144,33 @@ func _build_structure() -> void:
 		_add_box_shape(body, center, size)
 	_emit(walls, "Walls", _wall_mat)
 	_emit(floors, "Floor", _floor_mat)
+	DesertProps.emit(trims, &"carved", self, Transform3D.IDENTITY, 0.0, "DoorTrims")
 	_build_sand_drifts(rng)
+
+
+## 문 앞뒤 면의 돌 문틀: 도드라진 문설주 띠 둘과 상인방 띠(칠한 띠 두 줄), 위의 오목한 처마돌.
+## c: 문 가운데(벽 두께의 가운데), n: 문을 지나는 방향(x, z)
+static func _door_trim(b: MeshKit.Builder, c: Vector2, n: Vector2) -> void:
+	var nn := Vector3(n.x, 0.0, n.y)
+	var along := Vector3(-n.y, 0.0, n.x)
+	var basis := Basis(along, Vector3.UP, nn)
+	var w := PyramidLayout.DOOR_W
+	var dh := PyramidLayout.DOOR_H
+	var frame := Color(0.86, 0.74, 0.56)
+	for f: float in [-1.0, 1.0]:
+		var face := Vector3(c.x, 0.0, c.y) + nn * f * (PyramidLayout.WALL_T * 0.5 + 0.035)
+		for s: float in [-1.0, 1.0]:
+			b.box(face + along * s * (w * 0.5 + 0.16) + Vector3.UP * ((dh + 0.3) * 0.5), Vector3(0.32, dh + 0.3, 0.07), frame, basis)
+			# 문설주의 칠한 세로 띠
+			b.box(face + along * s * (w * 0.5 + 0.16) + nn * f * 0.04 + Vector3.UP * (dh * 0.5),
+				Vector3(0.1, dh * 0.8, 0.012), PAINT_BLUE if s < 0.0 else PAINT_RED, basis, Color(0, 0, 0, 0), 0.0)
+		b.box(face + Vector3.UP * (dh + 0.32), Vector3(w + 0.64, 0.5, 0.08), frame, basis)
+		for k in 2:
+			b.box(face + Vector3.UP * (dh + 0.2 + k * 0.22) + nn * f * 0.045, Vector3(w + 0.4, 0.07, 0.012),
+				PAINT_BLUE if k == 0 else PAINT_RED, basis, Color(0, 0, 0, 0), 0.0)
+		# 오목한 처마돌(위로 갈수록 앞으로 나온다)
+		b.box(face + Vector3.UP * (dh + 0.66) + nn * f * 0.06, Vector3(w + 0.8, 0.18, 0.16), frame.darkened(0.05), basis)
+		b.box(face + Vector3.UP * (dh + 0.8) + nn * f * 0.1, Vector3(w + 0.9, 0.1, 0.22), frame, basis)
 
 
 func _emit(b: MeshKit.Builder, node_name: String, mat: Material) -> MeshInstance3D:
@@ -276,18 +312,32 @@ func _build_torches() -> void:
 	_emit_parts(parts, "TorchParts")
 
 
-## 벽 횃불: 쇠 받침, 나무 자루, 불꽃(빛)
+## 벽 횃불: 벽에 박은 쇠 받침판(징 둘)과 비스듬히 뻗은 팔, 쇠 고리 받침 잔에 꽂은 나무 자루와 송진 먹인 천 뭉치,
+## 그 위의 불꽃(빛).
 func _torch(parts: MeshKit.Builder, at: Vector3, out: Vector3) -> void:
-	var tip := at + out * 0.32 + Vector3.UP * 0.18
-	parts.box(at + out * 0.08, Vector3(0.18, 0.28, 0.18), Color(0.12, 0.11, 0.1))
-	parts.frustum(at + out * 0.12 - Vector3.UP * 0.12, tip, 0.035, 0.05, 6, Color(0.3, 0.2, 0.12))
-	_flame(tip + Vector3.UP * 0.2, 0.42, 7.5, 2.1)
+	var side := out.cross(Vector3.UP).normalized()
+	var basis := Basis(side, Vector3.UP, out)
+	var iron := Color(0.16, 0.14, 0.13)
+	# 받침판과 징
+	parts.box(at + out * 0.015, Vector3(0.14, 0.34, 0.03), iron, basis, Color(0, 0, 0, 0), 0.01)
+	for y: float in [-0.11, 0.11]:
+		parts.box(at + out * 0.035 + Vector3.UP * y, Vector3(0.03, 0.03, 0.015), iron.lightened(0.15), basis, Color(0, 0, 0, 0), 0.006)
+	# 팔(아래에서 비스듬히 받친다)과 잔
+	var cup := at + out * 0.3 + Vector3.UP * 0.12
+	parts.frustum(at + out * 0.03 - Vector3.UP * 0.1, cup - Vector3.UP * 0.05, 0.018, 0.018, 5, iron)
+	parts.frustum(at + out * 0.03 + Vector3.UP * 0.08, cup - Vector3.UP * 0.02, 0.014, 0.014, 5, iron)
+	parts.frustum(cup - Vector3.UP * 0.07, cup + Vector3.UP * 0.03, 0.035, 0.07, 8, iron, 0.0, 0.0, false)
+	# 자루와 천 뭉치(불이 붙은 끝은 숯처럼 검다)
+	var top := cup + Vector3.UP * 0.2 + out * 0.03
+	parts.frustum(cup - Vector3.UP * 0.12, top, 0.028, 0.034, 7, Color(0.36, 0.24, 0.14))
+	parts.frustum(top - Vector3.UP * 0.07, top + Vector3.UP * 0.05, 0.05, 0.042, 8, Color(0.08, 0.06, 0.05))
+	_flame(top + Vector3.UP * 0.24, 0.46, 7.5, 2.1)
 
 
 func _flame(at: Vector3, size: float, light_range: float, energy: float) -> void:
 	var f := MeshInstance3D.new()
 	var qm := QuadMesh.new()
-	qm.size = Vector2(size * 0.7, size)
+	qm.size = Vector2(size * 0.55, size)
 	f.mesh = qm
 	f.material_override = _flame_mat
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -318,12 +368,13 @@ static func _flame_texture() -> Texture2D:
 	var img := Image.create(32, 64, false, Image.FORMAT_RGBA8)
 	for y in 64:
 		for x in 32:
+			# 물방울꼴 불꽃: 위(v = 0)는 뾰족하게 사라지고, 가운데 아래가 가장 넓고, 밑은 둥글게 사라진다.
 			var u := (float(x) - 15.5) / 16.0
 			var v := float(y) / 63.0
-			var width := lerpf(0.15, 0.85, smoothstep(0.0, 0.7, v)) * (1.0 - smoothstep(0.85, 1.0, v) * 0.6)
+			var width := 0.9 * pow(sin(clampf(v, 0.0, 1.0) * PI * 0.94), 0.75) + 0.02
 			var a := clampf(1.0 - absf(u) / maxf(width, 0.01), 0.0, 1.0)
-			a *= smoothstep(0.0, 0.35, v) * (1.0 - smoothstep(0.92, 1.0, v))
-			var core := clampf(1.0 - absf(u) / maxf(width * 0.45, 0.01), 0.0, 1.0) * smoothstep(0.4, 0.8, v)
+			a *= smoothstep(0.0, 0.3, v) * (1.0 - smoothstep(0.8, 1.0, v))
+			var core := clampf(1.0 - absf(u) / maxf(width * 0.5, 0.01), 0.0, 1.0) * smoothstep(0.45, 0.75, v) * (1.0 - smoothstep(0.85, 1.0, v))
 			var col := Color(1.0, 0.45, 0.12).lerp(Color(1.0, 0.92, 0.7), core)
 			img.set_pixel(x, y, Color(col, a * a))
 	return ImageTexture.create_from_image(img)
@@ -364,28 +415,51 @@ func _room_decor(i: int) -> void:
 	var r := PyramidLayout.world_rect(PyramidLayout.ROOMS[i])
 	var b := MeshKit.Builder.new()
 	var chest := layout.chest_point(i)
-	for k in 5:
+	for k in 6:
 		var p := Vector2(rng.randf_range(r.position.x + 1.2, r.end.x - 1.2), rng.randf_range(r.position.y + 1.2, r.end.y - 1.2))
 		if p.distance_to(chest) < 2.0:
 			continue
-		var h := rng.randf_range(0.5, 0.9)
-		b.frustum(Vector3(p.x, 0.0, p.y), Vector3(p.x, h, p.y), rng.randf_range(0.18, 0.26), 0.12, 10, Color(0.6, 0.38, 0.24))
+		_jar(b, Vector3(p.x, 0.0, p.y), rng.randf_range(0.75, 1.15), rng)
 	var mi := MeshInstance3D.new()
 	mi.name = "RoomPots%d" % i
 	mi.mesh = b.commit()
 	mi.material_override = MeshKit.solid_material()
 	add_child(mi)
+	# 상자 둘레에 흘러넘친 금화 더미(작은 둔덕 몇 개)
+	var heap := MeshKit.Builder.new()
+	for k in 4:
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(0.7, 1.3)
+		heap.blob(Vector3(chest.x + cos(a) * d, 0.0, chest.y + sin(a) * d), rng.randf_range(0.18, 0.3), Color(0.95, 0.74, 0.32), 0.0, rng,
+			0.25, Vector3(1.4, 0.35, 1.2), 0.0, 0.12, 0.3)
 	# 상자 위에 금빛이 어린다(보물이 있는 것처럼 보여 다가가게 한다).
 	var glint := OmniLight3D.new()
 	glint.light_color = Color(1.0, 0.8, 0.45)
-	glint.light_energy = 1.6
-	glint.omni_range = 6.0
+	glint.light_energy = 2.0
+	glint.omni_range = 7.0
 	glint.position = Vector3(chest.x, 2.4, chest.y)
 	add_child(glint)
 	var gold := StandardMaterial3D.new()
 	gold.albedo_color = Color(0.95, 0.72, 0.28)
 	gold.metallic = 0.9
 	gold.roughness = 0.3
+	var hm := MeshInstance3D.new()
+	hm.name = "GoldHeaps%d" % i
+	hm.mesh = heap.commit()
+	var heap_mat := gold.duplicate() as StandardMaterial3D
+	heap_mat.metallic = 0.65
+	heap_mat.roughness = 0.35
+	heap_mat.vertex_color_use_as_albedo = true
+	heap_mat.vertex_color_is_srgb = true
+	heap_mat.albedo_color = Color.WHITE
+	heap_mat.normal_enabled = true
+	heap_mat.normal_texture = CreatureMaterials.normal_texture(&"scale")
+	heap_mat.normal_scale = 0.8
+	heap_mat.uv1_triplanar = true
+	heap_mat.uv1_world_triplanar = true
+	heap_mat.uv1_scale = Vector3(6, 6, 6)
+	hm.material_override = heap_mat
+	add_child(hm)
 	for k in 14:
 		var coin := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
@@ -400,6 +474,23 @@ func _room_decor(i: int) -> void:
 		coin.position = Vector3(chest.x + cos(a) * d, 0.01 + rng.randf() * 0.02, chest.y + sin(a) * d)
 		coin.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))
 		add_child(coin)
+
+
+## 토기 항아리(원점 = 바닥 가운데): 좁은 굽 → 불룩한 몸통 → 목 → 벌어진 입술, 어깨의 칠한 띠(검은 띠·붉은 띠)
+static func _jar(b: MeshKit.Builder, at: Vector3, k: float, rng: RandomNumberGenerator) -> void:
+	var clay := Color(0.66, 0.42, 0.26) * rng.randf_range(0.9, 1.08)
+	var prof: Array[Vector2] = [Vector2(0.0, 0.1), Vector2(0.05, 0.13), Vector2(0.18, 0.22), Vector2(0.42, 0.27), Vector2(0.62, 0.25),
+		Vector2(0.74, 0.17), Vector2(0.82, 0.1), Vector2(0.9, 0.11), Vector2(0.94, 0.14)]
+	for j in prof.size() - 1:
+		var y0 := prof[j].x * k
+		var y1 := prof[j + 1].x * k
+		var col := clay
+		if j == 4:
+			col = Color(0.14, 0.1, 0.08)
+		elif j == 3:
+			col = clay.lerp(Color(0.55, 0.2, 0.12), 0.6)
+		b.frustum(at + Vector3.UP * y0, at + Vector3.UP * y1, prof[j].y * k, prof[j + 1].y * k, 14, col, 0.0, 0.0, false)
+	b.disc(at + Vector3.UP * 0.9 * k, 0.1 * k, 12, Color(0.08, 0.05, 0.04), Vector3.UP)
 
 
 # --- 미로의 무리 ---
