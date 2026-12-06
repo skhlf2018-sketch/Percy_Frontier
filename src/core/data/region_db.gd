@@ -30,6 +30,9 @@ static func half_extent(id: StringName) -> float:
 			return FieldLayout.HALF_SIZE
 		SEDIA:
 			return DesertLayout.HALF_SIZE
+		PYRAMID:
+			var h := PyramidLayout.half_extent()
+			return maxf(h.x, h.y)
 	return 256.0
 
 

@@ -373,6 +373,15 @@ func _build_bridge() -> void:
 		_wood.box(q + deck_basis.y * (0.04 + prng.randf_range(-0.01, 0.01)), Vector3(3.6 + prng.randf_range(-0.1, 0.1), 0.08, 0.27),
 			wood * prng.randf_range(0.85, 1.12), pb)
 	_box_collider(Vector3(3.6, 0.3, len + 0.6), Transform3D(deck_basis, mid))
+	# 양 끝의 오름판: 다리 바닥이 땅보다 높아 걸어서 못 오르던 턱을 없앤다.
+	var ramp_len := 3.2
+	var ramp_tilt := 0.2
+	for end_sign: float in [1.0, -1.0]:
+		var edge := mid + deck_basis.z * end_sign * (len * 0.5 + 0.3)
+		var rb := deck_basis * Basis(Vector3.RIGHT, ramp_tilt * end_sign)
+		var rc := edge + rb.z * end_sign * (ramp_len * 0.5)
+		_wood.box(rc + rb.y * 0.1, Vector3(3.6, 0.1, ramp_len), wood * 0.9, rb)
+		_box_collider(Vector3(3.6, 0.3, ramp_len), Transform3D(rb, rc))
 	# 난간과 기둥
 	var posts := int(len / 3.0)
 	for i in posts + 1:

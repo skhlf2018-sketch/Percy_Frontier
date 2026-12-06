@@ -933,6 +933,9 @@ func _process_attack(delta: float) -> void:
 				_attack_dir.y = 0.0
 				_attack_dir = _attack_dir.normalized()
 				_on_attack_active(_attack)
+				# 공격이 시작되자마자 스스로 죽는 종(부푼 포자낭)은 여기서 공격이 비워진다.
+				if _attack == null:
+					return
 				match _attack.kind:
 					EnemyAttackData.Kind.STRIKE:
 						_try_hit_target(_attack)

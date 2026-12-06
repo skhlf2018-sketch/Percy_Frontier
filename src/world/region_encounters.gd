@@ -273,7 +273,7 @@ func _start_bake(region_id: int, nm: NavigationMesh, source: NavigationMeshSourc
 	if region == null or not is_inside_tree():
 		_baking -= 1
 		return
-	NavigationServer3D.bake_from_source_geometry_data_async(nm, source, _on_baked.bind(region, nm))
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, source, _on_baked.bind(region_id, nm))
 
 
 ## 끝난 작업을 정리한다(작업 스레드에 맡긴 일은 끝을 확인해야 자원이 풀린다).
@@ -290,8 +290,10 @@ func _exit_tree() -> void:
 	_tasks.clear()
 
 
-func _on_baked(region: NavigationRegion3D, nm: NavigationMesh) -> void:
-	if is_instance_valid(region):
+## 굽는 사이 칸이 지워졌을 수 있어 인스턴스 번호로 받는다(지워진 노드를 묶으면 이 함수가 불리지 않아 굽기가 영영 멈춘다).
+func _on_baked(region_id: int, nm: NavigationMesh) -> void:
+	var region := instance_from_id(region_id) as NavigationRegion3D
+	if region != null:
 		region.navigation_mesh = nm
 	_baked += 1
 	_baking -= 1
