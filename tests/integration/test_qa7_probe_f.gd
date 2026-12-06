@@ -4,7 +4,7 @@ extends TestCase
 const GAME := preload("res://src/main/game.tscn")
 const TEST_DIR := "user://test_saves_qa7f"
 const RUNS := 3
-const MAX_SIM := 300.0   # 초
+const MAX_SIM := 360.0   # 초
 const DEBUG := false
 
 var game: Game
@@ -232,6 +232,9 @@ func _fight(boss: Enemy, arena_ready: Callable) -> Dictionary:
 		hits[0] += 1
 		hits[1] += r.damage)
 	var refilled := 0
+	var min_ratio := 1.0
+	var max_waves := 0
+	var max_phase := 1
 	var frames := int(MAX_SIM * 60.0)
 	var started := false
 	for f in frames:
@@ -251,8 +254,8 @@ func _fight(boss: Enemy, arena_ready: Callable) -> Dictionary:
 			for e in enemies:
 				names.append("%s:%d" % [e.data.id, int(e.hp)])
 			var extra := ""
-			if boss.has_method("heart_left"):
-				extra = " heart=%.1f phase=%d waves=%d guarded=%s dist_center=%.1f bosshp=%.0f" % [boss.call("heart_left"), boss.phase, boss.waves, boss.guarded, p.global_position.distance_to(boss.arena_center), boss.hp]
+			if boss.has_method("heart_time_left"):
+				extra = " heart=%.1f phase=%d waves=%d guarded=%s dist_center=%.1f bosshp=%.0f" % [boss.call("heart_time_left"), boss.phase, boss.waves, boss.guarded, p.global_position.distance_to(boss.arena_center), boss.hp]
 			print("QA who t=%.0f hits=%d dmg=%d rounds=%d%s | %s" % [bot.t, hits[0], int(hits[1]), rounds[0], extra, ", ".join(names)])
 		if f % 300 == 0 and DEBUG and false:
 			var gs := p.weapons.current_gun()
@@ -263,6 +266,12 @@ func _fight(boss: Enemy, arena_ready: Callable) -> Dictionary:
 		last_hp = p.stats.hp
 		if "minions" in boss:
 			peak_minions = maxi(peak_minions, boss.call("minions_alive") if boss.has_method("minions_alive") else 0)
+		if boss.is_alive() and p.alive:
+			min_ratio = minf(min_ratio, boss.health_ratio())
+			if "waves" in boss:
+				max_waves = maxi(max_waves, int(boss.get("waves")))
+			if "phase" in boss:
+				max_phase = maxi(max_phase, int(boss.get("phase")))
 		if not boss.is_alive():
 			result = "승리"
 			t0 = bot.t
@@ -277,7 +286,7 @@ func _fight(boss: Enemy, arena_ready: Callable) -> Dictionary:
 		Input.action_release(a)
 	p.weapons.release_trigger()
 	return {"result": result, "time": t0, "hp_lost": hp_lost, "max_hp": p.stats.max_hp, "dodges": bot.dodges, "heals": bot.heals,
-		"quizzes": bot.quizzes, "rounds": rounds[0], "hits": hits[0], "dmg": int(hits[1]), "refills": refilled, "boss_hp_left": boss.health_ratio() if is_instance_valid(boss) else 0.0, "peak_minions": peak_minions}
+		"quizzes": bot.quizzes, "rounds": rounds[0], "hits": hits[0], "dmg": int(hits[1]), "refills": refilled, "boss_min_ratio": snappedf(min_ratio, 0.01), "phase": max_phase, "waves": max_waves, "peak_minions": peak_minions}
 
 
 func test_bot_vs_jungle_boss() -> void:
@@ -332,3 +341,111 @@ func _summarize(label: String, rows: Array) -> void:
 		rsum += float(r.rounds)
 		dsum += float(r.dodges)
 	print("QA SUMMARY %s: 승 %d/%d, 평균 %.0f초, 평균 받은 피해 = 최대 HP의 %.0f%%, 쏜 탄 평균 %.0f발, 회피 평균 %.0f번" % [label, wins, rows.size(), tsum / rows.size(), 100.0 * lost / rows.size(), rsum / rows.size(), dsum / rows.size()])
+
+
+# --- 종별 1대1(무리) 교전: 같은 봇이 같은 자리에서 맞선다 ---
+
+func _setup_character(lv: int, tier: int, upgrade: int) -> void:
+	GameState.reset_session()
+	GameState.progress.level = lv
+	GameState.progress.unspent_points = 3 * (lv - 1)
+	var pts := 3 * (lv - 1)
+	GameState.progress.apply_allocation([int(pts * 0.36), int(pts * 0.14), 0, int(pts * 0.14), int(pts * 0.24), int(pts * 0.12), 0])
+	var perks: Array[StringName] = []
+	if tier >= ItemRarity.Tier.RARE:
+		perks.append(&"keen")
+		perks.append(&"steady")
+	var rifle := WeaponItem.create(&"rifle_bfa3", tier, perks)
+	rifle.upgrade = upgrade
+	GameState.equip_item(rifle)
+	GameState.complete_all_analysis()
+
+
+func _duel(species: StringName, count: int, lv: int, tier: int, upgrade: int) -> Dictionary:
+	_setup_character(lv, tier, upgrade)
+	var world := TestWorld.create(runner, 200.0)
+	var p := world.spawn_player(Vector3(0, 0, 0))
+	var foes: Array[Enemy] = []
+	for i in count:
+		var e := world.spawn_species(species, Vector3(-1.5 + 3.0 * i, 0, -22), 0.0)
+		foes.append(e)
+	world.bake()
+	await wait_physics_frames(30)
+	var bot := Bot.new()
+	bot.p = p
+	p.consumable_counts[&"field_suture"] = 3
+	var rounds := [0]
+	p.weapons.fired.connect(func(_d: WeaponData) -> void: rounds[0] += 1)
+	for e in foes:
+		e.alert(p)
+	var hp_lost := 0.0
+	var last_hp := p.stats.hp
+	var result := "시간 초과"
+	var t_end := 0.0
+	for f in int(120.0 * 60.0):
+		await runner.get_tree().physics_frame
+		var enemies: Array[Enemy] = []
+		for e in foes:
+			if is_instance_valid(e) and e.is_alive():
+				enemies.append(e)
+		if enemies.is_empty():
+			result = "승리"
+			t_end = bot.t
+			break
+		bot.step(runner.get_tree(), 1.0 / 60.0, enemies)
+		if p.ammo.get_count(&"rifle") < 40:
+			p.ammo.counts[&"rifle"] = 300
+		if p.stats.hp < last_hp:
+			hp_lost += last_hp - p.stats.hp
+		last_hp = p.stats.hp
+		if not p.alive:
+			result = "패배(사망)"
+			t_end = bot.t
+			break
+	if t_end == 0.0:
+		t_end = bot.t
+	for a in [&"move_forward", &"move_back", &"move_left", &"move_right"]:
+		Input.action_release(a)
+	p.weapons.release_trigger()
+	var out := {"result": result, "time": snappedf(t_end, 0.1), "hp_lost_pct": int(100.0 * hp_lost / p.stats.max_hp), "rounds": rounds[0], "max_hp": int(p.stats.max_hp)}
+	world.root.queue_free()
+	await wait_frames(3)
+	GameState.reset_session()
+	return out
+
+
+func test_bot_duels_by_species() -> void:
+	var cases := [
+		# [종, 수, 봇 레벨, 소총 등급, 강화]
+		[&"killer_rabbit", 3, 3, ItemRarity.Tier.STANDARD, 0],
+		[&"wolf_alpha", 1, 6, ItemRarity.Tier.STANDARD, 0],
+		[&"rock_charger", 1, 5, ItemRarity.Tier.STANDARD, 0],
+		[&"goblin_chief", 1, 7, ItemRarity.Tier.STANDARD, 0],
+		[&"desert_goblin", 3, 12, ItemRarity.Tier.IMPROVED, 1],
+		[&"bandage_mummy", 2, 12, ItemRarity.Tier.IMPROVED, 1],
+		[&"cactus_giant", 1, 13, ItemRarity.Tier.IMPROVED, 1],
+		[&"mummy_priest", 1, 14, ItemRarity.Tier.IMPROVED, 1],
+		[&"jungle_monkey", 2, 17, ItemRarity.Tier.RARE, 2],
+		[&"dart_frog", 2, 17, ItemRarity.Tier.RARE, 2],
+		[&"vine_snake", 1, 17, ItemRarity.Tier.RARE, 2],
+		[&"shadow_jaguar", 1, 18, ItemRarity.Tier.RARE, 2],
+		[&"great_beak", 2, 17, ItemRarity.Tier.RARE, 2],
+		[&"gulp_trap", 1, 17, ItemRarity.Tier.RARE, 2],
+		[&"rhino_beetle", 1, 18, ItemRarity.Tier.RARE, 2],
+		[&"moss_tortoise", 1, 19, ItemRarity.Tier.RARE, 2],
+	]
+	for c: Array in cases:
+		var runs: Array[Dictionary] = []
+		for i in 3:
+			runs.append(await _duel(c[0], c[1], c[2], c[3], c[4]))
+		var wins := 0
+		var tt := 0.0
+		var hl := 0.0
+		var rr := 0.0
+		for r in runs:
+			if r.result == "승리":
+				wins += 1
+			tt += float(r.time)
+			hl += float(r.hp_lost_pct)
+			rr += float(r.rounds)
+		print("QA DUEL %-14s x%d botLv%2d(HP%3d): 승 %d/3 · 평균 %.0f초 · 받은 피해 %d%% · 쏜 탄 %d발" % [c[0], c[1], c[2], runs[0].max_hp, wins, tt / 3.0, int(hl / 3.0), int(rr / 3.0)])

@@ -56,11 +56,10 @@ func _start(doc: Dictionary) -> void:
 
 
 func _rss_mb() -> float:
-	var f := FileAccess.open("/proc/self/status", FileAccess.READ)
-	if f == null:
-		return -1.0
-	for line in f.get_as_text().split("\n"):
-		if line.begins_with("VmRSS:"):
+	var out: Array = []
+	OS.execute("cat", ["/proc/%d/status" % OS.get_process_id()], out)
+	for line in String(out[0]).split("\n"):
+		if line.begins_with("VmRSS:") or line.begins_with("VmHWM:"):
 			return float(line.split(" ", false)[1]) / 1024.0
 	return -1.0
 
@@ -106,3 +105,69 @@ func test_new_character_quest_marker_in_other_regions() -> void:
 		game.queue_free()
 		await wait_frames(3)
 		GameState.reset_session()
+
+
+func test_legacy_060_save_loads_then_travels_to_jungle() -> void:
+	GameState.reset_session()
+	GameState.progress.character_name = "옛날"
+	for b in [&"mire_maw", &"sphinx"]:
+		GameState.record_boss(b, "seen")
+		GameState.record_boss(b, "defeated")
+	var state := GameState.to_dict()
+	# 0.6.0 저장 흉내: 경제 판 없음, 은화는 옛 값, 무기는 6단계 희귀도 "rarity"
+	state.erase("economy")
+	state["silver"] = 1234
+	state["bag"] = [{"base": "twin_moon", "rarity": 5, "perks": ["counter_edge"], "upgrade": 1, "name": "모래왕의 발톱"},
+		{"base": "bolt_rifle", "rarity": 3, "perks": ["steady"], "upgrade": 0, "name": ""},
+		{"base": "hand_axe", "rarity": 0, "perks": [], "upgrade": 3, "name": ""}]
+	state["warehouse"] = [{"base": "maw_fang", "rarity": 5, "perks": ["butcher"], "upgrade": 0, "name": "늪턱 이빨"}]
+	state["equipped"] = {"0": {"base": "rifle_bfa3", "rarity": 4, "perks": ["keen"], "upgrade": 2, "name": ""}, "2": {"base": "twin_moon", "rarity": 1, "perks": [], "upgrade": 0, "name": ""}}
+	var doc := {"version": SaveSystem.VERSION, "game": {"mode": "field", "region": String(RegionDB.PYRAMID), "state": JSON.parse_string(JSON.stringify(state)),
+		"player": {}, "checkpoint": "Supply_sphinx_door", "time": 10.0}}
+	GameState.reset_session()
+	await _start(doc)
+	await wait_physics_frames(10)
+	print("QA legacy: silver=%d (기대 %d) bag=%s warehouse=%s equipped0=%s" % [GameState.silver, 1234 * 5,
+		GameState.bag.map(func(it: WeaponItem) -> String: return "%s[%s]+%d" % [it.display_name(), it.rarity_name(), it.upgrade]),
+		GameState.warehouse.map(func(it: WeaponItem) -> String: return "%s[%s]" % [it.display_name(), it.rarity_name()]),
+		GameState.equipped_item(WeaponItem.Slot.PRIMARY).rarity_name()])
+	assert_eq(GameState.silver, 1234 * 5)
+	assert_eq(GameState.bag[0].rarity, ItemRarity.Tier.UNIQUE)
+	assert_eq(GameState.bag[1].rarity, ItemRarity.Tier.EPIC)
+	assert_eq(GameState.warehouse[0].rarity, ItemRarity.Tier.UNIQUE)
+	assert_eq(GameState.equipped_item(WeaponItem.Slot.PRIMARY).rarity, ItemRarity.Tier.LEGENDARY)
+	# 정글로 가서 포탈로 돌아오고 다시 저장·불러오기: 두 번 옮기지 않는다
+	game.change_region(RegionDB.JUNGLE)
+	await wait_seconds(2.0)
+	GameState.add_silver(500)
+	var silver := GameState.silver
+	assert_true(game.save_to("1"))
+	var doc2 := SaveSystem.read("1")
+	game.queue_free()
+	await wait_frames(2)
+	GameState.reset_session()
+	await _start(doc2)
+	await wait_physics_frames(10)
+	print("QA legacy after jungle save/load: silver=%d (기대 %d) region=%s" % [GameState.silver, silver, GameState.current_region])
+	assert_eq(GameState.silver, silver, "두 번 옮기지 않는다")
+	assert_eq(GameState.current_region, RegionDB.JUNGLE)
+	assert_eq(GameState.bag[0].rarity, ItemRarity.Tier.UNIQUE)
+
+
+func test_cold_jungle_first_generation() -> void:
+	# 월드 캐시를 치우고(밖에서) 처음 만들 때의 시간과 메모리
+	await _start(_doc(RegionDB.PYRAMID, "Supply_sphinx_door"))
+	await wait_physics_frames(10)
+	_snap("cold: pyramid")
+	var t0 := Time.get_ticks_msec()
+	game.change_region(RegionDB.JUNGLE)
+	await wait_physics_frames(2)
+	print("QA COLD jungle first change_region: %d ms" % (Time.get_ticks_msec() - t0))
+	await wait_seconds(4.0)
+	_snap("cold: jungle")
+	var t1 := Time.get_ticks_msec()
+	game.change_region(RegionDB.SEDIA)
+	await wait_physics_frames(2)
+	print("QA COLD sedia first change_region: %d ms" % (Time.get_ticks_msec() - t1))
+	await wait_seconds(3.0)
+	_snap("cold: sedia")
