@@ -2,7 +2,7 @@ class_name DesertDecor
 extends Node3D
 ## 세디아의 풍경: 사암 바위, 무너진 신전의 기둥과 벽, 관문의 천막 야영지, 흩어진 뼈, 마른 덤불.
 ## 선인장은 하나도 두지 않는다(사막의 선인장은 모두 몬스터다: DesertLayout.ENCOUNTERS).
-## 모양은 알아볼 수 있는 정도로 단순하게 만든다(그래픽 담당이 다듬는다).
+## 구조물·소품의 모양과 재질은 DesertProps가 만든다(여기서는 배치만 정한다).
 
 const SANDSTONE := Color(0.72, 0.52, 0.36)
 const PALE_STONE := Color(0.84, 0.74, 0.58)
@@ -36,18 +36,9 @@ func build(t: DesertTerrain, l: DesertLayout) -> void:
 	_scatter_shrubs(rng)
 
 
-## 사암 재질(물체 공간 삼면 투영의 돌 결)
+## 사암 재질(세계 좌표 삼면 투영의 층 결과 층 색 얼룩, DesertProps)
 static func stone_material(col: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.roughness = 0.92
-	m.normal_enabled = true
-	m.normal_texture = TerrainTextures.get_texture(&"rock")
-	m.normal_scale = 0.9
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3(0.35, 0.35, 0.35)
-	return m
+	return DesertProps.sandstone_material(col)
 
 
 ## 사암 바위 덩이(원점이 밑면 가운데, 반지름 약 1m). 이끼 없이 바람에 깎인 결.
@@ -68,10 +59,15 @@ static func sand_rock(seed_value: int, flat: float = 0.6) -> Mesh:
 		var q := Vector3(cos(th) * 1.2, c.y * 2.6, sin(th) * 1.2) + off
 		# 바람에 깎인 가로 결(층)
 		return 1.0 + 0.2 * SpeciesModels.noise3(q) + 0.06 * sin(c.y * 14.0 + SpeciesModels.noise3(q * 2.0) * 3.0)
-	var paint := func(v: Vector3, _n: Vector3, col: Color) -> Color:
-		var band := 0.9 + 0.1 * sin(v.y * 11.0 + SpeciesModels.noise3(v * 2.0 + off) * 2.5)
-		var c := col * band
-		return Color(c.lerp(Color(0.5, 0.34, 0.24), smoothstep(0.05, -0.3, v.y) * 0.6), col.a)
+	var paint := func(v: Vector3, n: Vector3, col: Color) -> Color:
+		# 층마다 다른 빛(크림·주황), 위에서 흘러내린 검붉은 때, 위를 보는 면의 모래, 모래에 묻힌 밑동
+		var layer := sin(v.y * 11.0 + SpeciesModels.noise3(v * 2.0 + off) * 2.5)
+		var c := col * (0.88 + 0.12 * layer)
+		c = c.lerp(Color(0.84, 0.62, 0.42), smoothstep(0.3, 0.9, sin(v.y * 4.3 + off.x)) * 0.3)
+		var streak := SpeciesModels.noise3(Vector3(v.x * 3.0, v.y * 0.6, v.z * 3.0) + off)
+		c = c.lerp(Color(0.36, 0.24, 0.18), smoothstep(0.25, 0.6, streak) * smoothstep(-0.2, 0.4, v.y) * 0.45)
+		c = c.lerp(DesertProps.SAND, smoothstep(0.6, 0.95, n.y) * 0.6)
+		return Color(c.lerp(DesertProps.SAND.darkened(0.08), smoothstep(0.08, -0.25, v.y) * 0.85), col.a)
 	b.loft(pts, CreatureMaterials.Kind.STONE, SANDSTONE, SANDSTONE.darkened(0.2), 16, 3, Vector3.BACK, false, true, paint)
 	return b.build().mesh
 
@@ -161,21 +157,10 @@ func _build_ruins(rng: RandomNumberGenerator) -> void:
 			rng.randf() * TAU, false)
 	# 쓰러진 석상의 머리(머릿수건을 쓴 얼굴): 신전의 주인이 누구인지 넌지시 알린다.
 	var head := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.6
-	sm.height = 3.0
-	head.mesh = sm
-	head.material_override = _stone_mat
+	head.mesh = DesertProps.statue_head()
 	head.position = _ground(c + Vector2(8, 6)) + Vector3(0, 0.9, 0)
 	head.rotation = Vector3(0.3, 0.8, 0.5)
 	root.add_child(head)
-	for side: float in [-1.0, 1.0]:
-		var flap := MeshInstance3D.new()
-		flap.mesh = Interactable.box(Vector3(0.7, 2.6, 1.6))
-		flap.material_override = _pale_mat
-		flap.position = head.position + Vector3(side * 1.4, -0.4, 0.4)
-		flap.rotation = Vector3(0.2, 0.8, side * 0.2)
-		root.add_child(flap)
 	var cs := CollisionShape3D.new()
 	var sph := SphereShape3D.new()
 	sph.radius = 1.6
@@ -186,39 +171,30 @@ func _build_ruins(rng: RandomNumberGenerator) -> void:
 
 func _column(parent: Node3D, base: Vector3, height: float, radius: float) -> void:
 	ruin_columns.append(base)
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius * 0.88
-	cm.bottom_radius = radius
-	cm.height = height
-	cm.radial_segments = 14
-	cm.rings = 2
-	mi.mesh = cm
-	mi.material_override = _pale_mat
-	mi.position = base + Vector3(0, height * 0.5 - 0.2, 0)
-	parent.add_child(mi)
-	# 받침돌
-	var cap := MeshInstance3D.new()
-	cap.mesh = Interactable.box(Vector3(radius * 2.6, 0.4, radius * 2.6))
-	cap.material_override = _stone_mat
-	cap.position = base + Vector3(0, 0.1, 0)
-	parent.add_child(cap)
+	# 받침돌과 홈 파인 돌 북 기둥(DesertProps.column)
+	var seed_value := int(base.x * 13.0 + base.z * 7.0)
+	DesertProps.emit(DesertProps.column(height, radius, seed_value), &"carved", parent,
+		Transform3D(Basis(), base + Vector3(0, -0.2, 0)), base.y, "Column")
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
 	cyl.radius = radius
 	cyl.height = height
 	cs.shape = cyl
-	cs.position = mi.position
+	cs.position = base + Vector3(0, height * 0.5 - 0.2, 0)
 	_solid.add_child(cs)
 
 
-func _block(parent: Node3D, center: Vector3, size: Vector3, mat: Material, yaw: float, solid: bool = true) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = Interactable.box(size)
-	mi.material_override = mat
-	mi.position = center
-	mi.rotation.y = yaw
-	parent.add_child(mi)
+## 벽(돌 쌓기)·들보·바닥 돌판: 크기로 모양을 고른다(DesertProps). 재질은 다듬은 사암.
+func _block(parent: Node3D, center: Vector3, size: Vector3, _mat: Material, yaw: float, solid: bool = true) -> void:
+	var seed_value := int(center.x * 17.0 + center.z * 5.0 + size.x * 3.0)
+	var b: MeshKit.Builder
+	if size.y >= 2.0:
+		b = DesertProps.wall(size, seed_value)
+	elif size.y >= 0.6:
+		b = DesertProps.lintel(size, seed_value)
+	else:
+		b = DesertProps.slab(size, seed_value)
+	DesertProps.emit(b, &"carved", parent, Transform3D(Basis(Vector3.UP, yaw), center), terrain.height_at(center.x, center.z), "Stone")
 	if solid:
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
@@ -235,26 +211,24 @@ func _build_outpost() -> void:
 	root.name = "GateCamp"
 	add_child(root)
 	var c := DesertLayout.GATE
-	var cloth_a := StandardMaterial3D.new()
-	cloth_a.albedo_color = Color(0.78, 0.7, 0.56)
-	cloth_a.roughness = 0.95
-	var cloth_b := StandardMaterial3D.new()
-	cloth_b.albedo_color = Color(0.55, 0.3, 0.22)
-	cloth_b.roughness = 0.95
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.4, 0.29, 0.18)
-	wood.roughness = 0.9
-	var tents := [[Vector2(-9, -6), cloth_a, 0.4], [Vector2(8, -8), cloth_b, -0.3]]
+	var wood := DesertProps.material(&"wood")
+	var cloth := CreatureMaterials.get_material(CreatureMaterials.Kind.CLOTH)
+	var tents := [[Vector2(-9, -6), [DesertProps.CLOTH_B, DesertProps.CLOTH_A], 0.4], [Vector2(8, -8), [DesertProps.CLOTH_A, DesertProps.CLOTH_B], -0.3]]
 	for t: Array in tents:
 		var p := c + (t[0] as Vector2)
-		var tent := MeshInstance3D.new()
-		var pm := PrismMesh.new()
-		pm.size = Vector3(4.2, 2.6, 5.0)
-		tent.mesh = pm
-		tent.material_override = t[1]
+		var tent := Node3D.new()
+		tent.name = "Tent"
 		tent.position = _ground(p) + Vector3(0, 1.3, 0)
 		tent.rotation.y = float(t[2])
 		root.add_child(tent)
+		var cols: Array = t[1]
+		var parts := DesertProps.tent(Vector3(4.2, 2.6, 5.0), cols[0], cols[1], int(p.x * 3.0 + p.y))
+		var cloth_mi := MeshInstance3D.new()
+		cloth_mi.mesh = parts[0].commit()
+		cloth_mi.material_override = cloth
+		cloth_mi.position = Vector3(0, -1.3, 0)
+		tent.add_child(cloth_mi)
+		DesertProps.emit(parts[1], &"wood", tent, Transform3D(Basis(), Vector3(0, -1.3, 0)), tent.position.y - 1.3)
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
 		bs.size = Vector3(3.4, 2.4, 4.8)
@@ -262,35 +236,37 @@ func _build_outpost() -> void:
 		cs.position = tent.position
 		cs.rotation.y = tent.rotation.y
 		_solid.add_child(cs)
+	var props_rng := RandomNumberGenerator.new()
+	props_rng.seed = DesertLayout.SEED + 211
+	var crates := MeshKit.Builder.new()
+	crates.tangents = true
 	for i in 5:
 		var p := c + Vector2(-4.0 + i * 1.1, 6.5 + (i % 2) * 0.9)
-		var crate := MeshInstance3D.new()
-		crate.mesh = Interactable.box(Vector3(0.9, 0.8, 0.9))
-		crate.material_override = wood
-		crate.position = _ground(p) + Vector3(0, 0.4 + (0.8 if i == 2 else 0.0), 0)
-		crate.rotation.y = i * 0.4
-		root.add_child(crate)
+		var at := _ground(p) + Vector3(0, 0.4 + (0.8 if i == 2 else 0.0), 0)
+		DesertProps.crate(crates, at, Vector3(0.9, 0.8, 0.9), i * 0.4, props_rng)
 	var pole := MeshInstance3D.new()
-	pole.mesh = Interactable.cylinder(0.07, 6.0)
+	pole.mesh = DesertProps.pole(0.07, 6.0)
 	pole.material_override = wood
 	pole.position = _ground(c + Vector2(2, -12)) + Vector3(0, 3.0, 0)
 	root.add_child(pole)
+	# 깃발: 바람에 물결치며 휜 천
 	var flag := MeshInstance3D.new()
-	flag.mesh = Interactable.box(Vector3(1.6, 1.0, 0.04))
-	var flag_mat := StandardMaterial3D.new()
-	flag_mat.albedo_color = Color(0.3, 0.75, 0.85)
-	flag.material_override = flag_mat
-	flag.position = pole.position + Vector3(0.82, 2.3, 0)
+	flag.mesh = DesertProps.flag(Vector2(1.6, 1.0), Color(0.3, 0.72, 0.82))
+	flag.material_override = cloth
+	flag.position = pole.position + Vector3(0.02, 2.8, 0)
 	root.add_child(flag)
-	# 모닥불
+	# 모닥불: 돌로 두른 자리와 엇갈려 쌓은 장작
 	var fire_at := _ground(c + Vector2(-1, 2))
+	var ring := MeshKit.Builder.new()
+	ring.tangents = true
+	DesertProps.fire_ring(ring, props_rng)
+	DesertProps.emit(ring, &"carved", root, Transform3D(Basis(), fire_at), fire_at.y, "FireRing")
 	for i in 6:
-		var stick := MeshInstance3D.new()
-		stick.mesh = Interactable.cylinder(0.08, 0.9)
-		stick.material_override = wood
-		stick.position = fire_at + Vector3(0, 0.15, 0)
-		stick.rotation = Vector3(1.2, TAU * i / 6.0, 0)
-		root.add_child(stick)
+		var a := TAU * i / 6.0
+		var dir := Vector3(cos(a), 0, sin(a))
+		crates.frustum(fire_at + dir * 0.42 + Vector3(0, 0.05, 0), fire_at + dir * 0.05 + Vector3(0, 0.38, 0), 0.07, 0.05, 6,
+			Color(0.2, 0.15, 0.11) if i % 2 == 0 else Color(0.35, 0.26, 0.18))
+	DesertProps.emit(crates, &"wood", root, Transform3D.IDENTITY, fire_at.y, "Crates")
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.6, 0.3)
 	glow.light_energy = 1.6

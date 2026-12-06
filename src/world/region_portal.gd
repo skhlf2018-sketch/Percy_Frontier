@@ -10,6 +10,8 @@ extends Interactable
 
 signal used(player: Player, portal: RegionPortal)
 
+const VEIL_SHADER := preload("res://assets/shaders/portal_veil.gdshader")
+
 ## 열쇠가 되는 보스(이 보스를 쓰러뜨린 기록이 있어야 한다)
 @export var required_boss: StringName = &""
 ## 이 포탈이 데려가는 지역(RegionDB)
@@ -18,7 +20,8 @@ signal used(player: Player, portal: RegionPortal)
 var _visual: Node3D
 var _shape: CollisionShape3D
 var _ring_mat: StandardMaterial3D
-var _veil_mat: StandardMaterial3D
+var _veil_mat: ShaderMaterial
+var _pool_mat: ShaderMaterial
 var _light: OmniLight3D
 var _spin: Node3D
 var _t: float = 0.0
@@ -49,53 +52,52 @@ func _build() -> void:
 	_visual.name = "PortalVisual"
 	_add_internal(_visual)
 	var col := portal_color(destination)
-	# 돌 문틀: 땅에 박힌 두 기둥과 위를 잇는 둥근 고리
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color(0.5, 0.46, 0.4)
-	stone.roughness = 0.9
-	for side: float in [-1.0, 1.0]:
-		var post := MeshInstance3D.new()
-		post.mesh = box(Vector3(0.45, 2.4, 0.5))
-		post.material_override = stone
-		post.position = Vector3(side * 1.55, 1.2, 0)
-		_visual.add_child(post)
-	_spin = Node3D.new()
-	_spin.position = Vector3(0, 2.15, 0)
-	_visual.add_child(_spin)
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 1.45
-	tm.outer_radius = 1.72
-	tm.rings = 48
-	tm.ring_segments = 10
-	ring.mesh = tm
-	ring.rotation = Vector3(PI * 0.5, 0, 0)
 	_ring_mat = StandardMaterial3D.new()
 	_ring_mat.albedo_color = col.darkened(0.2)
 	_ring_mat.emission_enabled = true
 	_ring_mat.emission = col
 	_ring_mat.emission_energy_multiplier = 2.2
 	_ring_mat.roughness = 0.4
+	_build_frame(col)
+	_spin = Node3D.new()
+	_spin.position = Vector3(0, 2.15, 0)
+	_visual.add_child(_spin)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.48
+	tm.outer_radius = 1.64
+	tm.rings = 48
+	tm.ring_segments = 10
+	ring.mesh = tm
+	ring.rotation = Vector3(PI * 0.5, 0, 0)
 	ring.material_override = _ring_mat
 	_spin.add_child(ring)
-	# 소용돌이 막: 반투명하게 빛나는 원판(천천히 돈다)
+	# 소용돌이 막: 가운데로 감겨 드는 빛의 소용돌이(portal_veil.gdshader). 돌지 않는 자리에 두고 무늬가 스스로 돈다.
 	var veil := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 1.45
-	cm.bottom_radius = 1.45
-	cm.height = 0.04
-	cm.radial_segments = 40
-	veil.mesh = cm
-	veil.rotation = Vector3(PI * 0.5, 0, 0)
-	_veil_mat = StandardMaterial3D.new()
-	_veil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_veil_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_veil_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_veil_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_veil_mat.albedo_color = Color(col, 0.45)
+	var qm := QuadMesh.new()
+	qm.size = Vector2(3.0, 3.0)
+	veil.mesh = qm
+	veil.position = Vector3(0, 2.15, 0)
+	_veil_mat = ShaderMaterial.new()
+	_veil_mat.shader = VEIL_SHADER
+	_veil_mat.set_shader_parameter(&"color", col)
 	veil.material_override = _veil_mat
 	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_spin.add_child(veil)
+	_visual.add_child(veil)
+	# 발밑의 빛 웅덩이
+	var pool := MeshInstance3D.new()
+	var pq := QuadMesh.new()
+	pq.size = Vector2(5.0, 5.0)
+	pool.mesh = pq
+	pool.rotation = Vector3(-PI * 0.5, 0, 0)
+	pool.position = Vector3(0, 0.33, 0)
+	_pool_mat = ShaderMaterial.new()
+	_pool_mat.shader = VEIL_SHADER
+	_pool_mat.set_shader_parameter(&"color", col)
+	_pool_mat.set_shader_parameter(&"ground", 1.0)
+	pool.material_override = _pool_mat
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_visual.add_child(pool)
 	# 빛 알갱이
 	var ps := CPUParticles3D.new()
 	ps.amount = 40
@@ -131,7 +133,7 @@ func _build() -> void:
 	_visual.add_child(_light)
 	var l := Label3D.new()
 	l.text = label_text
-	l.position = Vector3(0, 4.3, 0)
+	l.position = Vector3(0, 5.1, 0)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.font_size = 52
 	l.pixel_size = 0.005
@@ -146,6 +148,59 @@ func _build() -> void:
 	_shape.position = Vector3(0, 1.8, 0)
 	_add_internal(_shape)
 	_apply_open(false)
+
+
+## 돌 문틀: 두 단의 둥근 받침, 돌을 쌓은 두 기둥, 고리를 감싸는 아치 돌(가운데 쐐기돌), 기둥 앞면에 빛나는 새김 글자.
+## 사막(세디아) 쪽 포탈은 모래 빛 사암에 모래가 쌓였고, 퍼시 외곽권 쪽은 이끼 낀 회색 돌이다.
+func _build_frame(col: Color) -> void:
+	var in_desert := destination != RegionDB.SEDIA
+	var stone_col := Color(0.84, 0.74, 0.6) if in_desert else Color(0.56, 0.53, 0.48)
+	var b := MeshKit.Builder.new()
+	b.tangents = true
+	b.grain = false
+	b.default_bevel = 0.05
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7719
+	var tint := func(c: Color) -> Color:
+		var k := 1.0 + rng.randf_range(-0.07, 0.07)
+		return Color(c.r * k, c.g * k, c.b * k)
+	# 받침: 두 단의 둥근 돌 단
+	b.frustum(Vector3(0, -0.2, 0), Vector3(0, 0.14, 0), 2.6, 2.5, 20, stone_col.darkened(0.08))
+	b.frustum(Vector3(0, 0.14, 0), Vector3(0, 0.3, 0), 2.15, 2.08, 20, stone_col)
+	# 기둥: 돌 네 개를 쌓고 머리돌을 얹었다(조금씩 어긋나 있다).
+	var runes := MeshKit.Builder.new()
+	for side: float in [-1.0, 1.0]:
+		var y := 0.3
+		for k in 4:
+			var h := 0.52 + rng.randf_range(-0.05, 0.05)
+			b.box(Vector3(side * 2.02 + rng.randf_range(-0.02, 0.02), y + h * 0.5, 0), Vector3(0.62 - k * 0.03, h - 0.02, 0.66),
+				tint.call(stone_col), Basis(Vector3.UP, rng.randf_range(-0.04, 0.04)))
+			# 앞뒤 면에 새긴 빛 글자
+			for face: float in [-1.0, 1.0]:
+				runes.box(Vector3(side * 2.02, y + h * 0.5, face * 0.335), Vector3(0.16, 0.24, 0.02), col, Basis.IDENTITY)
+			y += h
+		b.box(Vector3(side * 2.02, y + 0.14, 0), Vector3(0.8, 0.28, 0.8), tint.call(stone_col.darkened(0.04)), Basis.IDENTITY)
+	# 아치 돌: 고리 바깥을 반원으로 감싼다.
+	var c := Vector3(0, 2.15, 0)
+	var n := 9
+	for i in n:
+		var a := PI * (float(i) + 0.5) / n
+		var dir := Vector3(cos(a), sin(a), 0)
+		var keystone := i == n / 2
+		var size := Vector3(0.5 if not keystone else 0.62, 0.62 if not keystone else 0.78, 0.6 if not keystone else 0.72)
+		b.box(c + dir * (1.98 + (0.06 if keystone else 0.0)), size, tint.call(stone_col), Basis(Vector3.BACK, a - PI * 0.5))
+	var frame := MeshInstance3D.new()
+	frame.name = "Frame"
+	frame.mesh = b.commit()
+	frame.material_override = DesertProps.material(&"carved") if in_desert else StructureKit.material(&"stone")
+	if is_inside_tree():
+		frame.set_instance_shader_parameter(&"ground_y", global_position.y)
+	_visual.add_child(frame)
+	var rune_mi := MeshInstance3D.new()
+	rune_mi.mesh = runes.commit()
+	rune_mi.material_override = _ring_mat
+	rune_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_visual.add_child(rune_mi)
 
 
 ## 이름 뒤에 붙는 조사 "로/으로"(받침이 있으면 "으로", ㄹ 받침과 받침 없음은 "로")
@@ -174,7 +229,9 @@ func _process(delta: float) -> void:
 	if _spin:
 		_spin.rotation.z = _t * 0.6
 	if _veil_mat:
-		_veil_mat.albedo_color.a = 0.38 + 0.1 * sin(_t * 2.3)
+		_veil_mat.set_shader_parameter(&"intensity", 0.85 + 0.15 * sin(_t * 2.3))
+	if _light:
+		_light.light_energy = 2.0 + 0.35 * sin(_t * 2.3)
 
 
 ## 화면을 보는 플레이어(싱글플레이에서는 하나)

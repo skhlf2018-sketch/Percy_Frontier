@@ -16,6 +16,10 @@ static var _solid_material: StandardMaterial3D
 static func clear_cache() -> void:
 	StructureKit.clear_cache()
 	HumanoidModel.clear_cache()
+	# 세디아(사막)의 결 텍스처·구조물 재질·선인장 얼굴 재질
+	DesertTextures.clear_cache()
+	DesertProps.clear_cache()
+	CactusFace.clear_cache()
 	_foliage_material = null
 	_grass_material = null
 	_solid_material = null

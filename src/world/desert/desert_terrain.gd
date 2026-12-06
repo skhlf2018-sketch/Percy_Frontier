@@ -68,9 +68,7 @@ func point_at(p: Vector2) -> Vector3:
 static func make_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
-	mat.set_shader_parameter(&"tex_sand", TerrainTextures.get_texture(&"sand"))
-	mat.set_shader_parameter(&"tex_dirt", TerrainTextures.get_texture(&"dirt"))
-	mat.set_shader_parameter(&"tex_rock", TerrainTextures.get_texture(&"rock"))
+	DesertTextures.bind_terrain(mat)
 	return mat
 
 
