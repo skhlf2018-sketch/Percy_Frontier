@@ -5,7 +5,12 @@ extends RefCounted
 ## 1인칭에서는 장갑 낀 손과 소매가 무기를 쥔다(세계 속 무기에는 손이 없다).
 ##
 ## 좌표: -Z가 총구 방향, +Y가 위. 근접 무기는 +Y 방향으로 날을 세운다.
-## 반환: { "root": Node3D, "muzzle": Marker3D(총기), "ads_offset": Vector3(총기) }
+## 반환: { "root": Node3D, "muzzle": Marker3D(총기),
+##   "sight_rear"·"sight_front": Vector3(총기, 가늠자 가운데·가늠쇠 끝), "ads_pose": Transform3D(총기, 정조준 자세) }
+##
+## 정조준 자세는 조준기 소켓에서 계산한다(ads_pose_for): 가늠자 가운데 → 가늠쇠 끝을 잇는 조준선이 카메라 정면 축
+## (화면 정중앙, 탄이 나가는 방향)과 겹치게 모델을 돌리고 옮긴다. 1인칭 모델은 고정 시야각으로 그리지만 축 위의 점은
+## 시야각·화면 비율과 상관없이 늘 화면 정중앙에 찍히므로, 조준선이 축 위에 있으면 어떤 설정에서도 맞는다.
 
 const SHADER := preload("res://assets/shaders/viewmodel.gdshader")
 ## 소매가 뻗는 방향(무기 기준, 화면 밖 아래쪽)
@@ -74,7 +79,10 @@ static func build_gun(data: WeaponData, rarity: int = 0) -> Dictionary:
 	var dark := _mat(data.body_color.darkened(0.55), 0.5, 0.6, Color.BLACK, 0.0, &"metal")
 	var wood := _mat(data.body_color.lerp(Color(0.42, 0.27, 0.15), 0.6), 0.62, 0.0, Color.BLACK, 0.0, &"wood")
 	var muzzle_pos := Vector3(0, 0.02, -0.5)
-	var ads := Vector3(0, -0.094, -0.4)
+	# 조준기 소켓(가늠자 구멍·홈의 가운데, 가늠쇠 끝)과 눈에서 가늠자까지의 거리
+	var sight_rear := Vector3(0, 0.086, 0.1)
+	var sight_front := Vector3(0, 0.086, -0.36)
+	var eye_relief := 0.3
 	# 손 자리: 손잡이(가운데, 기울기, 반지름)와 받치는 손(가운데, 반지름). 받치는 손이 없으면 반지름 0.
 	var grip_pos := Vector3(0, -0.095, 0.085)
 	var grip_tilt := -18.0
@@ -91,11 +99,14 @@ static func build_gun(data: WeaponData, rarity: int = 0) -> Dictionary:
 			_bbox(root, Vector3(0.034, 0.12, 0.05), Vector3(0, -0.058, 0.058), accent, Vector3(-14, 0, 0))
 			_bbox(root, Vector3(0.006, 0.006, 0.05), Vector3(0, -0.03, -0.012), body)
 			_bbox(root, Vector3(0.005, 0.02, 0.006), Vector3(0, -0.02, 0.0), dark, Vector3(12, 0, 0))
-			_bbox(root, Vector3(0.008, 0.01, 0.008), Vector3(0, 0.054, -0.088), dark)
-			_bbox(root, Vector3(0.024, 0.01, 0.008), Vector3(0, 0.054, 0.09), dark)
+			# 가늠쇠(가는 기둥)와 가늠자(가운데에 홈): 정조준하면 가늠쇠 끝이 홈 위쪽 가장자리와 나란히 홈 한가운데에 선다.
+			_bbox(root, Vector3(0.005, 0.01, 0.008), Vector3(0, 0.054, -0.088), dark)
+			_notch(root, dark, Vector3(0, 0.059, 0.09), 0.009, 0.0075, 0.006, 0.004, 0.008)
 			_cyl(root, 0.007, 0.012, Vector3(0, 0.03, -0.103), dark)
 			muzzle_pos = Vector3(0, 0.03, -0.11)
-			ads = Vector3(0, -0.07, -0.36)
+			sight_rear = Vector3(0, 0.059, 0.09)
+			sight_front = Vector3(0, 0.059, -0.088)
+			eye_relief = 0.27
 			grip_pos = Vector3(0, -0.06, 0.06)
 			grip_tilt = -14.0
 			grip_r = 0.018
@@ -111,9 +122,14 @@ static func build_gun(data: WeaponData, rarity: int = 0) -> Dictionary:
 			_bbox(root, Vector3(0.05, 0.1, 0.27), Vector3(0, -0.035, 0.27), wood, Vector3(8, 0, 0))
 			_bbox(root, Vector3(0.036, 0.1, 0.045), Vector3(0, -0.08, 0.1), wood, Vector3(-16, 0, 0))
 			_bbox(root, Vector3(0.006, 0.006, 0.05), Vector3(0, -0.045, 0.04), dark)
-			_sphere(root, 0.005, Vector3(0, 0.05, -0.69), metal)
+			# 총구 위 구슬 가늠쇠와 몸통 위 고리 가늠자(고스트 링)
+			_sphere(root, 0.005, Vector3(0, 0.051, -0.69), metal)
+			_bbox(root, Vector3(0.024, 0.006, 0.02), Vector3(0, 0.042, 0.1), dark)
+			_torus(root, 0.007, 0.0105, Vector3(0, 0.051, 0.1), dark)
 			muzzle_pos = Vector3(0, 0.028, -0.7)
-			ads = Vector3(0, -0.07, -0.38)
+			sight_rear = Vector3(0, 0.051, 0.1)
+			sight_front = Vector3(0, 0.051, -0.69)
+			eye_relief = 0.28
 			grip_pos = Vector3(0, -0.08, 0.1)
 			grip_tilt = -16.0
 			support_pos = Vector3(0, -0.012, -0.32)
@@ -128,9 +144,15 @@ static func build_gun(data: WeaponData, rarity: int = 0) -> Dictionary:
 			_bbox(root, Vector3(0.012, 0.06, 0.16), Vector3(0.05, -0.01, 0.04), glow, Vector3.ZERO, 0.002)
 			_bbox(root, Vector3(0.012, 0.06, 0.16), Vector3(-0.05, -0.01, 0.04), glow, Vector3.ZERO, 0.002)
 			_bbox(root, Vector3(0.04, 0.11, 0.05), Vector3(0, -0.1, 0.1), accent, Vector3(-12, 0, 0))
+			# 위쪽 조준기: 앞뒤 고리 두 개, 앞 고리 가운데에 빛나는 점(가늠쇠)
 			_bbox(root, Vector3(0.05, 0.03, 0.09), Vector3(0, 0.1, 0.0), dark)
+			_torus(root, 0.011, 0.014, Vector3(0, 0.125, 0.04), dark)
+			_torus(root, 0.011, 0.014, Vector3(0, 0.125, -0.04), dark)
+			_sphere(root, 0.0012, Vector3(0, 0.125, -0.04), glow)
 			muzzle_pos = Vector3(0, 0.02, -0.52)
-			ads = Vector3(0, -0.125, -0.38)
+			sight_rear = Vector3(0, 0.125, 0.04)
+			sight_front = Vector3(0, 0.125, -0.04)
+			eye_relief = 0.34
 			grip_pos = Vector3(0, -0.1, 0.1)
 			grip_tilt = -12.0
 			support_pos = Vector3(0, 0.0, -0.18)
@@ -153,7 +175,10 @@ static func build_gun(data: WeaponData, rarity: int = 0) -> Dictionary:
 			_cyl(root, 0.008, 0.06, Vector3(0.04, 0.03, 0.1), dark, Vector3(0, 0, 90))
 			_bbox(root, Vector3(0.036, 0.1, 0.05), Vector3(0, -0.09, -0.06), dark)
 			muzzle_pos = Vector3(0, 0.02, -0.85)
-			ads = Vector3(0, -0.12, -0.3)
+			# 조준경 축: 접안렌즈 → 대물렌즈
+			sight_rear = Vector3(0, 0.082, 0.135)
+			sight_front = Vector3(0, 0.082, -0.182)
+			eye_relief = 0.164
 			grip_pos = Vector3(0, -0.085, 0.13)
 			grip_tilt = -12.0
 			support_pos = Vector3(0, -0.02, -0.3)
@@ -167,8 +192,14 @@ static func build_gun(data: WeaponData, rarity: int = 0) -> Dictionary:
 				_torus(root, 0.047, 0.052, Vector3(0, 0.025, -0.14 - i * 0.14), accent)
 			_bbox(root, Vector3(0.045, 0.12, 0.05), Vector3(0, -0.09, 0.07), wood, Vector3(-18, 0, 0))
 			_bbox(root, Vector3(0.05, 0.07, 0.24), Vector3(0, -0.02, 0.24), wood, Vector3(6, 0, 0))
+			# 두 파이프 사이에 용접한 구슬 가늠쇠, 나무 몸통 위에 박은 홈 가늠자
+			_bbox(root, Vector3(0.006, 0.01, 0.006), Vector3(0, 0.043, -0.53), dark)
+			_sphere(root, 0.005, Vector3(0, 0.05, -0.53), metal)
+			_notch(root, dark, Vector3(0, 0.055, 0.0), 0.01, 0.008, 0.011, 0.004, 0.008)
 			muzzle_pos = Vector3(0, 0.025, -0.56)
-			ads = Vector3(0, -0.075, -0.36)
+			sight_rear = Vector3(0, 0.05, 0.0)
+			sight_front = Vector3(0, 0.05, -0.53)
+			eye_relief = 0.36
 			grip_pos = Vector3(0, -0.09, 0.075)
 			support_pos = Vector3(0, 0.025, -0.3)
 			support_r = 0.048
@@ -180,10 +211,13 @@ static func build_gun(data: WeaponData, rarity: int = 0) -> Dictionary:
 			_cyl(root, 0.008, 0.07, Vector3(0.045, 0.03, 0.04), metal, Vector3(0, 0, 90))
 			_sphere(root, 0.012, Vector3(0.08, 0.03, 0.04), metal)
 			_bbox(root, Vector3(0.05, 0.12, 0.2), Vector3(0, -0.05, 0.3), wood, Vector3(8, 0, 0))
-			_bbox(root, Vector3(0.008, 0.03, 0.01), Vector3(0, 0.05, -0.75), dark)
-			_bbox(root, Vector3(0.024, 0.02, 0.012), Vector3(0, 0.06, 0.06), dark)
+			# 가늠쇠(기둥)와 홈 가늠자
+			_bbox(root, Vector3(0.005, 0.03, 0.008), Vector3(0, 0.05, -0.75), dark)
+			_notch(root, dark, Vector3(0, 0.065, 0.06), 0.008, 0.008, 0.007, 0.01, 0.012)
 			muzzle_pos = Vector3(0, 0.022, -0.79)
-			ads = Vector3(0, -0.1, -0.33)
+			sight_rear = Vector3(0, 0.065, 0.06)
+			sight_front = Vector3(0, 0.065, -0.75)
+			eye_relief = 0.27
 			grip_pos = Vector3(0, -0.07, 0.13)
 			grip_tilt = -8.0
 			grip_r = 0.024
@@ -199,10 +233,13 @@ static func build_gun(data: WeaponData, rarity: int = 0) -> Dictionary:
 			_bbox(root, Vector3(0.012, 0.012, 0.22), Vector3(0.022, -0.01, 0.24), dark)
 			_bbox(root, Vector3(0.012, 0.012, 0.22), Vector3(-0.022, -0.01, 0.24), dark)
 			_bbox(root, Vector3(0.05, 0.05, 0.012), Vector3(0, -0.01, 0.35), dark)
-			_bbox(root, Vector3(0.014, 0.02, 0.03), Vector3(0, 0.055, 0.0), dark)
-			_bbox(root, Vector3(0.006, 0.022, 0.008), Vector3(0, 0.052, -0.13), dark)
+			# 홈 가늠자(두 귀)와 가늠쇠 기둥
+			_notch(root, dark, Vector3(0, 0.063, 0.0), 0.008, 0.005, 0.021, 0.0, 0.03)
+			_bbox(root, Vector3(0.004, 0.021, 0.008), Vector3(0, 0.0525, -0.13), dark)
 			muzzle_pos = Vector3(0, 0.02, -0.3)
-			ads = Vector3(0, -0.085, -0.36)
+			sight_rear = Vector3(0, 0.063, 0.0)
+			sight_front = Vector3(0, 0.063, -0.13)
+			eye_relief = 0.36
 			grip_pos = Vector3(0, -0.08, 0.085)
 			grip_tilt = -14.0
 			support_pos = Vector3(0, -0.1, -0.07)
@@ -210,19 +247,41 @@ static func build_gun(data: WeaponData, rarity: int = 0) -> Dictionary:
 		_:
 			_rifle(root, metal, body, accent, dark)
 			muzzle_pos = Vector3(0, 0.02, -0.64)
-			# 정조준 시 가늠쇠 끝이 조준점 바로 아래에 오도록 둔다(표적을 가리지 않게).
-			ads = Vector3(0, -0.096, -0.4)
 	var muzzle := Marker3D.new()
 	muzzle.name = "Muzzle"
 	muzzle.position = muzzle_pos
 	root.add_child(muzzle)
+	for socket: Array in [["SightRear", sight_rear], ["SightFront", sight_front]]:
+		var mk := Marker3D.new()
+		mk.name = socket[0]
+		mk.position = socket[1]
+		root.add_child(mk)
 	if not _world_mode:
 		var cols := _hand_colors()
 		_hand(root, HandModel.grip(grip_r, cols[0], cols[1], RIGHT_SLEEVE.rotated(Vector3.RIGHT, deg_to_rad(-grip_tilt)), true),
 			grip_pos, Vector3(grip_tilt, 0, 0))
 		if support_r > 0.0:
 			_hand(root, HandModel.support(support_r, cols[0], cols[1], LEFT_SLEEVE), support_pos, Vector3.ZERO)
-	return {"root": root, "muzzle": muzzle, "ads_offset": ads}
+	return {"root": root, "muzzle": muzzle, "sight_rear": sight_rear, "sight_front": sight_front,
+		"ads_pose": ads_pose_for(sight_rear, sight_front, eye_relief)}
+
+
+## 정조준 자세(카메라 기준 모델 변환): 조준선(가늠자 → 가늠쇠)을 카메라 정면(-Z)으로 돌리고,
+## 가늠자 가운데가 눈앞 eye_relief 거리의 축 위에 오게 옮긴다. 총이 옆으로 기울지 않게 가장 짧은 회전을 쓴다.
+static func ads_pose_for(rear: Vector3, front: Vector3, eye_relief: float) -> Transform3D:
+	var line := (front - rear).normalized()
+	var basis := Basis(Quaternion(line, Vector3.FORWARD)) if line.dot(Vector3.FORWARD) < 0.999999 else Basis.IDENTITY
+	return Transform3D(basis, Vector3(0, 0, -eye_relief) - basis * rear)
+
+
+## 홈 가늠자: 두 귀 사이의 홈. top은 홈 위쪽 가장자리의 가운데(조준선이 지나는 자리).
+## gap 홈 너비, ear_w·ear_h 귀 너비·높이, base_h 귀 아래 받침 높이(0이면 없음), depth 앞뒤 두께
+static func _notch(root: Node3D, mat: Material, top: Vector3, gap: float, ear_w: float, ear_h: float,
+		base_h: float, depth: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		_bbox(root, Vector3(ear_w, ear_h, depth), top + Vector3(side * (gap + ear_w) * 0.5, -ear_h * 0.5, 0), mat)
+	if base_h > 0.0:
+		_bbox(root, Vector3(gap + ear_w * 2.0, base_h, depth), top + Vector3(0, -ear_h - base_h * 0.5, 0), mat)
 
 
 ## 기본 소총(BF-A3 탐사 소총): 위아래 몸통, 통풍구 난 총열 덮개, 위쪽 레일과 가늠자·가늠쇠, 제퇴기,
@@ -243,10 +302,11 @@ static func _rifle(root: Node3D, metal: Material, body: Material, accent: Materi
 		_bbox(root, Vector3(0.03, 0.006, 0.012), Vector3(0, 0.056, -0.36 + i * 0.033), dark, Vector3.ZERO, 0.001)
 	# 가늠자(구멍 고리)와 가늠쇠(보호 고리 안의 기둥)
 	_bbox(root, Vector3(0.026, 0.022, 0.026), Vector3(0, 0.068, 0.1), metal)
-	_torus(root, 0.006, 0.011, Vector3(0, 0.086, 0.1), dark, Vector3(90, 0, 0))
+	_torus(root, 0.0075, 0.0115, Vector3(0, 0.086, 0.1), dark, Vector3(90, 0, 0))
+	# 가늠쇠 끝은 보호 고리 한가운데이자 가늠자 구멍 가운데와 같은 높이(조준선 y=0.086)
 	_bbox(root, Vector3(0.024, 0.02, 0.02), Vector3(0, 0.066, -0.36), metal)
-	_torus(root, 0.012, 0.015, Vector3(0, 0.084, -0.36), dark, Vector3(90, 0, 0))
-	_bbox(root, Vector3(0.004, 0.02, 0.004), Vector3(0, 0.084, -0.36), dark, Vector3.ZERO, 0.0008)
+	_torus(root, 0.012, 0.015, Vector3(0, 0.086, -0.36), dark, Vector3(90, 0, 0))
+	_bbox(root, Vector3(0.004, 0.012, 0.004), Vector3(0, 0.08, -0.36), dark, Vector3.ZERO, 0.0008)
 	# 총열과 제퇴기
 	_cyl(root, 0.011, 0.2, Vector3(0, 0.02, -0.52), dark)
 	_cyl(root, 0.017, 0.07, Vector3(0, 0.02, -0.61), metal)
