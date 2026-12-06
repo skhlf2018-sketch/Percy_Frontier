@@ -8,6 +8,8 @@ const PERCY := &"percy_outskirts"
 const SEDIA := &"sedia"
 ## 세디아의 대피라미드 안(미로와 스핑크스의 방). 피라미드 입구의 문으로 드나든다.
 const PYRAMID := &"sedia_pyramid"
+## 3지역 베르데온 밀림(정글). 스핑크스를 쓰러뜨린 캐릭터만 스핑크스의 방 포탈로 들어온다.
+const JUNGLE := &"jungle"
 
 ## id → {name, number(지역 번호), boss, unlock_boss(이 지역으로 가는 포탈을 여는 보스),
 ##   parent(실내 구역이면 바깥 지역), subtitle(처음 들어갈 때의 알림 아랫줄)}
@@ -16,9 +18,11 @@ const REGIONS := {
 	SEDIA: {"name": "세디아", "number": 2, "boss": &"sphinx", "unlock_boss": &"mire_maw"},
 	PYRAMID: {"name": "대피라미드", "number": 2, "boss": &"sphinx", "unlock_boss": &"", "parent": SEDIA,
 		"subtitle": "세디아 · 스핑크스가 잠든 미로"},
+	JUNGLE: {"name": "베르데온 밀림", "number": 3, "boss": &"beast_kingdom", "unlock_boss": &"sphinx",
+		"subtitle": "3지역 · 숨 막히는 초록의 바다"},
 }
 ## 지역 순서
-const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID]
+const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE]
 ## 지역 배치의 판: 1 = 0.5까지(작은 지도), 2 = 넓이 8배로 넓힌 지도. 저장에 남겨 예전 저장을 옮길 때 쓴다.
 const LAYOUT_VERSION := 2
 
@@ -33,6 +37,8 @@ static func half_extent(id: StringName) -> float:
 		PYRAMID:
 			var h := PyramidLayout.half_extent()
 			return maxf(h.x, h.y)
+		JUNGLE:
+			return JungleLayout.HALF_SIZE
 	return 256.0
 
 
@@ -93,6 +99,8 @@ static func areas(id: StringName) -> Dictionary:
 			return DesertLayout.AREAS
 		PYRAMID:
 			return PyramidLayout.AREAS
+		JUNGLE:
+			return JungleLayout.AREAS
 	return {}
 
 

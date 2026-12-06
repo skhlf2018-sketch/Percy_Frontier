@@ -82,7 +82,7 @@ const MERGED_FROM := {&"blood_dagger_twin": &"blood_dagger"}
 
 ## 이름 있는 무기를 새로 만든다. 모르는 id면 null.
 static func named_item(id: StringName) -> WeaponItem:
-	var d: Dictionary = NAMED.get(id, {})
+	var d: Dictionary = NAMED.get(id, JungleDrops.NAMED.get(id, {}))
 	if d.is_empty():
 		return null
 	var perks: Array[StringName] = []
@@ -92,13 +92,13 @@ static func named_item(id: StringName) -> WeaponItem:
 
 ## 보스가 처음 쓰러질 때 놓는 이름 있는 무기(없으면 null)
 static func boss_first_kill(boss_id: StringName) -> WeaponItem:
-	return named_item(BOSS_FIRST_KILL.get(boss_id, &""))
+	return named_item(BOSS_FIRST_KILL.get(boss_id, JungleDrops.BOSS_FIRST_KILL.get(boss_id, &"")))
 
 
 ## 처치 무기 드롭을 굴린다. first_kill: 이 종을 처음 쓰러뜨렸는지(이름 있는 무기 확정 조건)
 static func roll(enemy_id: StringName, luck_mult: float, first_kill: bool, rng: RandomNumberGenerator) -> Array[WeaponItem]:
 	var out: Array[WeaponItem] = []
-	for entry: Dictionary in TABLE.get(enemy_id, []):
+	for entry: Dictionary in TABLE.get(enemy_id, JungleDrops.TABLE.get(enemy_id, [])):
 		var sure := first_kill and bool(entry.get("first", false))
 		if not sure and rng.randf() >= minf(float(entry.chance) * luck_mult, 1.0):
 			continue
@@ -133,16 +133,19 @@ static func sources_of(base_id: StringName) -> Array[StringName]:
 	if MERGED_FROM.has(base_id):
 		return sources_of(MERGED_FROM[base_id])
 	var out: Array[StringName] = []
-	for enemy_id: StringName in TABLE:
-		for entry: Dictionary in TABLE[enemy_id]:
-			var b: StringName = entry.get("base", &"")
-			if entry.has("named"):
-				b = NAMED[entry.named].base
-			if b == base_id and not out.has(enemy_id):
-				out.append(enemy_id)
-	for table: Dictionary in [BOSS_FIRST_KILL, BOSS_STORED]:
+	# 지역별 표(3지역 정글은 JungleDrops)도 함께 본다.
+	for drops: Dictionary in [TABLE, JungleDrops.TABLE]:
+		for enemy_id: StringName in drops:
+			for entry: Dictionary in drops[enemy_id]:
+				var b: StringName = entry.get("base", &"")
+				if entry.has("named"):
+					b = NAMED.get(entry.named, JungleDrops.NAMED.get(entry.named, {})).get("base", &"")
+				if b == base_id and not out.has(enemy_id):
+					out.append(enemy_id)
+	for table: Dictionary in [BOSS_FIRST_KILL, BOSS_STORED, JungleDrops.BOSS_FIRST_KILL, JungleDrops.BOSS_STORED]:
 		for boss_id: StringName in table:
-			if NAMED[table[boss_id]].base == base_id and not out.has(boss_id):
+			var named: Dictionary = NAMED.get(table[boss_id], JungleDrops.NAMED.get(table[boss_id], {}))
+			if named.get("base", &"") == base_id and not out.has(boss_id):
 				out.append(boss_id)
 	for enemy_id: StringName in Goblin.ROLE_OF:
 		var spec: Dictionary = Goblin.WEAPONS.get(Goblin.ROLE_OF[enemy_id], {})

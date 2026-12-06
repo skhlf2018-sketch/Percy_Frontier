@@ -109,6 +109,8 @@ static func template(model_id: StringName) -> RigTemplate:
 		_:
 			if String(model_id).begins_with("goblin_") or model_id == &"oneeye_sniper":
 				b = goblin(model_id)
+			elif JungleModels.has_model(model_id):
+				b = JungleModels.build(model_id)
 	if b == null:
 		return null
 	var t := b.build()

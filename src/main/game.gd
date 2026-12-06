@@ -35,6 +35,8 @@ var field: FieldWorld
 var desert: DesertWorld
 ## 세디아의 실내 구역 대피라미드 안에 있을 때만 있다.
 var pyramid: PyramidWorld
+## 3지역 베르데온 밀림에 있을 때만 있다.
+var jungle: JungleWorld
 var player: Player
 var hud: Hud
 var menus: MenuLayer
@@ -138,6 +140,7 @@ func _build_region(id: StringName) -> void:
 	field = null
 	desert = null
 	pyramid = null
+	jungle = null
 	match id:
 		RegionDB.SEDIA:
 			desert = DesertWorld.new()
@@ -147,6 +150,10 @@ func _build_region(id: StringName) -> void:
 			pyramid = PyramidWorld.new()
 			pyramid.name = "Pyramid"
 			region = pyramid
+		RegionDB.JUNGLE:
+			jungle = JungleWorld.new()
+			jungle.name = "Jungle"
+			region = jungle
 		_:
 			field = FieldWorld.new()
 			field.name = "Field"

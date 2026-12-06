@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"shadow_pounce"
+display_name = "그늘 덮치기"
+kind = 1
+parryable = false
+min_range = 3.0
+max_range = 10.0
+windup = 0.75
+active_time = 0.5
+recovery = 0.8
+cooldown = 3.4
+damage = 28
+reach = 1.6
+hit_angle_deg = 70
+move_speed = 15
+knockback = 7
+bleed_buildup = 30
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"rake"
+display_name = "앞발 할퀴기"
+kind = 0
+max_range = 2.4
+windup = 0.5
+active_time = 0.18
+recovery = 0.6
+cooldown = 1.6
+damage = 18
+reach = 2.2
+hit_angle_deg = 100
+knockback = 3
+bleed_buildup = 22
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"fade"
+display_name = "그늘 숨기"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 30.0
+windup = 0.4
+active_time = 0.6
+recovery = 0.2
+cooldown = 10.0
+weight = 0.6
+token_group = 0
+
+[resource]
+script = ExtResource("2_data")
+id = &"shadow_jaguar"
+display_name = "밤그늘 표범"
+family = "고양잇과"
+threat_tier = 3
+combat_role = "기습"
+description = "밤에만 밀림을 거니는 검은 표범. 어둠 속 검은 털에 희미한 고리 무늬가 비친다. 그늘 속으로 녹아들 듯 사라졌다가(그동안은 맞지 않는다) 등 뒤에서 나타나 덮친다(막을 수 없다, 출혈). 사라질 때 풀숲이 흔들리는 소리와 다시 나타나기 직전 빛나는 두 눈이 단서다. 덮친 뒤에는 잠깐 물러난다. 머리가 약점이다."
+model_id = &"shadow_jaguar"
+appears = "night"
+max_hp = 620
+defense = 0.08
+walk_speed = 2.4
+run_speed = 9.2
+turn_speed_deg = 480
+poise = 70
+stagger_duration = 1.0
+mass_kg = 90
+sight_range = 36
+sight_fov_deg = 160
+proximity_sense = 5.0
+hearing_mult = 1.5
+leash_radius = 50
+burn_mult = 1.1
+chill_mult = 0.9
+level = 19
+xp_reward = 300
+resonance_on_kill = 16
+ammo_drop_chance = 0.8
+heal_drop_chance = 0.3
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

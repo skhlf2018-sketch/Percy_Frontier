@@ -1,0 +1,90 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"horn_charge"
+display_name = "뿔 돌진"
+kind = 2
+parryable = false
+min_range = 4.0
+max_range = 14.0
+windup = 1.0
+active_time = 1.0
+recovery = 0.8
+cooldown = 4.0
+damage = 22
+reach = 1.6
+hit_angle_deg = 60
+move_speed = 13
+knockback = 10
+wall_stun = 3.0
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"horn_toss"
+display_name = "뿔 퍼올리기"
+kind = 0
+max_range = 2.6
+windup = 0.7
+active_time = 0.2
+recovery = 0.8
+cooldown = 2.2
+damage = 18
+reach = 2.6
+hit_angle_deg = 80
+knockback = 9
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"wing_hop"
+display_name = "날개 펴고 뛰기"
+kind = 1
+parryable = false
+min_range = 5.0
+max_range = 12.0
+windup = 0.9
+active_time = 0.8
+recovery = 0.8
+cooldown = 6.0
+damage = 14
+reach = 1.8
+hit_angle_deg = 80
+move_speed = 10
+knockback = 6
+weight = 0.7
+
+[resource]
+script = ExtResource("2_data")
+id = &"rhino_beetle"
+display_name = "뿔장수 철갑충"
+family = "갑충"
+threat_tier = 1
+combat_role = "돌격·방어"
+description = "큰 뿔을 단 검푸른 철갑 딱정벌레(키가 사람 허리만 하다). 신전과 뿌리 둘레를 지킨다. 머리와 뿔은 총알이 박히지 않을 만큼 단단하다. 뿔을 낮추고 돌진하다 나무·바위·기둥에 부딪히면 뒤집혀 배(약점)를 드러낸다. 딱지날개를 펴고 뛰어오를 때는 날개 밑(약점)이 드러난다. 감전에 약하다. 2지역 모래 풍뎅이와 달리 공을 굴리지 않는다."
+model_id = &"rhino_beetle"
+max_hp = 380
+defense = 0.18
+walk_speed = 1.8
+run_speed = 6.5
+turn_speed_deg = 220
+poise = 90
+stagger_duration = 1.0
+mass_kg = 160
+sight_range = 22
+sight_fov_deg = 140
+proximity_sense = 3.0
+hearing_mult = 0.8
+leash_radius = 35
+burn_mult = 0.9
+chill_mult = 1.2
+shock_mult = 1.6
+bleed_mult = 0.4
+level = 18
+xp_reward = 160
+resonance_on_kill = 10
+ammo_drop_chance = 0.5
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

@@ -5,6 +5,7 @@ extends RefCounted
 const TITLES := {
 	&"maw_hunter": "늪턱을 꺾은 자",
 	&"riddle_solver": "수수께끼를 푼 자",
+	&"kingdom_breaker": "왕국을 무너뜨린 자",
 }
 
 

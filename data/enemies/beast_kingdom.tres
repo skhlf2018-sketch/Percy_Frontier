@@ -1,0 +1,157 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"lion_claw"
+display_name = "사자 발톱"
+kind = 0
+max_range = 4.8
+windup = 0.75
+active_time = 0.2
+recovery = 0.9
+cooldown = 2.2
+damage = 32
+reach = 4.8
+hit_angle_deg = 100
+knockback = 6
+bleed_buildup = 20
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"horn_charge"
+display_name = "철갑충 뿔 돌진"
+kind = 2
+parryable = false
+min_range = 6.0
+max_range = 20.0
+windup = 1.1
+active_time = 0.9
+recovery = 1.3
+cooldown = 5.5
+damage = 42
+reach = 3.6
+hit_angle_deg = 60
+move_speed = 17
+knockback = 12
+wall_stun = 3.6
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"serpent_tail"
+display_name = "뱀 꼬리 독"
+kind = 0
+parryable = false
+max_range = 7.5
+windup = 0.85
+active_time = 0.3
+recovery = 1.0
+cooldown = 4.0
+damage = 20
+reach = 7.5
+hit_angle_deg = 360
+knockback = 6
+weight = 1.2
+poison_buildup = 45
+
+[sub_resource type="Resource" id="Atk_3"]
+script = ExtResource("1_atk")
+id = &"wing_gale"
+display_name = "날개 돌풍"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 15.0
+windup = 1.1
+active_time = 0.6
+recovery = 0.8
+cooldown = 9.0
+damage = 14
+knockback = 15
+token_group = 0
+
+[sub_resource type="Resource" id="Atk_4"]
+script = ExtResource("1_atk")
+id = &"seed_barrage"
+display_name = "왕부리 씨앗 세례"
+kind = 3
+parryable = false
+min_range = 6.0
+max_range = 34.0
+windup = 1.0
+active_time = 0.1
+recovery = 0.8
+cooldown = 5.0
+damage = 15
+token_group = 2
+projectile_speed = 20
+projectile_gravity = 6
+projectile_blast_radius = 2.4
+
+[sub_resource type="Resource" id="Atk_5"]
+script = ExtResource("1_atk")
+id = &"shell_quake"
+display_name = "등딱지 지진"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 14.0
+windup = 1.4
+active_time = 0.4
+recovery = 1.0
+cooldown = 8.0
+damage = 30
+knockback = 10
+token_group = 0
+
+[sub_resource type="Resource" id="Atk_6"]
+script = ExtResource("1_atk")
+id = &"roar"
+display_name = "포효"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 60.0
+windup = 1.2
+active_time = 0.8
+recovery = 0.5
+cooldown = 99.0
+weight = 0.0
+token_group = 0
+
+[resource]
+script = ExtResource("2_data")
+id = &"beast_kingdom"
+display_name = "동물의 왕-국"
+family = "키메라"
+threat_tier = 4
+combat_role = "보스·소환"
+description = "밀림의 모든 생물이 하나로 합쳐진 짐승의 왕. 사자의 머리와 갈기, 철갑충의 뿔, 표범 무늬 앞발, 왕부리새의 머리와 날개, 거북의 등딱지, 뱀 꼬리가 한 몸에 붙어 있다. 짐승왕의 광장 왕좌에 웅크려 잠들어 있다. 깨어나면 「왕국의 부름」으로 밀림의 생물을 종류마다 한 마리씩(정글투숭이는 한 쌍) 모두 불러낸다. 백성이 남아 있는 동안 받는 피해가 크게 줄고, 다 쓰러뜨리면 왕국이 흔들려 가슴의 「왕국의 심장」(약점)이 드러난다. 부위마다 공격이 다르다: 사자 발톱, 철갑충 뿔 돌진(돌 석상에 부딪히면 기절), 뒤쪽을 노리는 뱀 꼬리 독, 날개 돌풍과 왕부리 씨앗 세례(2단계), 등딱지 지진(3단계)."
+model_id = &"beast_kingdom"
+max_hp = 5200
+defense = 0.2
+walk_speed = 2.8
+run_speed = 7.0
+turn_speed_deg = 110
+poise = 420
+stagger_duration = 1.6
+mass_kg = 3600
+sight_range = 55
+sight_fov_deg = 240
+proximity_sense = 9.0
+hearing_mult = 1.0
+leash_radius = 44
+burn_mult = 0.8
+chill_mult = 0.9
+shock_mult = 1.1
+bleed_mult = 0.9
+poison_mult = 0.6
+boss_status_rules = true
+level = 21
+xp_reward = 2200
+resonance_on_kill = 60
+ammo_drop_chance = 1.0
+heal_drop_chance = 1.0
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2"), SubResource("Atk_3"), SubResource("Atk_4"), SubResource("Atk_5"), SubResource("Atk_6")])

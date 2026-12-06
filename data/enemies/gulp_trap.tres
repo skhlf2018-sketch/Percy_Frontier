@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"trap_snap"
+display_name = "덫 덥석"
+kind = 0
+parryable = false
+max_range = 3.0
+windup = 0.35
+active_time = 0.2
+recovery = 1.6
+cooldown = 2.6
+damage = 26
+reach = 3.0
+hit_angle_deg = 140
+knockback = -2
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"acid_spray"
+display_name = "소화액 뿌리기"
+kind = 3
+parryable = false
+min_range = 3.0
+max_range = 12.0
+windup = 1.0
+active_time = 0.1
+recovery = 0.7
+cooldown = 3.4
+damage = 10
+token_group = 2
+projectile_speed = 12
+projectile_gravity = 9
+projectile_blast_radius = 2.4
+poison_buildup = 22
+
+[resource]
+script = ExtResource("2_data")
+id = &"gulp_trap"
+display_name = "꿀꺽 파리지옥"
+family = "포식 식물"
+threat_tier = 0
+combat_role = "함정"
+description = "늪과 강가 진흙에 넓게 펼친 붉은 덫 잎. 평범한 풀숲처럼 보이지만 바로 곁(3m)을 밟으면 가시 돋친 덫이 덥석 닫힌다(막을 수 없다, 잠깐 붙잡힌다). 멀리 있으면 소화액을 뿌린다(독). 덫을 닫은 뒤 다시 벌리는 동안 붉은 속살이 드러난다(약점). 움직이지 못하고 불에 아주 약하다. 1지역 덩굴 아귀꽃과 달리 줄기를 뻗지 않는다."
+model_id = &"gulp_trap"
+max_hp = 220
+defense = 0.08
+walk_speed = 0.0
+run_speed = 0.0
+turn_speed_deg = 220
+poise = 60
+stagger_duration = 0.9
+mass_kg = 120
+sight_range = 14
+sight_fov_deg = 360
+proximity_sense = 3.0
+hearing_mult = 0.5
+leash_radius = 20
+burn_mult = 2.0
+chill_mult = 1.2
+bleed_mult = 0.3
+poison_mult = 0.2
+level = 17
+xp_reward = 70
+resonance_on_kill = 5
+ammo_drop_chance = 0.3
+heal_drop_chance = 0.1
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])
