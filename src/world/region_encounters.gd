@@ -227,11 +227,11 @@ func _stream_tiles() -> void:
 		_tiles[area] = region
 		_baking += 1
 		var obstacles := _obstacles_in(area.grow(4.0))
-		_tasks.append(WorkerThreadPool.add_task(_prepare_tile.bind(area, region, obstacles), false, "내비게이션 칸"))
+		_tasks.append(WorkerThreadPool.add_task(_prepare_tile.bind(area, region.get_instance_id(), obstacles), false, "내비게이션 칸"))
 
 
 ## (작업 스레드) 칸 하나의 원본: 고정 충돌체 + 지형 면 + 나무 밑동·바위 상자
-func _prepare_tile(area: Rect2, region: NavigationRegion3D, obstacles: PackedVector4Array) -> void:
+func _prepare_tile(area: Rect2, region_id: int, obstacles: PackedVector4Array) -> void:
 	var nm: NavigationMesh = _template.duplicate()
 	nm.filter_baking_aabb = AABB(Vector3(area.position.x, -40.0, area.position.y), Vector3(area.size.x, 160.0, area.size.y))
 	var source := NavigationMeshSourceGeometryData3D.new()
@@ -241,7 +241,7 @@ func _prepare_tile(area: Rect2, region: NavigationRegion3D, obstacles: PackedVec
 		t.add_nav_faces(source, area.grow(4.0))
 	if not obstacles.is_empty():
 		source.add_faces(_obstacle_faces(obstacles), Transform3D.IDENTITY)
-	_start_bake.call_deferred(region.get_instance_id(), nm, source)
+	_start_bake.call_deferred(region_id, nm, source)
 
 
 ## 장애물을 세로로 선 상자(옆면과 윗면)로 바꾼다.

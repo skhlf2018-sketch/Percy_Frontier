@@ -13,7 +13,7 @@ extends Enemy
 ##    (날아오던 것도 느려진다), 플레이어는 움직이고 피할 수 있지만 무기·스킬은 쓰지 않는다.
 ##  - 맞히면: 스핑크스가 크게 흔들려 6초 동안 정신을 잃고 이마의 보석(약점, 배율 2.8)이 드러난다. 공명 +30.
 ##    공격할 수 있는 시간도 8초 늘어난다.
-##  - 틀리거나 시간이 다 되면: 「수수께끼의 벌」 모래 번개(피할 수 없는 피해 26)와 3초 둔화.
+##  - 틀리거나 시간이 다 되면: 「수수께끼의 벌」 모래 번개(피할 수 없는 피해: 일반 공격 「앞발 할퀴기」의 2배)와 3초 둔화.
 ##  - 문제는 단계마다 늘어난다: 1단계 두 자리 덧셈·뺄셈 → 2단계 구구단 곱셈 → 3단계 나눗셈.
 ## 퀴즈 말고도 세 단계 패턴이 있다:
 ##  - 1단계: 앞발 할퀴기(정면·패링 가능), 덮치기(패링 불가, 오벨리스크에 부딪히면 기절), 꼬리 채찍(옆·뒤에 있을 때만)
@@ -37,7 +37,9 @@ const QUIZ_INTERVAL := 30.0
 const QUIZ_LIMIT := 10.0
 const DAZE_TIME := 6.0
 const QUIZ_RESONANCE := 30.0
-const PENALTY_DAMAGE := 26.0
+## 틀렸을 때의 벌은 일반 공격(앞발 할퀴기) 피해의 이 배수다(사장님 결정: 2배).
+const PENALTY_NORMAL_MULT := 2.0
+const NORMAL_ATTACK := &"claw_swipe"
 const PENALTY_SNARE := 3.0
 const TAIL_SAFE_FRONT_DEG := 50.0
 const GUST_ANGLE_DEG := 70.0
@@ -374,8 +376,10 @@ func _process_chase(delta: float) -> void:
 		_pending_roar = false
 		_force_attack(&"roar")
 		return
-	# 결계 안: 제자리에 엎드려 지켜본다(공격·퀴즈 없음).
+	# 결계 안: 제자리를 지키며 퀴즈는 내지 않는다. 가까이 온 상대에게는 일반 공격(앞발 할퀴기)을 한다.
 	if guarded:
+		if _try_start_attack():
+			return
 		if _flat_distance(home_position) > 1.5:
 			_move_toward(home_position, data.walk_speed, delta)
 		else:
@@ -523,12 +527,20 @@ func _riddle_penalty() -> void:
 	CombatFx.tracer(self, at + Vector3.UP * 14.0, at, Color(1.0, 0.85, 0.45), 0.12, 0.35)
 	CombatFx.explosion(self, at + Vector3.UP * 0.4, 2.0, Color(1.0, 0.82, 0.45))
 	Sfx.play_at(&"shock", at, 2.0, 0.8)
-	var amount := PENALTY_DAMAGE * float(Settings.difficulty_params().damage_taken)
+	var amount := penalty_damage() * float(Settings.difficulty_params().damage_taken)
 	p.stats.take_damage(amount)
 	p.status.apply_snare(PENALTY_SNARE, 0.5)
 	p.camera_rig.add_trauma(0.4)
 	GameEvents.player_damaged.emit(amount, global_position, false)
 	GameEvents.notify("틀렸다! 수수께끼의 벌 — 모래 번개가 내리친다", GameEvents.NoticeKind.WARNING)
+
+
+## 수수께끼의 벌 피해: 일반 공격의 2배
+func penalty_damage() -> float:
+	for a in data.attacks:
+		if a.id == NORMAL_ATTACK:
+			return a.damage * PENALTY_NORMAL_MULT
+	return 56.0
 
 
 func _cancel_quiz() -> void:
@@ -541,7 +553,9 @@ func _cancel_quiz() -> void:
 # --- 공격 ---
 
 func _attack_allowed(a: EnemyAttackData) -> bool:
-	if target == null or guarded:
+	if target == null:
+		return false
+	if guarded and a.id != NORMAL_ATTACK:
 		return false
 	var ang := facing_angle_to(target.global_position)
 	match a.id:
