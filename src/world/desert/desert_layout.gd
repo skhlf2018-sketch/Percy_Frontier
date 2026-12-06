@@ -199,7 +199,7 @@ const ZONE_TABLES := {
 		[[[&"venom_scorpion", 1]], {}, 1.0, 0.0],
 	],
 }
-const GENERATED_SPACING := 44.0
+const GENERATED_SPACING := 38.0
 
 var _n_dune: FastNoiseLite
 var _n_detail: FastNoiseLite
@@ -431,7 +431,7 @@ func generated_encounters(avoid: Array = []) -> Array:
 				continue
 			var blocked := false
 			for q in taken:
-				if q.distance_squared_to(p) < 34.0 * 34.0:
+				if q.distance_squared_to(p) < 30.0 * 30.0:
 					blocked = true
 					break
 			if blocked:

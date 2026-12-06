@@ -285,7 +285,7 @@ const ZONE_TABLES := {
 	],
 }
 ## 만든 무리 사이의 간격(격자 칸, m)
-const GENERATED_SPACING := 54.0
+const GENERATED_SPACING := 46.0
 
 const ROAD_HALF_WIDTH := 2.6
 const RIVER_HALF_WIDTH := 5.0
@@ -919,7 +919,7 @@ func generated_encounters(avoid: Array = []) -> Array:
 				continue
 			var blocked := false
 			for q in taken:
-				if q.distance_squared_to(p) < 42.0 * 42.0:
+				if q.distance_squared_to(p) < 36.0 * 36.0:
 					blocked = true
 					break
 			if blocked:
