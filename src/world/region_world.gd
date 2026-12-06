@@ -10,6 +10,8 @@ signal area_entered(area_id: StringName, area_name: String)
 var day_night: DayNight
 ## 새 종의 야외 무리(ExtraSpawns의 비율 좌표로 만든다). 표가 없는 지역이면 null.
 var extra_spawns: ExtraSpawns
+## 마을 시설(대장간·금전점 노점과 주인). 마을이 따로 있는 지역(퍼시)이나 실내 구역이면 null.
+var village: RegionVillage
 
 
 ## 하위 클래스(_ready)가 지형과 기존 무리를 다 만든 뒤에 불린다(부모의 알림은 자식 _ready 다음에 온다).
@@ -17,6 +19,18 @@ var extra_spawns: ExtraSpawns
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_READY and not Engine.is_editor_hint():
 		spawn_extra_encounters()
+		build_village()
+
+
+## 마을 표(RegionVillage.VILLAGES)에 있는 지역이면 대장간·금전점 노점과 주인을 세운다. 이미 세웠으면 다시 세우지 않는다.
+func build_village() -> void:
+	if village != null or not RegionVillage.has_village(region_id()):
+		return
+	village = RegionVillage.new()
+	village.name = "Village"
+	add_child(village)
+	village.build(self)
+	register_contents(village)
 
 
 ## 비율 좌표 표(ExtraSpawns.SPAWNS)대로 새 종의 무리를 만든다. 이미 만들었으면 다시 만들지 않는다.

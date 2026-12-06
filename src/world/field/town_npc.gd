@@ -1,10 +1,13 @@
 class_name TownNpc
 extends Interactable
-## 퍼시 주민(기획서 §18.3). 다가가면 이름과 역할이 보이고, 상호작용(E)하면 대화가 열린다.
+## 마을 주민(기획서 §18.3). 다가가면 이름과 역할이 보이고, 상호작용(E)하면 대화가 열린다.
 ## 가까이 오면 플레이어 쪽으로 고개를 돌리고, 말하는 동안 손짓을 한다.
+## 퍼시 주민은 NPCS(마을 spots에 선다, FieldWorld), 다른 지역 마을의 주민은 VILLAGE_NPCS(RegionVillage가 세운다).
 
-## 주민 정의: 이름, 역할, 서 있는 자리(마을 spots 이름), 외형
+## 퍼시 주민 정의: 이름, 역할, 서 있는 자리(마을 spots 이름), 외형
 const NPCS := {
+	&"changer": {"name": "모아", "role": "금전점 · 돈 바꾸기", "spot": "changer",
+		"look": {"build": 0, "skin": 1, "hair_style": 2, "hair_color": 4, "outfit": 5, "accent": 3, "gear": 0}},
 	&"clerk": {"name": "카일", "role": "의뢰 담당자", "spot": "clerk",
 		"look": {"build": 1, "skin": 1, "hair_style": 0, "hair_color": 2, "outfit": 1, "accent": 2, "gear": 0}},
 	&"innkeeper": {"name": "마르타", "role": "여관 「첫 등불」 주인", "spot": "innkeeper",
@@ -21,20 +24,47 @@ const NPCS := {
 		"look": {"build": 1, "skin": 2, "hair_style": 1, "hair_color": 0, "outfit": 7, "accent": 2, "gear": 3}},
 }
 
+## 다른 지역 마을의 주민: 지역, 하는 일(service: forge 대장간 · changer 금전점), 이름, 역할, 외형.
+## 서는 자리는 RegionVillage.VILLAGES에 있다.
+const VILLAGE_NPCS := {
+	&"sedia_smith": {"region": RegionDB.SEDIA, "service": &"forge", "name": "바르텐", "role": "대장장이 · 세디아 관문 대장간",
+		"look": {"build": 2, "skin": 3, "hair_style": 4, "hair_color": 1, "outfit": 4, "accent": 2, "gear": 1}},
+	&"sedia_changer": {"region": RegionDB.SEDIA, "service": &"changer", "name": "미나", "role": "금전점 · 돈 바꾸기",
+		"look": {"build": 1, "skin": 2, "hair_style": 1, "hair_color": 0, "outfit": 3, "accent": 4, "gear": 0}},
+	&"jungle_smith": {"region": RegionDB.JUNGLE, "service": &"forge", "name": "토가", "role": "대장장이 · 밀림 관문 대장간",
+		"look": {"build": 2, "skin": 4, "hair_style": 3, "hair_color": 2, "outfit": 4, "accent": 0, "gear": 1}},
+	&"jungle_changer": {"region": RegionDB.JUNGLE, "service": &"changer", "name": "루루", "role": "금전점 · 돈 바꾸기",
+		"look": {"build": 0, "skin": 0, "hair_style": 2, "hair_color": 3, "outfit": 7, "accent": 1, "gear": 0}},
+}
+
 var npc_id: StringName
 var display_name: String = ""
 var role: String = ""
+## 하는 일: &"forge"(대장간) · &"changer"(금전점) · &""(퍼시 주민은 id로 나눈다)
+var service: StringName = &""
+## 이 주민이 사는 지역(대장간이 만드는 무기가 지역마다 다르다)
+var region: StringName = RegionDB.PERCY
 var model: HumanoidModel
 
 var _player: Node3D
 var _talk_left: float = 0.0
 
 
+static func has_npc(id: StringName) -> bool:
+	return NPCS.has(id) or VILLAGE_NPCS.has(id)
+
+
+static func def_of(id: StringName) -> Dictionary:
+	return NPCS.get(id, VILLAGE_NPCS.get(id, {}))
+
+
 func setup(id: StringName) -> void:
 	npc_id = id
-	var d: Dictionary = NPCS[id]
+	var d := def_of(id)
 	display_name = d.name
 	role = d.role
+	service = d.get("service", &"changer" if id == &"changer" else &"")
+	region = d.get("region", RegionDB.PERCY)
 	name = "Npc_" + String(id)
 	label_text = "%s · %s" % [display_name, role]
 	prompt = "%s와(과) 대화" % display_name
@@ -43,7 +73,7 @@ func setup(id: StringName) -> void:
 func _build() -> void:
 	if npc_id == &"":
 		return
-	model = HumanoidModel.new(NPCS[npc_id].look)
+	model = HumanoidModel.new(def_of(npc_id).look)
 	_add_internal(model)
 	_add_solid_box(Vector3(0.6, 1.8, 0.6), Vector3(0, 0.9, 0))
 	_add_trigger_box(Vector3(1.4, 2.0, 1.4), Vector3(0, 1.0, 0))

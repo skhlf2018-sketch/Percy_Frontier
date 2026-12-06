@@ -110,16 +110,26 @@ func has_perk(id: StringName) -> bool:
 
 ## 기준값: 일반 등급일 때의 시장가치(은화, 데이터의 price)
 func price() -> int:
-	var g := gun_data()
-	if g:
-		return g.price
-	var m := melee_data()
-	return m.price if m else ItemRarity.BASE_VALUE_MIN
+	return base_price_of(base_id)
 
 
 ## 시장가치(은화): 기준값 × 등급 배수. 강화는 넣지 않는다(같은 무기·같은 등급이면 값이 같다).
 func market_value() -> int:
-	return ItemRarity.weapon_value(price(), rarity, int(FIXED_VALUES.get(base_id, 0)))
+	return value_of(base_id, rarity)
+
+
+## 기본 무기의 기준값(일반 등급일 때의 시장가치). 모르는 무기면 가장 낮은 기준값.
+static func base_price_of(base: StringName) -> int:
+	var g := GameDB.weapon(base)
+	if g:
+		return g.price
+	var m := GameDB.melee(base)
+	return m.price if m else ItemRarity.BASE_VALUE_MIN
+
+
+## 기본 무기가 그 등급일 때의 시장가치(은화, 강화 전)
+static func value_of(base: StringName, tier: int) -> int:
+	return ItemRarity.weapon_value(base_price_of(base), tier, int(FIXED_VALUES.get(base, 0)))
 
 
 ## 지금까지 강화에 쓴 은화

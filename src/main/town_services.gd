@@ -1,7 +1,9 @@
 class_name TownServices
 extends RefCounted
-## 퍼시 주민과의 대화와 시설(기획서 §18.1): 의뢰 담당자·여관·잡화점·무기 공방·공명 연구소·경비·사냥꾼.
+## 마을 주민과의 대화와 시설(기획서 §18.1): 퍼시의 의뢰 담당자·여관·잡화점·무기 공방·공명 연구소·경비·사냥꾼·금전점,
+## 다른 지역 마을의 대장간과 금전점(TownNpc.VILLAGE_NPCS).
 ## 대화는 선택 메뉴로 보여 준다. 의뢰의 대화 단계는 말을 거는 순간 넘어간다.
+## 대장간 제작 규칙은 Forge, 지갑과 돈 바꾸기는 Wallet(GameState.wallet)에 있다. 여기는 메뉴만 만든다.
 
 ## 잡화점이 파는 소모품. 값은 소모품의 시장가치(ConsumableData.value). 무기는 팔지 않는다.
 ## 돈 표기는 Money(은화 100 = 금화 1 …), 값 표: docs/design/아이템_등급_화폐_시장가치.md
@@ -17,6 +19,10 @@ const RESET_COST_PER_LEVEL := 200
 const WAIT_TIMES := [["아침 (06:00)", 6.0], ["한낮 (12:00)", 12.0], ["해 질 녘 (18:30)", 18.5], ["한밤 (23:00)", 23.0]]
 
 var game: Game
+## 대장간에 넣어 둔 것(메뉴를 닫았다 열어도 남는다. 만들면 비운다. 다른 지역 대장간에 가면 비운다)
+var forge_base: StringName = &""
+var forge_materials: Dictionary = {}
+var _forge_region: StringName = &""
 
 
 func _init(g: Game) -> void:
@@ -56,6 +62,12 @@ func talk(npc: TownNpc) -> void:
 			_guard(npc)
 		&"hunter":
 			_hunter(npc, progressed)
+		_:
+			match npc.service:
+				&"forge":
+					_village_smith(npc)
+				&"changer":
+					_changer(npc)
 
 
 func _quest_offer(entries: Array, quest_id: StringName, pitch: String) -> void:
@@ -116,17 +128,19 @@ func _merchant(npc: TownNpc) -> void:
 		{"text": "재료를 판다", "keep_open": true, "action": func() -> void: open_sell(npc)},
 	]
 	_say(npc, "필요한 건 다 있어. 돈만 있다면 말이지. 쓸 만한 재료를 가져오면 시장가치의 절반을 쳐 주고. (가진 돈: %s)"
-		% Money.text(GameState.silver), entries)
+		% GameState.money_text(), entries)
 
 
 func _smith(npc: TownNpc, progressed: Array[StringName]) -> void:
-	var text := "무기는 사고파는 물건이 아니야. 들판에서 구해 와. 고블린이 쥔 것, 짐승이 삼킨 것, 굴에 쌓인 탐사대 유품까지. " \
-		+ "구해 온 건 맡아 주고, 팔아 주고, 벼려 주지."
+	var text := "무기는 가게에서 파는 물건이 아니야. 들판에서 구해 오거나, 재료를 가져와. 털이든 뿔이든 넣으면 내가 한 자루 두드려 주지. " \
+		+ "희귀한 재료일수록 좋은 무기가 나와. 구해 온 무기는 맡아 주고, 팔아 주고, 벼려 주고."
 	if progressed.has(&"main_signal"):
 		text = "돌비늘 조각이군. 이 정도면 통신탑 받침을 새로 댈 수 있지. …됐다. 봐, 탑 꼭대기 불빛이 다시 들어왔어."
 		if game.field:
 			game.field.town.fix_tower()
 	var entries: Array = [
+		{"text": "무기를 만든다 (대장간)", "detail": "가진 재료를 넣어 무기를 한 자루 만듭니다. 희귀한 재료일수록 좋은 등급이 잘 나옵니다.",
+			"keep_open": true, "action": func() -> void: open_forge(npc)},
 		{"text": "창고를 연다", "detail": "가방의 무기를 맡기거나, 맡긴 무기를 가방으로 꺼냅니다.", "keep_open": true,
 			"action": func() -> void: open_warehouse(npc)},
 		{"text": "무기를 판다", "detail": "가방에 넣었거나 창고에 맡긴 무기를 팝니다.", "keep_open": true,
@@ -219,7 +233,7 @@ func open_shop(npc: TownNpc) -> void:
 					p.weapons.ammo_changed.emit()
 					Sfx.play_ui(&"pickup")
 				open_shop(npc)})
-	_menus().open_choice("잡화점 · 사기", "가진 돈: %s" % Money.full_text(GameState.silver), entries)
+	_menus().open_choice("잡화점 · 사기", "가진 돈: %s (%s)" % [GameState.money_text(), Money.won_text(GameState.silver)], entries)
 
 
 func open_sell(npc: TownNpc) -> void:
@@ -232,12 +246,12 @@ func open_sell(npc: TownNpc) -> void:
 		var value := ItemDB.sell_price_of(id)
 		if not ItemDB.is_keepsake(id):
 			total += count * value
-		entries.append({"text": "%s ×%d  ·  하나에 %s" % [ItemDB.name_of(id), count, Money.text(value)],
-			"detail": "%s\n%s\n누르면 하나 팝니다. 의뢰나 강화에 쓸 재료는 남겨 두세요." % [String(ItemDB.ITEMS[id].desc),
+		entries.append({"text": "%s ×%d  ·  %s  ·  하나에 %s" % [ItemDB.name_of(id), count, ItemDB.tier_name_of(id), Money.text(value)],
+			"detail": "%s\n%s\n누르면 하나 팝니다. 의뢰나 강화, 대장간 제작에 쓸 재료는 남겨 두세요." % [String(ItemDB.ITEMS[id].desc),
 				ItemDB.value_line(id)],
-			"keep_open": true, "action": func() -> void:
+			"color": ItemDB.tier_color_of(id), "keep_open": true, "action": func() -> void:
 				if GameState.remove_item(id, 1):
-					GameState.add_silver(value)
+					GameState.receive_money(value)
 				open_sell(npc)})
 	if entries.is_empty():
 		_menus().open_choice("잡화점 · 팔기", "팔 만한 재료가 없습니다. 몬스터를 쓰러뜨리면 재료가 떨어집니다.", [])
@@ -248,15 +262,16 @@ func open_sell(npc: TownNpc) -> void:
 			if not ItemDB.is_keepsake(id):
 				var n := GameState.item_count(id)
 				if GameState.remove_item(id, n):
-					GameState.add_silver(n * ItemDB.sell_price_of(id))
+					GameState.receive_money(n * ItemDB.sell_price_of(id))
 		open_sell(npc)})
-	_menus().open_choice("잡화점 · 팔기", "가진 돈: %s · 재료는 시장가치의 절반에 팝니다." % Money.text(GameState.silver), entries)
+	_menus().open_choice("잡화점 · 팔기", "가진 돈: %s · 재료는 시장가치의 절반에 팝니다." % GameState.money_text(), entries)
 
 
 # --- 무기 공방 ---
 # 무기는 칸마다 한 자루씩 든다(기획서 §11.5). 주운 무기는 가방(30칸)에 들어가고, 넘치는 무기는 공방 창고에 맡긴다.
 # 창고는 모든 지역이 함께 쓴다. 가방 ↔ 창고는 여기서 옮긴다.
-# 무기는 팔지 않는다. 몬스터가 떨어뜨린 것을 주워서만 얻는다(WeaponDrops). 공방은 맡기기·팔기·강화만 한다.
+# 무기는 가게에서 팔지 않는다. 몬스터가 떨어뜨린 것을 줍거나(WeaponDrops) 대장간에서 재료로 만든다(Forge).
+# 공방은 만들기·맡기기·팔기·강화를 한다.
 
 ## 대장장이가 들려주는 무기 출처(드롭 표 WeaponDrops·Goblin.WEAPONS와 맞춘다)
 const WEAPON_SOURCES_TALK := "고블린은 쥐고 있던 걸 떨어뜨려. 척후병은 식칼, 도끼잡이는 손도끼, 사수는 파이프 산탄총이나 고철 기관단총, " \
@@ -344,14 +359,14 @@ func open_sell_weapons(npc: TownNpc) -> void:
 				"action": func() -> void:
 					var sold := GameState.take_from_bag(idx) if in_bag else GameState.remove_from_warehouse(idx)
 					if sold:
-						GameState.add_silver(value)
+						GameState.receive_money(value)
 						Sfx.play_ui(&"pickup")
 					open_sell_weapons(npc)})
 	if entries.is_empty():
 		_menus().open_choice("무기 공방 · 팔기", "가방이나 창고에 있는 무기만 팔 수 있습니다. 들고 있는 무기는 가방에서 다른 무기로 바꿔 든 뒤 파세요.", [])
 		return
 	_menus().open_choice("무기 공방 · 팔기", "가진 돈: %s. 공방은 시장가치의 절반에 사 가고, 강화에 쓴 은화도 절반을 더 쳐 줍니다."
-		% Money.text(GameState.silver), entries)
+		% GameState.money_text(), entries)
 
 
 func upgrade_cost(it: WeaponItem) -> Dictionary:
@@ -406,3 +421,263 @@ func open_upgrade(npc: TownNpc) -> void:
 					GameEvents.notify("%s 강화" % GameState.equipped_item(slot).display_name(), GameEvents.NoticeKind.UNLOCK)
 				open_upgrade(npc)})
 	_menus().open_choice("무기 공방 · 강화", "들고 있는 무기를 벼립니다. 단계마다 피해가 8%씩 오릅니다(최대 +3).", entries)
+
+
+# --- 다른 지역 마을의 대장간 ---
+
+func _village_smith(npc: TownNpc) -> void:
+	var entries: Array = [
+		{"text": "무기를 만든다 (대장간)", "detail": "가진 재료를 넣어 무기를 한 자루 만듭니다. 희귀한 재료일수록 좋은 등급이 잘 나옵니다.",
+			"keep_open": true, "action": func() -> void: open_forge(npc)},
+		{"text": "무기를 강화한다", "keep_open": true, "action": func() -> void: open_upgrade(npc)},
+		{"text": "무기를 판다", "detail": "가방에 넣었거나 창고에 맡긴 무기를 팝니다.", "keep_open": true,
+			"action": func() -> void: open_sell_weapons(npc)},
+	]
+	_say(npc, "여기까지 오느라 고생했군. 이 땅 짐승들한테서 나온 재료를 가져와. 이 동네 무기로 한 자루 두드려 주지. " \
+		+ "희귀한 재료일수록 좋은 무기가 나와. 창고는 퍼시 공방에 있으니 넘치는 무기는 거기 맡기고.", entries)
+
+
+# --- 대장간 제작(Forge) ---
+# 만들 무기를 고르고, 가진 재료를 넣으면 나올 등급의 확률이 바로 보인다. 「만들기」를 누르면 재료가 없어지고 무기가 가방에 들어간다.
+
+## 대장간 화면. 만들 무기를 아직 고르지 않았으면 고르는 화면부터 연다.
+func open_forge(npc: TownNpc) -> void:
+	var region := Forge.forge_region(npc.region)
+	var pool := Forge.weapons_for(region)
+	if region != _forge_region:
+		_forge_region = region
+		forge_base = &""
+		forge_materials = {}
+	if not pool.has(forge_base):
+		forge_base = &""
+	if forge_base == &"":
+		open_forge_pick(npc)
+		return
+	_trim_forge_materials()
+	var base := forge_base
+	var sample := WeaponItem.create(base)
+	var odds := Forge.odds(base, forge_materials)
+	var score := Forge.score_of(forge_materials)
+	var need := Forge.need_score(base)
+	var reason := Forge.block_reason(region, base, forge_materials, GameState.inventory, GameState.bag_full())
+	var entries: Array = [{"header": true, "text": "만들 무기"}]
+	entries.append({"text": "%s  ·  %s  —  다른 무기 고르기" % [sample.base_name(), sample.class_label()],
+		"detail": "%s\n일반 %s ~ 전설 %s" % [sample.stat_line(), Money.short_text(Forge.tier_value(base, ItemRarity.Tier.STANDARD)),
+			Money.short_text(Forge.tier_value(base, Forge.MAX_TIER))],
+		"keep_open": true, "action": func() -> void: open_forge_pick(npc)})
+	entries.append({"header": true, "text": "나올 등급 (점수 %s / 필요 %s)" % [_grouped(score), _grouped(need)]})
+	var any := false
+	for t in odds.size():
+		if odds[t] < 0.0005:
+			continue
+		any = true
+		entries.append({"text": "%s  %s   ·  시장가치 %s" % [ItemRarity.tier_name(t), Forge.percent_text(odds[t]),
+				Money.short_text(Forge.tier_value(base, t))],
+			"detail": _tier_note(t), "color": ItemRarity.tier_color(t), "enabled": false})
+	if not any:
+		entries.append({"text": "아직 만들 수 없어요: %s" % reason, "enabled": false})
+	elif Forge.is_saturated(base, forge_materials):
+		entries.append({"text": "점수가 넘쳐요! 더 희귀한 재료를 넣어야 더 높은 등급이 나와요.", "enabled": false,
+			"color": Color(1.0, 0.85, 0.45)})
+	entries.append({"text": "만들기!  (재료 %d개를 넣는다)" % Forge.piece_count(forge_materials),
+		"detail": reason if reason != "" else "넣은 재료는 모두 없어지고, 나온 무기는 가방에 들어갑니다(가방 %d/%d)." % [
+			GameState.bag.size(), GameState.BAG_SIZE],
+		"enabled": reason == "", "keep_open": true, "action": func() -> void: _do_forge(npc)})
+	entries.append({"header": true, "text": "넣은 재료 — 누르면 하나 뺀다 (Shift: 모두)"})
+	if forge_materials.is_empty():
+		entries.append({"text": "아직 넣은 재료가 없어요. 아래 가진 재료를 눌러 넣어요.", "enabled": false})
+	for id: StringName in forge_materials:
+		var mid := id
+		entries.append({"text": "빼기:  %s ×%d  ·  %s  ·  점수 %s" % [ItemDB.name_of(id), int(forge_materials[id]), ItemDB.tier_name_of(id),
+				_grouped(Forge.piece_score(id) * int(forge_materials[id]))],
+			"detail": "누르면 하나 뺍니다. Shift를 누른 채 누르면 모두 뺍니다.",
+			"color": ItemDB.tier_color_of(id), "keep_open": true, "action": func() -> void:
+				remove_forge_material(mid, int(forge_materials.get(mid, 0)) if Input.is_key_pressed(KEY_SHIFT) else 1)
+				open_forge(npc)})
+	if not forge_materials.is_empty():
+		entries.append({"text": "모두 뺀다", "keep_open": true, "action": func() -> void:
+			forge_materials = {}
+			open_forge(npc)})
+	entries.append({"header": true, "text": "가진 재료 — 누르면 하나 넣는다 (Shift: 넣을 수 있는 만큼)"})
+	var mats := 0
+	for id: StringName in _materials_by_tier():
+		mats += 1
+		var mid := id
+		var left := GameState.item_count(id) - int(forge_materials.get(id, 0))
+		var helps := Forge.helps(base, forge_materials, id)
+		entries.append({"text": "넣기:  %s  ·  남은 %d개  ·  %s  ·  하나에 점수 %s" % [ItemDB.name_of(id), left, ItemDB.tier_name_of(id),
+				_grouped(Forge.piece_score(id))],
+			"detail": ("%s\n누르면 하나 넣습니다. Shift를 누른 채 누르면 넣을 수 있는 만큼 모두 넣습니다." % ItemDB.value_line(id)) if helps
+				else "점수가 넘쳐서 이 재료는 더 넣어도 좋아지지 않아요. 더 희귀한 재료를 넣어 보세요.",
+			"color": ItemDB.tier_color_of(id), "enabled": left > 0 and helps, "keep_open": true, "action": func() -> void:
+				add_forge_material(mid, GameState.item_count(mid) if Input.is_key_pressed(KEY_SHIFT) else 1)
+				open_forge(npc)})
+	if mats == 0:
+		entries.append({"text": "재료가 없어요. 몬스터를 쓰러뜨리면 재료가 떨어져요.", "enabled": false})
+	_menus().open_choice("대장간 · 무기 만들기",
+		("재료를 넣으면 무기가 나와요. 희귀한 재료일수록 점수가 커서 좋은 등급이 잘 나와요. " \
+			+ "가장 희귀한 재료보다 한 등급 위까지 나올 수 있어요(대장간은 전설까지).\n나올 등급: %s")
+			% (Forge.odds_text(odds) if any else "—"),
+		entries)
+
+
+## 만들 무기 고르기: 이 지역 대장간이 만드는 무기(그 지역 몬스터가 떨어뜨리는 기본 무기)
+func open_forge_pick(npc: TownNpc) -> void:
+	var region := Forge.forge_region(npc.region)
+	if region != _forge_region:
+		_forge_region = region
+		forge_base = &""
+		forge_materials = {}
+	var entries: Array = []
+	var last_slot := -1
+	for base: StringName in Forge.weapons_for(region):
+		var it := WeaponItem.create(base)
+		if it.slot() != last_slot:
+			last_slot = it.slot()
+			entries.append({"header": true, "text": WeaponItem.SLOT_NAMES[last_slot]})
+		var b := base
+		entries.append({"text": "%s  ·  %s%s" % [it.base_name(), it.class_label(), "  (고른 무기)" if base == forge_base else ""],
+			"detail": "%s\n필요한 점수 %s · 일반 %s ~ 전설 %s" % [it.stat_line(), _grouped(Forge.need_score(base)),
+				Money.short_text(Forge.tier_value(base, ItemRarity.Tier.STANDARD)), Money.short_text(Forge.tier_value(base, Forge.MAX_TIER))],
+			"keep_open": true, "action": func() -> void:
+				forge_base = b
+				open_forge(npc)})
+	_menus().open_choice("대장간 · 만들 무기 고르기",
+		"%s의 몬스터가 떨어뜨리는 무기를 만들 수 있어요. 값싼 무기일수록 같은 재료로 높은 등급이 잘 나와요." % RegionDB.region_name(region),
+		entries)
+
+
+## 대장간에 재료를 넣는다(가진 만큼, 점수가 넘치면 그만 넣는다). 넣은 개수를 돌려준다.
+func add_forge_material(id: StringName, count: int = 1) -> int:
+	if forge_base == &"" or not Forge.is_material(id):
+		return 0
+	var added := 0
+	while added < count:
+		var have := GameState.item_count(id) - int(forge_materials.get(id, 0))
+		if have <= 0 or not Forge.helps(forge_base, forge_materials, id):
+			break
+		forge_materials[id] = int(forge_materials.get(id, 0)) + 1
+		added += 1
+	return added
+
+
+## 넣은 재료를 뺀다.
+func remove_forge_material(id: StringName, count: int = 1) -> void:
+	var n := int(forge_materials.get(id, 0)) - maxi(count, 0)
+	if n <= 0:
+		forge_materials.erase(id)
+	else:
+		forge_materials[id] = n
+
+
+## 넣어 둔 재료가 가진 것보다 많으면(그새 팔았으면) 줄인다.
+func _trim_forge_materials() -> void:
+	for id: StringName in forge_materials.keys():
+		var n := mini(int(forge_materials[id]), GameState.item_count(id))
+		if n <= 0 or not Forge.is_material(id):
+			forge_materials.erase(id)
+		else:
+			forge_materials[id] = n
+
+
+## 가진 재료: 등급이 높은 것부터, 같은 등급은 이름 순
+func _materials_by_tier() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id: StringName in GameState.inventory:
+		if Forge.is_material(id):
+			out.append(id)
+	out.sort_custom(func(a: StringName, b: StringName) -> bool:
+		if ItemDB.tier_of(a) != ItemDB.tier_of(b):
+			return ItemDB.tier_of(a) > ItemDB.tier_of(b)
+		return ItemDB.name_of(a) < ItemDB.name_of(b))
+	return out
+
+
+func _do_forge(npc: TownNpc) -> void:
+	var it := GameState.forge(npc.region, forge_base, forge_materials)
+	if it == null:
+		game.hud.notify(Forge.block_reason(npc.region, forge_base, forge_materials, GameState.inventory, GameState.bag_full()),
+			GameEvents.NoticeKind.WARNING)
+		open_forge(npc)
+		return
+	forge_materials = {}
+	Sfx.play_ui(&"unlock")
+	GameEvents.announce("무기 제작 · %s" % it.display_name(), "%s 등급 · 가방에 들어갔다" % it.rarity_name(),
+		GameEvents.AnnounceKind.DISCOVERY)
+	game.request_autosave()
+	_menus().open_choice("대장간 · 완성!", "땅! 땅! 땅! … %s이(가) 나왔어요! 가방에 넣었어요(가방 %d/%d)." % [
+			it.display_name(), GameState.bag.size(), GameState.BAG_SIZE], [
+		{"text": item_label(it), "detail": item_detail(it, GameState.equipped_item(it.slot())), "color": it.color(), "enabled": false},
+		{"text": "하나 더 만든다", "keep_open": true, "action": func() -> void: open_forge(npc)},
+		{"text": "바꿔 들기: 공명 장치(Tab) → 가방", "enabled": false},
+	])
+
+
+static func _tier_note(tier: int) -> String:
+	match tier:
+		ItemRarity.Tier.STANDARD:
+			return "특성이 없는 기본 무기"
+		ItemRarity.Tier.IMPROVED:
+			return "작은 특성 1개"
+		ItemRarity.Tier.RARE:
+			return "특성 2개"
+		ItemRarity.Tier.EPIC:
+			return "특성 3개(특수 작동 포함)"
+		ItemRarity.Tier.LEGENDARY:
+			return "고유 특성이 붙는 전설 무기"
+	return ""
+
+
+static func _grouped(n: int) -> String:
+	return Money.grouped(n)
+
+
+# --- 금전점(화폐 바꾸기, 수수료 없음) ---
+
+func _changer(npc: TownNpc) -> void:
+	var entries: Array = [
+		{"text": "돈을 바꾼다", "detail": "은화 ↔ 금화 ↔ 플레탄화 ↔ 다이화. 수수료는 없습니다.", "keep_open": true,
+			"action": func() -> void: open_changer(npc)},
+		{"text": "돈에 대해 묻는다", "keep_open": true, "action": func() -> void:
+			_say(npc, "은화 100개는 금화 1개, 금화 10개는 플레탄화 1개, 플레탄화 10개는 다이화 1개야. " \
+				+ "물건값을 낼 때는 지갑에서 알아서 모아 내고 거스름돈도 받으니까 꼭 바꿀 필요는 없어. " \
+				+ "그래도 은화가 잔뜩 쌓이면 무겁잖아? 그럴 땐 여기 와서 큰 돈으로 바꿔. 잔돈으로도 바꿔 주고, 수수료는 안 받아!", [])},
+	]
+	_say(npc, "어서 와! 돈 바꾸러 왔니? 지금 가진 돈은 %s야." % GameState.money_text(), entries)
+
+
+func open_changer(npc: TownNpc) -> void:
+	var w := GameState.wallet
+	var entries: Array = [{"header": true, "text": "지갑"}]
+	for unit in Money.UNIT_COUNT:
+		entries.append({"text": "%s  %s개" % [Money.unit_name(unit), _grouped(w.count(unit))], "color": Money.UNIT_COLORS[unit],
+			"enabled": false})
+	entries.append({"header": true, "text": "큰 돈으로 바꾸기"})
+	for unit: int in [Money.SILVER_UNIT, Money.GOLD_UNIT, Money.PLETAN_UNIT]:
+		var u := unit
+		var ratio := Money.up_ratio(unit)
+		entries.append({"text": "%s %d개  →  %s 1개" % [Money.unit_name(unit), ratio, Money.unit_name(unit - 1)],
+			"detail": "%s이(가) %d개 있어야 해요(지금 %s개)." % [Money.unit_name(unit), ratio, _grouped(w.count(unit))],
+			"color": Money.UNIT_COLORS[unit - 1], "enabled": w.can_exchange_up(unit), "keep_open": true,
+			"action": func() -> void:
+				if GameState.exchange_up(u):
+					Sfx.play_ui(&"pickup")
+				open_changer(npc)})
+	entries.append({"text": "모두 큰 돈으로 정리한다", "detail": "합은 그대로 두고, 가장 적은 개수의 돈으로 바꿉니다.",
+		"enabled": w.coins != Money.split(w.total()), "keep_open": true, "action": func() -> void:
+			if GameState.tidy_money():
+				Sfx.play_ui(&"pickup")
+			open_changer(npc)})
+	entries.append({"header": true, "text": "작은 돈으로 바꾸기"})
+	for unit: int in [Money.DAI_UNIT, Money.PLETAN_UNIT, Money.GOLD_UNIT]:
+		var u := unit
+		var ratio := Money.up_ratio(unit + 1)
+		entries.append({"text": "%s 1개  →  %s %d개" % [Money.unit_name(unit), Money.unit_name(unit + 1), ratio],
+			"detail": "%s이(가) 1개 있어야 해요(지금 %s개)." % [Money.unit_name(unit), _grouped(w.count(unit))],
+			"color": Money.UNIT_COLORS[unit + 1], "enabled": w.can_exchange_down(unit), "keep_open": true,
+			"action": func() -> void:
+				if GameState.exchange_down(u):
+					Sfx.play_ui(&"pickup")
+				open_changer(npc)})
+	_menus().open_choice("금전점 · 돈 바꾸기", "가진 돈: %s\n모두 합치면 은화 %s (%s). 바꿀 때 수수료는 없어요." % [
+			GameState.money_text(), _grouped(w.total()), Money.won_text(w.total())], entries)

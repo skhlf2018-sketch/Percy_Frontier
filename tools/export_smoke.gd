@@ -180,7 +180,7 @@ func _play_field() -> void:
 		if p.skills.cast_slot(0):
 			cast += 1
 		await _frames(30)
-	# 무기는 드롭으로만 얻는다: 주운 무기는 가방으로 가고, 피의 단검 두 자루를 차례로 주우면 쌍검으로 합쳐진다.
+	# 드롭 무기: 주운 무기는 가방으로 가고, 피의 단검 두 자루를 차례로 주우면 쌍검으로 합쳐진다.
 	var item_script: GDScript = load("res://src/core/data/weapon_item.gd")
 	var pickup_script: GDScript = load("res://src/world/pickups/weapon_pickup.gd")
 	for i in 2:

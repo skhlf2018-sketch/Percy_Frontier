@@ -139,7 +139,7 @@ func test_rarity_beam_and_label_show_tier() -> void:
 		"희귀도마다 빛 색이 다르다")
 
 
-# --- 드롭으로만 얻는 무기 ---
+# --- 희귀 몬스터가 떨어뜨리는 이름 있는 무기(드롭으로만 얻는다) ---
 
 func test_rare_monster_first_kill_drops_named_weapon() -> void:
 	var p := game.player
