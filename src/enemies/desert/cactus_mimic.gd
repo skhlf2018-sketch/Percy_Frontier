@@ -22,28 +22,12 @@ var _settle: float = 0.0
 
 
 func _on_body_built(rig_node: CreatureRig) -> void:
+	# 눈·입 모양은 CactusFace(그래픽)가 만든다.
 	for socket: StringName in [&"eye_l", &"eye_r"]:
-		var eye := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.05 * _feature_scale()
-		sm.height = 0.07 * _feature_scale()
-		sm.radial_segments = 10
-		sm.rings = 5
-		eye.mesh = sm
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = EYE_COLOR
-		eye.material_override = m
-		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var eye := CactusFace.eye(EYE_COLOR, _feature_scale(), -1.0 if socket == &"eye_l" else 1.0)
 		rig_node.attach_socket(socket, eye)
 		_features.append(eye)
-	var mouth := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.2, 0.05, 0.04) * _feature_scale()
-	mouth.mesh = bm
-	var mm := StandardMaterial3D.new()
-	mm.albedo_color = Color(0.08, 0.04, 0.03)
-	mouth.material_override = mm
+	var mouth := CactusFace.mouth(_feature_scale())
 	rig_node.attach_socket(&"mouth", mouth)
 	_features.append(mouth)
 	_show_features(not disguised)
