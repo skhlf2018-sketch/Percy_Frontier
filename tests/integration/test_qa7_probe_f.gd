@@ -3,9 +3,9 @@ extends TestCase
 
 const GAME := preload("res://src/main/game.tscn")
 const TEST_DIR := "user://test_saves_qa7f"
-const RUNS := 1
-const MAX_SIM := 150.0   # 초
-const DEBUG := true
+const RUNS := 3
+const MAX_SIM := 300.0   # 초
+const DEBUG := false
 
 var game: Game
 var _prev_dir := ""
@@ -167,17 +167,35 @@ class Bot:
 			aim_at = target.global_position + Vector3.UP * (target.eye_height * 0.9)
 		TestWorld.aim_at(p, aim_at)
 		p.weapons.press_trigger()
-		# 거리 유지: 10~15m
+		# 이동: 목표 둘레로 옆걸음 + 가까운 적에게서 물러나기 + 싸움터 가운데로 당기기(싸움터 밖으로 나가면 보스가 아문다)
 		var dist := p.global_position.distance_to(target.global_position)
-		Input.action_release(&"move_forward")
-		Input.action_release(&"move_back")
-		if nd < 7.0:
-			Input.action_press(&"move_back")
+		var to_t := target.global_position - p.global_position
+		to_t.y = 0.0
+		var dir_t := to_t.normalized() if to_t.length() > 0.01 else Vector3.FORWARD
+		var side := Vector3(-dir_t.z, 0.0, dir_t.x) * strafe
+		var want := side * 0.8
+		if nd < 7.0 and nearest:
+			var away := p.global_position - nearest.global_position
+			away.y = 0.0
+			want += away.normalized() * 1.2
 		elif dist > 16.0:
+			want += dir_t * 0.8
+		var center: Vector3 = boss.get("arena_center") if boss else p.global_position
+		var off := center - p.global_position
+		off.y = 0.0
+		if off.length() > 14.0:
+			want += off.normalized() * clampf((off.length() - 14.0) / 4.0, 0.0, 2.0) * 1.5
+		var local := Basis(Vector3.UP, p.yaw).inverse() * want
+		for a in [&"move_forward", &"move_back", &"move_left", &"move_right"]:
+			Input.action_release(a)
+		if local.z < -0.25:
 			Input.action_press(&"move_forward")
-		Input.action_release(&"move_left")
-		Input.action_release(&"move_right")
-		Input.action_press(&"move_right" if strafe > 0 else &"move_left")
+		elif local.z > 0.25:
+			Input.action_press(&"move_back")
+		if local.x > 0.25:
+			Input.action_press(&"move_right")
+		elif local.x < -0.25:
+			Input.action_press(&"move_left")
 		# 회피: 가까운 곳(8m 안)에서 전조 중인 적이 있으면
 		if dodge_cd <= 0.0:
 			for e in enemies:
