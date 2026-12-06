@@ -80,7 +80,7 @@ static func template(model_id: StringName) -> RigTemplate:
 		&"baby_sphinx":
 			b = DesertModels.sphinx({"scale": 0.85, "mane": 1.1, "wings": 0.9, "eye": Color(0.3, 0.6, 1.0)})
 		&"sphinx":
-			b = DesertModels.sphinx({"scale": 3.0, "mane": 1.9, "wings": 1.2, "eye": Color(0.9, 0.7, 0.2)})
+			b = DesertModels.sphinx({"scale": 3.0, "mane": 1.3, "wings": 1.2, "eye": Color(0.9, 0.7, 0.2)})
 		# 2지역 세디아 새 종(대피라미드·야외)
 		&"chest_mimic":
 			b = SediaModels.chest_mimic()
@@ -89,9 +89,10 @@ static func template(model_id: StringName) -> RigTemplate:
 		&"sand_lizard":
 			b = SediaModels.sand_lizard()
 		&"dune_fox":
-			b = wolf({"scale": 0.56, "top": Color(0.86, 0.72, 0.5), "bottom": Color(0.97, 0.93, 0.84),
-				"saddle": Color(0.74, 0.58, 0.38), "legs": Color(0.88, 0.74, 0.52), "mane": 0.9, "ears": 2.3,
-				"eye": Color(0.15, 0.1, 0.06)})
+			# 사막 여우: 등은 볕에 그은 황갈색, 배·뺨은 크림색, 다리는 귤빛, 머리만 한 큰 귀, 검은 눈과 꼬리 끝
+			b = wolf({"scale": 0.56, "top": Color(0.8, 0.58, 0.34), "bottom": Color(0.96, 0.9, 0.78),
+				"saddle": Color(0.66, 0.46, 0.27), "legs": Color(0.86, 0.6, 0.34), "mane": 0.9, "ears": 2.3,
+				"eye": Color(0.12, 0.08, 0.05)})
 		&"sand_scarab":
 			b = SediaModels.sand_scarab()
 		&"stone_guardian":
@@ -233,73 +234,13 @@ static func wolf(p: Dictionary) -> RigBuilder:
 	]
 	b.loft(neck, K.FUR, top, bottom, 18, 4)
 	# 머리: 넓은 두개골 → 이마 턱(stop) → 주둥이 → 코끝
+	# no_head: 머리 살(두개골·주둥이·턱·눈·귀)을 만들지 않는다(뼈는 그대로). 스핑크스가 사람 얼굴을 따로 붙인다.
 	var cream := bottom.lerp(Color(0.95, 0.92, 0.85), 0.4)
 	var tawny := leg_col.lerp(top, 0.3)
 	var hp := head_pos
-	b.fur = 0.45
-	var head: Array[RigBuilder.P] = [
-		RigBuilder.pt(hp + Vector3(0, 0.0, skull.x * 0.5), skull.x * 0.82, skull.y * 0.82, &"head"),
-		RigBuilder.pt(hp + Vector3(0, skull.y * 0.1, -skull_len * 0.35), skull.x, skull.y, &"head"),
-		RigBuilder.pt(hp + Vector3(0, skull.y * 0.0, -skull_len * 0.9), skull.x * 0.72, skull.y * 0.8, &"head"),
-		RigBuilder.pt(hp + Vector3(0, -skull.y * 0.2, -skull_len - snout_len * 0.45), skull.x * 0.52, skull.y * 0.55, &"head"),
-		RigBuilder.pt(hp + Vector3(0, -skull.y * 0.26, -skull_len - snout_len * 0.95), skull.x * 0.4, skull.y * 0.4, &"head"),
-	]
-	var eye_z := -skull_len * 0.88
-	b.loft(head, K.FUR, top, cream, 18, 4, Vector3.UP, true, true,
-		func(v: Vector3, n: Vector3, c: Color) -> Color:
-			var local := v - hp
-			# 주둥이 윗면은 황갈색, 입가·뺨은 크림색, 눈 둘레는 짙다.
-			var muzzle := smoothstep(eye_z, eye_z - snout_len * 0.3, local.z)
-			var col := c.lerp(tawny, muzzle * smoothstep(-0.1, 0.6, n.y) * 0.8)
-			var cheek := smoothstep(0.1, -0.5, n.y) * smoothstep(-skull_len * 0.2, eye_z, local.z)
-			col = col.lerp(cream, cheek * 0.7)
-			var eye_ring := smoothstep(0.03 * s, 0.012 * s, Vector2(absf(local.x) - skull.x * 0.56, local.y - skull.y * 0.22).length() \
-				+ absf(local.z - eye_z) * 0.6)
-			col = col.lerp(Color(0.1, 0.08, 0.07), eye_ring * 0.8)
-			return Color(col, c.a))
-	# 아래턱과 입술
-	b.fur = 0.3
-	var jaw: Array[RigBuilder.P] = [
-		RigBuilder.pt(hp + Vector3(0, -skull.y * 0.52, -skull_len * 0.2), skull.x * 0.62, skull.y * 0.36, &"jaw"),
-		RigBuilder.pt(hp + Vector3(0, -skull.y * 0.66, -skull_len - snout_len * 0.3), skull.x * 0.4, skull.y * 0.25, &"jaw"),
-		RigBuilder.pt(hp + Vector3(0, -skull.y * 0.64, -skull_len - snout_len * 0.8), skull.x * 0.3, skull.y * 0.17, &"jaw"),
-	]
-	b.loft(jaw, K.FUR, cream, cream, 12, 3)
-	# 코와 콧등
-	var nose_pos := hp + Vector3(0, -skull.y * 0.16, -skull_len - snout_len * 1.03)
-	b.ellipsoid(nose_pos, Vector3(0.026, 0.02, 0.02) * s, &"head", K.WET_SKIN, Color(0.05, 0.045, 0.045))
-	b.bald(nose_pos, 0.035 * s)
-	b.bald(hp + Vector3(0, -skull.y * 0.55, -skull_len - snout_len * 0.7), 0.03 * s)
-	for side: float in [-1.0, 1.0]:
-		var sn := "l" if side < 0.0 else "r"
-		var eye := hp + Vector3(side * skull.x * 0.6, skull.y * 0.22, eye_z)
-		var look := Vector3(side * 0.55, 0.05, -1.0)
-		b.eye(eye, 0.016 * s, &"head", look, eye_col, Color(0.22, 0.15, 0.08), 0.35, 1.0)
-		# 눈두덩
-		b.fur = 0.3
-		b.ellipsoid(eye + Vector3(-side * 0.004, 0.013 * s, 0.006 * s), Vector3(0.022, 0.009, 0.022) * s, &"head", K.FUR, top)
-		# 송곳니(윗니·아랫니)
-		b.cone(hp + Vector3(side * skull.x * 0.26, -skull.y * 0.44, -skull_len - snout_len * 0.72),
-			hp + Vector3(side * skull.x * 0.26, -skull.y * 0.74, -skull_len - snout_len * 0.76), 0.008 * s,
-			&"head", K.TEETH, Color(0.92, 0.89, 0.8), Vector3.ZERO, 6)
-		b.cone(hp + Vector3(side * skull.x * 0.22, -skull.y * 0.6, -skull_len - snout_len * 0.62),
-			hp + Vector3(side * skull.x * 0.22, -skull.y * 0.38, -skull_len - snout_len * 0.64), 0.006 * s,
-			&"jaw", K.TEETH, Color(0.9, 0.87, 0.78), Vector3.ZERO, 6)
-		# 귀: 세운 둥근 삼각 귀(앞면은 크림색 속털, 뒷면은 짙다)
-		var ear_bone := StringName("ear_" + sn)
-		var eb := b.bone_pos(ear_bone)
-		b.fur = 0.5
-		# ears: 귀 크기 배율(사막 여우는 머리만 한 큰 귀)
-		var es: float = s * float(_v(p, "ears", 1.0))
-		var ear: Array[RigBuilder.P] = [
-			RigBuilder.pt(eb, 0.045 * es, 0.02 * es, ear_bone),
-			RigBuilder.pt(eb + Vector3(side * 0.015, 0.05, 0.01) * es, 0.037 * es, 0.014 * es, ear_bone),
-			RigBuilder.pt(eb + Vector3(side * 0.025, 0.1, 0.018) * es, 0.012 * es, 0.006 * es, ear_bone),
-		]
-		var ear_in := cream.lerp(tawny, 0.3)
-		b.loft(ear, K.FUR_THIN, top.darkened(0.25), top.darkened(0.25), 12, 3, Vector3.BACK, true, true,
-			func(_v2: Vector3, n: Vector3, c: Color) -> Color:
-				return Color(c.lerp(ear_in, smoothstep(0.1, 0.7, -n.z)), c.a))
+	var no_head: bool = _v(p, "no_head", false)
+	if not no_head:
+		_wolf_head(b, p, s, hp, skull, skull_len, snout_len, top, bottom, cream, tawny, eye_col)
 	# 다리
 	b.fur = 1.0
 	for side: float in [-1.0, 1.0]:
@@ -368,6 +309,75 @@ static func wolf(p: Dictionary) -> RigBuilder:
 	b.socket(&"head", &"head", Transform3D(Basis(), Vector3(0, 0, -skull_len * 0.5)))
 	b.socket(&"mouth", &"head", Transform3D(Basis(), Vector3(0, -skull.y * 0.4, -skull_len - snout_len)))
 	return b
+
+
+## 늑대형 머리 살(두개골·주둥이·아래턱·코·눈·송곳니·귀)
+static func _wolf_head(b: RigBuilder, p: Dictionary, s: float, hp: Vector3, skull: Vector2, skull_len: float, snout_len: float,
+		top: Color, _bottom: Color, cream: Color, tawny: Color, eye_col: Color) -> void:
+	b.fur = 0.45
+	var head: Array[RigBuilder.P] = [
+		RigBuilder.pt(hp + Vector3(0, 0.0, skull.x * 0.5), skull.x * 0.82, skull.y * 0.82, &"head"),
+		RigBuilder.pt(hp + Vector3(0, skull.y * 0.1, -skull_len * 0.35), skull.x, skull.y, &"head"),
+		RigBuilder.pt(hp + Vector3(0, skull.y * 0.0, -skull_len * 0.9), skull.x * 0.72, skull.y * 0.8, &"head"),
+		RigBuilder.pt(hp + Vector3(0, -skull.y * 0.2, -skull_len - snout_len * 0.45), skull.x * 0.52, skull.y * 0.55, &"head"),
+		RigBuilder.pt(hp + Vector3(0, -skull.y * 0.26, -skull_len - snout_len * 0.95), skull.x * 0.4, skull.y * 0.4, &"head"),
+	]
+	var eye_z := -skull_len * 0.88
+	b.loft(head, K.FUR, top, cream, 18, 4, Vector3.UP, true, true,
+		func(v: Vector3, n: Vector3, c: Color) -> Color:
+			var local := v - hp
+			# 주둥이 윗면은 황갈색, 입가·뺨은 크림색, 눈 둘레는 짙다.
+			var muzzle := smoothstep(eye_z, eye_z - snout_len * 0.3, local.z)
+			var col := c.lerp(tawny, muzzle * smoothstep(-0.1, 0.6, n.y) * 0.8)
+			var cheek := smoothstep(0.1, -0.5, n.y) * smoothstep(-skull_len * 0.2, eye_z, local.z)
+			col = col.lerp(cream, cheek * 0.7)
+			var eye_ring := smoothstep(0.03 * s, 0.012 * s, Vector2(absf(local.x) - skull.x * 0.56, local.y - skull.y * 0.22).length() \
+				+ absf(local.z - eye_z) * 0.6)
+			col = col.lerp(Color(0.1, 0.08, 0.07), eye_ring * 0.8)
+			return Color(col, c.a))
+	# 아래턱과 입술
+	b.fur = 0.3
+	var jaw: Array[RigBuilder.P] = [
+		RigBuilder.pt(hp + Vector3(0, -skull.y * 0.52, -skull_len * 0.2), skull.x * 0.62, skull.y * 0.36, &"jaw"),
+		RigBuilder.pt(hp + Vector3(0, -skull.y * 0.66, -skull_len - snout_len * 0.3), skull.x * 0.4, skull.y * 0.25, &"jaw"),
+		RigBuilder.pt(hp + Vector3(0, -skull.y * 0.64, -skull_len - snout_len * 0.8), skull.x * 0.3, skull.y * 0.17, &"jaw"),
+	]
+	b.loft(jaw, K.FUR, cream, cream, 12, 3)
+	# 코와 콧등
+	var nose_pos := hp + Vector3(0, -skull.y * 0.16, -skull_len - snout_len * 1.03)
+	b.ellipsoid(nose_pos, Vector3(0.026, 0.02, 0.02) * s, &"head", K.WET_SKIN, Color(0.05, 0.045, 0.045))
+	b.bald(nose_pos, 0.035 * s)
+	b.bald(hp + Vector3(0, -skull.y * 0.55, -skull_len - snout_len * 0.7), 0.03 * s)
+	for side: float in [-1.0, 1.0]:
+		var sn := "l" if side < 0.0 else "r"
+		var eye := hp + Vector3(side * skull.x * 0.6, skull.y * 0.22, eye_z)
+		var look := Vector3(side * 0.55, 0.05, -1.0)
+		b.eye(eye, 0.016 * s, &"head", look, eye_col, Color(0.22, 0.15, 0.08), 0.35, 1.0)
+		# 눈두덩
+		b.fur = 0.3
+		b.ellipsoid(eye + Vector3(-side * 0.004, 0.013 * s, 0.006 * s), Vector3(0.022, 0.009, 0.022) * s, &"head", K.FUR, top)
+		# 송곳니(윗니·아랫니)
+		b.cone(hp + Vector3(side * skull.x * 0.26, -skull.y * 0.44, -skull_len - snout_len * 0.72),
+			hp + Vector3(side * skull.x * 0.26, -skull.y * 0.74, -skull_len - snout_len * 0.76), 0.008 * s,
+			&"head", K.TEETH, Color(0.92, 0.89, 0.8), Vector3.ZERO, 6)
+		b.cone(hp + Vector3(side * skull.x * 0.22, -skull.y * 0.6, -skull_len - snout_len * 0.62),
+			hp + Vector3(side * skull.x * 0.22, -skull.y * 0.38, -skull_len - snout_len * 0.64), 0.006 * s,
+			&"jaw", K.TEETH, Color(0.9, 0.87, 0.78), Vector3.ZERO, 6)
+		# 귀: 세운 둥근 삼각 귀(앞면은 크림색 속털, 뒷면은 짙다)
+		var ear_bone := StringName("ear_" + sn)
+		var eb := b.bone_pos(ear_bone)
+		b.fur = 0.5
+		# ears: 귀 크기 배율(사막 여우는 머리만 한 큰 귀)
+		var es: float = s * float(_v(p, "ears", 1.0))
+		var ear: Array[RigBuilder.P] = [
+			RigBuilder.pt(eb, 0.045 * es, 0.02 * es, ear_bone),
+			RigBuilder.pt(eb + Vector3(side * 0.015, 0.05, 0.01) * es, 0.037 * es, 0.014 * es, ear_bone),
+			RigBuilder.pt(eb + Vector3(side * 0.025, 0.1, 0.018) * es, 0.012 * es, 0.006 * es, ear_bone),
+		]
+		var ear_in := cream.lerp(tawny, 0.3)
+		b.loft(ear, K.FUR_THIN, top.darkened(0.25), top.darkened(0.25), 12, 3, Vector3.BACK, true, true,
+			func(_v2: Vector3, n: Vector3, c: Color) -> Color:
+				return Color(c.lerp(ear_in, smoothstep(0.1, 0.7, -n.z)), c.a))
 
 
 # --- 토끼 ---
@@ -720,7 +730,7 @@ static func goblin(role: StringName) -> RigBuilder:
 		&"oneeye_sniper":
 			cloth = Color(0.24, 0.28, 0.22)
 		&"desert_goblin":
-			cloth = Color(0.78, 0.7, 0.55)
+			cloth = Color(0.7, 0.58, 0.42)
 			leather = Color(0.4, 0.26, 0.14)
 	var skirt: Array[RigBuilder.P] = [
 		RigBuilder.pt(P.call(0, 0.66, -0.01), 0.148 * s, 0.14 * s, &"root"),
@@ -883,16 +893,35 @@ static func _desert_goblin_gear(b: RigBuilder, s: float, cloth: Color, leather: 
 	]
 	b.loft(veil, K.CLOTH, cloth.darkened(0.15), cloth.darkened(0.3), 16, 2, Vector3.FORWARD, false, false, Callable(),
 		Vector2(deg_to_rad(-40.0), deg_to_rad(220.0)))
-	# 어깨에 두른 겉옷(앞이 트였다)
+	# 어깨에 두른 긴 겉옷(앞이 트였다): 무릎까지 내려와 아래가 넓게 퍼지고, 세로 줄무늬(짙은 갈색 줄)와 해진 아랫단
+	var robe_stripe := Color(0.3, 0.18, 0.14)
 	var mantle: Array[RigBuilder.P] = [
 		RigBuilder.pt(P.call(0, 1.02, -0.09), 0.17 * s, 0.11 * s, &"chest"),
 		RigBuilder.pt(P.call(0, 0.9, -0.05), 0.19 * s, 0.13 * s, &"chest"),
 		RigBuilder.pt(P.call(0, 0.74, -0.02), 0.2 * s, 0.15 * s, &"spine"),
+		RigBuilder.pt(P.call(0, 0.56, 0.0), 0.22 * s, 0.17 * s, &"root"),
+		RigBuilder.pt(P.call(0, 0.4, 0.01), 0.25 * s, 0.19 * s, &"root"),
 	]
-	b.loft(mantle, K.CLOTH, cloth, cloth.darkened(0.25), 18, 3, Vector3.FORWARD, false, false,
+	b.loft(mantle, K.CLOTH, cloth, cloth.darkened(0.25), 22, 3, Vector3.FORWARD, false, false,
 		func(v: Vector3, _n: Vector3, c: Color) -> Color:
-			return Color(c * (0.85 + 0.2 * noise3(v * Vector3(9.0, 2.0, 9.0))), c.a),
+			var col := c * (0.85 + 0.2 * noise3(v * Vector3(9.0, 2.0, 9.0)))
+			var ang := atan2(v.x, v.z)
+			col = col.lerp(robe_stripe, smoothstep(0.6, 0.85, sin(ang * 9.0)) * 0.85)
+			# 아랫단은 흙먼지에 누렇게 바랬다.
+			col = col.lerp(Color(0.55, 0.44, 0.3), smoothstep(0.5 * s, 0.4 * s, v.y) * 0.5)
+			return Color(col, c.a),
 		Vector2(deg_to_rad(120.0), deg_to_rad(420.0)))
+	# 금 귀고리(긴 귀 밑동)와 눈가의 검은 눈화장, 가죽 샌들
+	for side: float in [-1.0, 1.0]:
+		var ear := P.call(side * 0.135, 1.15, -0.175) as Vector3
+		b.ellipsoid(ear, Vector3(0.012, 0.022, 0.012) * s, &"head", K.METAL, Color(0.92, 0.72, 0.3))
+		b.ellipsoid(P.call(side * 0.047, 1.18, -0.336), Vector3(0.028, 0.004, 0.008) * s, &"head", K.SKIN, Color(0.05, 0.04, 0.04),
+			Color(0, 0, 0, 0), 8, Basis(Vector3.BACK, side * -0.15))
+		var ft := b.bone_pos(StringName("foot_" + ("l" if side < 0.0 else "r")))
+		b.ellipsoid(ft + P.call(0, -0.068, -0.045), Vector3(0.05, 0.008, 0.1) * s, StringName("foot_" + ("l" if side < 0.0 else "r")),
+			K.LEATHER, leather.darkened(0.1))
+		b.ellipsoid(ft + P.call(0, -0.03, -0.06), Vector3(0.05, 0.01, 0.014) * s, StringName("foot_" + ("l" if side < 0.0 else "r")),
+			K.LEATHER, leather)
 	# 붉은 허리띠와 늘어진 끝
 	var belt: Array[RigBuilder.P] = [
 		RigBuilder.pt(P.call(0, 0.7, -0.012), 0.158 * s, 0.148 * s, &"root"),

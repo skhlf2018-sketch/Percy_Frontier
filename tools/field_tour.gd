@@ -472,6 +472,11 @@ func _desert_shots() -> void:
 		await _shot("95_cactus_awake")
 		game.hud.visible = false
 	await _dview("96_cactus_valley", DesertLayout.CACTUS_VALLEY + Vector2(-30, 26), DesertLayout.CACTUS_VALLEY, 15.0, 3.0, 1.0)
+	# 푸른 샘의 야자와 거인의 뼈 골짜기
+	await _dview("96b_oasis_palms", DesertLayout.OASIS + Vector2(-DesertLayout.OASIS_RADIUS - 16.0, 12.0), DesertLayout.OASIS, 10.5,
+		3.0, 0.5)
+	await _dview("96c_giant_bones", DesertLayout.BONE_VALLEY + Vector2(20.0, -9.0), DesertLayout.BONE_VALLEY, 15.5, -6.0, 2.5)
+	await _dview("96d_giant_bones", DesertLayout.BONE_VALLEY + Vector2(-8.0, -22.0), DesertLayout.BONE_VALLEY, 15.5, -6.0, 2.5)
 	# 독전갈(바위 대지)
 	game.hud.visible = true
 	var sp := DesertLayout.MESAS + Vector2(30, 30)
@@ -672,6 +677,13 @@ func _pyramid_shots() -> void:
 			await get_tree().physics_frame
 			pl.stats.hp = pl.stats.max_hp
 		await _shot("104_mimic_awake")
+		# 공격 전조 덧칠(노랑·빨강)이 모델을 덮지 않은 모습도 한 장: 움직임을 멈추고 덧칠을 지운다.
+		if _want_any(["104b_"]):
+			room.mimic.set_physics_process(false)
+			room.mimic._clear_overlay()
+			await _frames(10)
+			await _shot("104b_mimic_face")
+			room.mimic.set_physics_process(true)
 		pl.yaw = _yaw_to(pl, room.door_center)
 		pl.pitch = deg_to_rad(4.0)
 		await _frames(8)

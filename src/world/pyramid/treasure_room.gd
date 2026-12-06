@@ -10,7 +10,7 @@ signal unlocked
 
 const GATE_TIME := 0.35
 const BAR_GAP := 0.26
-const IRON := Color(0.16, 0.15, 0.14)
+const IRON := Color(0.34, 0.28, 0.24)
 
 var index: int = 0
 ## 방 안(x, z)
@@ -127,19 +127,29 @@ func _build_gate() -> void:
 	_bars = Node3D.new()
 	_bars.name = "Bars"
 	_gate_body.add_child(_bars)
+	# 녹슨 쇠: 붉은 녹 얼룩이 앉은 거친 쇠(횃불빛에 창살 하나하나가 드러나게 너무 검지 않게)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = IRON
-	mat.metallic = 0.85
-	mat.roughness = 0.45
+	mat.metallic = 0.6
+	mat.roughness = 0.55
+	mat.normal_enabled = true
+	mat.normal_texture = CreatureMaterials.normal_texture(&"rust")
+	mat.normal_scale = 0.9
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3(3, 3, 3)
+	mat.detail_enabled = true
+	mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+	mat.detail_albedo = MeshKit._grime_texture()
 	var n := int(PyramidLayout.DOOR_W / BAR_GAP)
 	var w := float(n - 1) * BAR_GAP
 	for i in n:
 		var bar := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.035
-		cm.bottom_radius = 0.035
+		cm.top_radius = 0.042
+		cm.bottom_radius = 0.042
 		cm.height = PyramidLayout.DOOR_H + 0.4
-		cm.radial_segments = 8
+		cm.radial_segments = 10
 		bar.mesh = cm
 		bar.material_override = mat
 		bar.position = Vector3(-w * 0.5 + i * BAR_GAP, (PyramidLayout.DOOR_H + 0.4) * 0.5, 0)
@@ -156,14 +166,27 @@ func _build_gate() -> void:
 		tip.rotation.x = PI
 		tip.position = Vector3(bar.position.x, -0.08, 0)
 		_bars.add_child(tip)
-	for y: float in [0.7, 1.9, 3.1]:
+	for y: float in [0.7, 1.9, 3.1, PyramidLayout.DOOR_H + 0.3]:
+		var top := y > 3.5
 		var rail := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(w + 0.12, 0.07, 0.09)
+		bm.size = Vector3(w + 0.16, 0.16 if top else 0.08, 0.14 if top else 0.1)
 		rail.mesh = bm
 		rail.material_override = mat
 		rail.position = Vector3(0, y, 0)
 		_bars.add_child(rail)
+		# 가로대의 징(창살과 만나는 자리마다)
+		for i in range(0, n, 2):
+			var rv := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.03
+			sm.height = 0.04
+			sm.radial_segments = 8
+			sm.rings = 4
+			rv.mesh = sm
+			rv.material_override = mat
+			rv.position = Vector3(-w * 0.5 + i * BAR_GAP, y, 0.055 if not top else 0.075)
+			_bars.add_child(rv)
 
 
 ## 0이면 열림(상인방 위로 올라가 숨는다), 1이면 닫힘

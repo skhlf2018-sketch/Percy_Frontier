@@ -25,6 +25,7 @@ const LEAVE_TIME := 6.0
 const FIGHT_RADIUS := 26.0
 const PILLAR_RADIUS := 1.3
 const FIRST_KILL_SILVER := 450
+const K := CreatureMaterials.Kind
 
 var world: RegionWorld
 var player: Player
@@ -218,17 +219,12 @@ func _build_pillars() -> void:
 	body.collision_layer = CombatLayers.WORLD
 	body.collision_mask = 0
 	add_child(body)
-	var b := MeshKit.Builder.new()
-	b.tangents = true
-	b.grain = false
+	var b := DesertProps._builder()
+	b.default_bevel = 0.05
+	var k := 0
 	for p in pillars:
-		b.frustum(p, p + Vector3.UP * 11.0, PILLAR_RADIUS, PILLAR_RADIUS * 0.88, 16, Color(0.76, 0.64, 0.46))
-		b.frustum(p + Vector3.UP * 10.2, p + Vector3.UP * 12.0, PILLAR_RADIUS * 0.9, PILLAR_RADIUS * 1.35, 16, Color(0.7, 0.6, 0.42))
-		b.box(p + Vector3.UP * 0.3, Vector3(PILLAR_RADIUS * 2.6, 0.6, PILLAR_RADIUS * 2.6), Color(0.66, 0.56, 0.4))
-		# 색 띠(옛 안료)
-		for k in 3:
-			b.frustum(p + Vector3.UP * (2.0 + k * 3.0), p + Vector3.UP * (2.35 + k * 3.0), PILLAR_RADIUS * 1.01,
-				PILLAR_RADIUS * 1.0, 16, Color(0.2, 0.36, 0.5) if k % 2 == 0 else Color(0.62, 0.22, 0.14))
+		papyrus_column(b, p, 12.0, PILLAR_RADIUS, 7700 + k)
+		k += 1
 		var cs := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
 		cyl.radius = PILLAR_RADIUS
@@ -236,29 +232,118 @@ func _build_pillars() -> void:
 		cs.shape = cyl
 		cs.position = p + Vector3.UP * 6.0
 		body.add_child(cs)
-	var mi := MeshInstance3D.new()
-	mi.name = "Pillars"
-	mi.mesh = b.commit()
-	mi.material_override = PyramidWorld._stone_material(3.0, 0.3)
-	add_child(mi)
+	DesertProps.emit(b, &"carved", self, Transform3D.IDENTITY, 0.0, "Pillars")
+
+
+## 파피루스 다발 기둥(원점 = 밑면 가운데, 높이 height): 두 단 받침돌, 여덟 줄기를 묶은 볼록한 골(아래가 살짝 오므라든다),
+## 목 아래의 묶음 띠 다섯 줄, 활짝 핀 꽃 모양 기둥머리(종처럼 벌어진다)와 네모난 머릿돌.
+## 줄기 사이에 옛 안료(청금석 파랑·황토 빨강·금빛) 띠를 칠했다. 충돌은 따로(원기둥) 둔다.
+static func papyrus_column(b: MeshKit.Builder, base: Vector3, height: float, radius: float, seed_value: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var stone := Color(0.84, 0.72, 0.53)
+	var blue := Color(0.2, 0.34, 0.52)
+	var red := Color(0.62, 0.26, 0.15)
+	var gold := Color(0.86, 0.68, 0.32)
+	b.box(base + Vector3.UP * 0.22, Vector3(radius * 2.9, 0.44, radius * 2.9), stone.darkened(0.08))
+	b.frustum(base + Vector3.UP * 0.44, base + Vector3.UP * 0.62, radius * 1.22, radius * 1.12, 32, stone.darkened(0.03))
+	var cap_y := height - 2.2
+	var neck_y := cap_y - 0.9
+	var sides := 64
+	var lobes := 8.0
+	# 몸통: 높이별 [y, 반지름 배율]
+	var prof: Array[Vector2] = [Vector2(0.62, 0.86), Vector2(1.1, 0.98), Vector2(2.2, 1.0), Vector2(neck_y * 0.6, 0.97),
+		Vector2(neck_y, 0.9)]
+	var ring_at := func(y: float, rk: float, lobe_k: float) -> Array[Vector3]:
+		var ring: Array[Vector3] = []
+		for i in sides + 1:
+			var a := TAU * float(i % sides) / sides
+			var lobe := 1.0 - lobe_k * (1.0 - pow(absf(cos(a * lobes * 0.5)), 0.6))
+			ring.append(base + Vector3(cos(a) * radius * rk * lobe, y, sin(a) * radius * rk * lobe))
+		return ring
+	var paint := func(y: float) -> Color:
+		# 몸통 아래쪽과 위쪽에 칠한 띠
+		for band: Vector2 in [Vector2(1.4, 0.35), Vector2(neck_y - 1.4, 0.3)]:
+			if y >= band.x and y < band.x + band.y:
+				return blue
+		for band: Vector2 in [Vector2(1.75, 0.12), Vector2(neck_y - 1.55, 0.12)]:
+			if y >= band.x and y < band.x + band.y:
+				return red
+		return stone * rng.randf_range(0.97, 1.03)
+	var rings: Array = []
+	var ys: Array[float] = []
+	for j in prof.size() - 1:
+		var steps := maxi(1, int((prof[j + 1].x - prof[j].x) / 0.35))
+		for t in steps:
+			var f := float(t) / steps
+			ys.append(lerpf(prof[j].x, prof[j + 1].x, f))
+			rings.append(ring_at.call(ys[-1], lerpf(prof[j].y, prof[j + 1].y, f), 0.1))
+	ys.append(neck_y)
+	rings.append(ring_at.call(neck_y, 0.9, 0.1))
+	for j in rings.size() - 1:
+		var ra: Array[Vector3] = rings[j]
+		var rb: Array[Vector3] = rings[j + 1]
+		var col: Color = paint.call((ys[j] + ys[j + 1]) * 0.5)
+		for i in sides:
+			var mid := (ra[i] + ra[i + 1] + rb[i] + rb[i + 1]) * 0.25
+			var out := mid - Vector3(base.x, mid.y, base.z)
+			b.tri(ra[i], ra[i + 1], rb[i], col, out)
+			b.tri(ra[i + 1], rb[i + 1], rb[i], col, out)
+	# 묶음 띠 다섯 줄(목)
+	for k in 5:
+		var y := neck_y + 0.04 + k * 0.17
+		var col := gold if k % 2 == 0 else blue
+		b.frustum(base + Vector3.UP * y, base + Vector3.UP * (y + 0.12), radius * 0.93, radius * 0.93, 32, col)
+	# 꽃 기둥머리: 종처럼 벌어지는 여덟 골, 아래는 초록·파랑 꽃받침 잎을 칠했다.
+	var bell: Array[Vector2] = [Vector2(cap_y - 0.05, 0.9), Vector2(cap_y + 0.5, 1.02), Vector2(cap_y + 1.1, 1.25),
+		Vector2(cap_y + 1.55, 1.42), Vector2(cap_y + 1.75, 1.46)]
+	for j in bell.size() - 1:
+		var ra: Array[Vector3] = ring_at.call(bell[j].x, bell[j].y, 0.07)
+		var rb: Array[Vector3] = ring_at.call(bell[j + 1].x, bell[j + 1].y, 0.07)
+		for i in sides:
+			var a := TAU * (float(i) + 0.5) / sides
+			# 꽃받침 잎(뾰족한 세모꼴 무늬)이 아래에서 위로 솟는다.
+			var leaf := absf(fposmod(a * lobes / TAU * 2.0, 1.0) - 0.5) * 2.0
+			var t := float(j) / (bell.size() - 1)
+			var col := stone
+			if leaf > t * 1.3:
+				col = blue.lerp(Color(0.3, 0.46, 0.36), float(i % 2)) if j < 2 else gold
+			var mid := (ra[i] + ra[i + 1] + rb[i] + rb[i + 1]) * 0.25
+			var out := mid - Vector3(base.x, mid.y, base.z)
+			b.tri(ra[i], ra[i + 1], rb[i], col, out)
+			b.tri(ra[i + 1], rb[i + 1], rb[i], col, out)
+	var lip: Array[Vector3] = ring_at.call(cap_y + 1.75, 1.46, 0.07)
+	var cc := base + Vector3.UP * (cap_y + 1.75)
+	for i in sides:
+		b.tri(cc, lip[i], lip[i + 1], stone, Vector3.UP)
+	# 머릿돌(천장을 받친다)
+	b.box(base + Vector3.UP * (cap_y + 2.0), Vector3(radius * 2.2, 0.5, radius * 2.2), stone.darkened(0.05))
 
 
 ## 북쪽 벽의 해 원반, 석관 셋, 화로 여섯, 스핑크스 자리의 금빛 바닥 무늬
 func _build_decor() -> void:
 	var b := MeshKit.Builder.new()
+	# 석관: 미라가 나오는 자리 뒤에 벽을 등지고 선 사람 모양 관(금 가면, 칠한 띠). 받침돌 위에 선다.
 	for p in mummy_points:
 		var out := (Vector3(center.x, 0, center.z) - p)
 		out.y = 0.0
 		out = out.normalized()
-		var basis := Basis(Vector3.UP, atan2(out.x, out.z))
-		b.box(p - out * 0.6 + Vector3.UP * 1.1, Vector3(1.3, 2.2, 0.7), Color(0.55, 0.42, 0.26), basis)
-		b.box(p - out * 0.2 + Vector3.UP * 1.25, Vector3(0.9, 1.8, 0.2), Color(0.85, 0.64, 0.28), basis)
+		var at := p - out * 0.62
+		b.box(at + Vector3.UP * 0.12, Vector3(1.3, 0.24, 0.9), Color(0.6, 0.5, 0.38), Basis(Vector3.UP, atan2(out.x, out.z)))
+		var coffin := MeshInstance3D.new()
+		coffin.name = "Sarcophagus"
+		coffin.mesh = sarcophagus_mesh()
+		coffin.transform = Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z)), at + Vector3.UP * 0.24)
+		add_child(coffin)
+	# 화로: 세 발 청동 받침과 넓은 그릇, 이글거리는 숯과 불꽃
 	for s: float in [-1.0, 1.0]:
 		for z: float in [rect.position.y + 4.0, rect.get_center().y, rect.end.y - 5.0]:
 			var at := Vector3(center.x + s * (rect.size.x * 0.5 - 1.8), 0.0, z)
-			b.frustum(at, at + Vector3.UP * 1.3, 0.4, 0.3, 10, Color(0.5, 0.42, 0.3))
-			b.frustum(at + Vector3.UP * 1.3, at + Vector3.UP * 1.75, 0.45, 0.8, 12, Color(0.28, 0.2, 0.14))
-			_fire(at + Vector3.UP * 2.0, 0.45, 15.0, 3.0)
+			_brazier(b, at)
+			if world is PyramidWorld:
+				(world as PyramidWorld)._flame(at + Vector3.UP * 1.95, 0.9, 15.0, 3.0)
+			else:
+				_fire(at + Vector3.UP * 2.0, 0.45, 15.0, 3.0)
 	var mi := MeshInstance3D.new()
 	mi.name = "ChamberDecor"
 	mi.mesh = b.commit()
@@ -280,6 +365,30 @@ func _build_decor() -> void:
 		var length := 1.2 if k % 2 == 0 else 0.75
 		sun.box(sun_at + Vector3(cos(a), sin(a), 0.0) * (2.45 + length * 0.5) + Vector3(0, 0, 0.04),
 			Vector3(length, 0.22, 0.08), gold_col * 0.82, Basis(Vector3.BACK, a))
+	# 해 양옆으로 펼친 날개(깃 세 겹: 금·청금석·홍옥수 빛), 아래로 늘어진 코브라 둘
+	for side: float in [-1.0, 1.0]:
+		# 날개 윗변(깃이 돋는 굵은 띠): 해 옆에서 바깥으로 살짝 내려가며 가늘어진다.
+		for k in 6:
+			var f0 := float(k) / 6.0
+			var x := sun_at.x + side * (2.7 + f0 * 5.6 + 0.47)
+			sun.box(Vector3(x, sun_at.y + 0.75 - f0 * 0.5, sun_at.z + 0.07), Vector3(1.0, 0.36 - f0 * 0.12, 0.1), gold_col,
+				Basis(Vector3.BACK, side * 0.09))
+		# 깃 세 겹: 위 겹(금)은 짧고 촘촘하고, 아래 겹(청금석·홍옥수)으로 갈수록 길다. 깃끼리 겹친다.
+		for row in 3:
+			var n := 16 - row * 3
+			var span := 5.8 - row * 1.3
+			var len0 := 0.7 + row * 0.42
+			for k in n:
+				var f := float(k) / maxf(n - 1, 1)
+				var x := sun_at.x + side * (2.8 + f * span)
+				var top := sun_at.y + 0.62 - f * 0.48 - row * 0.32
+				var fl := len0 * lerpf(1.0, 0.7, f)
+				var col := gold_col if row == 0 else (Color(0.26, 0.4, 0.6) if row == 1 else Color(0.66, 0.3, 0.18))
+				sun.box(Vector3(x, top - fl * 0.5, sun_at.z + 0.05 - row * 0.012), Vector3(0.44, fl, 0.07),
+					col * (0.74 + 0.26 * float(k % 2)), Basis(Vector3.BACK, side * (0.06 + f * 0.22)))
+		var cobra := Vector3(sun_at.x + side * 1.35, sun_at.y - 1.75, sun_at.z + 0.1)
+		sun.frustum(cobra - Vector3.UP * 0.6, cobra + Vector3.UP * 0.2, 0.1, 0.16, 8, gold_col * 0.9)
+		sun.box(cobra + Vector3.UP * 0.32, Vector3(0.36, 0.3, 0.08), gold_col, Basis.IDENTITY)
 	var disc := MeshInstance3D.new()
 	disc.name = "SunDisc"
 	disc.mesh = sun.commit()
@@ -339,3 +448,84 @@ func _fire(at: Vector3, size: float, light_range: float, energy: float) -> void:
 	l.omni_range = light_range
 	l.position = at + Vector3.UP * 0.4
 	add_child(l)
+
+
+## 세 발 청동 화로(원점 = 바닥): 짐승 발 모양 세 다리, 테를 두른 넓은 그릇, 그릇에 쌓인 이글거리는 숯
+static func _brazier(b: MeshKit.Builder, at: Vector3) -> void:
+	var bronze := Color(0.5, 0.36, 0.2)
+	for k in 3:
+		var a := TAU * float(k) / 3.0 + 0.3
+		var d := Vector3(cos(a), 0, sin(a))
+		b.frustum(at + d * 0.42, at + d * 0.24 + Vector3.UP * 1.25, 0.045, 0.035, 6, bronze.darkened(0.15))
+		b.box(at + d * 0.44 + Vector3.UP * 0.05, Vector3(0.14, 0.1, 0.14), bronze.darkened(0.25), Basis(Vector3.UP, -a))
+	b.frustum(at + Vector3.UP * 0.6, at + Vector3.UP * 0.6 + Vector3.UP * 0.02, 0.3, 0.3, 10, bronze.darkened(0.2))
+	b.frustum(at + Vector3.UP * 1.2, at + Vector3.UP * 1.5, 0.22, 0.52, 16, bronze, 0.0, 0.0, false)
+	b.frustum(at + Vector3.UP * 1.5, at + Vector3.UP * 1.58, 0.56, 0.58, 16, bronze.lightened(0.15))
+	b.disc(at + Vector3.UP * 1.35, 0.3, 12, bronze.darkened(0.4), Vector3.DOWN)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(at.x * 13.0 + at.z * 7.0))
+	b.blob(at + Vector3.UP * 1.52, 0.4, Color(0.28, 0.08, 0.03), 0.0, rng, 0.3, Vector3(1.0, 0.32, 1.0), 0.0, 0.25, 0.0)
+
+
+static var _sarcophagus: ArrayMesh
+
+
+## 사람 모양 석관(원점 = 발밑, 앞 = -Z, 높이 약 2.1m): 발에서 머리까지 이어진 관 몸통, 금 가면 얼굴과
+## 줄무늬 머리쓰개, 가슴의 넓은 목장식, 아래로 내리닫이 글자 띠. 모든 석관이 나눠 쓴다.
+static func sarcophagus_mesh() -> ArrayMesh:
+	if _sarcophagus:
+		return _sarcophagus
+	var b := RigBuilder.new()
+	b.bone(&"root", &"", Vector3.ZERO)
+	var wood := Color(0.38, 0.24, 0.14)
+	var gold := Color(0.9, 0.7, 0.32)
+	var blue := Color(0.16, 0.28, 0.52)
+	var red := Color(0.6, 0.22, 0.14)
+	# 몸통: 아래에서 위로 세운 관(단면 rx = 너비, ry = 앞뒤 깊이)
+	var body: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(0, 0.0, 0.02), 0.2, 0.16, &"root"),
+		RigBuilder.pt(Vector3(0, 0.25, 0.0), 0.22, 0.2, &"root"),
+		RigBuilder.pt(Vector3(0, 0.75, 0.0), 0.27, 0.22, &"root"),
+		RigBuilder.pt(Vector3(0, 1.15, 0.0), 0.33, 0.24, &"root"),
+		RigBuilder.pt(Vector3(0, 1.5, 0.0), 0.38, 0.25, &"root"),
+		RigBuilder.pt(Vector3(0, 1.68, 0.0), 0.33, 0.24, &"root"),
+		RigBuilder.pt(Vector3(0, 1.78, 0.0), 0.27, 0.22, &"root"),
+		RigBuilder.pt(Vector3(0, 2.0, 0.01), 0.27, 0.23, &"root"),
+		RigBuilder.pt(Vector3(0, 2.12, 0.02), 0.16, 0.15, &"root"),
+	]
+	var paint := func(v: Vector3, n: Vector3, c: Color) -> Color:
+		var front := smoothstep(0.1, 0.5, -n.z)
+		var col := c
+		# 다리 쪽: 금 바탕에 가로 깃 무늬(파랑·빨강 번갈아)
+		if v.y < 1.35:
+			var band := fposmod(v.y * 7.0, 1.0)
+			col = gold if band < 0.45 else (blue if int(floor(v.y * 7.0)) % 2 == 0 else red)
+			# 가운데 세로 글자 띠(검은 바탕에 금 점)
+			if absf(v.x) < 0.06 and v.y > 0.3:
+				col = Color(0.08, 0.07, 0.06) if fposmod(v.y * 18.0, 1.0) > 0.3 else gold
+		# 가슴의 넓은 목장식(반달꼴 띠 여러 줄)
+		elif v.y < 1.72:
+			var r := Vector2(v.x, (v.y - 1.75) * 1.4).length()
+			var ring := int(floor(r * 14.0))
+			col = [gold, blue, red, gold, blue][ring % 5]
+		return Color(col.lerp(c, 1.0 - front), c.a)
+	b.loft(body, K.WOOD, wood, wood.darkened(0.2), 20, 3, Vector3.FORWARD, true, true, paint)
+	# 머리쓰개(줄무늬)와 금 가면
+	var hood: Array[RigBuilder.P] = [
+		RigBuilder.pt(Vector3(0, 1.62, 0.02), 0.3, 0.24, &"root"),
+		RigBuilder.pt(Vector3(0, 1.9, 0.02), 0.31, 0.25, &"root"),
+		RigBuilder.pt(Vector3(0, 2.1, 0.03), 0.22, 0.2, &"root"),
+	]
+	b.loft(hood, K.WOOD, blue, blue, 18, 3, Vector3.FORWARD, false, true,
+		func(v: Vector3, _n: Vector3, c: Color) -> Color:
+			return Color(gold if sin(v.y * 60.0) > 0.0 else blue, c.a))
+	b.ellipsoid(Vector3(0, 1.9, -0.2), Vector3(0.15, 0.19, 0.09), &"root", K.METAL, gold, gold.darkened(0.25), 16)
+	for side: float in [-1.0, 1.0]:
+		b.ellipsoid(Vector3(side * 0.055, 1.94, -0.28), Vector3(0.03, 0.012, 0.01), &"root", K.EYE, Color(0.05, 0.04, 0.04))
+		# 가슴에 엇갈려 얹은 두 팔(금)
+		b.ellipsoid(Vector3(side * 0.08, 1.38, -0.24), Vector3(0.2, 0.045, 0.04), &"root", K.METAL, gold, gold.darkened(0.2), 10,
+			Basis(Vector3.BACK, side * 0.5))
+	b.ellipsoid(Vector3(0, 1.79, -0.27), Vector3(0.022, 0.035, 0.02), &"root", K.METAL, gold.darkened(0.1))
+	var t := b.build()
+	_sarcophagus = t.mesh as ArrayMesh
+	return _sarcophagus

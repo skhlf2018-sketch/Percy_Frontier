@@ -10,7 +10,9 @@ extends RefCounted
 
 const SIZE := 512
 const TONE_SIZE := 256
-const KINDS: Array[StringName] = [&"ripples", &"cracked", &"sandstone", &"sandstone_tone"]
+const KINDS: Array[StringName] = [&"ripples", &"cracked", &"sandstone", &"sandstone_tone", &"ashlar", &"ashlar_tone"]
+## 다듬은 돌 쌓기(ashlar) 한 장이 덮는 길이(미터). 돌 줄 높이 0.55~0.85m, 돌 길이 0.9~2m.
+const ASHLAR_M := 4.0
 ## 잔물결 텍스처 한 장의 물결 줄 수
 const RIPPLE_COUNT := 14
 
@@ -40,6 +42,13 @@ static func get_texture(kind: StringName) -> Texture2D:
 static func make_image(kind: StringName) -> Image:
 	if kind == &"sandstone_tone":
 		return _sandstone_tone()
+	if kind == &"ashlar_tone":
+		return _ashlar_tone()
+	if kind == &"ashlar":
+		var ha := PackedFloat32Array()
+		ha.resize(SIZE * SIZE)
+		_ashlar(ha, PackedInt32Array())
+		return TerrainTextures.pack(_to_image(ha), 8.0)
 	var h := PackedFloat32Array()
 	h.resize(SIZE * SIZE)
 	var bump := 6.0
@@ -243,6 +252,117 @@ static func _sandstone_tone() -> Image:
 			col = col.lerp(Color(0.5, 0.34, 0.26), varnish)
 			img.set_pixel(x, y, Color(clampf(col.r * 0.9, 0.0, 1.0), clampf(col.g * 0.9, 0.0, 1.0), clampf(col.b * 0.9, 0.0, 1.0)))
 	img.resize(TONE_SIZE, TONE_SIZE, Image.INTERPOLATE_LANCZOS)
+	img.generate_mipmaps()
+	return img
+
+
+## 돌 쌓기 배치: 줄마다 [위 줄(px), 높이(px), 이음매 x 목록(0..SIZE, 고리처럼 이어진다)]
+static func _ashlar_courses() -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 911
+	var rows: Array = []
+	var y := 0
+	while y < SIZE:
+		var hh := rng.randi_range(70, 108)
+		if SIZE - y - hh < 70:
+			hh = SIZE - y
+		var cuts: Array[int] = []
+		var x := rng.randi_range(0, 200)
+		var first := x
+		while true:
+			cuts.append(x % SIZE)
+			var l := rng.randi_range(115, 250)
+			if x + l >= first + SIZE - 90:
+				break
+			x += l
+		rows.append([y, hh, cuts])
+		y += hh
+	return rows
+
+
+## 다듬은 사암 돌 쌓기(피라미드 안 벽·바닥): 가는 줄눈, 깎이고 이 빠진 모서리, 돌마다 조금씩 나오고 들어간 면,
+## 면에는 사암 층 결과 풍화 구멍. block_out이 비어 있지 않으면 화소마다 돌 번호를 담는다(색 얼룩에 쓴다).
+static func _ashlar(h: PackedFloat32Array, block_out: PackedInt32Array) -> void:
+	var strata := PackedFloat32Array()
+	strata.resize(SIZE * SIZE)
+	_sandstone(strata, PackedFloat32Array())
+	var chip := _noise(921, FastNoiseLite.TYPE_SIMPLEX, 0.06, 3)
+	var pits := _noise(922, FastNoiseLite.TYPE_CELLULAR, 0.07, 1)
+	var wave := _noise(923, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 0.015, 2)
+	var rows := _ashlar_courses()
+	var want := block_out.size() == SIZE * SIZE
+	var row_of := PackedInt32Array()
+	row_of.resize(SIZE)
+	for ri in rows.size():
+		var r: Array = rows[ri]
+		for k in int(r[1]):
+			row_of[int(r[0]) + k] = ri
+	for y in SIZE:
+		var ri := row_of[y]
+		var r: Array = rows[ri]
+		var top := int(r[0])
+		var hh := int(r[1])
+		var cuts: Array[int] = r[2]
+		var dy := minf(float(y - top) + 0.5, float(top + hh - y) - 0.5)
+		for x in SIZE:
+			var i := y * SIZE + x
+			# 가장 가까운 세로 줄눈(고리처럼 이어진다)과 이 화소가 속한 돌
+			var dx := 1e9
+			var bi := 0
+			for ci in cuts.size():
+				var d := absf(float(x - cuts[ci]))
+				d = minf(d, float(SIZE) - d)
+				dx = minf(dx, d)
+				var c0 := cuts[ci]
+				var c1 := cuts[(ci + 1) % cuts.size()]
+				var inside := (x >= c0 and x < c1) if c1 > c0 else (x >= c0 or x < c1)
+				if inside:
+					bi = ci
+			var block := ri * 31 + bi
+			var e := minf(dx, dy)
+			var ch := chip[i]
+			# 줄눈 폭과 모서리 깎임(잡음으로 군데군데 크게 이가 빠졌다)
+			var joint := 1.6 + (wave[i] - 0.5) * 1.2
+			var bevel := 3.0 + 9.0 * smoothstep(0.55, 0.85, ch)
+			var hb := fposmod(sin(float(block) * 12.9898) * 43758.5453, 1.0)
+			var face := 0.64 + (hb - 0.5) * 0.08 + (strata[i] - 0.5) * 0.22
+			face -= smoothstep(0.16, 0.03, pits[i]) * 0.14 * smoothstep(0.4, 0.65, chip[(i + SIZE * 131) % (SIZE * SIZE)])
+			var v := face
+			if e < joint:
+				v = 0.06
+			elif e < joint + bevel:
+				var t := (e - joint) / bevel
+				v = lerpf(0.22, face, smoothstep(0.0, 1.0, t))
+			h[i] = v
+			if want:
+				block_out[i] = block if e >= joint else -1
+
+
+## 돌 쌓기 색 얼룩(곱하는 색): 돌마다 크림·분홍·황토빛, 줄눈은 짙고, 면에는 층 결의 옅은 줄무늬
+static func _ashlar_tone() -> Image:
+	var h := PackedFloat32Array()
+	h.resize(SIZE * SIZE)
+	var blocks := PackedInt32Array()
+	blocks.resize(SIZE * SIZE)
+	_ashlar(h, blocks)
+	var stain := _noise(931, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 0.012, 4)
+	var speck := _noise(932, FastNoiseLite.TYPE_VALUE, 0.4, 1)
+	var palette: Array[Color] = [Color(1.04, 0.97, 0.86), Color(1.0, 0.9, 0.78), Color(0.95, 0.84, 0.7), Color(1.06, 0.95, 0.8),
+		Color(0.9, 0.8, 0.68), Color(1.02, 0.88, 0.74)]
+	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
+	for y in SIZE:
+		for x in SIZE:
+			var i := y * SIZE + x
+			var bk := blocks[i]
+			var c := Color(0.55, 0.47, 0.38)
+			if bk >= 0:
+				var k := fposmod(sin(float(bk) * 78.233) * 43758.5453, 1.0)
+				c = palette[int(k * palette.size()) % palette.size()]
+				var shade := lerpf(0.82, 1.02, smoothstep(0.2, 0.75, h[i]))
+				var s := 0.95 + 0.08 * speck[i]
+				c = Color(c.r * shade * s, c.g * shade * s, c.b * shade * s)
+				c = c.lerp(Color(0.62, 0.48, 0.36), smoothstep(0.55, 0.85, stain[i]) * 0.3)
+			img.set_pixel(x, y, Color(clampf(c.r * 0.92, 0.0, 1.0), clampf(c.g * 0.92, 0.0, 1.0), clampf(c.b * 0.92, 0.0, 1.0)))
 	img.generate_mipmaps()
 	return img
 

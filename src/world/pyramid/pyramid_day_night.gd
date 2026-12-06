@@ -4,7 +4,7 @@ extends DayNight
 ## 빛은 벽의 횃불과 화로가 맡고(PyramidWorld), 여기서는 아주 어두운 따뜻한 주변광과 먼지 낀 안개만 둔다.
 
 const AMBIENT := Color(0.45, 0.35, 0.25)
-const AMBIENT_ENERGY := 0.2
+const AMBIENT_ENERGY := 0.3
 const FOG := Color(0.11, 0.08, 0.055)
 
 

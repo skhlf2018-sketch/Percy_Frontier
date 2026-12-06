@@ -24,6 +24,12 @@ var lineup := ""
 var yaw_deg := 150.0
 var dist_mult := 1.0
 var cam: Camera3D
+## --enemies=id,..: 실제 적(깨운 모습, 붙인 부품 포함)을 하나씩 가까이 찍는다.
+var enemies_only: Array[String] = []
+## --dark: 피라미드 안처럼 어둡게(하늘빛 거의 없이 주황 횃불빛 둘)
+var dark := false
+var _sun: DirectionalLight3D
+var _env: Environment
 
 
 func _ready() -> void:
@@ -42,8 +48,17 @@ func _ready() -> void:
 			yaw_deg = float(arg.substr(6))
 		elif arg.begins_with("--dist="):
 			dist_mult = float(arg.substr(7))
+		elif arg.begins_with("--enemies="):
+			enemies_only.assign(arg.substr(10).split(","))
+		elif arg == "--dark":
+			dark = true
 	DirAccess.make_dir_recursive_absolute(out_dir if out_dir.is_absolute_path() else ProjectSettings.globalize_path(out_dir))
 	_stage()
+	if not enemies_only.is_empty():
+		for id in enemies_only:
+			await _shoot_enemy(StringName(id))
+		get_tree().quit()
+		return
 	if lineup != "":
 		await _shoot_lineup(lineup)
 		get_tree().quit()
@@ -83,12 +98,30 @@ func _stage() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 40.0
 	add_child(sun)
+	_sun = sun
+	_env = env
+	if dark:
+		# 피라미드 안: 해 없이 아주 약한 하늘빛, 양옆 벽 횃불 둘
+		sun.visible = false
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.02, 0.015, 0.01)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.35, 0.27, 0.2)
+		env.ambient_light_energy = 0.25
+		for s: float in [-1.0, 1.0]:
+			var l := OmniLight3D.new()
+			l.light_color = Color(1.0, 0.6, 0.28)
+			l.light_energy = 2.1
+			l.omni_range = 7.5
+			l.omni_attenuation = 1.4
+			l.position = Vector3(s * 3.2, 2.9, -1.5)
+			add_child(l)
 	var ground := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(60, 60)
 	ground.mesh = pm
 	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color(0.32, 0.36, 0.24)
+	gm.albedo_color = Color(0.32, 0.36, 0.24) if not dark else Color(0.5, 0.42, 0.32)
 	gm.roughness = 0.95
 	ground.material_override = gm
 	add_child(ground)
@@ -144,6 +177,39 @@ func _shoot(id: StringName) -> void:
 	img.save_png(path)
 	print("저장: %s (정점 %d)" % [path, t.vertex_count])
 	rig.queue_free()
+	await get_tree().process_frame
+
+
+## 실제 적 하나(깨운 모습: 미믹은 뚜껑을 열고 혀를 내민다)를 비스듬히 앞에서 찍는다.
+func _shoot_enemy(id: StringName) -> void:
+	if not EnemyBody.has_plan(id):
+		push_warning("적 없음: %s" % id)
+		return
+	var e: Enemy = EnemyBody.create(id)
+	add_child(e)
+	var fly := id in [&"gloom_owl", &"dune_vulture", &"cave_bat"]
+	e.global_position = Vector3(0, 1.3 if fly else 0.0, 0)
+	e.rotation.y = deg_to_rad(yaw_deg)
+	e.set_physics_process(false)
+	await get_tree().process_frame
+	if e.has_method("wake"):
+		e.call("wake", null)
+	for i in 45:
+		await get_tree().process_frame
+	var t := SpeciesModels.template(id)
+	var aabb := t.custom_aabb.grow(-0.35) if t else AABB(Vector3(-0.5, 0, -0.5), Vector3.ONE)
+	var size := maxf(aabb.size.x, maxf(aabb.size.y, aabb.size.z))
+	var center := Vector3(0, (1.3 if fly else aabb.size.y * 0.5), 0)
+	cam.global_position = center + Vector3(0.0, size * 0.25, size * 1.5) * dist_mult
+	cam.look_at(center + Vector3(0, -size * 0.05, 0))
+	for i in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var path := out_dir.path_join("enemy_%s%s.png" % [id, "_dark" if dark else ""])
+	img.save_png(path)
+	print("저장: %s (정점 %d)" % [path, t.vertex_count if t else 0])
+	e.queue_free()
 	await get_tree().process_frame
 
 

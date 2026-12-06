@@ -18,6 +18,9 @@ static var _materials: Dictionary = {}
 
 static func clear_cache() -> void:
 	_materials.clear()
+	# 대피라미드 안·미믹이 한 번 만들어 나눠 쓰는 재질·메시도 함께 놓는다.
+	SphinxArena._sarcophagus = null
+	ChestMimic._brass = null
 
 
 ## 사암 재질(StandardMaterial3D, 세계 좌표 삼면 투영): 층 결 법선과 층 색 얼룩을 col에 곱한다.
