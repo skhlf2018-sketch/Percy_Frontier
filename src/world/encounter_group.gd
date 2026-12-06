@@ -203,6 +203,9 @@ func _make(id: StringName) -> Enemy:
 
 
 func spawn_all() -> void:
+	# 지역이 만들어진 프레임에 바로 떠나면 예약된 호출이 트리 밖에서 돈다(에러가 쏟아진다, 주임이 찾음).
+	if not is_inside_tree():
+		return
 	despawn_all()
 	if wiped_at >= 0.0:
 		_forget_wiped()

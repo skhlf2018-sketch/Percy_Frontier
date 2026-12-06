@@ -199,7 +199,9 @@ func _default_origin() -> Vector2:
 
 ## 플레이어 둘레 STREAM_RADIUS 안의 칸을 가까운 것부터 굽는다(한 번에 둘까지). 먼 칸은 내려놓는다.
 func _stream_tiles() -> void:
-	if _template == null:
+	# 지역을 떠난 뒤(트리 밖)에는 새 굽기 작업을 시작하지 않는다: _exit_tree가 이미 끝나 그 작업을 기다려 주지 않으므로
+	# 작업 스레드가 지워진 지역 노드를 읽게 된다(지역 이동 중 에러·엔진 죽음, 주임이 찾음).
+	if _template == null or not is_inside_tree():
 		return
 	var origin := _stream_origin()
 	for area: Rect2 in _tiles.keys():
@@ -298,7 +300,8 @@ func _on_baked(region_id: int, nm: NavigationMesh) -> void:
 		region.navigation_mesh = nm
 	_baked += 1
 	_baking -= 1
-	_stream_tiles.call_deferred()
+	if is_inside_tree():
+		_stream_tiles.call_deferred()
 
 
 func baked_count() -> int:
