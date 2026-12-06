@@ -285,8 +285,9 @@ func _play_field() -> void:
 	await _frames(2)
 
 
-## 3지역 베르데온 밀림: 스핑크스를 쓰러뜨린 캐릭터로 스핑크스의 방의 정글 포탈을 타고 건너가,
-## 공명 장치 창을 거치고 「동물의 왕-국」이 밀림의 생물 여덟 종을 부르는지 본다.
+## 3지역 써디 정글: 스핑크스를 쓰러뜨린 캐릭터로 스핑크스의 방의 정글 포탈을 타고 건너가,
+## 공명 장치 창을 거치고 「동물의 왕-국」(Lv 20)이 밀림의 생물 여덟 종을 Lv 20으로 부르는지,
+## 부른 것이 남아 있는 동안 방벽이 피해를 0으로 막고 다 쓰러뜨리면 풀리는지 본다.
 func _check_jungle(game: Node, p: Node3D) -> void:
 	var game_state: Node = get_node("/root/GameState")
 	game_state.record_boss(&"sphinx", "defeated")
@@ -315,12 +316,31 @@ func _check_jungle(game: Node, p: Node3D) -> void:
 			for m: Node in arena.boss.minions:
 				species[m.get("data").id] = true
 			break
+	if jungle.region_name() != "써디 정글":
+		_failures.append("3지역 이름이 「써디 정글」이 아닙니다(%s)" % jungle.region_name())
 	if species.size() != 8:
 		_failures.append("「동물의 왕-국」이 밀림의 생물 여덟 종을 부르지 않았습니다(%d종)" % species.size())
+		return
+	var boss: Node = arena.boss
+	for m: Node in boss.minions:
+		if int(m.get("data").level) != 20 or int(boss.get("data").level) != 20:
+			_failures.append("「동물의 왕-국」과 부른 것이 Lv 20이 아닙니다(%s Lv %d)" % [m.get("data").id, m.get("data").level])
+			break
+	var hp_before := float(boss.hp)
+	boss.call("_apply_damage", 500.0, null, 0)
+	if not boss.guarded or float(boss.hp) != hp_before:
+		_failures.append("부른 것이 남아 있는데 방벽이 피해를 막지 않았습니다")
+	for m: Node in boss.minions.duplicate():
+		if is_instance_valid(m) and m.is_alive():
+			m.call("_apply_damage", float(m.hp) * 100.0 + 100.0, null, 0)
+	await _frames(4)
+	boss.call("_apply_damage", 100.0, null, 0)
+	if boss.guarded or float(boss.hp) >= hp_before:
+		_failures.append("부른 것을 다 쓰러뜨렸는데 방벽이 풀리지 않았습니다")
 	else:
 		arena.reset_fight()
 		await _frames(4)
-		print("정글 점검: 정글 포탈, 공명 장치 창, 「동물의 왕-국」의 소환(%d종)" % species.size())
+		print("정글 점검: 써디 정글 포탈, 공명 장치 창, 「동물의 왕-국」의 소환(%d종, Lv 20)과 방벽" % species.size())
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:

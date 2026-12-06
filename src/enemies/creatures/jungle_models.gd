@@ -1,14 +1,18 @@
 class_name JungleModels
 extends RefCounted
-## 3지역 베르데온 밀림의 몬스터 모델(RigBuilder로 만든 절차적 모델, SpeciesModels가 찾는다).
+## 3지역 써디 정글의 몬스터 모델(RigBuilder로 만든 절차적 모델, SpeciesModels가 찾는다).
 ## 좌표: 앞 = -Z, 위 = +Y, 원점 = 몸 아래 땅(m). 날짐승은 원점이 몸 가운데다(공중에 뜬다).
 ## 정글투숭이·방울독 개구리·덩굴흉내 뱀·밤그늘 표범·왕부리새·꿀꺽 파리지옥·뿔장수 철갑충·이끼섬 거북과
-## 보스 「동물의 왕-국」(사자 몸에 철갑충 뿔·왕부리새 머리와 날개·거북 등딱지·뱀 꼬리·표범 무늬 앞발·개구리 심장 주머니).
+## 보스 「동물의 왕-국」(사자 몸에 철갑충 뿔·왕부리새 머리와 날개·거북 등딱지·뱀 꼬리·표범 무늬 앞발·개구리 심장 주머니),
+## 보스의 분신(같은 몸을 작게, 짙은 이끼색으로). 정글 고블린의 몸은 SpeciesModels.goblin이고 차림만 여기서 입힌다.
 ## 알아볼 수 있는 실루엣과 색까지 만들어 두었다(세부는 다듬을 수 있다).
 
 const K := CreatureMaterials.Kind
 const IDS: Array[StringName] = [&"jungle_monkey", &"dart_frog", &"vine_snake", &"shadow_jaguar", &"great_beak", &"gulp_trap",
-	&"rhino_beetle", &"moss_tortoise", &"beast_kingdom"]
+	&"rhino_beetle", &"moss_tortoise", &"beast_kingdom", &"beast_kingdom_clone"]
+## 분신: 본체(크기 2.9)의 약 60%, 짙은 이끼색 털과 검푸른 갈기, 초록으로 빛나는 눈
+const CLONE_LOOK := {"scale": 1.7, "tawny": Color(0.25, 0.33, 0.19), "cream": Color(0.46, 0.53, 0.36),
+	"legs": Color(0.3, 0.38, 0.22), "mane": Color(0.08, 0.15, 0.09), "eye": Color(0.45, 1.0, 0.5)}
 
 
 static func has_model(id: StringName) -> bool:
@@ -35,6 +39,8 @@ static func build(id: StringName) -> RigBuilder:
 			return moss_tortoise()
 		&"beast_kingdom":
 			return beast_kingdom()
+		&"beast_kingdom_clone":
+			return beast_kingdom(CLONE_LOOK)
 	return null
 
 
@@ -581,12 +587,15 @@ static func moss_tortoise() -> RigBuilder:
 # 오른 어깨에서 솟은 왕부리새의 머리, 등의 큰 날개 둘(검은 깃에 귤빛 끝), 엉덩이를 덮은 이끼 낀 거북 등딱지,
 # 끝에 머리가 달린 초록 뱀 꼬리, 가슴의 개구리 울음주머니 같은 「왕국의 심장」(약점) ---
 
-static func beast_kingdom() -> RigBuilder:
-	var s := 2.9
-	var tawny := Color(0.72, 0.52, 0.28)
-	var cream := Color(0.88, 0.76, 0.54)
+## look(분신 등): scale, tawny(등), cream(배), legs, mane(갈기 색), eye. 비우면 본체.
+static func beast_kingdom(look: Dictionary = {}) -> RigBuilder:
+	var s: float = float(look.get("scale", 2.9))
+	var tawny: Color = look.get("tawny", Color(0.72, 0.52, 0.28))
+	var cream: Color = look.get("cream", Color(0.88, 0.76, 0.54))
+	var legs_col: Color = look.get("legs", Color(0.78, 0.6, 0.32))
+	var eye_col: Color = look.get("eye", Color(1.0, 0.75, 0.15))
 	var b := SpeciesModels.wolf({"scale": s, "top": tawny, "bottom": cream, "saddle": tawny.darkened(0.15),
-		"legs": Color(0.78, 0.6, 0.32), "mane": 1.8, "eye": Color(1.0, 0.75, 0.15)})
+		"legs": legs_col, "mane": 1.8, "eye": eye_col})
 	# 표범 무늬 앞발과 옆구리
 	var chest_p := b.bone_pos(&"chest")
 	repaint(b, [K.FUR, K.FUR_THIN], func(v: Vector3, _n: Vector3, c: Color) -> Color:
@@ -601,7 +610,7 @@ static func beast_kingdom() -> RigBuilder:
 	# 짙은 사자 갈기
 	b.fur = 1.0
 	b.fur_length = 0.06 * s
-	var mane_col := Color(0.42, 0.24, 0.1)
+	var mane_col: Color = look.get("mane", Color(0.42, 0.24, 0.1))
 	for k in 4:
 		var c := head.lerp(chest, 0.1 + k * 0.2) + Vector3(0, 0.0, 0.02) * s
 		b.ellipsoid(c, Vector3(0.17 + k * 0.015, 0.17 + k * 0.01, 0.12) * s, &"neck" if k < 2 else &"chest", K.FUR, mane_col,
@@ -678,3 +687,87 @@ static func beast_kingdom() -> RigBuilder:
 	b.ellipsoid(heart, Vector3(0.07, 0.07, 0.05) * s, &"chest", K.WET_SKIN, Color(0.15, 0.7, 0.65), Color(0.05, 0.35, 0.4), 14)
 	b.socket(&"heart", &"chest", Transform3D(Basis(), heart - chest))
 	return b
+
+
+# --- 정글 고블린의 차림: 얼굴을 다 가리는 긴 코의 나무 가면(흰·붉은 칠), 머리 뒤로 부채처럼 펼친 큰 잎 장식,
+# 어깨의 잎 망토와 잎 치마, 허리 뒤에 찬 독 박(약점), 손목·발목의 덩굴 띠. 바람총은 JungleGoblin이 손에 쥐여 준다.
+# 몸(SpeciesModels.goblin)을 다 만든 뒤에 부른다. 차림에는 몸의 무늬(얼룩·흙·칠)를 입히지 않는다. ---
+
+static func jungle_goblin_gear(b: RigBuilder, s: float) -> void:
+	b.pattern = Callable()
+	var P := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z) * s
+	var wood := Color(0.46, 0.3, 0.16)
+	var paint_w := Color(0.9, 0.86, 0.74)
+	var paint_r := Color(0.72, 0.16, 0.1)
+	var leaf := Color(0.2, 0.42, 0.12)
+	var leaf_dark := Color(0.12, 0.27, 0.08)
+	var vine := Color(0.24, 0.34, 0.12)
+	# 나무 가면: 세로로 긴 타원 판. 흰 눈 테두리와 검은 눈구멍, 이마에서 턱까지 붉은 줄 셋, 이빨 무늬 입
+	var mc: Vector3 = P.call(0, 1.17, -0.39)
+	b.ellipsoid(mc, Vector3(0.13, 0.19, 0.032) * s, &"head", K.WOOD, wood, wood.darkened(0.25), 18, Basis.IDENTITY,
+		func(v: Vector3, n: Vector3, c: Color) -> Color:
+			var d := (v - mc) / s
+			var col := c
+			if n.z < -0.2:
+				for sx: float in [-1.0, 1.0]:
+					var e := Vector2(d.x - sx * 0.052, d.y - 0.035).length()
+					col = col.lerp(paint_w, smoothstep(0.05, 0.04, e))
+					col = col.lerp(Color(0.03, 0.02, 0.02), smoothstep(0.026, 0.02, e))
+				var stripe := smoothstep(0.012, 0.006, absf(fposmod(d.x + 0.035, 0.07) - 0.035)) * smoothstep(0.17, 0.12, absf(d.y))
+				col = col.lerp(paint_r, stripe * smoothstep(0.03, 0.06, absf(d.y - 0.035)) * 0.9)
+				var mouth := smoothstep(0.03, 0.02, absf(d.y + 0.1)) * smoothstep(0.08, 0.07, absf(d.x))
+				var tooth := 1.0 if fposmod(d.x * 60.0, 1.0) > 0.5 else 0.0
+				col = col.lerp(paint_w.lerp(Color(0.05, 0.03, 0.02), tooth), mouth)
+			return Color(col, c.a))
+	b.socket(&"mask", &"head", Transform3D(Basis(), mc - b.bone_pos(&"head")))
+	# 가면의 긴 코(깎아 낸 매부리)와 이마의 작은 뿔 둘
+	b.cone(P.call(0, 1.19, -0.41), P.call(0, 1.1, -0.56), 0.035 * s, &"head", K.WOOD, wood, Vector3(0, 0.03, 0) * s, 8,
+		paint_r)
+	for sx: float in [-1.0, 1.0]:
+		b.cone(P.call(sx * 0.07, 1.33, -0.38), P.call(sx * 0.12, 1.45, -0.36), 0.022 * s, &"head", K.WOOD, wood.darkened(0.15),
+			Vector3.ZERO, 6, paint_w)
+	# 머리 뒤로 부채처럼 펼친 큰 잎 일곱(실루엣: 둥근 볏)
+	var fan_base: Vector3 = P.call(0, 1.24, -0.12)
+	for i in 7:
+		var a := lerpf(-1.25, 1.25, float(i) / 6.0)
+		var dir := Vector3(sin(a) * 0.85, cos(a), 0.35).normalized()
+		var length := (0.34 if i % 2 == 0 else 0.27) * s
+		var basis := Basis.looking_at(dir, Vector3.BACK)
+		var col := leaf if i % 2 == 0 else leaf_dark
+		b.ellipsoid(fan_base + dir * length * 0.55, Vector3(0.055 * s, 0.008 * s, length * 0.55), &"head", K.SKIN_THIN, col,
+			col.darkened(0.2), 10, basis)
+	# 어깨의 잎 망토: 양 어깨에서 등으로 늘어진 큰 잎
+	for sx: float in [-1.0, 1.0]:
+		for k in 3:
+			var base: Vector3 = P.call(sx * (0.08 + 0.05 * k), 1.0, -0.02 + 0.05 * k)
+			var dir := Vector3(sx * 0.35, -1.0, 0.35 + 0.1 * k).normalized()
+			var basis := Basis.looking_at(dir, Vector3(sx, 0.0, 0.6).normalized())
+			b.ellipsoid(base + dir * 0.13 * s, Vector3(0.06 * s, 0.008 * s, 0.15 * s), &"chest", K.SKIN_THIN,
+				leaf if k != 1 else leaf_dark, leaf_dark, 10, basis)
+	# 잎 치마: 허리 둘레로 늘어진 잎 열
+	for i in 10:
+		var a := TAU * float(i) / 10.0
+		var out := Vector3(sin(a), 0.0, cos(a))
+		var base: Vector3 = P.call(0, 0.6, 0) + out * 0.15 * s
+		var dir := (Vector3.DOWN + out * 0.3).normalized()
+		var basis := Basis.looking_at(dir, out)
+		b.ellipsoid(base + dir * 0.1 * s, Vector3(0.05 * s, 0.007 * s, 0.12 * s), &"root", K.SKIN_THIN,
+			leaf if i % 2 == 0 else leaf_dark, leaf_dark, 10, basis)
+	# 허리 뒤의 독 박(누런 박 + 목 + 나무 마개, 초록 독이 배어 나온 자국): 약점
+	var gourd: Vector3 = P.call(0.09, 0.6, 0.23)
+	b.ellipsoid(gourd, Vector3(0.075, 0.095, 0.075) * s, &"root", K.WOOD, Color(0.74, 0.58, 0.26), Color(0.5, 0.38, 0.16), 14,
+		Basis.IDENTITY, func(v: Vector3, _n: Vector3, c: Color) -> Color:
+			var drip := smoothstep(0.6, 0.85, SpeciesModels.noise3(v * 30.0)) * smoothstep(gourd.y + 0.02 * s, gourd.y + 0.09 * s, v.y)
+			return Color(c.lerp(Color(0.3, 0.7, 0.15), drip * 0.7), c.a))
+	b.ellipsoid(gourd + Vector3(0, 0.11, 0) * s, Vector3(0.028, 0.035, 0.028) * s, &"root", K.WOOD, Color(0.68, 0.52, 0.22))
+	b.ellipsoid(gourd + Vector3(0, 0.15, 0) * s, Vector3(0.02, 0.014, 0.02) * s, &"root", K.WOOD, wood.darkened(0.3))
+	b.socket(&"gourd", &"root", Transform3D(Basis(), gourd - b.bone_pos(&"root")))
+	# 손목·발목의 덩굴 띠
+	for sn: String in ["l", "r"]:
+		for bone: StringName in [StringName("hand_" + sn), StringName("foot_" + sn)]:
+			var bp := b.bone_pos(bone)
+			var band: Array[RigBuilder.P] = [
+				RigBuilder.pt(bp + Vector3(0, 0.035, 0) * s, 0.032 * s, 0.03 * s, bone),
+				RigBuilder.pt(bp + Vector3(0, 0.01, 0) * s, 0.032 * s, 0.03 * s, bone),
+			]
+			b.loft(band, K.SKIN_THIN, vine, vine.darkened(0.2), 10, 2, Vector3.UP, false, false)

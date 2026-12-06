@@ -1,6 +1,8 @@
-"""3지역 베르데온 밀림(정글)의 몬스터 데이터 표. tools/gen_enemy_data.py가 불러 SPECIES에 더한다.
+"""3지역 써디 정글의 몬스터 데이터 표. tools/gen_enemy_data.py가 불러 SPECIES에 더한다.
 
-정글투숭이 + 7종(희귀 1: 이끼섬 거북) + 보스 「동물의 왕-국」. 레벨대는 스핑크스(Lv 15)를 쓰러뜨린 뒤의 수준(Lv 16~21).
+정글투숭이 + 7종(희귀 1: 이끼섬 거북) + 보스 「동물의 왕-국」과 보스가 부르는 것들(정글 고블린, 카탈로그에 세지 않는 분신).
+레벨대는 스핑크스(Lv 15)를 쓰러뜨린 뒤의 수준(Lv 16~19). 보스와 보스가 부르는 모든 것은 Lv 20 고정(사장님 결정):
+보스·정글 고블린·분신은 데이터가 Lv 20이고, 불려 온 밀림의 생물은 BeastKingdom이 EnemyLevel로 Lv 20에 맞춘다.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ def atk(aid: str, name: str, kind: int, **kw) -> dict:
 
 
 SPECIES: list[dict] = [
-    # --- 3지역 베르데온 밀림 ---
+    # --- 3지역 써디 정글 ---
     dict(
         id="jungle_monkey", display_name="정글투숭이", family="원숭이", threat_tier=NORMAL, combat_role="협공",
         description="긴 팔과 둥글게 말린 꼬리의 밀림 원숭이. 무조건 둘이 붙어 다닌다. 싸움이 붙으면 한 마리가 앞에서 "
@@ -184,11 +186,13 @@ SPECIES: list[dict] = [
         id="beast_kingdom", display_name="동물의 왕-국", family="키메라", threat_tier=BOSS, combat_role="보스·소환",
         description="밀림의 모든 생물이 하나로 합쳐진 짐승의 왕. 사자의 머리와 갈기, 철갑충의 뿔, 표범 무늬 앞발, "
         "왕부리새의 머리와 날개, 거북의 등딱지, 뱀 꼬리가 한 몸에 붙어 있다. 짐승왕의 광장 왕좌에 웅크려 잠들어 있다. "
-        "깨어나면 「왕국의 부름」으로 밀림의 생물을 종류마다 한 마리씩(정글투숭이는 한 쌍) 모두 불러낸다. "
-        "백성이 남아 있는 동안 받는 피해가 크게 줄고, 다 쓰러뜨리면 왕국이 흔들려 가슴의 「왕국의 심장」(약점)이 드러난다. "
+        "깨어나면 「왕국의 부름」으로 밀림의 생물을 종류마다 한 마리씩(정글투숭이는 한 쌍) 모두 불러내고, "
+        "부른 것이 하나라도 남아 있으면 「백성의 방패」(방벽)가 모든 공격을 막는다. 2단계에는 정예 근위대 다섯을, "
+        "3단계에는 분신 셋을 만들고 분신이 다 쓰러지면 정글 고블린 열을 부른다. 방벽이 풀리면 왕국이 흔들려 "
+        "가슴의 「왕국의 심장」(약점)이 드러난다. 왕과 왕이 부르는 것은 모두 Lv 20이다. "
         "부위마다 공격이 다르다: 사자 발톱, 철갑충 뿔 돌진(돌 석상에 부딪히면 기절), 뒤쪽을 노리는 뱀 꼬리 독, "
         "날개 돌풍과 왕부리 씨앗 세례(2단계), 등딱지 지진(3단계).",
-        level=21, max_hp=5200, defense=0.2, walk_speed=2.8, run_speed=7.0, turn_speed_deg=110, poise=420,
+        level=20, max_hp=5200, defense=0.2, walk_speed=2.8, run_speed=7.0, turn_speed_deg=110, poise=420,
         stagger_duration=1.6, mass_kg=3600, sight_range=55, sight_fov_deg=240, proximity_sense=9.0, hearing_mult=1.0,
         leash_radius=44, boss_status_rules=True,
         attacks=[
@@ -212,5 +216,49 @@ SPECIES: list[dict] = [
         ],
         burn_mult=0.8, chill_mult=0.9, shock_mult=1.1, bleed_mult=0.9, poison_mult=0.6, xp_reward=2200,
         resonance_on_kill=60, ammo_drop_chance=1.0, heal_drop_chance=1.0, model_id="beast_kingdom",
+    ),
+    # --- 보스가 부르는 것 ---
+    dict(
+        id="jungle_goblin", display_name="정글 고블린", family="고블린", threat_tier=NORMAL, combat_role="사격·독(바람총)",
+        description="얼굴을 통째로 가리는 긴 코의 나무 가면을 쓰고, 머리 뒤로 큰 잎을 부채처럼 펼치고 잎 망토를 두른 밀림의 고블린. "
+        "1지역 고블린·사막 고블린과 달리 칼이나 총 대신 긴 바람총을 든다. 「동물의 왕-국」이 마지막 단계에 부르는 왕국의 근위대로, "
+        "왕이 부를 때만 나타난다. 거리를 두고 독침을 불고(독), 곁에 붙으면 독침으로 찌르거나(막을 수 있다) 뒤로 재주를 넘어 "
+        "물러난다. 나무 가면은 총알을 막는다(부수면 맨얼굴이 약점이 된다). 허리 뒤에 찬 독 박이 큰 약점이다 — 옆이나 뒤로 돌아 "
+        "노려라. 잎 망토 때문에 불에 약하다.",
+        level=20, max_hp=170, defense=0.05, walk_speed=2.6, run_speed=6.6, turn_speed_deg=520, poise=28,
+        stagger_duration=0.8, mass_kg=30, sight_range=32, sight_fov_deg=170, proximity_sense=4.0, hearing_mult=1.2,
+        leash_radius=40, pack_alert_radius=20,
+        attacks=[
+            atk("blow_dart", "독침 바람총", PROJECTILE, parryable=False, min_range=4.0, max_range=22.0, windup=0.85,
+                active_time=0.1, recovery=0.55, cooldown=2.6, damage=8, projectile_speed=34, projectile_gravity=1.5,
+                projectile_blast_radius=0.9, poison_buildup=24, token_group=TOKEN_RANGED),
+            atk("dart_stab", "독침 찌르기", STRIKE, max_range=1.9, windup=0.5, active_time=0.15, recovery=0.6, cooldown=1.8,
+                damage=12, reach=1.7, hit_angle_deg=80, knockback=2, poison_buildup=18),
+            # 뒤로 재주넘기는 공격이 아니라 몸짓이다(JungleGoblin.start_flip: 곁에 붙으면 뒤로 넘어 물러난다).
+        ],
+        burn_mult=1.5, poison_mult=0.3, xp_reward=90, resonance_on_kill=6, ammo_drop_chance=0.35,
+        heal_drop_chance=0.08, model_id="jungle_goblin",
+    ),
+    dict(
+        id="beast_kingdom_clone", display_name="동물의 왕-국의 분신", family="키메라", threat_tier=ELITE,
+        combat_role="보스 분신", in_catalog=False,
+        description="「동물의 왕-국」이 마지막 단계에서 스스로를 나누어 만든 분신. 본체를 꼭 닮았지만 작고, 몸빛이 짙은 이끼색이며 "
+        "초록 그림자 같은 기운에 싸여 있다. 사자 발톱·철갑충 뿔 돌진·뱀 꼬리 독을 쓴다. 가슴의 심장이 늘 드러나 있어(약점) "
+        "본체보다 훨씬 무르다. 분신이 하나라도 남아 있으면 본체는 방벽 안에 있다.",
+        level=20, max_hp=650, defense=0.1, walk_speed=3.0, run_speed=7.4, turn_speed_deg=160, poise=150,
+        stagger_duration=1.2, mass_kg=900, sight_range=55, sight_fov_deg=240, proximity_sense=8.0, hearing_mult=1.0,
+        leash_radius=44,
+        attacks=[
+            atk("lion_claw", "사자 발톱", STRIKE, max_range=3.0, windup=0.7, active_time=0.2, recovery=0.8, cooldown=2.0,
+                damage=18, reach=3.0, hit_angle_deg=100, knockback=5, bleed_buildup=16),
+            atk("horn_charge", "철갑충 뿔 돌진", CHARGE, parryable=False, min_range=5.0, max_range=14.0, windup=1.0,
+                active_time=0.8, recovery=1.1, cooldown=5.0, damage=24, reach=2.2, hit_angle_deg=60, move_speed=15,
+                knockback=9, wall_stun=3.0),
+            atk("serpent_tail", "뱀 꼬리 독", STRIKE, parryable=False, max_range=4.6, windup=0.8, active_time=0.3,
+                recovery=0.9, cooldown=3.6, damage=12, reach=4.6, hit_angle_deg=360, knockback=5, weight=1.2,
+                poison_buildup=30),
+        ],
+        burn_mult=0.9, chill_mult=0.9, shock_mult=1.1, bleed_mult=0.9, poison_mult=0.6, xp_reward=300,
+        resonance_on_kill=12, ammo_drop_chance=0.6, heal_drop_chance=0.3, model_id="beast_kingdom_clone",
     ),
 ]

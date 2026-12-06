@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"blow_dart"
+display_name = "독침 바람총"
+kind = 3
+parryable = false
+min_range = 4.0
+max_range = 22.0
+windup = 0.85
+active_time = 0.1
+recovery = 0.55
+cooldown = 2.6
+damage = 8
+token_group = 2
+projectile_speed = 34
+projectile_gravity = 1.5
+projectile_blast_radius = 0.9
+poison_buildup = 24
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"dart_stab"
+display_name = "독침 찌르기"
+kind = 0
+max_range = 1.9
+windup = 0.5
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.8
+damage = 12
+reach = 1.7
+hit_angle_deg = 80
+knockback = 2
+poison_buildup = 18
+
+[resource]
+script = ExtResource("2_data")
+id = &"jungle_goblin"
+display_name = "정글 고블린"
+family = "고블린"
+threat_tier = 0
+combat_role = "사격·독(바람총)"
+description = "얼굴을 통째로 가리는 긴 코의 나무 가면을 쓰고, 머리 뒤로 큰 잎을 부채처럼 펼치고 잎 망토를 두른 밀림의 고블린. 1지역 고블린·사막 고블린과 달리 칼이나 총 대신 긴 바람총을 든다. 「동물의 왕-국」이 마지막 단계에 부르는 왕국의 근위대로, 왕이 부를 때만 나타난다. 거리를 두고 독침을 불고(독), 곁에 붙으면 독침으로 찌르거나(막을 수 있다) 뒤로 재주를 넘어 물러난다. 나무 가면은 총알을 막는다(부수면 맨얼굴이 약점이 된다). 허리 뒤에 찬 독 박이 큰 약점이다 — 옆이나 뒤로 돌아 노려라. 잎 망토 때문에 불에 약하다."
+model_id = &"jungle_goblin"
+max_hp = 170
+defense = 0.05
+walk_speed = 2.6
+run_speed = 6.6
+turn_speed_deg = 520
+poise = 28
+stagger_duration = 0.8
+mass_kg = 30
+sight_range = 32
+sight_fov_deg = 170
+proximity_sense = 4.0
+hearing_mult = 1.2
+leash_radius = 40
+pack_alert_radius = 20
+burn_mult = 1.5
+poison_mult = 0.3
+level = 20
+xp_reward = 90
+resonance_on_kill = 6
+ammo_drop_chance = 0.35
+heal_drop_chance = 0.08
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

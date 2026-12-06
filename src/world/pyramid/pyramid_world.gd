@@ -30,7 +30,7 @@ var ante_supply: SupplyPoint
 var rooms: Array[TreasureRoom] = []
 var maze_groups: Array[EncounterGroup] = []
 var nav_region: NavigationRegion3D
-## 스핑크스의 방 북쪽의 베르데온 밀림 포탈(스핑크스를 쓰러뜨린 캐릭터에게만 보인다, JungleWorld.place_entry_portal)
+## 스핑크스의 방 북쪽의 써디 정글 포탈(스핑크스를 쓰러뜨린 캐릭터에게만 보인다, JungleWorld.place_entry_portal)
 var jungle_portal: RegionPortal
 
 var _current_area: StringName = &""

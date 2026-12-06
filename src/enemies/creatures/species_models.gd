@@ -86,6 +86,9 @@ static func template(model_id: StringName) -> RigTemplate:
 			b = SediaModels.chest_mimic()
 		&"desert_goblin":
 			b = goblin(&"desert_goblin")
+		# 3지역 써디 정글: 「동물의 왕-국」이 부르는 정글 고블린(몸은 고블린, 차림은 JungleModels.jungle_goblin_gear)
+		&"jungle_goblin":
+			b = goblin(&"jungle_goblin")
 		&"sand_lizard":
 			b = SediaModels.sand_lizard()
 		&"dune_fox":
@@ -542,6 +545,12 @@ static func goblin(role: StringName) -> RigBuilder:
 			s = 1.04
 			skin = Color(0.55, 0.42, 0.28)
 			belly = Color(0.7, 0.58, 0.42)
+		&"jungle_goblin":
+			# 정글 고블린: 이끼처럼 짙은 녹갈색 피부에 붉은 흙 칠(가로 줄무늬), 조금 작고 구부정한 몸
+			s = 0.92
+			skin = Color(0.25, 0.31, 0.17)
+			belly = Color(0.4, 0.41, 0.27)
+	var jungle_paint := role == &"jungle_goblin"
 	var b := RigBuilder.new()
 	var mot := mottle(0.1, 7.0)
 	var blotch := mottle(0.14, 2.2, Vector3(11, 3, 7))
@@ -559,6 +568,10 @@ static func goblin(role: StringName) -> RigBuilder:
 			var side_f := smoothstep(0.35, 0.8, absf(n.x))
 			var band := smoothstep(0.6, 1.0, sin(v.y / s * 95.0)) * smoothstep(0.78 * s, 0.86 * s, v.y) * smoothstep(1.0 * s, 0.92 * s, v.y)
 			col = col.lerp(col.darkened(0.35), band * side_f * 0.7)
+		# 정글 고블린의 붉은 흙 칠: 팔·가슴·넓적다리에 가로 줄
+		if jungle_paint:
+			var stripe := smoothstep(0.72, 0.95, sin(v.y / s * 42.0 + absf(v.x) / s * 9.0)) * smoothstep(0.3 * s, 0.45 * s, v.y)
+			col = col.lerp(Color(0.62, 0.2, 0.1), stripe * 0.65)
 		return Color(col, c.a)
 	var P := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z) * s
 	b.bone(&"root", &"", P.call(0, 0.62, 0))
@@ -734,6 +747,9 @@ static func goblin(role: StringName) -> RigBuilder:
 		&"desert_goblin":
 			cloth = Color(0.7, 0.58, 0.42)
 			leather = Color(0.4, 0.26, 0.14)
+		&"jungle_goblin":
+			cloth = Color(0.2, 0.33, 0.12)
+			leather = Color(0.3, 0.2, 0.12)
 	var skirt: Array[RigBuilder.P] = [
 		RigBuilder.pt(P.call(0, 0.66, -0.01), 0.148 * s, 0.14 * s, &"root"),
 		RigBuilder.pt(P.call(0, 0.58, 0.0), 0.16 * s, 0.15 * s, &"root"),
@@ -775,6 +791,8 @@ static func _goblin_role_gear(b: RigBuilder, role: StringName, s: float, skin: C
 	match role:
 		&"desert_goblin":
 			_desert_goblin_gear(b, s, cloth, leather)
+		&"jungle_goblin":
+			JungleModels.jungle_goblin_gear(b, s)
 		&"goblin_scout":
 			# 두건: 머리를 덮는 천
 			var hood: Array[RigBuilder.P] = [

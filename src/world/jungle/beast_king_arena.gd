@@ -1,11 +1,13 @@
 class_name BeastKingArena
 extends Node3D
-## 3지역 보스 전장 「짐승왕의 광장」: 베르데온 밀림 북쪽 깊은 곳, 덩굴에 덮인 옛 돌 광장(반경 26m).
+## 3지역 보스 전장 「짐승왕의 광장」: 써디 정글 북쪽 깊은 곳, 덩굴에 덮인 옛 돌 광장(반경 26m).
 ## 늪턱 구렁·스핑크스의 방과 같은 규칙(기획서 §16):
-## - 광장 북쪽 왕좌 앞에 「동물의 왕-국」이 웅크려 잠들어 있다. 광장 안으로 들어서면 깨어나 싸움이 시작된다(보스 체력바).
+## - 광장 북쪽 왕좌 앞에 「동물의 왕-국」(Lv 20)이 웅크려 잠들어 있다. 광장 안으로 들어서면 깨어나 싸움이 시작된다(보스 체력바).
+##   왕이 부른 것이 남아 있으면 방벽이 모든 공격을 막는다(1단계 밀림의 생물, 2단계 정예 근위대, 3단계 분신 → 정글 고블린).
+##   광장은 야외라 스핑크스의 방처럼 문이 잠기거나 밖에서 쏜 공격이 무효가 되지는 않는다.
 ## - 광장 둘레의 짐승 석상 넷: 뿔 돌진이 여기에 부딪히면 보스가 한참 정신을 잃는다(가슴의 「왕국의 심장」이 드러난다).
 ## - 광장 남쪽에 보스전 직전 거점(휴식·보급·부활). 상대가 광장을 떠나 6초가 지나거나 쓰러지면 싸움이 처음으로 돌아간다
-##   (불러낸 백성도 사라진다). 처치 기록은 저장되고 다시 나타나지 않는다.
+##   (불러낸 것도 모두 사라진다). 처치 기록은 저장되고 다시 나타나지 않는다.
 ## - 처음 쓰러뜨리면 전용 보상(유니크 대도 「짐승왕의 송곳니」는 공방 창고로, 핵, 칭호)을 확정으로 주고,
 ##   그 자리에 유니크 산탄총 「만물의 포효」를 떨어뜨린다. 줍지 않고 떠나도 다시 오면 광장 가운데에 놓여 있다.
 
@@ -91,7 +93,10 @@ func boss_bar_state() -> Dictionary:
 	var hint := ""
 	var hot := false
 	if boss.guarded:
-		hint = "백성의 방패 — 불려 온 밀림의 생물을 모두 쓰러뜨려라 (남은 %d)" % boss.minions_alive()
+		if boss.minions_alive() > 0:
+			hint = "백성의 방패 — %s을(를) 모두 쓰러뜨려라 (남은 %d)" % [boss.stage_target_name(), boss.minions_alive()]
+		else:
+			hint = "백성의 방패 — %s이(가) 온다" % boss.stage_target_name()
 	elif boss.heart_exposed():
 		hint = "「왕국의 심장」이 드러났다 — 가슴을 노려라%s" % (" (%d초)" % ceili(boss.heart_time_left()) if boss.heart_time_left() > 0.0 else "")
 		hot = true
@@ -126,8 +131,8 @@ func _on_boss_awakened() -> void:
 	_leave_timer = 0.0
 	GameState.record_boss(BOSS_ID, "attempts")
 	var first_sight := GameState.record_boss(BOSS_ID, "seen")
-	var sub := "불려 온 백성을 모두 쓰러뜨리면 「왕국의 심장」이 드러난다 · 뿔 돌진을 석상에 부딪히게 하라" if first_sight \
-		else "베르데온 밀림 보스"
+	var sub := "왕이 부른 것을 모두 쓰러뜨려야 방벽이 풀린다 · 뿔 돌진을 석상에 부딪히게 하라" if first_sight \
+		else "%s 보스 · Lv %d" % [RegionDB.region_name(RegionDB.JUNGLE), BeastKingdom.FIXED_LEVEL]
 	GameEvents.announce("보스 · %s" % boss.data.display_name, sub, GameEvents.AnnounceKind.SYSTEM)
 	Sfx.play_ui(&"boss_sting")
 	fight_started.emit()
@@ -180,8 +185,8 @@ func _grant_first_kill() -> void:
 	GameState.add_silver(FIRST_KILL_SILVER)
 	GameState.grant_title(TITLE)
 	GameEvents.announce("보스 처치 · %s" % GameDB.enemy(BOSS_ID).display_name,
-		"유니크 대도 「짐승왕의 송곳니」(무기 공방 창고) · 왕국의 핵 · 키메라 갈기 3 · 은화 %d · 칭호 「%s」" % [
-			FIRST_KILL_SILVER, TitleDB.title_name(TITLE)], GameEvents.AnnounceKind.DISCOVERY)
+		"유니크 대도 「짐승왕의 송곳니」(무기 공방 창고) · 왕국의 핵 · 키메라 갈기 3 · %s · 칭호 「%s」" % [
+			Money.text(FIRST_KILL_SILVER), TitleDB.title_name(TITLE)], GameEvents.AnnounceKind.DISCOVERY)
 	Sfx.play_ui(&"unlock")
 
 

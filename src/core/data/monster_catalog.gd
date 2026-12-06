@@ -7,7 +7,7 @@ const CATEGORIES: Array[StringName] = [&"normal", &"rare", &"boss"]
 const TARGETS := {&"normal": 250, &"rare": 50, &"boss": 12}
 const NAMES := {&"normal": "일반", &"rare": "희귀", &"boss": "보스"}
 ## 지역별 목표(기획서 §25.3: 한 번에 다 만들지 않고 지역별로 채운다). 문서의 「지역별 배분」 표와 같다.
-## 지금 만든 지역만 적는다(1지역 퍼시 외곽권, 2지역 세디아 — 대피라미드 안은 세디아에 센다, 3지역 베르데온 밀림).
+## 지금 만든 지역만 적는다(1지역 퍼시 외곽권, 2지역 세디아 — 대피라미드 안은 세디아에 센다, 3지역 써디 정글).
 const REGION_TARGETS := {
 	&"percy_outskirts": {&"normal": 20, &"rare": 4, &"boss": 1},
 	&"sedia": {&"normal": 22, &"rare": 4, &"boss": 1},
@@ -31,10 +31,10 @@ const SPECIES_REGION := {
 	&"baby_sphinx": &"sedia", &"sand_worm": &"sedia", &"dune_vulture": &"sedia", &"bandage_mummy": &"sedia",
 	&"sphinx": &"sedia", &"chest_mimic": &"sedia", &"desert_goblin": &"sedia", &"sand_scarab": &"sedia",
 	&"stone_guardian": &"sedia", &"mummy_priest": &"sedia", &"sand_lizard": &"sedia", &"dune_fox": &"sedia",
-	# 3지역 베르데온 밀림
+	# 3지역 써디 정글(야외 8종 + 보스 + 보스가 부를 때만 나오는 정글 고블린. 왕의 분신은 카탈로그에 세지 않는다)
 	&"jungle_monkey": &"jungle", &"dart_frog": &"jungle", &"vine_snake": &"jungle", &"shadow_jaguar": &"jungle",
 	&"great_beak": &"jungle", &"gulp_trap": &"jungle", &"rhino_beetle": &"jungle", &"moss_tortoise": &"jungle",
-	&"beast_kingdom": &"jungle",
+	&"beast_kingdom": &"jungle", &"jungle_goblin": &"jungle",
 }
 
 

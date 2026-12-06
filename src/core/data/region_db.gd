@@ -8,7 +8,7 @@ const PERCY := &"percy_outskirts"
 const SEDIA := &"sedia"
 ## 세디아의 대피라미드 안(미로와 스핑크스의 방). 피라미드 입구의 문으로 드나든다.
 const PYRAMID := &"sedia_pyramid"
-## 3지역 베르데온 밀림(정글). 스핑크스를 쓰러뜨린 캐릭터만 스핑크스의 방 포탈로 들어온다.
+## 3지역 써디 정글. 스핑크스를 쓰러뜨린 캐릭터만 스핑크스의 방 포탈로 들어온다.
 const JUNGLE := &"jungle"
 
 ## id → {name, number(지역 번호), boss, unlock_boss(이 지역으로 가는 포탈을 여는 보스),
@@ -18,7 +18,7 @@ const REGIONS := {
 	SEDIA: {"name": "세디아", "number": 2, "boss": &"sphinx", "unlock_boss": &"mire_maw"},
 	PYRAMID: {"name": "대피라미드", "number": 2, "boss": &"sphinx", "unlock_boss": &"", "parent": SEDIA,
 		"subtitle": "세디아 · 스핑크스가 잠든 미로"},
-	JUNGLE: {"name": "베르데온 밀림", "number": 3, "boss": &"beast_kingdom", "unlock_boss": &"sphinx",
+	JUNGLE: {"name": "써디 정글", "number": 3, "boss": &"beast_kingdom", "unlock_boss": &"sphinx",
 		"subtitle": "3지역 · 숨 막히는 초록의 바다"},
 }
 ## 지역 순서
