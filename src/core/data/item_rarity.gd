@@ -50,6 +50,11 @@ const TABLE := [
 const BASE_VALUE_MIN := 500
 const BASE_VALUE_MAX := 999
 
+## 재료 등급(사장님 결정: 재료도 무기와 같은 12등급): 재료의 시장가치(은화)가 이 값 이상이면 그 등급이다.
+## 재료는 무기보다 싸므로 범위가 따로 있다. 등급마다 2배씩 오른다(일반 ~99 · 초일반 100~ · 레어 200~ · 에픽 400~ ·
+## 전설 800~ · 신화 1,600~ · 유니크 3,200~ …). 희귀 전리품은 전설, 보스 핵은 신화·유니크가 된다.
+const MATERIAL_VALUE_MIN: Array[int] = [0, 100, 200, 400, 800, 1_600, 3_200, 6_400, 12_800, 25_600, 51_200, 102_400]
+
 ## 예전 6단계(표준·개량·희귀·에픽·전설·유니크)의 값 → 지금 등급. 예전 유니크는 지금 유니크(6)로 옮긴다.
 const LEGACY_TIERS: Array[int] = [Tier.STANDARD, Tier.IMPROVED, Tier.RARE, Tier.EPIC, Tier.LEGENDARY, Tier.UNIQUE]
 
@@ -99,6 +104,21 @@ static func weapon_value(base_value: int, tier: int, fixed: int = 0) -> int:
 	var r := value_range(tier)
 	var v := fixed if fixed > 0 else int(round(float(clampi(base_value, BASE_VALUE_MIN, BASE_VALUE_MAX)) * value_mult(tier)))
 	return clampi(v, r[0], r[1])
+
+
+## 재료의 등급: 시장가치(은화)로 정한다(MATERIAL_VALUE_MIN).
+static func material_tier(value: int) -> int:
+	var tier := 0
+	for i in COUNT:
+		if value >= MATERIAL_VALUE_MIN[i]:
+			tier = i
+	return tier
+
+
+## 이 등급 재료의 시장가치 범위 [최저, 최고](은화). 맨 위는 최고가 없다(-1).
+static func material_value_range(tier: int) -> Array[int]:
+	var t := clamp_tier(tier)
+	return [MATERIAL_VALUE_MIN[t], MATERIAL_VALUE_MIN[t + 1] - 1 if t + 1 < COUNT else -1]
 
 
 # --- 빛기둥·테두리 ---

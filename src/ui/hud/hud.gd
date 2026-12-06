@@ -613,7 +613,7 @@ func _update_field(delta: float) -> void:
 	if area_name != "":
 		place = area_name if _region.region_id() == RegionDB.PERCY else "%s · %s" % [_region.region_name(), area_name]
 	_area_label.text = "%s  ·  %s %s" % [place, dn.phase_name(), dn.clock_text()]
-	_silver_label.text = Money.text(GameState.silver)
+	_silver_label.text = GameState.money_text()
 	_update_boss_bar()
 
 

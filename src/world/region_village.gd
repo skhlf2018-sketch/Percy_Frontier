@@ -1,0 +1,62 @@
+class_name RegionVillage
+extends Node3D
+## 지역 마을의 시설(사장님 결정: 지역마다 마을이 하나씩 있고, 마을마다 대장간이 있다. 금전점도 둔다).
+## 1지역은 퍼시 마을(PercyTown, 무기 공방이 대장간이고 금전점은 광장 북쪽 노점)이고, 따로 마을이 없는 지역은
+## 도착 거점(관문 야영지)을 마을로 삼아 대장간·금전점 노점(VillageStall)과 주인(TownNpc.VILLAGE_NPCS)을 세운다.
+## RegionWorld가 지역을 다 만든 뒤에 붙인다(지역 장면 파일은 건드리지 않고 이 표만 늘리면 된다).
+
+## 지역 → {name: 마을 이름, center: 마을 한가운데(x, z), npcs: 주인 id → 한가운데에서 떨어진 자리(x, z)}
+## 주인은 한가운데(모닥불·거점 쪽)를 보고 서고, 노점은 주인 뒤에 선다. 관문 포탈·천막·상자를 비켜 둔다.
+const VILLAGES := {
+	RegionDB.SEDIA: {"name": "세디아 관문", "center": DesertLayout.GATE,
+		"npcs": {&"sedia_smith": Vector2(12, 4), &"sedia_changer": Vector2(6, 11)}},
+	RegionDB.JUNGLE: {"name": "밀림 관문", "center": JungleLayout.GATE,
+		"npcs": {&"jungle_smith": Vector2(12, 8), &"jungle_changer": Vector2(3, 13)}},
+}
+## 노점 간판 글자
+const SIGNS := {&"forge": "대장간", &"changer": "금전점"}
+
+## 주인: id → TownNpc
+var npcs: Dictionary = {}
+var stalls: Array[VillageStall] = []
+
+
+static func has_village(region_id: StringName) -> bool:
+	return VILLAGES.has(region_id)
+
+
+static func village_name(region_id: StringName) -> String:
+	return String(VILLAGES[region_id].name) if VILLAGES.has(region_id) else ""
+
+
+func build(world: RegionWorld) -> void:
+	var v: Dictionary = VILLAGES.get(world.region_id(), {})
+	if v.is_empty():
+		return
+	var center: Vector2 = v.center
+	var spots: Dictionary = v.npcs
+	for id: StringName in spots:
+		var def := TownNpc.def_of(id)
+		var at: Vector2 = center + (spots[id] as Vector2)
+		var to_center := center - at
+		var xf := Transform3D(Basis(Vector3.UP, atan2(to_center.x, to_center.y)), world.ground_point(at))
+		var service: StringName = def.get("service", &"")
+		var stall := VillageStall.new().setup(
+			VillageStall.Kind.FORGE if service == &"forge" else VillageStall.Kind.CHANGER, String(SIGNS.get(service, "")))
+		stall.transform = xf
+		add_child(stall)
+		stalls.append(stall)
+		var npc := TownNpc.new()
+		npc.setup(id)
+		npc.transform = xf
+		add_child(npc)
+		npcs[id] = npc
+
+
+## 하는 일(forge·changer)이 같은 주인(없으면 null)
+func npc_for(service: StringName) -> TownNpc:
+	for id: StringName in npcs:
+		var npc: TownNpc = npcs[id]
+		if npc.service == service:
+			return npc
+	return null

@@ -277,6 +277,13 @@ func _build_facilities() -> void:
 	spots["notice_board"] = Transform3D(board_basis, board_pos + board_basis * Vector3(0.0, 0.0, 1.3))
 	spots["clerk"] = Transform3D(board_basis, board_pos + board_basis * Vector3(1.9, 0.0, 0.9))
 	_hunter_corner()
+	# 금전점(노점, 돈 바꾸기): 광장 북쪽 길가, 여관과 잡화점 사이. 주인은 노점 앞에서 광장을 본다.
+	var changer_pos := center + Vector3(-2.0, 0.0, -17.0)
+	var changer_xf := Transform3D(_facing_center(changer_pos), changer_pos)
+	var stall := VillageStall.new().setup(VillageStall.Kind.CHANGER, "금전점")
+	stall.transform = changer_xf
+	add_child(stall)
+	spots["changer"] = changer_xf
 
 
 ## 사냥꾼 노라의 자리: 정문 안쪽 길가, 가죽 말리는 틀 앞

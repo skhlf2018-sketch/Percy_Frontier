@@ -294,7 +294,7 @@ func _build_gear() -> void:
 	for it: WeaponItem in GameState.warehouse:
 		_weapon_rows(_gear_box, it, false)
 	_build_grade_table(_gear_box)
-	_text(_gear_box, "무기는 몬스터가 떨어뜨린 것을 주워서만 얻습니다. 주운 무기는 가방(%d칸)에 들어가고, 가방에서 골라 "
+	_text(_gear_box, "무기는 몬스터가 떨어뜨린 것을 줍거나, 마을 대장간에서 재료를 넣어 만듭니다. 무기는 가방(%d칸)에 들어가고, 가방에서 골라 "
 		% GameState.BAG_SIZE + "주무기·보조 총기·근접 무기 칸에 바꿔 듭니다(피의 단검 두 자루는 합쳐집니다). 가방이 넘치면 퍼시 무기 공방 "
 		+ "창고에 맡기고, 공방에서 팔고 강화합니다(단계마다 피해 +8%, 최대 +3). 공방은 시장가치의 절반에 사 갑니다.", 17, MUTED)
 
@@ -437,10 +437,10 @@ func _build_items() -> void:
 	_clear(_items_box)
 	_build_bag_weapons()
 	_section(_items_box, "돈")
-	_text(_items_box, Money.text(GameState.silver), 26, Color(0.88, 0.9, 0.97))
-	_text(_items_box, "원으로 %s · 은화 100 = 금화 1 · 금화 10 = 플레탄화 1 · 플레탄화 10 = 다이화 1" % Money.won_text(GameState.silver),
-		17, MUTED)
-	_section(_items_box, "재료 (보관함에는 무게 제한이 없습니다)")
+	_text(_items_box, GameState.money_text(), 26, Color(0.88, 0.9, 0.97))
+	_text(_items_box, "모두 합치면 은화 %s (%s) · 은화 100 = 금화 1 · 금화 10 = 플레탄화 1 · 플레탄화 10 = 다이화 1 · 마을 금전점에서 바꿉니다"
+		% [Money.grouped(GameState.silver), Money.won_text(GameState.silver)], 17, MUTED)
+	_section(_items_box, "재료 (보관함에는 무게 제한이 없습니다 · 이름 색은 등급)")
 	var materials := 0
 	var quest_items: Array[StringName] = []
 	for id: StringName in GameState.inventory:
@@ -456,8 +456,10 @@ func _build_items() -> void:
 		chip.custom_minimum_size = Vector2(14, 14)
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(chip)
-		var name_l := _text(row, "%s  ×%d" % [ItemDB.name_of(id), GameState.item_count(id)], 20)
+		var name_l := _text(row, "%s  ×%d" % [ItemDB.name_of(id), GameState.item_count(id)], 20, ItemDB.tier_color_of(id))
 		name_l.custom_minimum_size = Vector2(260, 0)
+		var tier_l := _text(row, ItemDB.tier_name_of(id), 17, ItemDB.tier_color_of(id))
+		tier_l.custom_minimum_size = Vector2(64, 0)
 		_text(row, String(ItemDB.ITEMS[id].desc), 17, MUTED)
 		# 값은 다음 줄에: 시장가치(화폐 · 원)와 잡화점이 하나에 쳐 주는 값
 		_text(_items_box, "      " + ItemDB.value_line(id), 16, Color(0.9, 0.85, 0.66))

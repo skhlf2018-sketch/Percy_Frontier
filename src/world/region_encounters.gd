@@ -228,16 +228,16 @@ func _stream_tiles() -> void:
 		_tiles[area] = region
 		_baking += 1
 		var obstacles := _obstacles_in(area.grow(4.0))
-		_tasks.append(WorkerThreadPool.add_task(_prepare_tile.bind(area, region.get_instance_id(), obstacles), false, "내비게이션 칸"))
+		_tasks.append(WorkerThreadPool.add_task(_prepare_tile.bind(area, region.get_instance_id(), obstacles, _terrain()), false, "내비게이션 칸"))
 
 
 ## (작업 스레드) 칸 하나의 원본: 고정 충돌체 + 지형 면 + 나무 밑동·바위 상자
-func _prepare_tile(area: Rect2, region_id: int, obstacles: PackedVector4Array) -> void:
+## 지형은 주 스레드에서 미리 꺼내 넘긴다(작업 스레드가 지역 노드를 건드리면 지역을 떠나는 순간 엔진이 죽을 수 있다).
+func _prepare_tile(area: Rect2, region_id: int, obstacles: PackedVector4Array, t: TerrainGrid) -> void:
 	var nm: NavigationMesh = _template.duplicate()
 	nm.filter_baking_aabb = AABB(Vector3(area.position.x, -40.0, area.position.y), Vector3(area.size.x, 160.0, area.size.y))
 	var source := NavigationMeshSourceGeometryData3D.new()
 	source.merge(_static_source)
-	var t := _terrain()
 	if t:
 		t.add_nav_faces(source, area.grow(4.0))
 	if not obstacles.is_empty():

@@ -1473,7 +1473,7 @@ func _reward(info: DamageInfo, zone: int) -> void:
 		drops.append(Pickup.spawn_material(self, drop_origin + Vector3(rng.randf_range(-0.4, 0.4), 0.1, rng.randf_range(-0.4, 0.4)),
 			drop[0], drop[1]))
 	drops.append(Pickup.spawn_silver(self, drop_origin + Vector3(-0.3, 0.1, 0.2), ItemDB.roll_silver(data.id, rng)))
-	# 무기(기획서 §11.1): 무기는 몬스터에게서만 얻는다. 이름 있는 무기는 그 종을 처음 쓰러뜨리면 반드시 떨어진다.
+	# 무기(기획서 §11.1): 몬스터가 떨어뜨린다(대장간 제작도 있다). 이름 있는 무기는 그 종을 처음 쓰러뜨리면 반드시 떨어진다.
 	var entry := GameState.bestiary.get_entry(data.id)
 	var first_kill := entry != null and entry.kills <= 1
 	var weapons := WeaponDrops.roll(data.id, luck, first_kill, rng)

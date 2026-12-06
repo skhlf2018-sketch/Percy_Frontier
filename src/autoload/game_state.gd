@@ -43,10 +43,18 @@ var melee_weapon: StringName:
 var appearance: Dictionary = {}
 ## 누적 플레이 시간(초)
 var play_time: float = 0.0
-## 재료·의뢰 물품 보관함(아이템 id → 개수)과 돈. 돈은 은화 정수 하나로 두고, 화면에는 Money로
-## 큰 단위부터 나눠 적는다(은화 100 = 금화 1, 금화 10 = 플레탄화 1, 플레탄화 10 = 다이화 1).
+## 재료·의뢰 물품 보관함(아이템 id → 개수)
 var inventory: Dictionary = {}
-var silver: int = 0
+## 지갑: 은화·금화·플레탄화·다이화를 따로 센다(금전점에서 서로 바꾼다, Wallet).
+## 은화 100 = 금화 1, 금화 10 = 플레탄화 1, 플레탄화 10 = 다이화 1. 값을 치를 때는 알아서 모아 내고 거슬러 받는다.
+var wallet := Wallet.new()
+## 가진 돈을 모두 은화로 센 값(값 비교용). 정하면 큰 돈부터 채운다(시험·예전 저장).
+var silver: int:
+	get:
+		return wallet.total()
+	set(value):
+		wallet.set_total(value)
+		inventory_changed.emit()
 ## 의뢰 진행
 var quests: QuestLog
 ## 지금 있는 지역(RegionDB). 지역마다 지도가 따로 있다.
@@ -113,7 +121,7 @@ func reset_session() -> void:
 	appearance = HumanoidModel.default_appearance()
 	play_time = 0.0
 	inventory = {}
-	silver = 0
+	wallet = Wallet.new()
 	quests = QuestLog.new()
 	quests.item_counter = item_count
 	quests.completed.connect(_on_quest_completed)
@@ -172,6 +180,8 @@ func to_dict() -> Dictionary:
 		"areas": areas,
 		"play_time": play_time,
 		"inventory": _string_keys(inventory),
+		# 화폐별 개수(큰 단위부터 [다이화, 플레탄화, 금화, 은화]). silver는 모두 은화로 센 값(예전 판이 읽는다).
+		"wallet": wallet.to_array(),
 		"silver": silver,
 		"economy": Money.ECONOMY_VERSION,
 		"quests": quests.to_dict(),
@@ -236,11 +246,19 @@ func from_dict(d: Dictionary) -> void:
 		var id := StringName(k)
 		if ItemDB.has_item(id) and int(inv[k]) > 0:
 			inventory[id] = int(inv[k])
-	silver = maxi(int(d.get("silver", 0)), 0)
-	# 경제 판이 없는 저장(0.6.0까지)은 은화 값이 지금의 1/5이던 때의 것이다: 가게 값·보상과 같은 비율로 옮긴다.
-	# 무기 등급(예전 6단계 희귀도)은 무기마다 WeaponItem.from_dict가 옮긴다.
-	if int(d.get("economy", 1)) < Money.ECONOMY_VERSION:
-		silver *= Money.LEGACY_SILVER_SCALE
+	# 지갑(화폐별 개수). 지갑이 없는 예전 저장은 은화 합만 있다: 예전 화면에 보이던 그대로 큰 돈부터 채운다.
+	# 지갑의 합이 저장의 은화 합과 다르면(손으로 고친 저장 등) 은화 합을 믿는다.
+	wallet = Wallet.new()
+	var wallet_ok := wallet.from_array(d.get("wallet", null))
+	if wallet_ok and d.has("silver") and wallet.total() != int(d.silver):
+		wallet_ok = false
+	if not wallet_ok:
+		var total := maxi(int(d.get("silver", 0)), 0)
+		# 경제 판이 없는 저장(0.6.0까지)은 은화 값이 지금의 1/5이던 때의 것이다: 가게 값·보상과 같은 비율로 옮긴다.
+		# 무기 등급(예전 6단계 희귀도)은 무기마다 WeaponItem.from_dict가 옮긴다.
+		if int(d.get("economy", 1)) < Money.ECONOMY_VERSION:
+			total *= Money.LEGACY_SILVER_SCALE
+		wallet.set_total(total)
 	quests.from_dict(d.get("quests", {}))
 	# 지도 칸 수가 다르면(0.5까지의 작은 지도) 지역이 넓어진 만큼 칸 자리를 옮겨 드러낸다.
 	var grid := int(d.get("map_grid", LEGACY_MAP_CELLS))
@@ -573,19 +591,85 @@ func remove_item(id: StringName, count: int = 1) -> bool:
 	return true
 
 
+## 은화(동전 그대로)를 받는다: 몬스터가 떨어뜨린 은화, 보스 첫 처치 은화.
 func add_silver(amount: int) -> void:
 	if amount <= 0:
 		return
-	silver += amount
+	wallet.add_coins(Money.SILVER_UNIT, amount)
 	inventory_changed.emit()
 
 
+## 은화 amount만큼의 돈을 큰 돈부터 받는다: 가게가 사 가는 값, 의뢰 보상.
+func receive_money(amount: int) -> void:
+	if amount <= 0:
+		return
+	wallet.receive(amount)
+	inventory_changed.emit()
+
+
+## 값(은화로 센 값)을 치른다. 작은 돈부터 알아서 모아 내고 거슬러 받는다. 모자라면 false.
 func spend_silver(amount: int) -> bool:
-	if amount < 0 or silver < amount:
+	if not wallet.pay(amount):
 		return false
-	silver -= amount
 	inventory_changed.emit()
 	return true
+
+
+## 가진 돈(화폐별): "금화 5 · 은화 1,350"
+func money_text() -> String:
+	return Money.wallet_text(wallet.coins)
+
+
+# --- 금전점(화폐 바꾸기, 수수료 없음) ---
+
+## 이 화폐를 한 단계 큰 화폐로 바꾼다(은화 100 → 금화 1, 금화 10 → 플레탄화 1, 플레탄화 10 → 다이화 1).
+func exchange_up(unit: int, times: int = 1) -> bool:
+	if not wallet.exchange_up(unit, times):
+		return false
+	inventory_changed.emit()
+	return true
+
+
+## 이 화폐를 한 단계 작은 화폐로 바꾼다(금화 1 → 은화 100 …).
+func exchange_down(unit: int, times: int = 1) -> bool:
+	if not wallet.exchange_down(unit, times):
+		return false
+	inventory_changed.emit()
+	return true
+
+
+## 모두 큰 돈으로 정리한다. 바뀐 것이 있으면 true.
+func tidy_money() -> bool:
+	if not wallet.tidy_up():
+		return false
+	inventory_changed.emit()
+	return true
+
+
+# --- 대장간 제작(Forge) ---
+
+## 지역 대장간에서 무기를 만든다: 재료(id → 개수)를 모두 쓰고, 나온 무기를 가방에 넣는다.
+## 만들 수 없으면(재료가 모자람·점수 부족·가방이 가득 참·그 대장간이 만들지 않는 무기) 아무것도 바꾸지 않고 null.
+func forge(region_id: StringName, base: StringName, materials: Dictionary,
+		rng: RandomNumberGenerator = null) -> WeaponItem:
+	if Forge.block_reason(region_id, base, materials, inventory, bag_full()) != "":
+		return null
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	var item := Forge.make(base, materials, rng)
+	if item == null:
+		return null
+	for id: StringName in materials:
+		var n := int(materials[id])
+		if n > 0:
+			inventory[id] = item_count(id) - n
+			if int(inventory[id]) <= 0:
+				inventory.erase(id)
+	bag.append(item)
+	inventory_changed.emit()
+	loadout_changed.emit()
+	return item
 
 
 # --- 든 무기·창고·강화(기획서 §9.5, §11.5) ---
@@ -864,7 +948,7 @@ func _on_quest_completed(id: StringName) -> void:
 	var q := QuestDB.get_quest(id)
 	var reward: Dictionary = q.get("reward", {})
 	if int(reward.get("silver", 0)) > 0:
-		add_silver(int(reward.silver))
+		receive_money(int(reward.silver))
 	var cons: Dictionary = reward.get("consumables", {})
 	for cid in cons:
 		GameEvents.consumable_granted.emit(cid, int(cons[cid]))
