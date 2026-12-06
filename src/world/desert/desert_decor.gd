@@ -101,6 +101,8 @@ func _blocked(p: Vector2, margin: float) -> bool:
 		return true
 	if p.distance_to(DesertLayout.OASIS) < DesertLayout.OASIS_RADIUS + 4.0:
 		return true
+	if p.distance_to(DesertLayout.OASIS_VILLAGE) < DesertLayout.VILLAGE_RADIUS + 3.0:
+		return true
 	for id: StringName in DesertLayout.BEACONS:
 		if p.distance_to(DesertLayout.BEACONS[id]) < 8.0:
 			return true

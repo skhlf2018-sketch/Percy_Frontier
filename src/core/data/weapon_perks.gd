@@ -6,7 +6,10 @@ extends RefCounted
 ##  - 레어: 작은 특성 1 + 빌드 특성 1
 ##  - 에픽: 작은 특성 1 + 빌드 특성 1 + 특수 작동 1
 ##  - 전설: 무기마다 정해진 고유 특성 + 작은 특성 1 + 빌드 특성 1
-##  - 신화 이상(신화·유니크·울트라·슈퍼·개발자·해커·meme): 정해진 경로로만 얻는 이름 있는 무기(특성을 굴리지 않는다)
+##  - 신화 이상: 이름 있는 무기(WeaponDrops.NAMED)는 특성이 정해져 있다(굴리지 않는다).
+##    대장간에서 보스 핵으로 아주 드물게 나오는 신화~슈퍼 무기(Forge)만 굴린다. 등급마다 하나씩 더 붙는다:
+##    신화 = 고유 특성(있으면) + 작은 1 + 빌드 1 + 특수 1, 유니크 = 작은 하나 더, 울트라 = 빌드 하나 더, 슈퍼 = 특수 하나 더
+##    (무기에 맞는 특성이 모자라면 그만큼 덜 붙는다).
 
 enum Kind { MINOR, BUILD, SPECIAL, SIGNATURE }
 
@@ -88,10 +91,20 @@ static func roll(rarity: int, base_id: StringName, is_gun: bool, uses_mag: bool,
 		ItemRarity.Tier.EPIC:
 			plan = [Kind.MINOR, Kind.BUILD, Kind.SPECIAL]
 		ItemRarity.Tier.LEGENDARY:
-			var sig: Array = SIGNATURES.get(base_id, [])
-			if not sig.is_empty():
-				out.append(sig[0])
 			plan = [Kind.MINOR, Kind.BUILD]
+		ItemRarity.Tier.MYTHIC:
+			plan = [Kind.MINOR, Kind.BUILD, Kind.SPECIAL]
+		ItemRarity.Tier.UNIQUE:
+			plan = [Kind.MINOR, Kind.MINOR, Kind.BUILD, Kind.SPECIAL]
+		ItemRarity.Tier.ULTRA:
+			plan = [Kind.MINOR, Kind.MINOR, Kind.BUILD, Kind.BUILD, Kind.SPECIAL]
+		_:
+			if rarity > ItemRarity.Tier.ULTRA:
+				plan = [Kind.MINOR, Kind.MINOR, Kind.BUILD, Kind.BUILD, Kind.SPECIAL, Kind.SPECIAL]
+	if rarity >= ItemRarity.Tier.LEGENDARY:
+		var sig: Array = SIGNATURES.get(base_id, [])
+		if not sig.is_empty():
+			out.append(sig[0])
 	for kind in plan:
 		var id := _pick(kind, is_gun, uses_mag, rng, out)
 		if id != &"":

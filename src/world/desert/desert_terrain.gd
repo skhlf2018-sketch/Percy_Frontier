@@ -33,7 +33,8 @@ func _cache_name() -> String:
 
 func _cache_key() -> String:
 	return WorldCache.make_key(SCRIPTS, [CELLS, DesertLayout.SEED, DesertLayout.SCALE, DesertLayout.MESA_ROCKS,
-		DesertLayout.PATH, DesertLayout.SIDE_PATHS, DesertLayout.WADI, DesertLayout.BEACONS])
+		DesertLayout.PATH, DesertLayout.SIDE_PATHS, DesertLayout.WADI, DesertLayout.BEACONS,
+		DesertLayout.OASIS_VILLAGE, DesertLayout.VILLAGE_RADIUS, DesertLayout.VILLAGE_HEIGHT])
 
 
 func _new_sampler() -> RefCounted:
