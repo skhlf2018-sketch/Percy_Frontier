@@ -1,0 +1,103 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"snap_bite"
+display_name = "부리 물기"
+kind = 0
+max_range = 3.0
+windup = 0.7
+active_time = 0.2
+recovery = 0.9
+cooldown = 2.2
+damage = 24
+reach = 2.8
+hit_angle_deg = 60
+knockback = 6
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"shell_slam"
+display_name = "등딱지 내려찍기"
+kind = 0
+parryable = false
+max_range = 4.5
+windup = 1.2
+active_time = 0.25
+recovery = 1.1
+cooldown = 5.0
+damage = 26
+reach = 4.5
+hit_angle_deg = 360
+knockback = 10
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"water_jet"
+display_name = "물줄기 뿜기"
+kind = 3
+parryable = false
+min_range = 5.0
+max_range = 20.0
+windup = 1.0
+active_time = 0.1
+recovery = 0.8
+cooldown = 4.0
+damage = 14
+knockback = 8
+token_group = 2
+projectile_speed = 20
+projectile_gravity = 5
+projectile_blast_radius = 2.2
+
+[sub_resource type="Resource" id="Atk_3"]
+script = ExtResource("1_atk")
+id = &"withdraw"
+display_name = "등딱지에 숨기"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 30.0
+windup = 0.8
+active_time = 0.4
+recovery = 0.3
+cooldown = 14.0
+weight = 0.5
+token_group = 0
+
+[resource]
+script = ExtResource("2_data")
+id = &"moss_tortoise"
+display_name = "이끼섬 거북"
+family = "거북"
+threat_tier = 2
+combat_role = "방어·버티기"
+description = "등딱지 위에 이끼와 고사리, 작은 나무까지 자라 걸어 다니는 섬처럼 보이는 늙은 거북. 천둥 폭포 웅덩이 가에만 한 마리 산다. 등딱지는 거의 뚫리지 않는다. 물줄기를 뿜고, 몸을 들었다 내리찍어 둘레를 흔들며(막을 수 없다), 다치면 등딱지 속에 숨어 상처를 아문다. 머리를 내밀었을 때만 머리(약점)를 맞힐 수 있다. 처음 쓰러뜨리면 「거북섬의 작살」을 반드시 떨어뜨린다."
+model_id = &"moss_tortoise"
+max_hp = 1500
+defense = 0.2
+walk_speed = 1.0
+run_speed = 2.2
+turn_speed_deg = 120
+poise = 200
+stagger_duration = 1.2
+mass_kg = 900
+sight_range = 24
+sight_fov_deg = 240
+proximity_sense = 5.0
+hearing_mult = 0.7
+leash_radius = 40
+burn_mult = 0.8
+chill_mult = 0.8
+shock_mult = 1.3
+bleed_mult = 0.3
+poison_mult = 0.5
+level = 19
+xp_reward = 520
+resonance_on_kill = 24
+ammo_drop_chance = 1.0
+heal_drop_chance = 0.5
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2"), SubResource("Atk_3")])

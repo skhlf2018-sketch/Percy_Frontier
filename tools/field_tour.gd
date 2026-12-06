@@ -1,6 +1,7 @@
 extends Node
 ## 필드 화면 확인 도구: 퍼시 외곽권의 주요 장소를 여러 시간대에 찍어 PNG로 저장한다.
 ##   xvfb-run -a godot --path . --resolution 1600x900 res://tools/field_tour.tscn -- --out=/절대/경로 [--only=이름]
+##   3지역 베르데온 밀림: --only=jungle (몇 장만: --only=jungle:121_,130_), 장면은 tools/jungle_tour.gd
 
 const GAME := preload("res://src/main/game.tscn")
 
@@ -107,6 +108,9 @@ func _run() -> void:
 		return
 	if only == "pyramid" or only.begins_with("pyramid:"):
 		await _pyramid_only()
+		return
+	if only == "jungle" or only.begins_with("jungle:"):
+		await preload("res://tools/jungle_tour.gd").run(self)
 		return
 	game = GAME.instantiate()
 	game.mode = Game.Mode.FIELD

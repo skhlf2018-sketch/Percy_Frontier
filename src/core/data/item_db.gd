@@ -5,7 +5,7 @@ extends RefCounted
 ## value는 시장가치(은화, Money). 잡화점은 시장가치의 절반(Money.SELL_RATIO)에 사 간다.
 ## 표와 1시간 경제: docs/design/아이템_등급_화폐_시장가치.md (0.6.0까지의 값보다 시장가치 10배·은화 5배)
 
-const ITEMS := {
+const BASE_ITEMS := {
 	&"rabbit_fur": {"name": "살인토끼 털", "value": 60, "color": Color(0.92, 0.9, 0.84),
 		"desc": "부드럽지만 질긴 털. 잡화점에서 사 간다."},
 	&"rabbit_fang": {"name": "날카로운 앞니", "value": 140, "color": Color(0.95, 0.95, 0.9),
@@ -124,7 +124,7 @@ const ITEMS := {
 }
 
 ## 몬스터별 재료 드롭: [아이템, 확률, 최소, 최대]
-const DROPS := {
+const BASE_DROPS := {
 	&"killer_rabbit": [[&"rabbit_fur", 0.7, 1, 2], [&"rabbit_fang", 0.25, 1, 1]],
 	&"rock_charger": [[&"stone_scale", 1.0, 2, 3], [&"charger_horn", 0.3, 1, 1]],
 	&"spore_spitter": [[&"fire_spore", 0.8, 1, 2], [&"spore_sac", 0.3, 1, 1]],
@@ -171,7 +171,7 @@ const DROPS := {
 	&"snap_vine": [[&"vine_bulb", 0.6, 1, 1]],
 }
 ## 몬스터별 은화 범위(처치 한 번에 떨어뜨리는 은화)
-const SILVER := {
+const BASE_SILVER := {
 	&"killer_rabbit": [10, 25],
 	&"rock_charger": [75, 125],
 	&"spore_spitter": [20, 40],
@@ -217,6 +217,11 @@ const SILVER := {
 	&"river_crayfish": [15, 30],
 	&"snap_vine": [20, 35],
 }
+
+## 지역별 파일의 재료·드롭·은화를 합친 표(3지역 정글은 JungleItems). 다른 곳은 늘 이 세 표를 본다.
+static var ITEMS: Dictionary = BASE_ITEMS.merged(JungleItems.ITEMS)
+static var DROPS: Dictionary = BASE_DROPS.merged(JungleItems.DROPS)
+static var SILVER: Dictionary = BASE_SILVER.merged(JungleItems.SILVER)
 
 
 static func has_item(id: StringName) -> bool:

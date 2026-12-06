@@ -40,8 +40,10 @@ func test_no_unique_monsters_remain() -> void:
 	var prog := MonsterCatalog.progress()
 	# 1지역 퍼시 외곽권 28종(25 + 그늘 올빼미·강 가재·덩굴 아귀꽃)
 	# + 2지역 세디아 16종(9 + 보물상자 미믹·사막 고블린·모래 풍뎅이·석상 수호자·미라 사제·모래 도마뱀·사막 여우)
-	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 28 + 16, "1지역 28종 + 2지역 16종")
-	assert_eq(int(prog[&"boss"].made), 2, "늪턱 구렁과 스핑크스")
+	# + 3지역 베르데온 밀림 9종(정글투숭이 + 7종 + 보스 「동물의 왕-국」)
+	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 28 + 16 + 9,
+		"1지역 28종 + 2지역 16종 + 3지역 9종")
+	assert_eq(int(prog[&"boss"].made), 3, "늪턱 구렁, 스핑크스, 동물의 왕-국")
 
 
 func test_every_catalog_species_has_distinct_identity() -> void:
@@ -71,6 +73,10 @@ func test_every_species_has_region_and_region_counts() -> void:
 	assert_eq(int(sedia[&"rare"].made), 1, "2지역 희귀 1(미라 사제)")
 	assert_eq(int(sedia[&"boss"].made), 1, "스핑크스")
 	assert_eq(int(sedia[&"normal"].target), 22)
+	var jungle := MonsterCatalog.region_progress(RegionDB.JUNGLE)
+	assert_eq(int(jungle[&"normal"].made), 7, "3지역 일반 7(목표 22)")
+	assert_eq(int(jungle[&"rare"].made), 1, "3지역 희귀 1(이끼섬 거북)")
+	assert_eq(int(jungle[&"boss"].made), 1, "동물의 왕-국")
 
 
 ## 새 종은 색·능력치만 바꾼 것이 아니다(§14.1~14.2): 같은 족(family)의 종끼리도 모델·공격 구성이 다르다.

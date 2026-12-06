@@ -425,12 +425,17 @@ const PLANS := {
 
 
 static func has_plan(species: StringName) -> bool:
-	return PLANS.has(species)
+	return PLANS.has(species) or JungleSpecies.has_plan(species)
+
+
+## 종의 몸 설계(지역별 파일의 설계도 찾는다: 3지역 JungleSpecies)
+static func plan_of(species: StringName) -> Dictionary:
+	return PLANS.get(species, JungleSpecies.plan(species))
 
 
 ## 종 id로 적을 만든다(장면 없이). 트리에 넣으면 _ready에서 몸이 갖춰진다.
 static func create(species: StringName) -> Enemy:
-	var plan: Dictionary = PLANS.get(species, {})
+	var plan: Dictionary = plan_of(species)
 	if plan.has("scene"):
 		# 예전 장면으로 만든 종(장면의 충돌체·피격 부위를 그대로 쓴다)
 		var packed: PackedScene = load(String(plan.scene))
@@ -449,7 +454,7 @@ static func create(species: StringName) -> Enemy:
 ## Enemy._ready에서 부른다: 모델을 입히고 충돌체·피격 부위·동작기를 갖춘다.
 static func build(e: Enemy) -> void:
 	var species := e.data.id
-	var plan: Dictionary = PLANS.get(species, {})
+	var plan: Dictionary = plan_of(species)
 	var model_id := e.data.model_id
 	var t := SpeciesModels.template(model_id)
 	if t == null:

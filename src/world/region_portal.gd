@@ -153,7 +153,7 @@ func _build() -> void:
 ## 돌 문틀: 두 단의 둥근 받침, 돌을 쌓은 두 기둥, 고리를 감싸는 아치 돌(가운데 쐐기돌), 기둥 앞면에 빛나는 새김 글자.
 ## 사막(세디아) 쪽 포탈은 모래 빛 사암에 모래가 쌓였고, 퍼시 외곽권 쪽은 이끼 낀 회색 돌이다.
 func _build_frame(col: Color) -> void:
-	var in_desert := destination != RegionDB.SEDIA
+	var in_desert := destination != RegionDB.SEDIA and destination != RegionDB.PYRAMID
 	var stone_col := Color(0.84, 0.74, 0.6) if in_desert else Color(0.56, 0.53, 0.48)
 	var b := MeshKit.Builder.new()
 	b.tangents = true
@@ -214,9 +214,11 @@ static func ro_particle(word: String) -> String:
 	return "로" if jong == 0 or jong == 8 else "으로"
 
 
-## 목적지별 빛깔: 세디아는 모래빛 금색, 퍼시 외곽권은 숲빛 청록
+## 목적지별 빛깔: 세디아(대피라미드)는 모래빛 금색, 베르데온 밀림은 짙은 풀빛, 퍼시 외곽권은 숲빛 청록
 static func portal_color(dest: StringName) -> Color:
-	return Color(1.0, 0.72, 0.3) if dest == RegionDB.SEDIA else Color(0.35, 0.95, 0.75)
+	if dest == RegionDB.JUNGLE:
+		return Color(0.42, 1.0, 0.36)
+	return Color(1.0, 0.72, 0.3) if dest == RegionDB.SEDIA or dest == RegionDB.PYRAMID else Color(0.35, 0.95, 0.75)
 
 
 func _process(delta: float) -> void:

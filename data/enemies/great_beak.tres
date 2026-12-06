@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"seed_volley"
+display_name = "씨앗 연발"
+kind = 3
+parryable = false
+min_range = 5.0
+max_range = 22.0
+windup = 0.8
+active_time = 0.1
+recovery = 0.6
+cooldown = 3.0
+damage = 7
+token_group = 2
+projectile_speed = 22
+projectile_gravity = 4
+projectile_blast_radius = 1.2
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"beak_dive"
+display_name = "부리 내리꽂기"
+kind = 1
+min_range = 1.8
+max_range = 8.0
+windup = 0.6
+active_time = 0.5
+recovery = 0.9
+cooldown = 3.2
+damage = 14
+reach = 1.4
+hit_angle_deg = 80
+move_speed = 13
+knockback = 3
+
+[resource]
+script = ExtResource("2_data")
+id = &"great_beak"
+display_name = "왕부리새"
+family = "큰부리새"
+threat_tier = 0
+combat_role = "사격·교란"
+description = "몸통만 한 귤빛 부리를 단 검은 새. 낮에만 강가와 숲 가장자리를 맴돈다. 큰 부리로 씨앗을 세 알씩 기관총처럼 뱉고, 부리를 앞세워 내리꽂는다(막을 수 있다). 단단한 부리는 총알을 튕겨 낸다 — 부리 말고 머리와 몸통을 노려라."
+model_id = &"great_beak"
+appears = "day"
+max_hp = 95
+defense = 0.0
+walk_speed = 3.0
+run_speed = 8.0
+turn_speed_deg = 520
+poise = 18
+stagger_duration = 0.8
+mass_kg = 3
+sight_range = 34
+sight_fov_deg = 300
+proximity_sense = 5.0
+hearing_mult = 1.3
+leash_radius = 40
+pack_alert_radius = 18
+burn_mult = 1.3
+level = 17
+xp_reward = 58
+resonance_on_kill = 5
+ammo_drop_chance = 0.35
+heal_drop_chance = 0.08
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

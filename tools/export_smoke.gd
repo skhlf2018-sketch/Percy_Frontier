@@ -280,8 +280,47 @@ func _play_field() -> void:
 			_failures.append("스핑크스의 퀴즈타임이 열리지 않았습니다")
 		else:
 			print("세디아 점검: 지역 이동, 공명 장치 창, 대피라미드(미믹 철창·소환 결계·퀴즈타임)")
+		await _check_jungle(game, p)
 	game.queue_free()
 	await _frames(2)
+
+
+## 3지역 베르데온 밀림: 스핑크스를 쓰러뜨린 캐릭터로 스핑크스의 방의 정글 포탈을 타고 건너가,
+## 공명 장치 창을 거치고 「동물의 왕-국」이 밀림의 생물 여덟 종을 부르는지 본다.
+func _check_jungle(game: Node, p: Node3D) -> void:
+	var game_state: Node = get_node("/root/GameState")
+	game_state.record_boss(&"sphinx", "defeated")
+	var portal: Node = game.pyramid.get("jungle_portal") if game.pyramid else null
+	if portal == null or not game.use_portal(p, portal):
+		_failures.append("스핑크스의 방의 정글 포탈을 탈 수 없습니다")
+		game.change_region(&"jungle")
+	await _frames(30)
+	var jungle: Node = game.get("jungle")
+	if jungle == null:
+		_failures.append("정글로 옮기지 못했습니다")
+		return
+	p = game.player
+	for tab in 7:
+		game.menus.open_status(tab)
+		await _frames(2)
+	game.menus.close_all()
+	var arena: Node = jungle.arena
+	p.global_position = arena.center + Vector3(0, 0.5, 14.0)
+	p.reset_physics_interpolation()
+	var species := {}
+	for i in 300:
+		await _frames(1)
+		p.stats.hp = p.stats.max_hp
+		if arena.boss and arena.boss.minions_alive() > 0:
+			for m: Node in arena.boss.minions:
+				species[m.get("data").id] = true
+			break
+	if species.size() != 8:
+		_failures.append("「동물의 왕-국」이 밀림의 생물 여덟 종을 부르지 않았습니다(%d종)" % species.size())
+	else:
+		arena.reset_fight()
+		await _frames(4)
+		print("정글 점검: 정글 포탈, 공명 장치 창, 「동물의 왕-국」의 소환(%d종)" % species.size())
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:

@@ -220,7 +220,7 @@ func _shoot_lineup(which: String) -> void:
 	var x := 0.0
 	var gap := 1.3 if which == "goblins" else (1.6 if which == "wolves" else 0.9)
 	for id: StringName in ids:
-		var e: Enemy = EnemyBody.create(id) if EnemyBody.has_plan(id) and EnemyBody.PLANS[id].has("script") else \
+		var e: Enemy = EnemyBody.create(id) if EnemyBody.has_plan(id) and EnemyBody.plan_of(id).has("script") else \
 			(load("res://src/enemies/%s.tscn" % id) as PackedScene).instantiate()
 		add_child(e)
 		e.global_position = Vector3(x, 0, 0)

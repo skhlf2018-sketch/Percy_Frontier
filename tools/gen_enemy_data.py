@@ -815,6 +815,10 @@ SPECIES += [
     ),
 ]
 
+# 3지역 베르데온 밀림(정글): 표는 tools/gen_enemy_data_jungle.py에 따로 둔다.
+__import__("sys").dont_write_bytecode = True
+SPECIES += __import__("gen_enemy_data_jungle").SPECIES
+
 DATA_FIELDS = [
     "id", "display_name", "family", "threat_tier", "combat_role", "description", "model_id", "appears",
     "max_hp", "defense", "walk_speed", "run_speed", "turn_speed_deg", "poise", "stagger_duration", "mass_kg",

@@ -30,6 +30,8 @@ var ante_supply: SupplyPoint
 var rooms: Array[TreasureRoom] = []
 var maze_groups: Array[EncounterGroup] = []
 var nav_region: NavigationRegion3D
+## 스핑크스의 방 북쪽의 베르데온 밀림 포탈(스핑크스를 쓰러뜨린 캐릭터에게만 보인다, JungleWorld.place_entry_portal)
+var jungle_portal: RegionPortal
 
 var _current_area: StringName = &""
 var _area_timer: float = 0.0
@@ -62,6 +64,7 @@ func _ready() -> void:
 	var cn := PyramidLayout.door_normal(PyramidLayout.CHAMBER_DOOR[0], PyramidLayout.CHAMBER_DOOR[1])
 	arena.setup_chamber(self, PyramidLayout.world_rect(PyramidLayout.CHAMBER), Vector3(cd.x, 0.0, cd.y), Vector3(cn.x, 0.0, cn.y))
 	add_child(arena)
+	jungle_portal = JungleWorld.place_entry_portal(self)
 	_place_ante_supply()
 	_place_encounters()
 	register_contents()
@@ -616,12 +619,16 @@ func default_respawn() -> Transform3D:
 	return gate_supply.respawn_transform() if gate_supply else Transform3D.IDENTITY
 
 
-## 사막에서 들어오면 출구 문 앞(큰방 안쪽)에 선다.
-func arrival_transform(_from_region: StringName) -> Transform3D:
+## 사막에서 들어오면 출구 문 앞(큰방 안쪽)에, 밀림에서 돌아오면 스핑크스의 방 포탈 앞에 선다.
+func arrival_transform(from_region: StringName) -> Transform3D:
+	if from_region == RegionDB.JUNGLE and jungle_portal:
+		return jungle_portal.exit_transform()
 	return exit_door.exit_transform() if exit_door else default_respawn()
 
 
-func arrival_point(_from_region: StringName) -> SupplyPoint:
+func arrival_point(from_region: StringName) -> SupplyPoint:
+	if from_region == RegionDB.JUNGLE and ante_supply:
+		return ante_supply
 	return gate_supply
 
 

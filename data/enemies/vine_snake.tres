@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"strike_bite"
+display_name = "독니 튀어 물기"
+kind = 1
+min_range = 2.5
+max_range = 7.0
+windup = 0.55
+active_time = 0.35
+recovery = 0.8
+cooldown = 2.4
+damage = 15
+reach = 1.4
+hit_angle_deg = 60
+move_speed = 16
+knockback = 3
+poison_buildup = 30
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"coil_squeeze"
+display_name = "휘감아 조이기"
+kind = 0
+parryable = false
+max_range = 2.2
+windup = 0.8
+active_time = 0.25
+recovery = 0.9
+cooldown = 4.0
+damage = 18
+reach = 2.2
+hit_angle_deg = 80
+knockback = 0
+
+[resource]
+script = ExtResource("2_data")
+id = &"vine_snake"
+display_name = "덩굴흉내 뱀"
+family = "뱀"
+threat_tier = 0
+combat_role = "매복"
+description = "나무뿌리와 덩굴 사이에 늘어져 덩굴인 척하는 초록 뱀. 가까이 오면 고개를 쳐들고 멀리서 튀어 물며(독), 곁에 붙으면 몸으로 휘감아 조인다(막을 수 없다, 잠깐 움직임이 느려진다). 튀어 문 뒤 몸을 거두는 틈에 머리를 노려라. 불에 잘 탄다."
+model_id = &"vine_snake"
+max_hp = 140
+defense = 0.05
+walk_speed = 1.6
+run_speed = 6.0
+turn_speed_deg = 400
+poise = 30
+stagger_duration = 0.9
+mass_kg = 14
+sight_range = 16
+sight_fov_deg = 360
+proximity_sense = 4.5
+hearing_mult = 0.8
+leash_radius = 30
+burn_mult = 1.6
+chill_mult = 1.2
+bleed_mult = 0.8
+level = 17
+xp_reward = 66
+resonance_on_kill = 5
+ammo_drop_chance = 0.3
+heal_drop_chance = 0.08
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

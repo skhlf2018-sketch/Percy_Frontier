@@ -1,0 +1,103 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"claw_swipe"
+display_name = "할퀴기"
+kind = 0
+max_range = 1.9
+windup = 0.45
+active_time = 0.15
+recovery = 0.55
+cooldown = 1.4
+damage = 12
+reach = 1.7
+hit_angle_deg = 90
+knockback = 2
+bleed_buildup = 14
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"fruit_throw"
+display_name = "열매 던지기"
+kind = 3
+parryable = false
+min_range = 4.0
+max_range = 16.0
+windup = 0.8
+active_time = 0.1
+recovery = 0.5
+cooldown = 2.8
+damage = 9
+token_group = 2
+projectile_speed = 16
+projectile_gravity = 9
+projectile_blast_radius = 1.6
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"back_pounce"
+display_name = "등 뒤 덮치기"
+kind = 1
+parryable = false
+min_range = 1.8
+max_range = 7.0
+windup = 0.8
+active_time = 0.45
+recovery = 0.6
+cooldown = 3.0
+damage = 17
+reach = 1.4
+hit_angle_deg = 70
+move_speed = 12
+knockback = 5
+token_group = 0
+
+[sub_resource type="Resource" id="Atk_3"]
+script = ExtResource("1_atk")
+id = &"taunt"
+display_name = "손뼉 약 올리기"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 14.0
+windup = 0.8
+active_time = 0.8
+recovery = 0.4
+cooldown = 7.0
+weight = 0.6
+token_group = 0
+
+[resource]
+script = ExtResource("2_data")
+id = &"jungle_monkey"
+display_name = "정글투숭이"
+family = "원숭이"
+threat_tier = 0
+combat_role = "협공"
+description = "긴 팔과 둥글게 말린 꼬리의 밀림 원숭이. 무조건 둘이 붙어 다닌다. 싸움이 붙으면 한 마리가 앞에서 손뼉을 치고 열매를 던지며 시선을 끄는 동안, 다른 하나가 등 뒤로 돌아가 덮친다(등 뒤 덮치기는 막을 수 없다). 앞에 선 녀석만 보지 말고 뒤를 살펴라. 짝을 잃으면 남은 하나가 분노해 빨라지고 사나워진다. 머리가 약점이다."
+model_id = &"jungle_monkey"
+max_hp = 150
+defense = 0.05
+walk_speed = 2.8
+run_speed = 7.4
+turn_speed_deg = 540
+poise = 30
+stagger_duration = 0.8
+mass_kg = 22
+sight_range = 30
+sight_fov_deg = 200
+proximity_sense = 4.0
+hearing_mult = 1.4
+leash_radius = 40
+pack_alert_radius = 18
+burn_mult = 1.2
+level = 16
+xp_reward = 70
+resonance_on_kill = 6
+ammo_drop_chance = 0.35
+heal_drop_chance = 0.08
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2"), SubResource("Atk_3")])
