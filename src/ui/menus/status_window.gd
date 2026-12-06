@@ -293,24 +293,45 @@ func _build_gear() -> void:
 		_text(_gear_box, "맡긴 무기가 없습니다.", 18, MUTED)
 	for it: WeaponItem in GameState.warehouse:
 		_weapon_rows(_gear_box, it, false)
-	_section(_gear_box, "희귀도")
-	var legend := HBoxContainer.new()
-	legend.add_theme_constant_override("separation", 18)
-	_gear_box.add_child(legend)
-	for t in ItemRarity.NAMES.size():
-		var chip := ColorRect.new()
-		chip.color = ItemRarity.tier_color(t)
-		chip.custom_minimum_size = Vector2(14, 14)
-		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		legend.add_child(chip)
-		_text(legend, ItemRarity.tier_name(t), 18, ItemRarity.tier_color(t))
+	_build_grade_table(_gear_box)
 	_text(_gear_box, "무기는 몬스터가 떨어뜨린 것을 주워서만 얻습니다. 주운 무기는 가방(%d칸)에 들어가고, 가방에서 골라 "
 		% GameState.BAG_SIZE + "주무기·보조 총기·근접 무기 칸에 바꿔 듭니다(피의 단검 두 자루는 합쳐집니다). 가방이 넘치면 퍼시 무기 공방 "
-		+ "창고에 맡기고, 공방에서 팔고 강화합니다(단계마다 피해 +8%, 최대 +3).", 17, MUTED)
+		+ "창고에 맡기고, 공방에서 팔고 강화합니다(단계마다 피해 +8%, 최대 +3). 공방은 시장가치의 절반에 사 갑니다.", 17, MUTED)
 
 
-## 무기 한 자루: 희귀도 색 이름, 핵심 수치, 특성
-func _weapon_rows(box: Node, it: WeaponItem, full: bool) -> void:
+## 등급 12단계 표: 등급 이름(등급 색, 위 등급은 움직인다)과 강화 전 무기의 시장가치 범위(화폐 · 원)
+func _build_grade_table(box: VBoxContainer) -> void:
+	_section(box, "등급 (낮은 것부터 · 무기 시장가치 범위)")
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 28)
+	grid.add_theme_constant_override("v_separation", 4)
+	box.add_child(grid)
+	for t in ItemRarity.COUNT:
+		var name_l := RichTextLabel.new()
+		name_l.bbcode_enabled = true
+		name_l.fit_content = true
+		name_l.scroll_active = false
+		name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name_l.custom_minimum_size = Vector2(150, 0)
+		name_l.add_theme_font_size_override("normal_font_size", 18)
+		name_l.text = "%d. %s" % [t + 1, ItemRarity.bbcode(t, ItemRarity.tier_name(t))]
+		grid.add_child(name_l)
+		var r := ItemRarity.value_range(t)
+		_text(grid, "%s부터" % Money.short_text(r[0]), 17, MUTED)
+		_text(grid, "%s ~ %s" % [Money.won_text(r[0]), Money.won_text(r[1])], 17, Color(0.9, 0.85, 0.66))
+	_text(box, "돈: 은화 100 = 금화 1 · 금화 10 = 플레탄화 1 · 플레탄화 10 = 다이화 1. 시장가치는 은화 1을 100원으로 셉니다(게임 속 돈입니다).",
+		16, MUTED)
+
+
+## 무기 한 자루: 등급 색 테두리 안에 등급 색 이름, 핵심 수치, 특성, 시장가치. 테두리 안의 칸을 돌려준다.
+func _weapon_rows(parent: Node, it: WeaponItem, full: bool) -> VBoxContainer:
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", ItemRarity.frame_style(it.rarity))
+	parent.add_child(frame)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	frame.add_child(box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
@@ -324,17 +345,19 @@ func _weapon_rows(box: Node, it: WeaponItem, full: bool) -> void:
 	_text(box, "   " + it.stat_line(), 18 if full else 17, MUTED)
 	for pl in it.perk_lines():
 		_text(box, "   ◆ " + pl, 17, Color(0.86, 0.88, 0.8))
+	_text(box, "   %s · 팔면 %s" % [it.value_line(), Money.text(it.sell_value())], 17, Color(0.9, 0.85, 0.66))
 	if full:
 		var g := it.gun_data()
 		var m := it.melee_data()
 		var desc := g.description if g else (m.description if m else "")
 		if desc != "":
 			_text(box, "   " + desc, 16, MUTED)
+	return box
 
 
 # --- 가방(인벤토리) ---
 
-## 가방의 무기: 희귀도 색 이름·특성·지금 든 같은 칸 무기와의 비교, 장착·버리기 버튼.
+## 가방의 무기: 등급 색 이름·특성·시장가치·지금 든 같은 칸 무기와의 비교, 장착·버리기 버튼.
 ## 전투 중에는 바꿔 들거나 버릴 수 없다(창을 열면 게임이 멈추므로, 싸우다 멈춘 채 무기를 바꾸는 일을 막는다).
 func _build_bag_weapons() -> void:
 	_section(_items_box, "무기 (%d/%d)" % [GameState.bag.size(), GameState.BAG_SIZE])
@@ -346,11 +369,11 @@ func _build_bag_weapons() -> void:
 	for i in GameState.bag.size():
 		var it: WeaponItem = GameState.bag[i]
 		var idx := i
-		_weapon_rows(_items_box, it, false)
+		var frame_box := _weapon_rows(_items_box, it, false)
 		var cur := GameState.equipped_item(it.slot())
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
-		_items_box.add_child(row)
+		frame_box.add_child(row)
 		var cmp := RichTextLabel.new()
 		cmp.bbcode_enabled = true
 		cmp.fit_content = true
@@ -413,8 +436,10 @@ func drop_bag_item(index: int) -> WeaponPickup:
 func _build_items() -> void:
 	_clear(_items_box)
 	_build_bag_weapons()
-	_section(_items_box, "은화")
-	_text(_items_box, "%d" % GameState.silver, 26, Color(0.88, 0.9, 0.97))
+	_section(_items_box, "돈")
+	_text(_items_box, Money.text(GameState.silver), 26, Color(0.88, 0.9, 0.97))
+	_text(_items_box, "원으로 %s · 은화 100 = 금화 1 · 금화 10 = 플레탄화 1 · 플레탄화 10 = 다이화 1" % Money.won_text(GameState.silver),
+		17, MUTED)
 	_section(_items_box, "재료 (보관함에는 무게 제한이 없습니다)")
 	var materials := 0
 	var quest_items: Array[StringName] = []
@@ -433,8 +458,9 @@ func _build_items() -> void:
 		row.add_child(chip)
 		var name_l := _text(row, "%s  ×%d" % [ItemDB.name_of(id), GameState.item_count(id)], 20)
 		name_l.custom_minimum_size = Vector2(260, 0)
-		_text(row, "하나에 은화 %d" % ItemDB.value_of(id), 17, MUTED).custom_minimum_size = Vector2(150, 0)
 		_text(row, String(ItemDB.ITEMS[id].desc), 17, MUTED)
+		# 값은 다음 줄에: 시장가치(화폐 · 원)와 잡화점이 하나에 쳐 주는 값
+		_text(_items_box, "      " + ItemDB.value_line(id), 16, Color(0.9, 0.85, 0.66))
 	if materials == 0:
 		_text(_items_box, "아직 모은 재료가 없습니다. 몬스터를 쓰러뜨리면 재료와 은화가 떨어집니다.", 18, MUTED)
 	if not quest_items.is_empty():
@@ -588,16 +614,7 @@ func _build_quests() -> void:
 
 
 static func _reward_text(reward: Dictionary) -> String:
-	var parts: Array[String] = []
-	if int(reward.get("xp", 0)) > 0:
-		parts.append("경험치 %d" % int(reward.xp))
-	if int(reward.get("silver", 0)) > 0:
-		parts.append("은화 %d" % int(reward.silver))
-	var cons: Dictionary = reward.get("consumables", {})
-	for cid in cons:
-		var c := GameDB.consumable(cid)
-		parts.append("%s %d" % [c.display_name if c else String(cid), int(cons[cid])])
-	return " · ".join(parts) if not parts.is_empty() else "없음"
+	return QuestDB.reward_text(reward)
 
 
 # --- 지도 ---

@@ -30,7 +30,8 @@ const PILLAR_RADIUS := 1.5
 const PILLAR_ANGLES: Array[float] = [150.0, 215.0, 285.0, 20.0]
 ## 보스전 직전 거점(구렁 동쪽 둔덕)
 const REST_SPOT := FieldLayout.MAW_REST
-const FIRST_KILL_SILVER := 300
+## 최초 처치 은화(표: docs/design/아이템_등급_화폐_시장가치.md)
+const FIRST_KILL_SILVER := 1500
 ## 세디아 포탈 자리(구렁 가운데에서 본 각도·거리): 돌기둥 사이 남쪽, 입구(북동)에서 들어오면 정면에 보인다.
 const PORTAL_ANGLE_DEG := 80.0
 const PORTAL_DISTANCE := 7.0
@@ -223,7 +224,7 @@ func _grant_first_kill() -> void:
 	GameState.add_silver(FIRST_KILL_SILVER)
 	GameState.grant_title(&"maw_hunter")
 	GameEvents.announce("보스 처치 · 늪턱 구렁",
-		"유니크 대검 「늪턱 이빨」(무기 공방 창고) · 늪턱 구렁의 핵 · 비늘판 3 · 은화 %d · 칭호 「%s」" % [FIRST_KILL_SILVER,
+		"유니크 대검 「늪턱 이빨」(무기 공방 창고) · 늪턱 구렁의 핵 · 비늘판 3 · %s · 칭호 「%s」" % [Money.text(FIRST_KILL_SILVER),
 			TitleDB.title_name(&"maw_hunter")], GameEvents.AnnounceKind.DISCOVERY)
 	Sfx.play_ui(&"unlock")
 

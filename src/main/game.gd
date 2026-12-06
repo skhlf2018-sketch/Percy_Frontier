@@ -486,7 +486,7 @@ func _open_weapon_rack(_p: Player) -> void:
 		var id := w.id
 		entries.append({
 			"text": "%s  ·  %s%s" % [w.display_name, w.class_label(), "  (장착 중)" if equipped else ""],
-			"detail": "%s\n제조: %s · 희귀도: %s" % [w.description, w.manufacturer, ItemRarity.tier_name(w.rarity)],
+			"detail": "%s\n제조: %s · 등급: %s" % [w.description, w.manufacturer, ItemRarity.tier_name(w.rarity)],
 			"enabled": not equipped,
 			"action": func() -> void:
 				GameState.set_primary_weapon(id)
@@ -499,7 +499,7 @@ func _open_weapon_rack(_p: Player) -> void:
 		var id := m.id
 		entries.append({
 			"text": "%s%s" % [m.display_name, "  (장착 중)" if equipped else ""],
-			"detail": "%s\n제조: %s · 희귀도: %s" % [m.description, m.manufacturer, ItemRarity.tier_name(m.rarity)],
+			"detail": "%s\n제조: %s · 등급: %s" % [m.description, m.manufacturer, ItemRarity.tier_name(m.rarity)],
 			"enabled": not equipped,
 			"action": func() -> void:
 				GameState.set_melee_weapon(id)

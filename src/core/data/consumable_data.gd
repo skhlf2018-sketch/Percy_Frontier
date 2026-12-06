@@ -17,4 +17,6 @@ enum Effect { HEAL, CLEANSE }
 @export var use_time: float = 0.5
 @export var max_carry: int = 5
 @export var start_count: int = 3
+## 시장가치(은화). 퍼시 잡화점은 이 값에 판다(표: docs/design/아이템_등급_화폐_시장가치.md).
+@export var value: int = 175
 @export var color: Color = Color(0.9, 0.3, 0.3)

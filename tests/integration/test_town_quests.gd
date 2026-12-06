@@ -100,7 +100,7 @@ func test_main_quest_flow_fixes_tower() -> void:
 	game.services.talk(_npc(&"smith"))
 	assert_true(q.is_done(&"main_signal"), "대장장이에게 건네면 완료")
 	assert_eq(GameState.item_count(&"stone_scale"), 1, "세 개를 건넨다")
-	assert_eq(GameState.silver, silver + 120, "은화 보상")
+	assert_eq(GameState.silver, silver + 600, "은화 보상(금화 6)")
 	assert_gt(GameState.progress.total_xp, xp, "경험치 보상")
 	assert_true(game.field.town.tower_fixed, "통신탑이 고쳐진다")
 
@@ -120,7 +120,7 @@ func test_kill_quest_counts_rabbits() -> void:
 	var silver := GameState.silver
 	game.services.talk(_npc(&"clerk"))
 	assert_true(q.is_done(&"rabbit_trouble"))
-	assert_eq(GameState.silver, silver + 80)
+	assert_eq(GameState.silver, silver + 400)
 
 
 func test_herb_basket_quest() -> void:
@@ -148,17 +148,18 @@ func test_herb_basket_quest() -> void:
 
 func test_shop_buy_and_sell() -> void:
 	var p := game.player
-	GameState.add_silver(100)
+	GameState.add_silver(300)
 	p.consumable_counts[&"field_suture"] = 0
 	game.services.open_shop(_npc(&"merchant"))
 	assert_true(_press_choice("응급 봉합제") or _press_choice(GameDB.consumable(&"field_suture").display_name))
-	assert_eq(GameState.silver, 65, "봉합제 값 35")
+	assert_eq(GameState.silver, 125, "봉합제 값은 시장가치 은화 175")
 	assert_eq(int(p.consumable_counts[&"field_suture"]), 1)
 	GameState.add_item(&"rabbit_fur", 3)
 	game.services.open_sell(_npc(&"merchant"))
 	assert_true(_press_choice(ItemDB.name_of(&"rabbit_fur")))
 	assert_eq(GameState.item_count(&"rabbit_fur"), 2, "하나 판다")
-	assert_eq(GameState.silver, 65 + ItemDB.value_of(&"rabbit_fur"))
+	assert_eq(GameState.silver, 125 + ItemDB.sell_price_of(&"rabbit_fur"), "재료는 시장가치의 절반에 판다")
+	assert_eq(ItemDB.sell_price_of(&"rabbit_fur"), ItemDB.value_of(&"rabbit_fur") / 2)
 	assert_true(_press_choice("모두 판다"))
 	assert_eq(GameState.item_count(&"rabbit_fur"), 0)
 

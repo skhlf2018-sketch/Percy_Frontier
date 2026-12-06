@@ -212,7 +212,7 @@ func _give(player: Player) -> void:
 		parts.append("%s +%d" % [ItemDB.name_of(item_id), amount])
 	elif kind == Kind.SILVER:
 		GameState.add_silver(amount)
-		parts.append("은화 +%d" % amount)
+		parts.append("+%s" % Money.text(amount))
 	elif kind == Kind.CONSUMABLE:
 		var c := GameDB.consumable(consumable_id)
 		if player.add_consumable(consumable_id, 1) > 0:

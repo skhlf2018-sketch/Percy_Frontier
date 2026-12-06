@@ -52,6 +52,8 @@ var _silver_label: Label
 ## 바닥의 무기를 바라볼 때 지금 무기와 비교해 보여 주는 칸(기획서 §11.5)
 var _compare: PanelContainer
 var _compare_text: RichTextLabel
+## 비교 창 테두리를 칠한 등급(바뀔 때만 다시 칠한다)
+var _compare_tier: int = -1
 ## 보스 체력바(보스와 싸우는 동안)
 var _boss_bar: BossBar
 ## 퀴즈 창(습힝킁승·스핑크스가 문제를 내면 뜬다)
@@ -227,9 +229,11 @@ func _build() -> void:
 	_compare_text.add_theme_font_size_override("bold_font_size", 21)
 	_compare.add_child(_compare_text)
 
-	# 왼쪽 아래 레벨 줄 위: 은화
+	# 왼쪽 아래 레벨 줄 위: 돈(다이화 · 플레탄화 · 금화 · 은화). 아주 큰 돈이어도 칸을 넘지 않게 자른다.
 	_silver_label = _label("", 17, &"HudSmallLabel", HORIZONTAL_ALIGNMENT_LEFT)
 	_silver_label.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95))
+	_silver_label.clip_text = true
+	_silver_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_silver_label.visible = false
 	_place(_silver_label, Vector2(0, 1), Vector2(40, -234), Vector2(520, 26))
 
@@ -449,7 +453,9 @@ func _update_weapon() -> void:
 		var c := it.color() if it else Color(1, 1, 1)
 		_slot_labels[i].add_theme_color_override("font_color", Color(c.lightened(0.15), 0.95) if current else Color(c, 0.5))
 	var cur_item := w.current_item()
-	_weapon_name.add_theme_color_override("font_color", cur_item.color().lightened(0.2) if cur_item else Color(1, 1, 1))
+	# 위 등급 무기는 이름 색이 움직인다(반짝임·깜빡임·지직거림·무지개, ItemRarity).
+	var now := Time.get_ticks_msec() * 0.001
+	_weapon_name.add_theme_color_override("font_color", cur_item.color_at(now).lightened(0.2) if cur_item else Color(1, 1, 1))
 	if w.is_melee_equipped():
 		_weapon_name.text = w.melee_item.display_name() if w.melee_item else w.melee.display_name
 		_weapon_detail.text = "근접 · 누르고 있으면 강공격 · %s 방어(시작 직후 패링)" % Settings.binding_text(&"aim")
@@ -542,7 +548,13 @@ func _update_center(delta: float) -> void:
 	if target and is_instance_valid(target) and target is WeaponPickup:
 		pickup = target as WeaponPickup
 	if pickup and pickup.item and player.alive:
-		_compare_text.text = compare_text(pickup.item, GameState.equipped_item(pickup.item.slot()))
+		var cmp := compare_text(pickup.item, GameState.equipped_item(pickup.item.slot()))
+		# 글이 같으면 다시 넣지 않는다(움직이는 등급 글자의 효과가 처음으로 돌아가지 않게).
+		if _compare_text.text != cmp:
+			_compare_text.text = cmp
+		if _compare_tier != pickup.item.rarity:
+			_compare_tier = pickup.item.rarity
+			_compare.add_theme_stylebox_override("panel", compare_style(_compare_tier))
 		_compare.visible = true
 	else:
 		_compare.visible = false
@@ -598,7 +610,7 @@ func _update_field(delta: float) -> void:
 	if area_name != "":
 		place = area_name if _region.region_id() == RegionDB.PERCY else "%s · %s" % [_region.region_name(), area_name]
 	_area_label.text = "%s  ·  %s %s" % [place, dn.phase_name(), dn.clock_text()]
-	_silver_label.text = "은화 %d" % GameState.silver
+	_silver_label.text = Money.text(GameState.silver)
 	_update_boss_bar()
 
 
@@ -622,12 +634,26 @@ static func _hex(c: Color) -> String:
 
 
 static func _item_block(it: WeaponItem, title: String) -> String:
-	var out := "[color=#9fb6bf]%s[/color]\n[b][color=#%s]%s[/color][/b]  [color=#%s][%s · %s][/color]\n%s" % [
-		title, _hex(it.color().lightened(0.15)), it.display_name(), _hex(it.color()), it.rarity_name(), it.class_label(),
-		it.stat_line()]
+	var out := "[color=#9fb6bf]%s[/color]\n[b]%s[/b]  %s [color=#%s]· %s[/color]\n%s" % [
+		title, ItemRarity.bbcode(it.rarity, it.display_name()), ItemRarity.bbcode(it.rarity, "[lb]%s[rb]" % it.rarity_name()),
+		_hex(it.color()), it.class_label(), it.stat_line()]
 	for line in it.perk_lines():
 		out += "\n[color=#%s]· %s[/color]" % [_hex(it.color().lightened(0.3)), line]
+	out += "\n[color=#e8d9a8]%s[/color]" % it.value_line()
 	return out
+
+
+## 비교 창 테두리: 바닥 무기의 등급 색(위 등급일수록 두껍다)
+static func compare_style(tier: int) -> StyleBoxFlat:
+	var sb := StatusWindow.holo_style()
+	var w := ItemRarity.border_width(tier)
+	sb.border_color = Color(ItemRarity.tier_color(tier), 0.9)
+	sb.border_width_top = w + 1
+	sb.border_width_bottom = w + 1
+	sb.border_width_left = w
+	sb.border_width_right = w
+	sb.shadow_color = Color(ItemRarity.tier_color(tier), 0.22)
+	return sb
 
 
 static func _delta(label: String, new_v: float, cur_v: float, fmt: String = "%d", higher_better: bool = true) -> String:

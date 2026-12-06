@@ -8,12 +8,16 @@ extends RefCounted
 ##   보스는 다시 싸우지 않으므로 처음 쓰러뜨릴 때 확정으로 놓는다(MireArena).
 ## 떨어진 무기는 바닥의 무기(WeaponPickup)가 되고, 주우면 가방(인벤토리)에 들어간다.
 ## 확률에는 행운 능력치의 드롭 배율이 곱해진다. 수치는 시험 후 조정한다.
+## 등급은 12단계(ItemRarity). 굴려서 나오는 무기는 전설까지이고, 신화부터는 이름 있는 무기로만 나온다.
 
-## 희귀도 가중치 [표준, 개량, 희귀, 에픽, 전설]
+## 등급 가중치 [일반, 초일반, 레어, 에픽, 전설]
 const TIERS_COMMON: Array[int] = [70, 24, 6, 0, 0]
 const TIERS_ELITE: Array[int] = [0, 35, 45, 17, 3]
 
-## 이름 있는 무기: 기본 무기, 희귀도, 이름, 특성, 얻는 곳
+## 무지개 뿅망치(meme)의 드롭 확률: 살인토끼 5,000마리에 한 번(0.02%, 행운이 높으면 조금 더)
+const MEME_CHANCE := 0.0002
+
+## 이름 있는 무기: 기본 무기, 등급, 이름, 특성, 얻는 곳
 const NAMED := {
 	&"chain_incisor": {"base": &"karambit_hook", "tier": ItemRarity.Tier.EPIC, "name": "연쇄의 앞니",
 		"perks": [&"keen", &"serrated", &"chain_weak"], "source": &"serial_rabbit"},
@@ -35,12 +39,15 @@ const NAMED := {
 	# 2지역 세디아 희귀 몬스터 미라 사제
 	&"priest_sunlight": {"base": &"energy_re2", "tier": ItemRarity.Tier.EPIC, "name": "태양 사제의 빛",
 		"perks": [&"incendiary", &"resonant", &"keen"], "source": &"mummy_priest"},
+	# meme 등급: 게임에서 가장 비싼 무기(시장가치 3억 5082만 원). 살인토끼가 아주아주 드물게 떨어뜨린다.
+	&"rainbow_mallet": {"base": &"rainbow_mallet", "tier": ItemRarity.Tier.MEME, "name": "무지개 뿅망치",
+		"perks": [&"heavy_blow", &"quick_hands", &"chain_weak"], "source": &"killer_rabbit"},
 }
 
-## 몬스터별 무기 드롭. base: 기본 무기(희귀도를 굴린다) 또는 named: 이름 있는 무기,
-## chance: 확률, first: 처음 쓰러뜨리면 반드시, tiers: 희귀도 가중치(없으면 TIERS_COMMON)
+## 몬스터별 무기 드롭. base: 기본 무기(등급을 굴린다) 또는 named: 이름 있는 무기,
+## chance: 확률, first: 처음 쓰러뜨리면 반드시, tiers: 등급 가중치(없으면 TIERS_COMMON)
 const TABLE := {
-	&"killer_rabbit": [{"base": &"blood_dagger", "chance": 0.05}],
+	&"killer_rabbit": [{"base": &"blood_dagger", "chance": 0.05}, {"named": &"rainbow_mallet", "chance": MEME_CHANCE}],
 	&"thorn_boar": [{"base": &"sword_survey", "chance": 0.05}],
 	&"bog_toad": [{"base": &"pistol_bf9", "chance": 0.05}],
 	&"ash_wolf": [{"base": &"twin_moon", "chance": 0.04}],
@@ -112,7 +119,7 @@ static func roll(enemy_id: StringName, luck_mult: float, first_kill: bool, rng: 
 	return out
 
 
-## 희귀도 가중치에서 하나를 고른다.
+## 등급 가중치에서 하나를 고른다.
 static func roll_tier(weights: Array, rng: RandomNumberGenerator) -> int:
 	var total := 0.0
 	for w in weights:

@@ -2,7 +2,7 @@ class_name ChoiceMenu
 extends MenuPanel
 ## 선택 메뉴(시험 단말기, 무기 거치대).
 ## 항목 형식: { "text", "detail", "enabled"(기본 true), "action": Callable, "keep_open"(기본 false), "header"(기본 false),
-##   "color"(글자색, 무기 희귀도 등) }
+##   "color"(글자색, 무기 등급 등) }
 ## 항목이 많으면 목록이 스크롤된다.
 ## 사용할 수 없는 항목은 이유를 설명에 적는다.
 

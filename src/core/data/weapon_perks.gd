@@ -1,12 +1,12 @@
 class_name WeaponPerks
 extends RefCounted
-## 무기 특성(기획서 §9.4). 희귀도가 오를수록 특성이 하나씩 붙는다(최대 셋).
+## 무기 특성(기획서 §9.4). 등급이 오를수록 특성이 하나씩 붙는다(최대 셋). 등급 12단계는 ItemRarity.
 ## 소수점 비교를 강요하지 않도록 효과는 몇 가지 뚜렷한 종류로 한정한다.
-##  - 개량: 작은 특성 1
-##  - 희귀: 작은 특성 1 + 빌드 특성 1
+##  - 초일반: 작은 특성 1
+##  - 레어: 작은 특성 1 + 빌드 특성 1
 ##  - 에픽: 작은 특성 1 + 빌드 특성 1 + 특수 작동 1
 ##  - 전설: 무기마다 정해진 고유 특성 + 작은 특성 1 + 빌드 특성 1
-##  - 유니크: 정해진 경로로만 얻는 고유 장비(특성을 굴리지 않는다)
+##  - 신화 이상(신화·유니크·울트라·슈퍼·개발자·해커·meme): 정해진 경로로만 얻는 이름 있는 무기(특성을 굴리지 않는다)
 
 enum Kind { MINOR, BUILD, SPECIAL, SIGNATURE }
 
@@ -76,7 +76,7 @@ static func _pick(kind: int, is_gun: bool, uses_mag: bool, rng: RandomNumberGene
 	return pool[rng.randi() % pool.size()]
 
 
-## 희귀도에 맞춰 특성을 굴린다.
+## 등급에 맞춰 특성을 굴린다.
 static func roll(rarity: int, base_id: StringName, is_gun: bool, uses_mag: bool, rng: RandomNumberGenerator) -> Array[StringName]:
 	var out: Array[StringName] = []
 	var plan: Array[int] = []

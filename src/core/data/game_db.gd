@@ -24,6 +24,8 @@ const MELEE := [
 	preload("res://data/melee/maw_fang.tres"),
 	preload("res://data/melee/blood_dagger.tres"),
 	preload("res://data/melee/blood_dagger_twin.tres"),
+	# meme 등급: 살인토끼가 아주 드물게 떨어뜨리는 무지개 뿅망치(게임에서 가장 비싼 무기)
+	preload("res://data/melee/rainbow_mallet.tres"),
 ]
 const SKILLS := [
 	preload("res://data/skills/frost_pulse.tres"),

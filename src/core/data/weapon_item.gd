@@ -1,6 +1,7 @@
 class_name WeaponItem
 extends RefCounted
-## 무기 한 자루(기획서 §9.4 희귀도, §9.5 강화). 같은 기본 무기라도 희귀도와 특성, 강화 단계가 다를 수 있다.
+## 무기 한 자루(기획서 §9.4 등급, §9.5 강화). 같은 기본 무기라도 등급과 특성, 강화 단계가 다를 수 있다.
+## 시장가치는 기준값(데이터의 price, 일반 등급일 때 값) × 등급 배수로 정한다(ItemRarity, 표는 docs/design/아이템_등급_화폐_시장가치.md).
 ## 플레이어는 주무기·보조 총기·근접 무기를 한 자루씩만 든다(§11.5 슬롯 제한). 주운 무기는 가방(GameState.bag)에
 ## 들어가고, 가방에서 골라 바꿔 든다.
 
@@ -8,8 +9,11 @@ enum Slot { PRIMARY, SECONDARY, MELEE }
 
 const SLOT_NAMES := ["주무기", "보조 총기", "근접 무기"]
 const UPGRADE_STEP := 0.08
-## 되팔 때 값의 희귀도 배율
-const RARITY_VALUE := [1.0, 1.6, 2.6, 4.0, 7.0, 10.0]
+## 강화 단계별 은화(무기 공방, +1·+2·+3). 팔 때는 강화에 쓴 은화도 절반을 쳐 준다.
+const UPGRADE_SILVER: Array[int] = [400, 800, 1500]
+## 값이 정해진 무기(기본 무기 id → 시장가치 은화). 그 등급 범위 안에서만 쓴다.
+## 무지개 뿅망치(meme)는 게임에서 가장 비싼 무기다: 은화 3,508,200 = 3억 5082만 원.
+const FIXED_VALUES := {&"rainbow_mallet": 3_508_200}
 
 static var _next_uid: int = 1
 
@@ -28,13 +32,13 @@ static func create(base: StringName, tier: int = ItemRarity.Tier.STANDARD, perk_
 	it.uid = _next_uid
 	_next_uid += 1
 	it.base_id = base
-	it.rarity = clampi(tier, 0, ItemRarity.Tier.UNIQUE)
+	it.rarity = ItemRarity.clamp_tier(tier)
 	it.perks = perk_ids.duplicate()
 	it.custom_name = name_override
 	return it
 
 
-## 희귀도에 맞춰 특성을 굴려 만든다(전설이면 고유 이름이 붙는다).
+## 등급에 맞춰 특성을 굴려 만든다(전설이면 고유 이름이 붙는다).
 static func roll(base: StringName, tier: int, rng: RandomNumberGenerator) -> WeaponItem:
 	var gun := GameDB.weapon(base)
 	var perks_rolled := WeaponPerks.roll(tier, base, gun != null, gun != null and not gun.uses_heat, rng)
@@ -90,6 +94,11 @@ func color() -> Color:
 	return ItemRarity.tier_color(rarity)
 
 
+## t초일 때의 등급 색(위 등급은 반짝이거나 무지개로 돈다)
+func color_at(t: float) -> Color:
+	return ItemRarity.animated_color(rarity, t)
+
+
 func class_label() -> String:
 	var g := gun_data()
 	return g.class_label() if g else "근접 무기"
@@ -99,17 +108,36 @@ func has_perk(id: StringName) -> bool:
 	return perks.has(id)
 
 
+## 기준값: 일반 등급일 때의 시장가치(은화, 데이터의 price)
 func price() -> int:
 	var g := gun_data()
 	if g:
 		return g.price
 	var m := melee_data()
-	return m.price if m else 50
+	return m.price if m else ItemRarity.BASE_VALUE_MIN
 
 
-## 공방에 되팔 때 받는 은화
+## 시장가치(은화): 기준값 × 등급 배수. 강화는 넣지 않는다(같은 무기·같은 등급이면 값이 같다).
+func market_value() -> int:
+	return ItemRarity.weapon_value(price(), rarity, int(FIXED_VALUES.get(base_id, 0)))
+
+
+## 지금까지 강화에 쓴 은화
+func upgrade_spent() -> int:
+	var total := 0
+	for i in mini(upgrade, UPGRADE_SILVER.size()):
+		total += UPGRADE_SILVER[i]
+	return total
+
+
+## 공방에 되팔 때 받는 은화: (시장가치 + 강화에 쓴 은화)의 절반
 func sell_value() -> int:
-	return int(round(price() * 0.35 * RARITY_VALUE[rarity] * (1.0 + 0.25 * upgrade)))
+	return Money.sell_price(market_value() + upgrade_spent())
+
+
+## 설명에 붙이는 값 한 줄: "시장가치 금화 9 · 은화 0 (9만 원)"
+func value_line() -> String:
+	return "시장가치 %s" % Money.full_text(market_value())
 
 
 # --- 효과 ---
@@ -189,10 +217,11 @@ func to_dict() -> Dictionary:
 	var ps: Array[String] = []
 	for p in perks:
 		ps.append(String(p))
-	return {"base": String(base_id), "rarity": rarity, "perks": ps, "upgrade": upgrade, "name": custom_name}
+	return {"base": String(base_id), "grade": rarity, "perks": ps, "upgrade": upgrade, "name": custom_name}
 
 
 ## 저장 문서에서 되살린다. 알 수 없는 무기면 null.
+## 12단계 등급은 "grade"에 있다. 예전 저장(6단계 희귀도 "rarity")은 같은 이름의 등급으로 옮긴다(예전 유니크 → 유니크).
 static func from_dict(d: Dictionary) -> WeaponItem:
 	var base := StringName(d.get("base", ""))
 	if GameDB.weapon(base) == null and GameDB.melee(base) == null:
@@ -201,6 +230,7 @@ static func from_dict(d: Dictionary) -> WeaponItem:
 	for p in d.get("perks", []):
 		if WeaponPerks.has(StringName(p)):
 			ps.append(StringName(p))
-	var it := create(base, int(d.get("rarity", 0)), ps, String(d.get("name", "")))
+	var tier := int(d.grade) if d.has("grade") else ItemRarity.from_legacy(int(d.get("rarity", 0)))
+	var it := create(base, tier, ps, String(d.get("name", "")))
 	it.upgrade = clampi(int(d.get("upgrade", 0)), 0, 3)
 	return it

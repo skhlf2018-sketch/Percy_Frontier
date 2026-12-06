@@ -60,10 +60,10 @@ func test_completion_grants_rewards_once() -> void:
 	for i in 6:
 		q.notify(&"kill", &"killer_rabbit")
 	assert_true(q.try_talk_step(&"rabbit_trouble", &"clerk"))
-	assert_eq(GameState.silver, 80)
+	assert_eq(GameState.silver, 400)
 	assert_false(q.start(&"rabbit_trouble"), "끝난 의뢰는 다시 받지 않는다")
 	assert_false(q.try_talk_step(&"rabbit_trouble", &"clerk"))
-	assert_eq(GameState.silver, 80, "보상은 한 번만")
+	assert_eq(GameState.silver, 400, "보상은 한 번만")
 
 
 func test_quest_log_round_trip() -> void:
