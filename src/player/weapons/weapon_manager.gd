@@ -1126,6 +1126,10 @@ func _process(delta: float) -> void:
 	_sway = _sway.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
 	var pos := HIP_POSITION
 	var rot := Vector3.ZERO
+	# 총기: 지향 자세 → 정조준 자세(모델의 조준기 소켓에서 계산)를 섞은 바탕 자세. pos·rot는 그 위에 얹는 움직임이다.
+	var base := Transform3D.IDENTITY
+	# 정조준 정도(0~1). 정조준할수록 조준선을 벗어나게 하는 흔들림을 줄이고, 남는 움직임은 조준 축을 따르게 한다.
+	var aim_w := 0.0
 	var gun := current_gun()
 	if _quick_left > 0.0:
 		var t := 1.0 - _quick_left / maxf(melee.quick_time, 0.01)
@@ -1174,8 +1178,11 @@ func _process(delta: float) -> void:
 				rot += Vector3(-40.0 * r if _melee_heavy else 0.0, -30.0 * r, 50.0 * r)
 	elif gun:
 		var view: Dictionary = _views.get(gun.data.id, {})
-		var ads_pos: Vector3 = view.get("ads_offset", HIP_POSITION)
-		pos = HIP_POSITION.lerp(ads_pos, ads_blend)
+		var hip := Transform3D(Basis.IDENTITY, HIP_POSITION)
+		var ads_pose: Transform3D = view.get("ads_pose", hip)
+		base = hip.interpolate_with(ads_pose, ads_blend)
+		pos = Vector3.ZERO
+		aim_w = ads_blend
 		if player.sprinting:
 			pos += Vector3(-0.05, -0.05, 0.03)
 			rot += Vector3(-12.0, 28.0, 8.0)
@@ -1187,16 +1194,22 @@ func _process(delta: float) -> void:
 		if gun.overheated:
 			rot += Vector3(-10.0, 0.0, 10.0)
 		if is_scoped():
-			pos = Vector3(0.0, -0.6, -0.3)
+			base = Transform3D(Basis.IDENTITY, Vector3(0.0, -0.6, -0.3))
 	if _equip_left > 0.0 or _lowered_left > 0.0 or _guard_broken_left > 0.0:
 		pos += Vector3(0.0, -0.25, 0.0)
 		rot += Vector3(-30.0, 0.0, 0.0)
-	var sway_scale := lerpf(1.0, 0.25, ads_blend)
-	pos += Vector3(-_sway.x, _sway.y, 0.0) * 0.0004 * sway_scale
-	rot += Vector3(_sway.y * 0.02, _sway.x * 0.02, 0.0) * sway_scale
+	# 마우스를 따라 늦게 따라오는 흔들림과 반동의 들림: 정조준하면 사라진다(조준선이 화면 정중앙을 벗어나지 않게).
+	var loose := 1.0 - aim_w
+	pos += Vector3(-_sway.x, _sway.y, 0.0) * 0.0004 * loose
+	rot += Vector3(_sway.y * 0.02, _sway.x * 0.02, 0.0) * loose
+	rot.x += 4.0 * _kick * loose
+	# 반동으로 뒤로 밀리는 움직임은 카메라 정면 축을 따르므로 정조준 중에도 그대로 둔다.
 	pos.z += 0.04 * _kick
-	rot.x += 4.0 * _kick * lerpf(1.0, 0.4, ads_blend)
-	var target := Transform3D(Basis.from_euler(rot * (PI / 180.0)), pos)
+	var target := Transform3D(Basis.from_euler(rot * (PI / 180.0)) * base.basis, base.origin + pos)
+	# 정조준 중의 흔들림: 조준 축(화면 정중앙을 지나는 카메라 정면 축)을 중심으로 살짝 기울기만 한다.
+	if aim_w > 0.0:
+		var roll := deg_to_rad(clampf(-_sway.x * 0.03, -3.0, 3.0)) * aim_w
+		target = Transform3D(Basis(Vector3.FORWARD, roll), Vector3.ZERO) * target
 	_vm_root.transform = _vm_root.transform.interpolate_with(target, 1.0 - exp(-22.0 * delta))
 	_spin_melee()
 

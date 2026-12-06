@@ -524,12 +524,15 @@ func _update_center(delta: float) -> void:
 	var w := player.weapons
 	var scoped := w.is_scoped()
 	_scope.visible = scoped
+	_crosshair.aim_fade = 0.0
 	if not player.alive or scoped:
 		_crosshair.mode = Crosshair.Mode.HIDDEN
 	elif w.is_melee_equipped() or w.is_quick_meleeing():
 		_crosshair.mode = Crosshair.Mode.MELEE
 	else:
 		_crosshair.mode = Crosshair.Mode.GUN
+		# 정조준: 총의 조준기가 화면 정중앙에 오므로 조준선은 흐려져 사라진다.
+		_crosshair.aim_fade = smoothstep(0.35, 0.85, w.ads_blend)
 		var half_fov := deg_to_rad(player.camera.fov) * 0.5
 		var spread := deg_to_rad(w.current_spread_deg())
 		_crosshair.spread_px = tan(spread) / tan(half_fov) * _root.size.y * 0.5
