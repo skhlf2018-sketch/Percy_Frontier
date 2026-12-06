@@ -118,7 +118,7 @@ const ENCOUNTERS := [
 	[-300, 0, [[&"great_beak", 2]], {"spread": 6.0, "cond": "day"}],
 	# 천둥 폭포(Lv 17~18): 웅덩이의 희귀 거북, 물가의 개구리·새
 	[-136, -112, [[&"moss_tortoise", 1]], {}],
-	[-150, -170, [[&"dart_frog", 2]], {"spread": 2.5, "cond": "day"}],
+	[-160, -126, [[&"dart_frog", 2]], {"spread": 2.5, "cond": "day"}],
 	[-232, -190, [[&"great_beak", 2]], {"spread": 6.0, "cond": "day"}],
 	[-270, -150, MONKEY_PAIR, {"spread": PAIR_SPREAD}],
 	# 거목의 뿌리(Lv 17): 뿌리 사이의 뱀과 철갑충
@@ -239,9 +239,9 @@ func _init() -> void:
 	_river = PolylineIndex.new([_river_line], HALF_SIZE, 30.0)
 
 
-## 폭포 웅덩이(폭포 바로 아래)
+## 폭포 웅덩이(폭포 바로 아래: 웅덩이 가장자리가 절벽 밑동에 닿는다)
 static func falls_pool() -> Vector2:
-	return falls_lip() + FALLS_DIR.normalized() * (POOL_RADIUS - 2.0)
+	return falls_lip() + FALLS_DIR.normalized() * (POOL_RADIUS + 3.0)
 
 
 ## 폭포가 떨어지는 대지 끝
@@ -293,7 +293,7 @@ static func plateau_mask(p: Vector2, wobble: float = 0.0) -> float:
 		return 0.0
 	var dir := off / maxf(d, 0.001)
 	var ramp := smoothstep(0.55, 0.92, dir.dot(RAMP_DIR.normalized()))
-	var edge := lerpf(5.0, 78.0, ramp)
+	var edge := lerpf(3.0, 78.0, ramp)
 	var r := PLATEAU_RADIUS + wobble
 	return smoothstep(r + edge, r, d)
 
@@ -318,8 +318,15 @@ func _height_ctx(p: Vector2, road_d: float, river_d: float) -> float:
 	if road_d < PATH_HALF_WIDTH + 5.0:
 		var road := smoothstep(PATH_HALF_WIDTH + 5.0, PATH_HALF_WIDTH, road_d)
 		h = lerpf(h, 2.0 + hill * 3.5, road * 0.45)
+	# 폭포 웅덩이
+	var pool := falls_pool()
+	var dp := p.distance_to(pool)
+	if dp < POOL_RADIUS * 1.9:
+		var k := dp / POOL_RADIUS
+		var bed := WATER_LEVEL - 2.2 * (1.0 - clampf(k * k, 0.0, 1.0)) - 0.2
+		h = lerpf(h, minf(h, bed + maxf(k - 1.0, 0.0) * 3.0), smoothstep(1.9, 0.95, k))
 	# 바위 대지(폭포): 꼭대기는 평평하고 서남서 비탈 말고는 절벽이다.
-	var wob := _n_detail.get_noise_2d(x * 0.6, z * 0.6) * 6.0
+	var wob := _n_detail.get_noise_2d(x * 0.6, z * 0.6) * 6.0 * smoothstep(8.0, 30.0, p.distance_to(falls_lip()))
 	var pm := plateau_mask(p, wob)
 	if pm > 0.0:
 		var top := PLATEAU_HEIGHT + _n_detail.get_noise_2d(x, z) * 0.6 + hill * 1.2
@@ -333,13 +340,6 @@ func _height_ctx(p: Vector2, road_d: float, river_d: float) -> float:
 		var dc := p.distance_to(Geometry2D.get_closest_point_to_segment(p, sp, lip))
 		if dc < 7.0:
 			h = lerpf(h, minf(h, PLATEAU_HEIGHT - 1.0), smoothstep(7.0, 2.5, dc) * pm)
-	# 폭포 웅덩이
-	var pool := falls_pool()
-	var dp := p.distance_to(pool)
-	if dp < POOL_RADIUS * 1.9:
-		var k := dp / POOL_RADIUS
-		var bed := WATER_LEVEL - 2.2 * (1.0 - clampf(k * k, 0.0, 1.0)) - 0.2
-		h = lerpf(h, minf(h, bed + maxf(k - 1.0, 0.0) * 3.0), smoothstep(1.9, 0.95, k))
 	# 에메랄드 강: 둑이 완만한 강바닥. 여울은 얕다.
 	if river_d < RIVER_HALF_WIDTH + 12.0:
 		var depth := RIVER_DEPTH * lerpf(0.35, 1.0, smoothstep(10.0, 34.0, p.distance_to(FORD)))
@@ -388,7 +388,7 @@ func sample(x: float, z: float) -> Array:
 ## 밀림 바닥의 바탕색(이끼와 풀빛). 늪은 탁한 올리브빛, 대지 위는 이끼가 짙다.
 func _color_ctx(p: Vector2, h: float, _road_d: float, river_d: float) -> Color:
 	var v := _n_col.get_noise_2d(p.x, p.y) * 0.5 + 0.5
-	var c := Color(0.2, 0.33, 0.11).lerp(Color(0.27, 0.4, 0.14), v)
+	var c := Color(0.15, 0.26, 0.08).lerp(Color(0.21, 0.33, 0.11), v)
 	c = c.lerp(Color(0.3, 0.34, 0.15), _falloff(p, SWAMP, SWAMP_RADIUS * 1.2) * 0.6)
 	c = c.lerp(Color(0.17, 0.32, 0.13), plateau_mask(p) * 0.5)
 	c = c.lerp(Color(0.32, 0.42, 0.16), _falloff(p, FERN_VALLEY, FERN_RADIUS) * 0.35)

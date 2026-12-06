@@ -98,6 +98,10 @@ static func _water_material(murky: bool) -> ShaderMaterial:
 	# 강·웅덩이는 맑은 초록빛, 늪은 흐린 녹갈색(늪 자리를 murk_a로 준다)
 	mat.set_shader_parameter(&"shallow_color", Color(0.24, 0.46, 0.38))
 	mat.set_shader_parameter(&"deep_color", Color(0.05, 0.18, 0.16))
+	# 늪물은 얕아서 거품 띠가 넓게 번지면 허옇게 보인다: 띠를 줄이고 빛깔을 어둡게 둔다.
+	mat.set_shader_parameter(&"foam_range", 0.1)
+	mat.set_shader_parameter(&"murk_shallow", Color(0.17, 0.21, 0.11))
+	mat.set_shader_parameter(&"murk_deep", Color(0.05, 0.08, 0.04))
 	if murky:
 		mat.set_shader_parameter(&"murk_a", Vector4(JungleLayout.SWAMP.x, JungleLayout.SWAMP.y, JungleLayout.SWAMP_RADIUS * 1.3, 0.0))
 	else:
@@ -163,14 +167,14 @@ func _build_waterfall() -> void:
 	var bottom_y := JungleLayout.WATER_LEVEL - 0.2
 	var length := top_y - bottom_y
 	for layer in 2:
-		var width := 7.0 - layer * 1.4
+		var width := 9.0 - layer * 1.8
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var rows := 14
 		for r in rows + 1:
 			var t := float(r) / rows
 			# 떨어지며 바깥으로 휘어 나간다(포물선).
-			var fwd := 0.6 + layer * 0.4 + t * t * 4.5
+			var fwd := 0.4 + layer * 0.4 + t * t * 3.0
 			var y := lerpf(top_y, bottom_y, t)
 			var spread := width * (1.0 + t * 0.35)
 			for c in 2:
@@ -198,7 +202,7 @@ func _build_waterfall() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		waterfall.add_child(mi)
 	# 물보라: 웅덩이에 닿는 자리에서 피어오르는 흰 안개 알갱이
-	var hit := lip + out * 5.5
+	var hit := lip + out * 4.0
 	var mist := CPUParticles3D.new()
 	mist.name = "Spray"
 	mist.amount = 70

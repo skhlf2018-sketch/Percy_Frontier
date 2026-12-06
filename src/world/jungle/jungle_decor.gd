@@ -88,7 +88,8 @@ func _build_camp() -> void:
 	var base := _ground(c)
 	var canvas := Color(0.62, 0.56, 0.42)
 	var wood := Color(0.45, 0.32, 0.2)
-	var tent_spots: Array[Vector2] = [c + Vector2(-12, -6), c + Vector2(-8, 9)]
+	# 돌아가는 포탈(관문 + (-9, 7))과 거점·모닥불을 비켜 선다.
+	var tent_spots: Array[Vector2] = [c + Vector2(-12, -6), c + Vector2(-16, 4)]
 	for k in tent_spots.size():
 		var tp := tent_spots[k]
 		var g := _ground(tp)

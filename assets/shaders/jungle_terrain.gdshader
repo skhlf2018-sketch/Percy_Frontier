@@ -13,9 +13,9 @@ uniform sampler2D tex_litter : hint_default_white, filter_linear_mipmap_anisotro
 uniform sampler2D tex_sand : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform vec3 rock_color : source_color = vec3(0.3, 0.31, 0.28);
-uniform vec3 dirt_color : source_color = vec3(0.42, 0.27, 0.17);
+uniform vec3 dirt_color : source_color = vec3(0.3, 0.22, 0.14);
 uniform vec3 mud_color : source_color = vec3(0.17, 0.15, 0.09);
-uniform vec3 litter_color : source_color = vec3(0.27, 0.2, 0.11);
+uniform vec3 litter_color : source_color = vec3(0.21, 0.17, 0.09);
 uniform vec3 sand_color : source_color = vec3(0.46, 0.43, 0.36);
 uniform vec3 moss_color : source_color = vec3(0.16, 0.3, 0.08);
 uniform float rock_start = 0.34;

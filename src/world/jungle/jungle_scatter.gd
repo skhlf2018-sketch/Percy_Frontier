@@ -172,7 +172,7 @@ func _place_chunk(ci: int, lay: JungleLayout) -> Dictionary:
 	var trees := PackedVector4Array()
 	var rocks := PackedVector4Array()
 	# 나무: 거목은 드물게, 물가·늪은 야자가 많다.
-	for p in _lattice(o, 6.2, 2.6, rng):
+	for p in _lattice(o, 5.6, 2.4, rng):
 		var density := lay.tree_density(p)
 		var roll := rng.randf()
 		var pick := rng.randf()
@@ -201,27 +201,27 @@ func _place_chunk(ci: int, lay: JungleLayout) -> Dictionary:
 				r = 0.2
 		trees.append(Vector4(origin.x, origin.y, origin.z, r * scale))
 	# 고사리: 밀림 바닥을 덮는다(길·물·빈터 빼고).
-	for p in _lattice(o, 3.4, 1.4, rng):
+	for p in _lattice(o, 3.0, 1.3, rng):
 		var roll := rng.randf()
 		var sc := rng.randf()
 		var yaw := rng.randf() * TAU
 		var variant := rng.randi() % int(VARIANTS[Kind.FERN])
 		if lay.distance_to_path(p) < JungleLayout.PATH_HALF_WIDTH + 0.6 or lay.is_clear_area(p, -4.0):
 			continue
-		var chance := 0.12 + lay.tree_density(p) * 0.32
+		var chance := 0.16 + lay.tree_density(p) * 0.42
 		if roll >= chance or not _ground_ok(p.x, p.y, 0.8):
 			continue
 		var origin := Vector3(p.x, terrain.height_at(p.x, p.y) - 0.05, p.y)
 		_add(xf, Kind.FERN, variant, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * lerpf(0.7, 1.3, sc)), origin))
 	# 덤불
-	for p in _lattice(o, 6.0, 2.6, rng):
+	for p in _lattice(o, 5.0, 2.2, rng):
 		var roll := rng.randf()
 		var sc := rng.randf()
 		var yaw := rng.randf() * TAU
 		var variant := rng.randi() % int(VARIANTS[Kind.BUSH])
 		if lay.is_clear_area(p, 0.0) or lay.distance_to_path(p) < JungleLayout.PATH_HALF_WIDTH + 1.5:
 			continue
-		var chance := 0.08 + lay.tree_density(p) * 0.22
+		var chance := 0.1 + lay.tree_density(p) * 0.3
 		if roll >= chance or not _ground_ok(p.x, p.y, 0.8):
 			continue
 		var origin := Vector3(p.x, terrain.height_at(p.x, p.y) - 0.1, p.y)

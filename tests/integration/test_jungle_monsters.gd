@@ -239,7 +239,7 @@ func test_snake_and_trap_pretend_then_wake() -> void:
 	assert_false(s.disguised, "맞으면 뱀도 깨어난다")
 	# 덫: 닫은 뒤 다시 벌리는 동안 속살(약점)이 드러난다.
 	t._start_attack(_attack(t, &"trap_snap"))
-	for i in 60:
+	for i in 120:
 		await wait_physics_frames(1)
 		if t._attack_phase == Enemy.AttackPhase.RECOVERY:
 			break

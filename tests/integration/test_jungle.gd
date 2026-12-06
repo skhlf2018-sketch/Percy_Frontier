@@ -185,6 +185,26 @@ func test_jungle_places_and_layout() -> void:
 	assert_true(ford < JungleLayout.WATER_LEVEL and ford > -0.9, "여울은 얕은 물: %.2f" % ford)
 	assert_not_null(j.terrain.waterfall, "폭포 물줄기")
 	assert_not_null(j.decor.great_tree, "거목")
+	# 돌아가는 포탈 둘레와 앞(내리는 자리와 포탈 사이)은 야영지 물건(천막·상자)에 막히거나 겹치지 않는다.
+	await wait_physics_frames(2)
+	var exit := j.return_portal.exit_transform()
+	var portal_at := j.return_portal.global_position
+	var checks: Array[Array] = [[portal_at, 2.6], [exit.origin.lerp(portal_at, 0.4), 1.2], [exit.origin, 1.2]]
+	for chk: Array in checks:
+		var probe := SphereShape3D.new()
+		probe.radius = float(chk[1])
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = probe
+		q.collision_mask = CombatLayers.WORLD
+		q.transform = Transform3D(Basis(), (chk[0] as Vector3) + Vector3.UP * 1.8)
+		var hits := j.get_world_3d().direct_space_state.intersect_shape(q, 4)
+		var names: Array[String] = []
+		for h: Dictionary in hits:
+			var c: Object = h.collider
+			if c is Node and c != j.terrain and not j.terrain.is_ancestor_of(c as Node) \
+					and not j.return_portal.is_ancestor_of(c as Node):
+				names.append(String((c as Node).name))
+		assert_true(names.is_empty(), "포탈 앞이 막혔다: %s" % [names])
 	# 거점·비콘·보스 전장
 	for name: String in ["Supply_jungle_gate", "Supply_beast_plaza", "Supply_great_roots", "Supply_river_ford",
 			"Supply_temple_steps", "Supply_swamp_edge", "Supply_falls_pool"]:

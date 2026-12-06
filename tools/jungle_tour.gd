@@ -28,7 +28,7 @@ static func run(tour: Variant) -> void:
 	if _want(tour, "120_"):
 		game.hud.visible = true
 		var t := portal.exit_transform()
-		pl.global_position = t.origin + t.basis.z * 3.0 + Vector3.UP * 0.1
+		pl.global_position = t.origin - t.basis.z * 5.0 + Vector3.UP * 0.1
 		pl.yaw = _yaw_to(pl, portal.global_position + Vector3.UP * 2.0)
 		pl.pitch = deg_to_rad(6.0)
 		pl.reset_physics_interpolation()
@@ -42,7 +42,7 @@ static func run(tour: Variant) -> void:
 	await _view(tour, "121_jungle_arrival", JungleLayout.GATE + Vector2(6, 10), JungleLayout.PATH[1], 9.5, 2.0)
 	game.hud.visible = false
 	await _view(tour, "122_deep_jungle_path", Vector2(-160, 196) + Vector2(-8, 8), Vector2(-108, 168), 11.0, 4.0)
-	await _view(tour, "123_monkey_rocks", JungleLayout.MONKEY_ROCKS + Vector2(40, 30), JungleLayout.MONKEY_ROCKS, 13.0, 3.0, 1.0)
+	await _view(tour, "123_monkey_rocks", JungleLayout.MONKEY_ROCKS + Vector2(28, 62), JungleLayout.MONKEY_ROCKS, 13.0, 6.0, 1.5)
 	var pool := JungleLayout.falls_pool()
 	var lip := JungleLayout.falls_lip()
 	await _view(tour, "124_thunder_falls", pool + JungleLayout.FALLS_DIR.normalized() * 30.0 + Vector2(6, 10), lip, 10.5, 12.0, 0.5)
@@ -79,7 +79,7 @@ static func run(tour: Variant) -> void:
 	if _want(tour, "132_") or _want(tour, "133_"):
 		await _lineup(tour, game)
 	# 밤의 밀림
-	await _view(tour, "134_jungle_night", Vector2(-58, 196), JungleLayout.GREAT_TREE, 22.5, 6.0, 0.5)
+	await _view(tour, "134_jungle_night", JungleLayout.GATE + Vector2(-10, 14), JungleLayout.GATE + Vector2(8, -8), 22.5, 2.0, 0.5)
 	# 지도
 	if _want(tour, "135_"):
 		for i in 40:
@@ -158,6 +158,14 @@ static func _lineup(tour: Variant, game: Game) -> void:
 	pl.reset_physics_interpolation()
 	j.track_player(pl)
 	await tour._frames(12)
+	# 둘러보기를 길게 돈 뒤에는 멈춰 세운 개체의 몸 메시가 가끔 그려지지 않는다(lavapipe, 원인 미확인).
+	# 몸 메시를 한 번 숨겼다 보이면 다시 그려진다.
+	for e in made:
+		e.rig().body.visible = false
+	await tour._frames(1)
+	for e in made:
+		e.rig().body.visible = true
+	await tour._frames(4)
 	await tour._shot("132_jungle_species_lineup")
 	# 가까이서 둘씩
 	for k in 4:
