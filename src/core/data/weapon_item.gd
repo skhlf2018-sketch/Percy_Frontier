@@ -13,8 +13,13 @@ const UPGRADE_STEP := 0.08
 ## 강화 단계별 은화(무기 공방, +1·+2·+3). 팔 때는 강화에 쓴 은화도 절반을 쳐 준다.
 const UPGRADE_SILVER: Array[int] = [400, 800, 1500]
 ## 값이 정해진 무기(기본 무기 id → 시장가치 은화). 그 등급 범위 안에서만 쓴다.
-## 무지개 뿅망치(meme)는 지금 얻을 수 있는 가장 비싼 무기다: 은화 3,508,200 = 3억 5082만 원(ROYAL·GOD는 아직 얻는 길이 없다).
+## 무지개 뿅망치(meme)는 지금 얻을 수 있는 가장 비싼 무기다: 은화 3,508,200 = 3억 5082만 원.
 const FIXED_VALUES := {&"rainbow_mallet": 3_508_200}
+## 값이 원으로 정해진 무기(기본 무기 id → 시장가치 원, int64). 은화로 나누어떨어지지 않는 값이라 원으로 둔다.
+## 그 등급 범위(ItemRarity.value_range_won) 안에서만 쓴다.
+## GOD 「창세의 새벽」은 게임 전체에서 가장 비싼 무기다: 1조 2003억 8226만 7344원(= 은화 12,003,822,673.44, 사장님 결정).
+## 끝 지역(나중에 만든다)의 몬스터만 떨어뜨린다(WeaponDrops.roll_end_region).
+const FIXED_WON := {&"genesis_dawn": ItemRarity.GOD_TOP_WON}
 
 static var _next_uid: int = 1
 
@@ -115,8 +120,14 @@ func price() -> int:
 
 
 ## 시장가치(은화): 기준값 × 등급 배수. 강화는 넣지 않는다(같은 무기·같은 등급이면 값이 같다).
+## 원으로 값이 정해진 무기(FIXED_WON)는 100원 아래를 버린 은화다. 정확한 값은 market_value_won.
 func market_value() -> int:
 	return value_of(base_id, rarity)
+
+
+## 시장가치(원, int64): 은화로 나누어떨어지지 않는 값(가장 비싼 GOD 무기)도 정확히 센다. 화면에 적을 때는 이것을 쓴다.
+func market_value_won() -> int:
+	return value_won_of(base_id, rarity)
 
 
 ## 기본 무기의 기준값(일반 등급일 때의 시장가치). 모르는 무기면 가장 낮은 기준값.
@@ -128,9 +139,18 @@ static func base_price_of(base: StringName) -> int:
 	return m.price if m else ItemRarity.BASE_VALUE_MIN
 
 
-## 기본 무기가 그 등급일 때의 시장가치(은화, 강화 전)
+## 기본 무기가 그 등급일 때의 시장가치(은화, 강화 전. 원으로 값이 정해진 무기는 100원 아래를 버린다)
 static func value_of(base: StringName, tier: int) -> int:
+	if FIXED_WON.has(base):
+		return value_won_of(base, tier) / Money.WON_PER_SILVER
 	return ItemRarity.weapon_value(base_price_of(base), tier, int(FIXED_VALUES.get(base, 0)))
+
+
+## 기본 무기가 그 등급일 때의 시장가치(원, int64, 강화 전)
+static func value_won_of(base: StringName, tier: int) -> int:
+	if FIXED_WON.has(base):
+		return ItemRarity.weapon_value_won(base_price_of(base), tier, int(FIXED_WON[base]))
+	return value_of(base, tier) * Money.WON_PER_SILVER
 
 
 ## 지금까지 강화에 쓴 은화
@@ -146,9 +166,9 @@ func sell_value() -> int:
 	return Money.sell_price(market_value() + upgrade_spent())
 
 
-## 설명에 붙이는 값 한 줄: "시장가치 금화 9 · 은화 0 (9만 원)"
+## 설명에 붙이는 값 한 줄: "시장가치 금화 9 · 은화 0 (9만 원)". 원은 market_value_won으로 정확히 적는다.
 func value_line() -> String:
-	return "시장가치 %s" % Money.full_text(market_value())
+	return "시장가치 %s" % Money.full_text_won(market_value_won())
 
 
 # --- 효과 ---

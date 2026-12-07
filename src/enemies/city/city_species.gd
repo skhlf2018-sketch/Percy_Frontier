@@ -1,6 +1,6 @@
 class_name CitySpecies
 extends RefCounted
-## 4지역 포디 시티의 몬스터 등록: 데이터(GameDB.ENEMIES에 합쳐진다)와 몸 설계(EnemyBody가 찾는다). 적은 모두 로봇이다.
+## 4지역 포르스 시티의 몬스터 등록: 데이터(GameDB.ENEMIES에 합쳐진다)와 몸 설계(EnemyBody가 찾는다). 적은 모두 로봇이다.
 ## 일반 4종(「오)?,<류]난 로#@봇」·로봇 거미·감시 드론·파수 포탑) + 강화 경비 로봇 + 정예 고철 거인 + 희귀 황금 배달 로봇
 ## + 보스 「파멸된 로봇」. 데이터 수치는 tools/gen_enemy_data_city.py의 표에서 만든다. 몸 설계 형식은 EnemyBody.PLANS와 같다.
 

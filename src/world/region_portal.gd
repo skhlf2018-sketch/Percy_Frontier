@@ -16,7 +16,7 @@ const VEIL_SHADER := preload("res://assets/shaders/portal_veil.gdshader")
 @export var required_boss: StringName = &""
 ## 이 포탈이 데려가는 지역(RegionDB)
 @export var destination: StringName = &""
-## 문틀 모양: &"" 돌 문틀(사막·숲), &"tech" 강철과 네온 문틀(4지역 포디 시티 안의 포탈)
+## 문틀 모양: &"" 돌 문틀(사막·숲), &"tech" 강철과 네온 문틀(4지역 포르스 시티 안의 포탈)
 @export var frame_style: StringName = &""
 
 var _visual: Node3D
@@ -208,7 +208,7 @@ func _build_frame(col: Color) -> void:
 	_visual.add_child(rune_mi)
 
 
-## 강철 문틀(포디 시티): 둥근 강철 받침, 각진 두 기둥과 고리를 감싸는 팔각 테, 기둥 앞면의 빛나는 띠.
+## 강철 문틀(포르스 시티): 둥근 강철 받침, 각진 두 기둥과 고리를 감싸는 팔각 테, 기둥 앞면의 빛나는 띠.
 func _build_tech_frame(col: Color) -> void:
 	var b := MeshKit.Builder.new()
 	b.tangents = true
@@ -251,7 +251,7 @@ static func ro_particle(word: String) -> String:
 	return "로" if jong == 0 or jong == 8 else "으로"
 
 
-## 목적지별 빛깔: 세디아(대피라미드)는 모래빛 금색, 써디 정글은 짙은 풀빛, 포디 시티는 네온 분홍, 퍼시 외곽권은 숲빛 청록
+## 목적지별 빛깔: 세디아(대피라미드)는 모래빛 금색, 써디 정글은 짙은 풀빛, 포르스 시티는 네온 분홍, 퍼시 외곽권은 숲빛 청록
 static func portal_color(dest: StringName) -> Color:
 	if dest == RegionDB.JUNGLE:
 		return Color(0.42, 1.0, 0.36)

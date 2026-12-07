@@ -35,7 +35,7 @@ const VILLAGE_NPCS := {
 		"look": {"build": 2, "skin": 4, "hair_style": 3, "hair_color": 2, "outfit": 4, "accent": 0, "gear": 1}},
 	&"jungle_changer": {"region": RegionDB.JUNGLE, "service": &"changer", "name": "루루", "role": "금전점 · 돈 바꾸기",
 		"look": {"build": 0, "skin": 0, "hair_style": 2, "hair_color": 3, "outfit": 7, "accent": 1, "gear": 0}},
-	# 4지역 포디 시티의 홀로그램 마을: 주민이 홀로그램으로 보인다(CityWorld가 빛나는 홀로그램 재질을 입힌다).
+	# 4지역 포르스 시티의 홀로그램 마을: 주민이 홀로그램으로 보인다(CityWorld가 빛나는 홀로그램 재질을 입힌다).
 	&"city_smith": {"region": RegionDB.CITY, "service": &"forge", "name": "바이트", "role": "대장장이 · 홀로그램 대장간",
 		"look": {"build": 2, "skin": 1, "hair_style": 3, "hair_color": 1, "outfit": 4, "accent": 1, "gear": 1}},
 	&"city_changer": {"region": RegionDB.CITY, "service": &"changer", "name": "픽셀", "role": "금전점 · 돈 바꾸기",

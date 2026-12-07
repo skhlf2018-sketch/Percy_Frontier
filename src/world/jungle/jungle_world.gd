@@ -19,7 +19,7 @@ var arena: BeastKingArena
 var encounters_node: JungleEncounters
 ## 대피라미드(스핑크스의 방)로 돌아가는 포탈(스핑크스를 쓰러뜨린 캐릭터에게만 보인다)
 var return_portal: RegionPortal
-## 짐승왕의 광장의 포디 시티 포탈(「동물의 왕-국」을 쓰러뜨린 캐릭터에게만 보인다, CityWorld.place_entry_portal)
+## 짐승왕의 광장의 포르스 시티 포탈(「동물의 왕-국」을 쓰러뜨린 캐릭터에게만 보인다, CityWorld.place_entry_portal)
 var city_portal: RegionPortal
 ## 도착 거점
 var gate_supply: SupplyPoint
@@ -147,7 +147,7 @@ func default_respawn() -> Transform3D:
 	return return_portal.exit_transform() if return_portal else Transform3D(Basis(), terrain.point_at(JungleLayout.GATE))
 
 
-## 대피라미드(스핑크스의 방)에서 오면 관문 포탈 앞에, 포디 시티에서 돌아오면 짐승왕의 광장 포탈 앞에 선다.
+## 대피라미드(스핑크스의 방)에서 오면 관문 포탈 앞에, 포르스 시티에서 돌아오면 짐승왕의 광장 포탈 앞에 선다.
 func arrival_transform(from_region: StringName) -> Transform3D:
 	if from_region == RegionDB.CITY and city_portal:
 		return city_portal.exit_transform()

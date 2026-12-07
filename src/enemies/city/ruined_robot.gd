@@ -1,20 +1,25 @@
 class_name RuinedRobot
 extends Enemy
-## 「파멸된 로봇」(4지역 포디 시티 보스, 사장님 지정 이름): 기계성 왕좌의 방에 무릎 꿇고 무너진 거대 로봇.
+## 「파멸된 로봇」(4지역 포르스 시티 보스, 사장님 지정 이름): 기계성 왕좌의 방에 무릎 꿇고 무너진 거대 로봇.
 ## 사장님 결정: 이번 보스는 공격 패턴이 하나도 없다. 몬스터만 15마리(「오)?,<류]난 로#@봇」과 로봇 거미를 섞어서) 부른다.
+## 15마리를 다 잡으면 정예 몬스터 1마리가 나오고, 그것까지 잡으면 소환은 끝나고 그때부터 보스와 싸운다(사장님 결정).
 ## 사장님이 정하지 않은 부분은 수석이 정했다(보고에 적음):
 ##  - 15마리는 한꺼번에가 아니라 다섯 마리씩 세 번 부른다(WAVES: 오류 로봇 3·거미 2 → 오류 로봇 2·거미 3 → 오류 로봇 3·거미 2,
 ##    합쳐 오류 로봇 8·거미 7). 앞의 무리를 다 쓰러뜨리면 3초 뒤 다음 무리를 부른다.
-##  - 부른 로봇이 하나라도 남아 있거나 아직 부를 것이 남아 있으면 붉은 방벽이 모든 공격을 막는다(스핑크스·동물의 왕-국과 같다).
-##  - 15마리를 모두 쓰러뜨리면 방벽이 꺼지고 다시 켜지지 않는다. 가슴의 「멈춘 심장」(약점, 배율 2.8)이 드러나고,
+##  - 정예는 이 지역의 정예 「고철 거인」(ELITE_ID)이다. 15마리를 다 쓰러뜨리고 3초 뒤 방 가운데(elite_point)에 나온다.
+##    Lv 26, 체력·피해는 줄이지 않는다(ELITE_HP_MULT·ELITE_DAMAGE_MULT). 소환수라 경험치만 준다.
+##  - 부른 로봇·정예가 하나라도 남아 있거나 아직 부를 것이 남아 있으면 붉은 방벽이 모든 공격을 막는다(스핑크스·동물의 왕-국과 같다).
+##  - 정예까지 쓰러뜨리면 방벽이 꺼지고 다시 켜지지 않는다(더 부르지 않는다). 가슴의 「멈춘 심장」(약점, 배율 2.8)이 드러나고,
 ##    쓰러질 때까지 그냥 맞는다(공격하지 않는다). 부른 로봇은 Lv 26(EnemyLevel), 체력 70%·피해 75%로 부르고 경험치만 준다.
 ##  - 방 밖에서 쏜 공격은 무효다(room_rect, 스핑크스의 방 규칙과 같다). 잠들어 있을 때 맞으면(방 안에서) 깨어난다.
-## 싸움이 처음으로 돌아가면(플레이어가 쓰러지거나 방을 떠나면) 부른 로봇이 사라지고 다시 잠든다.
+## 싸움이 처음으로 돌아가면(플레이어가 쓰러지거나 방을 떠나면) 부른 로봇·정예가 사라지고 다시 잠든다.
 
 signal awakened
 ## 무리를 불렀다(몇 번째 무리인지, 부른 로봇)
 signal wave_summoned(wave: int, made: Array)
-## 15마리를 다 쓰러뜨려 방벽이 꺼졌다
+## 15마리를 다 쓰러뜨려 정예를 불렀다
+signal elite_called(elite: Enemy)
+## 정예까지 다 쓰러뜨려 방벽이 꺼졌다
 signal barrier_broken
 
 ## 보스와 부른 로봇의 레벨
@@ -25,6 +30,10 @@ const WAVE_GAP := 3.0
 const FIRST_WAVE_DELAY := 1.2
 const SUMMON_HP_MULT := 0.7
 const SUMMON_DAMAGE_MULT := 0.75
+## 15마리 다음에 나오는 정예(이 지역의 정예 종 「고철 거인」)와 그 체력·피해 배율
+const ELITE_ID := &"scrap_golem"
+const ELITE_HP_MULT := 1.0
+const ELITE_DAMAGE_MULT := 1.0
 const AURA_TINT := Color(1.0, 0.22, 0.16)
 
 var dormant: bool = true
@@ -32,11 +41,16 @@ var dormant: bool = true
 var guarded: bool = false
 ## 부른 로봇(살아 있는 것만 센다)
 var minions: Array[Enemy] = []
-## 지금까지 부른 수와 무리 수
+## 지금까지 부른 로봇 수(정예는 빼고)와 무리 수
 var summoned_total: int = 0
 var waves: int = 0
+## 정예를 불렀는지, 부른 정예(쓰러지면 null이 아니어도 is_alive가 거짓)
+var elite_summoned: bool = false
+var elite: Enemy = null
 ## 부른 로봇이 나오는 자리(싸움터가 정한다. 비어 있으면 둘레에 반원으로)
 var spawn_points: Array[Vector3] = []
+## 정예가 나오는 자리(싸움터가 정한다. INF면 보스 앞 10m)
+var elite_point := Vector3.INF
 ## 공격이 들어가는 자리(x, z): 이 밖에 선 플레이어의 공격은 무효. 크기가 0이면 어디서든 들어간다.
 var room_rect := Rect2()
 ## 무효 처리한 공격 수(테스트용)
@@ -116,11 +130,33 @@ func alive_minions() -> Array[Enemy]:
 	return out
 
 
-## 아직 쓰러뜨려야 할 로봇 수(살아 있는 것 + 아직 부르지 않은 것)
+## 아직 쓰러뜨려야 할 수(살아 있는 로봇·정예 + 아직 부르지 않은 로봇 + 아직 부르지 않은 정예)
 func robots_left() -> int:
-	return minions_alive() + maxi(total_to_summon() - summoned_total, 0)
+	return minions_alive() + maxi(total_to_summon() - summoned_total, 0) + (0 if elite_summoned else 1)
 
 
+## 정예가 살아 있는지(정예 차례: 15마리를 다 쓰러뜨렸고 정예만 남았다)
+func elite_alive() -> bool:
+	return elite != null and is_instance_valid(elite) and elite.is_alive()
+
+
+## 방벽을 지키는 차례: 0 = 로봇 15마리, 1 = 정예(15마리를 다 쓰러뜨린 뒤), 2 = 끝(방벽이 꺼졌다)
+func guard_stage() -> int:
+	if not guarded:
+		return 2
+	if elite_summoned or (summoned_total >= total_to_summon() and minions_alive() == 0):
+		return 1
+	return 0
+
+
+## 방벽이 있는 동안의 안내 한 줄(보스 체력바 아래·방벽에 막힐 때)
+func guard_hint() -> String:
+	if guard_stage() == 1:
+		return "붉은 방벽 — 마지막 정예 「%s」을(를) 쓰러뜨려라" % _elite_name()
+	return "붉은 방벽 — 로봇 %d마리를 모두 쓰러뜨려라 (남은 %d) · 다음은 정예" % [total_to_summon(), maxi(robots_left() - 1, 0)]
+
+
+## 부르는 로봇 수(정예는 빼고 15마리)
 static func total_to_summon() -> int:
 	var n := 0
 	for w in WAVES:
@@ -155,6 +191,8 @@ func reset_fight() -> void:
 	guarded = false
 	summoned_total = 0
 	waves = 0
+	elite_summoned = false
+	elite = null
 	_wave_timer = -1.0
 	dormant = true
 	velocity = Vector3.ZERO
@@ -253,8 +291,7 @@ func _blocked(info: DamageInfo) -> void:
 	Sfx.play_at(&"hit_armor", at, -2.0, 0.8)
 	if _block_notice <= 0.0 and info.is_from_player():
 		_block_notice = 6.0
-		GameEvents.notify("붉은 방벽이 막는다 — 불려 온 로봇을 모두 쓰러뜨려라 (남은 %d)" % robots_left(),
-			GameEvents.NoticeKind.INFO)
+		GameEvents.notify("붉은 방벽이 막는다 — %s" % guard_hint().trim_prefix("붉은 방벽 — "), GameEvents.NoticeKind.INFO)
 
 
 # --- 소환과 방벽 ---
@@ -283,34 +320,42 @@ func _physics_process(delta: float) -> void:
 			Sfx.play_at(&"shock", at, -10.0, randf_range(0.8, 1.4))
 
 
+## 부른 것이 다 쓰러지면 다음을 부른다: 로봇 무리 셋(15마리) → 정예 하나 → 방벽이 꺼진다(그 뒤로는 부르지 않는다).
 func _tick_summons(delta: float) -> void:
 	if dormant or not guarded:
 		return
 	if minions_alive() > 0:
 		return
-	if summoned_total >= total_to_summon():
+	if elite_summoned:
 		break_barrier()
 		return
+	var elite_next := summoned_total >= total_to_summon()
 	if _wave_timer < 0.0:
 		_wave_timer = WAVE_GAP
-		if waves > 0:
-			GameEvents.notify("%s이(가) 다음 로봇을 부른다 — 남은 %d" % [data.display_name, robots_left()],
-				GameEvents.NoticeKind.WARNING)
+		if elite_next:
+			GameEvents.notify("%s: 「경보 — 정예 수리 로봇 호출」 — 로봇 15마리를 모두 쓰러뜨렸다. 정예 「%s」이(가) 온다" % [
+				data.display_name, _elite_name()], GameEvents.NoticeKind.WARNING)
+		elif waves > 0:
+			GameEvents.notify("%s이(가) 다음 로봇을 부른다 — 남은 로봇 %d · 그다음 정예" % [data.display_name,
+				maxi(robots_left() - 1, 0)], GameEvents.NoticeKind.WARNING)
 	_wave_timer -= delta
 	if _wave_timer <= 0.0:
 		_wave_timer = -1.0
-		summon_next_wave()
+		if elite_next:
+			summon_elite()
+		else:
+			summon_next_wave()
 
 
 ## 다음 무리를 부른다(오류 로봇과 로봇 거미를 섞어서). 테스트·연출에서 바로 부를 수도 있다.
+## 잠든 동안이나 방벽이 꺼진 뒤에는 부르지 않는다.
 func summon_next_wave() -> Array[Enemy]:
 	var made: Array[Enemy] = []
-	if state == State.DEAD or waves >= WAVES.size():
+	if state == State.DEAD or dormant or not guarded or waves >= WAVES.size():
 		return made
 	minions = alive_minions()
 	var w: Vector2i = WAVES[waves]
 	waves += 1
-	guarded = true
 	var ids: Array[StringName] = []
 	# 오류 로봇과 거미를 번갈아 세운다(섞여 나온다).
 	var g := w.x
@@ -334,6 +379,35 @@ func summon_next_wave() -> Array[Enemy]:
 	return made
 
 
+## 정예 하나를 부른다(15마리를 다 쓰러뜨린 뒤 한 번만). 테스트·연출에서 바로 부를 수도 있다.
+## 잠든 동안이나 방벽이 꺼진 뒤에는 부르지 않는다.
+func summon_elite() -> Enemy:
+	if state == State.DEAD or dormant or not guarded or elite_summoned:
+		return null
+	minions = alive_minions()
+	elite_summoned = true
+	var at := elite_point
+	if at == Vector3.INF:
+		var fwd := -global_basis.z
+		fwd.y = 0.0
+		fwd = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
+		at = global_position + fwd * 10.0
+	elite = _spawn_minion(ELITE_ID, at, true, ELITE_HP_MULT, ELITE_DAMAGE_MULT)
+	Sfx.play_at(&"overheat", global_position + Vector3.UP * 4.0, 6.0, 0.5)
+	Sfx.play_at(&"maw_roar", global_position + Vector3.UP * 5.0, 0.0, 0.7)
+	if elite:
+		CombatFx.explosion(self, elite.global_position + Vector3.UP * 1.6, 2.6, Color(1.0, 0.3, 0.2, 0.6))
+		GameEvents.notify("%s: 「정예 출동」 — 정예 「%s」이(가) 나왔다. 쓰러뜨리면 방벽이 꺼진다" % [data.display_name,
+			elite.data.display_name], GameEvents.NoticeKind.WARNING)
+		elite_called.emit(elite)
+	return elite
+
+
+func _elite_name() -> String:
+	var d := GameDB.enemy(ELITE_ID)
+	return d.display_name if d else "정예"
+
+
 func _spawn_point(k: int, i: int, n: int) -> Vector3:
 	if not spawn_points.is_empty():
 		return spawn_points[k % spawn_points.size()]
@@ -344,8 +418,10 @@ func _spawn_point(k: int, i: int, n: int) -> Vector3:
 	return global_position + fwd.rotated(Vector3.UP, a) * 9.0
 
 
-## 한 마리를 부른다: Lv 26에 맞추고 약하게(체력 70%, 피해 75%) 부른다. 소환수 표시(경험치만 준다).
-func _spawn_minion(id: StringName, at: Vector3) -> Enemy:
+## 한 마리를 부른다: Lv 26에 맞추고 배율을 곱한다(로봇: 체력 70%, 피해 75%). elite면 정예로 올린다(정예 종은 그대로).
+## 소환수 표시(경험치만 준다).
+func _spawn_minion(id: StringName, at: Vector3, as_elite: bool = false, hp_mult: float = SUMMON_HP_MULT,
+		dmg_mult: float = SUMMON_DAMAGE_MULT) -> Enemy:
 	var parent := get_parent() as Node3D
 	if parent == null:
 		return null
@@ -353,7 +429,7 @@ func _spawn_minion(id: StringName, at: Vector3) -> Enemy:
 	if e == null:
 		return null
 	e.summoned = true
-	EnemyLevel.apply(e, FIXED_LEVEL, false, SUMMON_HP_MULT, SUMMON_DAMAGE_MULT)
+	EnemyLevel.apply(e, FIXED_LEVEL, as_elite, hp_mult, dmg_mult)
 	var ground := at
 	if is_inside_tree():
 		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 4.0, at + Vector3.DOWN * 8.0, CombatLayers.WORLD)
@@ -373,7 +449,7 @@ func _spawn_minion(id: StringName, at: Vector3) -> Enemy:
 	return e
 
 
-## 15마리를 다 쓰러뜨렸다: 방벽이 꺼지고 멈춘 심장이 드러난다(다시 켜지지 않는다).
+## 15마리와 정예를 다 쓰러뜨렸다: 방벽이 꺼지고 멈춘 심장이 드러난다(다시 켜지지 않고, 더 부르지 않는다).
 func break_barrier() -> void:
 	if not guarded:
 		return

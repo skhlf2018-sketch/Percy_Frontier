@@ -18,10 +18,17 @@ enum Fx { NONE, PULSE, SHIMMER, SPARKLE, BLINK, GLITCH, RAINBOW, RADIANT }
 const COUNT := 14
 const TOP := Tier.GOD
 
+## 가장 비싼 GOD 무기의 시장가치(원, 사장님 결정): 1조 2003억 8226만 7344원 — 게임 전체에서 가장 비싼 무기(「창세의 새벽」).
+## 은화 1 = 100원이라 은화로는 12,003,822,673.44개로 정수가 아니다. 그래서 GOD 범위의 꼭대기는 원(int64)으로 따로 둔다
+## (표의 "top_won"). 은화로 셀 때는 100원 아래를 버린 12,003,822,673이다.
+const GOD_TOP_WON := 1_200_382_267_344
+
 ## 등급 표. color는 sRGB. alt는 움직일 때 섞는 두 번째 색. beam은 바닥에 떨어진 아이템의 빛기둥 높이(m),
 ## glow는 그 빛의 세기, border는 UI 테두리 두께(px). value는 강화하지 않은 무기의 시장가치 범위(은화).
+## top_won이 있으면 그 등급 범위의 꼭대기를 원으로 정확히 적은 값이다(은화로 나누어떨어지지 않을 때. 지금은 GOD만).
 ## 범위는 등급마다 약 2.1배씩 오르고, meme의 최고값은 정확히 은화 3,508,200(= 3억 5082만 원)이다(지금 얻을 수 있는 가장 비싼 무기).
-## ROYAL·GOD 범위는 같은 곡선으로 그 위에 이었다(meme 바로 위에서 시작한다. 값을 meme 아래로 묶을지는 사장님께 여쭘).
+## ROYAL 범위는 같은 곡선으로 그 위에 이었다(meme 바로 위에서 시작한다). GOD는 ROYAL 바로 위에서 시작하고,
+## 꼭대기는 사장님이 정한 가장 비싼 GOD 무기의 값(GOD_TOP_WON)이다.
 ## damage는 무기 피해 배수(사장님 결정: 등급에 따라 피해가 크게 다르다). 같은 무기라도 일반 ×1 → 전설 ×3이고,
 ## 전설까지는 등급마다 약 1.3배, 그 위는 약 1.4배씩 더 가파르게 오른다(meme ×34). 일반은 예전 피해 그대로다.
 ## ROYAL ×60 · GOD ×100은 사장님이 정한 값이다(곡선보다 더 크게 뛴다).
@@ -56,7 +63,7 @@ const TABLE := [
 	{"name": "ROYAL", "color": Color(0.52, 0.1, 0.92), "alt": Color(1.0, 0.8, 0.28), "fx": Fx.RADIANT,
 		"beam": 5.2, "glow": 2.3, "border": 5, "value": [3_508_201, 7_399_999], "damage": 60.0},
 	{"name": "GOD", "color": Color(1.0, 0.86, 0.6), "alt": Color(1.0, 1.0, 1.0), "fx": Fx.RADIANT,
-		"beam": 6.0, "glow": 2.7, "border": 6, "value": [7_400_000, 15_599_999], "damage": 100.0},
+		"beam": 6.0, "glow": 2.7, "border": 6, "value": [7_400_000, 12_003_822_673], "top_won": GOD_TOP_WON, "damage": 100.0},
 ]
 
 ## 무기의 기준값(데이터의 price)은 일반 등급일 때의 시장가치로 500~999 은화다. 등급 배수는 그 등급 범위의 최저값 ÷ 500.
@@ -112,12 +119,29 @@ static func value_mult(tier: int) -> float:
 	return float(value_range(tier)[0]) / float(BASE_VALUE_MIN)
 
 
+## 이 등급의 무기 시장가치 범위 [최저, 최고](원, int64). 은화 범위 × 100이고, top_won이 있는 등급(GOD)은
+## 꼭대기가 그 값이다(은화로 나누어떨어지지 않는다).
+static func value_range_won(tier: int) -> Array[int]:
+	var r := value_range(tier)
+	var row := _row(tier)
+	return [r[0] * Money.WON_PER_SILVER, int(row.get("top_won", r[1] * Money.WON_PER_SILVER))]
+
+
 ## 무기 시장가치: 기준값(일반 등급 값) × 등급 배수. 늘 그 등급 범위 안에 든다.
 ## fixed가 0보다 크면 그 값을 쓴다(값이 정해진 무기). 이때도 등급 범위를 넘지 않는다.
 static func weapon_value(base_value: int, tier: int, fixed: int = 0) -> int:
 	var r := value_range(tier)
 	var v := fixed if fixed > 0 else int(round(float(clampi(base_value, BASE_VALUE_MIN, BASE_VALUE_MAX)) * value_mult(tier)))
 	return clampi(v, r[0], r[1])
+
+
+## 무기 시장가치(원, int64). fixed_won이 0보다 크면 그 값을 쓴다(원으로 값이 정해진 무기, 등급 범위 안으로).
+## 아니면 은화 시장가치(weapon_value) × 100이다.
+static func weapon_value_won(base_value: int, tier: int, fixed_won: int = 0) -> int:
+	if fixed_won <= 0:
+		return weapon_value(base_value, tier) * Money.WON_PER_SILVER
+	var r := value_range_won(tier)
+	return clampi(fixed_won, r[0], r[1])
 
 
 ## 재료의 등급: 시장가치(은화)로 정한다(MATERIAL_VALUE_MIN).

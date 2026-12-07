@@ -5,7 +5,9 @@ extends RefCounted
 ##   은화 100 = 금화 1, 금화 10 = 플레탄화 1, 플레탄화 10 = 다이화 1  (다이화 1 = 은화 10,000)
 ##   예: 은화 35,082 → "다이화 3 · 플레탄화 5 · 금화 0 · 은화 82"
 ## 가진 돈은 지갑(Wallet)이 화폐 네 가지를 따로 센다(금전점에서 서로 바꾼다). 지갑을 적을 때는 wallet_text.
-## 시장가치는 은화 1 = 100원으로 세어 한국식 억·만 단위로 적는다. 예: 은화 3,508,200 → "3억 5082만 원"
+## 시장가치는 은화 1 = 100원으로 세어 한국식 조·억·만 단위로 적는다. 예: 은화 3,508,200 → "3억 5082만 원"
+## 은화로 나누어떨어지지 않는 시장가치(가장 비싼 GOD 무기: 1조 2003억 8226만 7344원 = 은화 12,003,822,673.44)는
+## 원 정수(int64)로 다룬다: korean_won · market_text_won · full_text_won · silver_of_won.
 ## 돈을 화면에 적을 때는 늘 이 파일의 함수를 쓴다(단위를 바꾸면 여기만 고친다).
 
 const GOLD := 100
@@ -126,9 +128,29 @@ static func market_text(silver: int) -> String:
 	return "시장가치 %s" % won_text(silver)
 
 
+## 원 금액으로: "시장가치 1조 2003억 8226만 7344원"
+static func market_text_won(won_amount: int) -> String:
+	return "시장가치 %s" % korean_won(won_amount)
+
+
+## 원 금액 → 은화(100원 아래는 버린다. 가게·지갑은 은화 정수로만 센다)
+static func silver_of_won(won_amount: int) -> int:
+	return won_amount / WON_PER_SILVER
+
+
 ## 화폐와 원을 함께: "다이화 3 · 플레탄화 5 · 금화 0 · 은화 82 (350만 8200원)"
 static func full_text(silver: int) -> String:
 	return "%s (%s)" % [text(silver), won_text(silver)]
+
+
+## 원 금액으로 화폐와 원을 함께 적는다. 은화로 나누어떨어지지 않으면 은화에 소수 두 자리를 붙인다:
+## 1,200,382,267,344원 → "다이화 1,200,382 · 플레탄화 2 · 금화 6 · 은화 73.44 (1조 2003억 8226만 7344원)"
+static func full_text_won(won_amount: int) -> String:
+	var coins := text(silver_of_won(won_amount))
+	var cents := absi(won_amount) % WON_PER_SILVER
+	if cents != 0:
+		coins += ".%02d" % cents
+	return "%s (%s)" % [coins, korean_won(won_amount)]
 
 
 ## 가게가 사 가는 값(시장가치의 절반, 시장가치가 있으면 적어도 은화 1)

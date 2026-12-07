@@ -344,7 +344,7 @@ func _check_jungle(game: Node, p: Node3D) -> void:
 	await _check_city(game)
 
 
-## 4지역 포디 시티: 「동물의 왕-국」을 쓰러뜨린 캐릭터로 짐승왕의 광장의 시티 포탈을 타고 건너가, 공명 장치 창을 거치고
+## 4지역 포르스 시티: 「동물의 왕-국」을 쓰러뜨린 캐릭터로 짐승왕의 광장의 시티 포탈을 타고 건너가, 공명 장치 창을 거치고
 ## 홀로그램 마을(대장간·금전점)을 확인한 뒤 기계성 성문으로 들어가, 꺼지는 바닥이 밟은 플레이어를 가두는지,
 ## 화살 함정이 쏘는지, 「파멸된 로봇」이 공격하지 않고 로봇을 부르며 부른 것이 남아 있으면 방벽이 피해를 막는지 본다.
 func _check_city(game: Node) -> void:
@@ -358,15 +358,15 @@ func _check_city(game: Node) -> void:
 	await _frames(30)
 	var city: Node = game.get("city")
 	if city == null:
-		_failures.append("포디 시티로 옮기지 못했습니다")
+		_failures.append("포르스 시티로 옮기지 못했습니다")
 		return
 	var p: Node3D = game.player
 	for tab in 7:
 		game.menus.open_status(tab)
 		await _frames(2)
 	game.menus.close_all()
-	if city.region_name() != "포디 시티":
-		_failures.append("4지역 이름이 「포디 시티」가 아닙니다(%s)" % city.region_name())
+	if city.region_name() != "포르스 시티":
+		_failures.append("4지역 이름이 「포르스 시티」가 아닙니다(%s)" % city.region_name())
 	var village: Node = city.get("village")
 	if village == null or village.npc_for(&"forge") == null or village.npc_for(&"changer") == null:
 		_failures.append("홀로그램 마을에 대장간·금전점이 없습니다")
@@ -415,7 +415,7 @@ func _check_city(game: Node) -> void:
 		_failures.append("부른 로봇이 남아 있는데 방벽이 피해를 막지 않았습니다")
 	arena.reset_fight()
 	await _frames(4)
-	print("포디 시티 점검: 시티 포탈, 공명 장치 창, 홀로그램 마을, 기계성(꺼지는 바닥·화살 함정), 「파멸된 로봇」의 소환과 방벽")
+	print("포르스 시티 점검: 시티 포탈, 공명 장치 창, 홀로그램 마을, 기계성(꺼지는 바닥·화살 함정), 「파멸된 로봇」의 소환과 방벽")
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:

@@ -1,6 +1,6 @@
 class_name CityDecor
 extends Node3D
-## 포디 시티의 건물과 거리(기획서 §23.1 사실적 재질과 조명의 스타일화된 리얼리즘):
+## 포르스 시티의 건물과 거리(기획서 §23.1 사실적 재질과 조명의 스타일화된 리얼리즘):
 ## - 고층 건물: CityLayout.buildings()의 바닥과 높이로 세운다. 벽은 창이 나는 셰이더(낮엔 하늘을 비추는 유리, 밤엔 창불),
 ##   위층이 물러난 층 계단, 옥상의 기계실·물탱크·안테나(붉은 표시등), 모서리의 세로 네온, 꼭대기 네온 띠.
 ##   192m 구역마다 메시 하나로 묶고, 충돌체는 건물마다 상자 하나(내비게이션 원본: nav_source 그룹).
@@ -311,7 +311,7 @@ func _build_cars() -> void:
 
 # --- 중앙 광장 ---
 
-## 둥근 광장 한가운데의 홀로그램 탑: 쇠 받침과 가운데 기둥, 기둥을 감고 오르는 빛의 고리들, 하늘에 뜬 「포디 시티」 글자
+## 둥근 광장 한가운데의 홀로그램 탑: 쇠 받침과 가운데 기둥, 기둥을 감고 오르는 빛의 고리들, 하늘에 뜬 「포르스 시티」 글자
 func _build_plaza() -> void:
 	plaza_tower = Node3D.new()
 	plaza_tower.name = "PlazaTower"
@@ -348,7 +348,7 @@ func _build_plaza() -> void:
 		ring.rotation = Vector3(0.15 * sin(k), 0, 0.15 * cos(k))
 		plaza_tower.add_child(ring)
 	var title := Label3D.new()
-	title.text = "포디 시티"
+	title.text = "포르스 시티"
 	title.font_size = 160
 	title.pixel_size = 0.05
 	title.outline_size = 24

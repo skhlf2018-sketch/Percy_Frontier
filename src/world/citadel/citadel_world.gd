@@ -1,11 +1,11 @@
 class_name CitadelWorld
 extends RegionWorld
-## 포디 시티의 실내 구역 「기계성」 안(RegionDB.CITADEL). 도시 북쪽 성문으로 들어온다. 설계는 CitadelLayout:
+## 포르스 시티의 실내 구역 「기계성」 안(RegionDB.CITADEL). 도시 북쪽 성문으로 들어온다. 설계는 CitadelLayout:
 ## 남쪽 입구 → 톱니 홀(로봇) → 화살 복도 1(발판·벽 발사기) → 꺼지는 바닥의 방 → 화살 복도 2(엇갈린 발사기·반쪽 함정)
 ## → 왕좌의 방 앞(거점) → 왕좌의 방(보스 「파멸된 로봇」, RuinedRobotArena).
 ## - 안은 어둡다. 벽의 빛줄(붉은 빛은 함정 구역, 푸른 빛은 그 밖)과 천장 등이 비춘다(CitadelDayNight는 시계만 이어 간다).
 ## - 거점 둘: 입구 「기계성 입구」(부활·저장), 왕좌의 방 문 앞 「왕좌의 방 앞」.
-## - 바닥은 2.5m 쇠판을 깔았다. 그 가운데 몇 장은 꺼지는 바닥(FallTrap)이다 — 둘레 판과 똑같이 생겼다.
+## - 바닥은 2.5m 쇠판을 깔았다. 그 가운데 몇 장은 꺼지는 바닥(FallTrap)이다 — 둘레 판과 똑같이 생겼고 색만 아주 미세하게 다르다.
 ## - 지도는 방 그림(1픽셀 = 0.5m)이고 가 본 곳만 드러난다(함정은 지도에 나오지 않는다). 나침반의 보스 해골은 안에서는 보이지 않는다.
 
 const MAP_REVEAL_RADIUS := 12.0
@@ -222,8 +222,8 @@ func _build_entrance() -> void:
 	exit_door = RegionDoor.new()
 	exit_door.name = "ExitDoor"
 	exit_door.destination = RegionDB.CITY
-	exit_door.door_prompt = "밖으로 나간다 · 포디 시티"
-	exit_door.door_label = "출구 · 포디 시티"
+	exit_door.door_prompt = "밖으로 나간다 · 포르스 시티"
+	exit_door.door_label = "출구 · 포르스 시티"
 	exit_door.position = Vector3(exit.x, 0.0, exit.y - 1.0)
 	exit_door.rotation.y = PI
 	add_child(exit_door)

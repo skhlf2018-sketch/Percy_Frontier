@@ -1,6 +1,6 @@
 class_name CityTerrain
 extends TerrainGrid
-## 포디 시티의 땅. CityLayout의 높이(거의 평평)로 2m 격자를 만들고, 같은 격자로 메시(구역별 LOD)와 충돌체를 만든다
+## 포르스 시티의 땅. CityLayout의 높이(거의 평평)로 2m 격자를 만들고, 같은 격자로 메시(구역별 LOD)와 충돌체를 만든다
 ## (TerrainGrid, 결과는 WorldCache에 남는다). 찻길·차선·보도·광장·공원·야적장은 땅 셰이더(city_ground)가 그린다.
 ## 가장자리에는 보이지 않는 벽을 세운다(빌딩 벽 뒤).
 

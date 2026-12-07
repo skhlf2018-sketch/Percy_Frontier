@@ -24,8 +24,10 @@ const MELEE := [
 	preload("res://data/melee/maw_fang.tres"),
 	preload("res://data/melee/blood_dagger.tres"),
 	preload("res://data/melee/blood_dagger_twin.tres"),
-	# meme 등급: 살인토끼가 아주 드물게 떨어뜨리는 무지개 뿅망치(게임에서 가장 비싼 무기)
+	# meme 등급: 살인토끼가 아주 드물게 떨어뜨리는 무지개 뿅망치(지금 얻을 수 있는 가장 비싼 무기)
 	preload("res://data/melee/rainbow_mallet.tres"),
+	# GOD 등급: 끝 지역(나중에 만든다) 몬스터만 아주아주 드물게 떨어뜨리는 「창세의 새벽」(게임 전체에서 가장 비싼 무기)
+	preload("res://data/melee/genesis_dawn.tres"),
 ]
 const SKILLS := [
 	preload("res://data/skills/frost_pulse.tres"),

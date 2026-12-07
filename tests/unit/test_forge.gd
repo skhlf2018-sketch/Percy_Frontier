@@ -89,9 +89,9 @@ func test_each_region_forge_makes_its_own_drop_weapons() -> void:
 	assert_eq(Forge.need_score(RegionDB.PYRAMID), Forge.need_score(RegionDB.SEDIA))
 	assert_ne(pools[RegionDB.PERCY], pools[RegionDB.SEDIA], "지역마다 만드는 무기가 다르다")
 	assert_ne(pools[RegionDB.SEDIA], pools[RegionDB.JUNGLE])
-	assert_ne(pools[RegionDB.JUNGLE], pools[RegionDB.CITY], "포디 시티(홀로그램 마을) 대장간은 4지역 무기를 만든다")
-	assert_eq(Forge.weapons_for(RegionDB.CITADEL), pools[RegionDB.CITY], "기계성 안은 포디 시티 대장간")
-	assert_true((pools[RegionDB.CITY] as Array).has(&"energy_re2"), "포디 시티: 감시 드론의 RE-2")
+	assert_ne(pools[RegionDB.JUNGLE], pools[RegionDB.CITY], "포르스 시티(홀로그램 마을) 대장간은 4지역 무기를 만든다")
+	assert_eq(Forge.weapons_for(RegionDB.CITADEL), pools[RegionDB.CITY], "기계성 안은 포르스 시티 대장간")
+	assert_true((pools[RegionDB.CITY] as Array).has(&"energy_re2"), "포르스 시티: 감시 드론의 RE-2")
 	assert_true((pools[RegionDB.PERCY] as Array).has(&"sniper_l14"), "퍼시: 외눈 저격수의 L-14")
 	assert_false((pools[RegionDB.JUNGLE] as Array).has(&"sniper_l14"), "밀림에는 L-14가 없다")
 	for rid in REGIONS:
@@ -276,7 +276,7 @@ func test_boss_core_opens_mythic_to_super_rarely() -> void:
 		assert_true(Forge.helps(rid, {&"maw_core": 4, &"gold_horn": 30}, &"kingdom_core"), "더 센 핵으로는 바꿔 칠 수 있다")
 
 
-## 어떤 재료를 넣어도 슈퍼보다 위(개발자·해커·meme·ROYAL·GOD)는 절대 안 나오고, 가장 비싼 무기(무지개 뿅망치)도 안 나온다.
+## 어떤 재료를 넣어도 슈퍼보다 위(개발자·해커·meme·ROYAL·GOD)는 절대 안 나오고, 가장 비싼 무기(무지개 뿅망치·창세의 새벽)도 안 나온다.
 func test_forge_never_makes_above_super_or_meme() -> void:
 	var best := {&"kingdom_core": 99, &"sphinx_core": 99, &"maw_core": 99}
 	for rid in REGIONS:
@@ -301,7 +301,9 @@ func test_forge_never_makes_above_super_or_meme() -> void:
 		assert_lt(it.rarity, ItemRarity.Tier.ROYAL, "ROYAL·GOD는 만들어지지 않는다")
 		assert_ge(it.rarity, ItemRarity.Tier.LEGENDARY, "핵을 잔뜩 넣으면 전설 이상")
 		assert_ne(it.base_id, &"rainbow_mallet")
+		assert_ne(it.base_id, &"genesis_dawn", "가장 비싼 GOD 무기도 만들지 않는다")
 		assert_lt(it.market_value(), 380_000)
+		assert_lt(it.market_value_won(), 38_000_000)
 		if it.rarity > ItemRarity.Tier.LEGENDARY:
 			seen_high += 1
 			assert_ge(it.perks.size(), 3, "신화 이상 제작 무기는 특성이 3개 이상")

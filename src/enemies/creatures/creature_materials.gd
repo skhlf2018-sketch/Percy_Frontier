@@ -174,7 +174,7 @@ static func _make(kind: int) -> Material:
 			m.metallic_specular = 0.4
 			return m
 		Kind.ALLOY:
-			# 로봇의 칠한 금속 판(4지역 포디 시티): 판 이음 홈과 작은 나사, 칠 위의 얇은 광택. 녹 슨 쇠(METAL)보다 매끈하다.
+			# 로봇의 칠한 금속 판(4지역 포르스 시티): 판 이음 홈과 작은 나사, 칠 위의 얇은 광택. 녹 슨 쇠(METAL)보다 매끈하다.
 			var m := _base(0.38)
 			m.metallic = 0.55
 			_detail(m, normal_texture(&"panel"), 1.6, 0.9)

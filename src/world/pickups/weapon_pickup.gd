@@ -82,9 +82,8 @@ func _build() -> void:
 	_label.modulate = col.lightened(0.2)
 	_label.position = Vector3(0, 0.75, 0)
 	_add_internal(_label)
-	var value := item.market_value()
 	_value_label = Label3D.new()
-	_value_label.text = "%s\n%s" % [Money.text(value), Money.market_text(value)]
+	_value_label.text = "%s\n%s" % [Money.text(item.market_value()), Money.market_text_won(item.market_value_won())]
 	_value_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_value_label.font_size = 28
 	_value_label.pixel_size = 0.004

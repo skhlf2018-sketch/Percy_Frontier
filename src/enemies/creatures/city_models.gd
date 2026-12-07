@@ -1,6 +1,6 @@
 class_name CityModels
 extends RefCounted
-## 4지역 포디 시티의 로봇 모델(RigBuilder로 만든 절차적 모델, SpeciesModels가 찾는다). 적은 모두 로봇이다.
+## 4지역 포르스 시티의 로봇 모델(RigBuilder로 만든 절차적 모델, SpeciesModels가 찾는다). 적은 모두 로봇이다.
 ## 좌표: 앞 = -Z, 위 = +Y, 원점 = 몸 아래 땅(m). 드론은 원점이 몸 가운데다(공중에 뜬다).
 ## 재질: 칠한 금속 판(ALLOY, 판 이음 홈과 나사), 녹슨 쇠·관절(METAL), 고무(LEATHER), 빛나는 눈·전지·회로(GLOW).
 ## 판은 평평한 면의 상자(box)로, 팔다리 관절은 둥근 관(segment)으로 만든다. 색은 정점 색(sRGB)이다.

@@ -321,7 +321,9 @@ func _build_grade_table(box: VBoxContainer) -> void:
 		_text(grid, "피해 %s" % ItemRarity.damage_text(t), 17, Color(1.0, 0.72, 0.6))
 		var r := ItemRarity.value_range(t)
 		_text(grid, "%s부터" % Money.short_text(r[0]), 17, MUTED)
-		_text(grid, "%s ~ %s" % [Money.won_text(r[0]), Money.won_text(r[1])], 17, Color(0.9, 0.85, 0.66))
+		# 원은 원 범위로 적는다(GOD 꼭대기 1조 2003억 8226만 7344원은 은화로 나누어떨어지지 않는다).
+		var rw := ItemRarity.value_range_won(t)
+		_text(grid, "%s ~ %s" % [Money.korean_won(rw[0]), Money.korean_won(rw[1])], 17, Color(0.9, 0.85, 0.66))
 	_text(box, "돈: 은화 100 = 금화 1 · 금화 10 = 플레탄화 1 · 플레탄화 10 = 다이화 1. 시장가치는 은화 1을 100원으로 셉니다(게임 속 돈입니다).",
 		16, MUTED)
 

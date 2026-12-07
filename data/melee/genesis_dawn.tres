@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MeleeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/melee_data.gd" id="1_m"]
+
+[resource]
+script = ExtResource("1_m")
+id = &"genesis_dawn"
+display_name = "창세의 새벽"
+manufacturer = "출처 불명"
+description = "세상이 처음 밝아지던 새벽빛을 두드려 펴서 만들었다는 장검. 날에 희미한 금빛이 늘 감돈다. 끝 지역의 몬스터가 아주아주 드물게 떨어뜨린다는 이야기만 전해질 뿐, 실제로 본 사람은 아직 없다. 게임에서 가장 비싼 무기."
+price = 999
+rarity = 13
+viewmodel_style = &"sword"
+body_color = Color(1, 0.93, 0.74, 1)
+accent_color = Color(0.95, 0.78, 0.35, 1)
+light_damage = 26.0
+light_windup = 0.1
+light_recovery = 0.3
+light_stagger = 16.0
+light_stamina = 6.0
+heavy_damage = 64.0
+heavy_windup = 0.16
+heavy_recovery = 0.58
+heavy_stagger = 48.0
+reach = 2.8
+hit_radius = 0.95
+armor_damage_mult = 2.2
+parry_window = 0.2
+quick_damage = 20.0
+quick_stagger = 16.0

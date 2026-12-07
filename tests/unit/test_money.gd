@@ -1,5 +1,6 @@
 extends TestCase
-## 화폐: 은화 100 = 금화 1, 금화 10 = 플레탄화 1, 플레탄화 10 = 다이화 1. 큰 단위부터 나눠 적기, 원(억·만) 표기, 판매가.
+## 화폐: 은화 100 = 금화 1, 금화 10 = 플레탄화 1, 플레탄화 10 = 다이화 1. 큰 단위부터 나눠 적기, 원(조·억·만) 표기, 판매가.
+## 원 정수(int64)로 다루는 시장가치(은화로 나누어떨어지지 않는 가장 비싼 GOD 무기: 1조 2003억 8226만 7344원).
 
 
 func test_unit_conversion() -> void:
@@ -37,7 +38,7 @@ func test_short_text_skips_zero_units() -> void:
 func test_won_text_korean_units() -> void:
 	assert_eq(Money.WON_PER_SILVER, 100, "은화 1 = 100원")
 	assert_eq(Money.won(3_508_200), 350_820_000)
-	assert_eq(Money.won_text(3_508_200), "3억 5082만 원", "가장 비싼 무기")
+	assert_eq(Money.won_text(3_508_200), "3억 5082만 원", "지금 얻을 수 있는 가장 비싼 무기")
 	assert_eq(Money.market_text(3_508_200), "시장가치 3억 5082만 원")
 	assert_eq(Money.won_text(0), "0원")
 	assert_eq(Money.won_text(82), "8200원")
@@ -68,3 +69,29 @@ func test_hud_money_text_stays_short() -> void:
 	# HUD 칸(520px, 17px 글씨)을 넘지 않게: 아주 큰 돈도 40자 안쪽이다.
 	assert_lt(Money.text(99_999_999).length(), 40)
 	assert_lt(Money.text(3_508_200).length(), 40)
+
+
+## 사장님 결정: 가장 비싼 GOD 무기의 시장가치는 1조 2003억 8226만 7344원(= 은화 12,003,822,673.44, 은화로는 정수가 아니다).
+func test_won_amounts_with_jo_unit() -> void:
+	assert_eq(Money.korean_won(1_200_382_267_344), "1조 2003억 8226만 7344원", "가장 비싼 GOD 무기")
+	assert_eq(Money.market_text_won(1_200_382_267_344), "시장가치 1조 2003억 8226만 7344원")
+	assert_eq(Money.korean_won(-1_200_382_267_344), "-1조 2003억 8226만 7344원")
+	assert_eq(Money.korean_won(1_000_000_000_000), "1조 원")
+	assert_eq(Money.korean_won(1_000_000_005_000), "1조 5000원", "비어 있는 억·만 단위는 건너뛴다")
+	assert_eq(Money.korean_won(1_000_100_000_000), "1조 1억 원")
+	assert_eq(Money.korean_won(12_000_000_070_000), "12조 7만 원")
+	assert_eq(Money.korean_won(9_999_999_999_999), "9조 9999억 9999만 9999원")
+	assert_eq(Money.korean_won(44), "44원", "100원 아래(은화 1보다 작은 값)도 적는다")
+	# 원 → 은화(100원 아래는 버린다. 가게·지갑은 은화 정수만 센다)
+	assert_eq(Money.silver_of_won(1_200_382_267_344), 12_003_822_673)
+	assert_eq(Money.silver_of_won(350_820_000), 3_508_200)
+	assert_eq(Money.silver_of_won(99), 0)
+	# 화폐와 원을 함께: 은화로 나누어떨어지지 않으면 은화에 소수 두 자리
+	assert_eq(Money.full_text_won(1_200_382_267_344),
+		"다이화 1,200,382 · 플레탄화 2 · 금화 6 · 은화 73.44 (1조 2003억 8226만 7344원)")
+	assert_eq(Money.full_text_won(1_200_382_267_305), "다이화 1,200,382 · 플레탄화 2 · 금화 6 · 은화 73.05 (1조 2003억 8226만 7305원)")
+	# 나누어떨어지면 은화로 적는 예전 함수와 똑같다(상점·지갑·예전 화면이 그대로다).
+	for silver: int in [0, 82, 35_082, 3_508_200, 12_003_822_673]:
+		assert_eq(Money.full_text_won(Money.won(silver)), Money.full_text(silver), "은화 %d" % silver)
+		assert_eq(Money.market_text_won(Money.won(silver)), Money.market_text(silver))
+	assert_eq(Money.won_text(3_508_200), "3억 5082만 원", "은화로 적는 예전 함수는 그대로")

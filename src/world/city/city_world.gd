@@ -1,6 +1,6 @@
 class_name CityWorld
 extends RegionWorld
-## 4지역 「포디 시티」(한 변 896m, 미래도시). 3지역 보스 「동물의 왕-국」을 쓰러뜨린 캐릭터만 짐승왕의 광장 포탈로 들어온다.
+## 4지역 「포르스 시티」(한 변 896m, 미래도시). 3지역 보스 「동물의 왕-국」을 쓰러뜨린 캐릭터만 짐승왕의 광장 포탈로 들어온다.
 ## 바둑판 찻길과 고층 건물(창불·네온 간판), 홀로그램 마을(도착 지점·거점·대장간·금전점), 네온 거리, 중앙 광장의 홀로그램 탑,
 ## 고철 야적장, 발전소, 빛의 공원, 마천루 지구, 북쪽의 「기계성」(성문으로 실내 구역 CitadelWorld에 들어간다).
 ## 적은 모두 로봇이다(CitySpecies). 넓은 지역이라 무리·내비게이션은 플레이어 둘레만 만든다(CityEncounters).
@@ -232,9 +232,9 @@ func fill_surroundings() -> void:
 	encounters_node.fill_now()
 
 
-# --- 짐승왕의 광장의 포디 시티 포탈 ---
+# --- 짐승왕의 광장의 포르스 시티 포탈 ---
 
-## 짐승왕의 광장 동쪽(왕좌 오른쪽 앞)에 포디 시티로 가는 포탈을 세운다. 광장 가운데를 바라본다.
+## 짐승왕의 광장 동쪽(왕좌 오른쪽 앞)에 포르스 시티로 가는 포탈을 세운다. 광장 가운데를 바라본다.
 ## 「동물의 왕-국」을 쓰러뜨린 캐릭터에게만 보이고 그 캐릭터만 탄다(RegionPortal.is_open_for). 쓰러뜨리는 순간 알림을 띄운다.
 static func place_entry_portal(jungle: JungleWorld) -> RegionPortal:
 	var portal := RegionPortal.new()

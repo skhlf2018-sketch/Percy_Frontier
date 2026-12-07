@@ -1,6 +1,6 @@
 class_name CityKit
 extends RefCounted
-## 포디 시티(4지역)의 공용 재질과 조립 도구: 고층 건물 벽(창이 나는 셰이더), 네온(정점 색이 그대로 빛난다),
+## 포르스 시티(4지역)의 공용 재질과 조립 도구: 고층 건물 벽(창이 나는 셰이더), 네온(정점 색이 그대로 빛난다),
 ## 홀로그램, 짙은 강철 판. 재질은 한 번 만들어 모두 나눠 쓴다(밤의 정도는 set_night 한 곳에서 넣는다).
 
 const BUILDING_SHADER := preload("res://assets/shaders/city_building.gdshader")
@@ -25,7 +25,7 @@ const NEON_COLORS: Array[Color] = [Color(1.0, 0.25, 0.7), Color(0.2, 0.95, 1.0),
 	Color(1.0, 0.5, 0.15), Color(0.35, 1.0, 0.5)]
 ## 간판 글자(쉬운 말)
 const SIGN_WORDS: Array[String] = ["로봇 수리", "충전소", "24시 편의점", "라멘", "게임 센터", "부품 가게", "네온 카페", "홀로 극장",
-	"배달 센터", "고철 삽니다", "포디 은행", "전기 목욕탕", "드론 학원", "우주 떡볶이", "기계 병원", "빛나는 신발"]
+	"배달 센터", "고철 삽니다", "포르스 은행", "전기 목욕탕", "드론 학원", "우주 떡볶이", "기계 병원", "빛나는 신발"]
 
 static var _building: ShaderMaterial
 static var _neon: ShaderMaterial

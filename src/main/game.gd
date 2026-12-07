@@ -37,9 +37,9 @@ var desert: DesertWorld
 var pyramid: PyramidWorld
 ## 3지역 써디 정글에 있을 때만 있다.
 var jungle: JungleWorld
-## 4지역 포디 시티에 있을 때만 있다.
+## 4지역 포르스 시티에 있을 때만 있다.
 var city: CityWorld
-## 포디 시티의 실내 구역 기계성 안에 있을 때만 있다.
+## 포르스 시티의 실내 구역 기계성 안에 있을 때만 있다.
 var citadel: CitadelWorld
 var player: Player
 var hud: Hud

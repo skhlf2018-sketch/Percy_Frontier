@@ -14,7 +14,7 @@ const VILLAGES := {
 		"npcs": {&"sedia_smith": Vector2(8, 2), &"sedia_changer": Vector2(1, -8)}},
 	RegionDB.JUNGLE: {"name": "밀림 관문", "center": JungleLayout.GATE,
 		"npcs": {&"jungle_smith": Vector2(12, 8), &"jungle_changer": Vector2(3, 13)}},
-	# 홀로그램 마을(4지역 포디 시티): 마당 북쪽 양옆. 남쪽에 돌아가는 포탈, 가운데 아래에 거점(HoloVillage).
+	# 홀로그램 마을(4지역 포르스 시티): 마당 북쪽 양옆. 남쪽에 돌아가는 포탈, 가운데 아래에 거점(HoloVillage).
 	RegionDB.CITY: {"name": "홀로그램 마을", "center": CityLayout.VILLAGE,
 		"npcs": {&"city_smith": Vector2(11, -6), &"city_changer": Vector2(-11, -6)}},
 }

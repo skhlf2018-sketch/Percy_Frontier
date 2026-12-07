@@ -1480,6 +1480,10 @@ func _reward(info: DamageInfo, zone: int) -> void:
 	var entry := GameState.bestiary.get_entry(data.id)
 	var first_kill := entry != null and entry.kills <= 1
 	var weapons := WeaponDrops.roll(data.id, luck, first_kill, rng)
+	# ROYAL·GOD: 끝 지역 몬스터를 잡았을 때만 아주아주 드물게(사장님 결정). 지금은 끝 지역이 없어 나오지 않는다.
+	var end_drop := WeaponDrops.roll_end_region(data.id, rng)
+	if end_drop:
+		weapons.append(end_drop)
 	for i in weapons.size():
 		drops.append(_drop_weapon(weapons[i], global_position + global_basis.x * (-0.6 - 0.5 * i) + global_basis.z * 0.3))
 	for d in drops:

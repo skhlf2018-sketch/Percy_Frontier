@@ -1,5 +1,5 @@
 extends TestCase
-## 4지역 포디 시티와 시티 포탈: 「동물의 왕-국」을 쓰러뜨린 캐릭터에게만 짐승왕의 광장에 포탈이 보이고 탈 수 있다.
+## 4지역 포르스 시티와 시티 포탈: 「동물의 왕-국」을 쓰러뜨린 캐릭터에게만 짐승왕의 광장에 포탈이 보이고 탈 수 있다.
 ## 포탈을 타면 홀로그램 마을에 도착하고(돌아가는 포탈도 있다), 어느 지역에 있었는지 저장되며, 나침반 해골은 보스가 있는
 ## 기계성 성문을 가리킨다. 마을은 홀로그램(집·간판·주민)이고 대장간·금전점이 있다. 적은 모두 로봇이다.
 
@@ -80,10 +80,10 @@ func test_region_registered() -> void:
 	assert_true(RegionDB.has_region(RegionDB.CITY))
 	assert_true(RegionDB.has_region(RegionDB.CITADEL))
 	assert_eq(RegionDB.region_number(RegionDB.CITY), 4)
-	assert_eq(RegionDB.region_name(RegionDB.CITY), "포디 시티")
+	assert_eq(RegionDB.region_name(RegionDB.CITY), "포르스 시티")
 	assert_eq(RegionDB.unlock_boss(RegionDB.CITY), &"beast_kingdom", "열쇠는 동물의 왕-국")
 	assert_eq(RegionDB.boss_of(RegionDB.CITY), &"ruined_robot")
-	assert_eq(RegionDB.parent_of(RegionDB.CITADEL), RegionDB.CITY, "기계성은 포디 시티의 실내 구역")
+	assert_eq(RegionDB.parent_of(RegionDB.CITADEL), RegionDB.CITY, "기계성은 포르스 시티의 실내 구역")
 	assert_true(RegionDB.is_interior(RegionDB.CITADEL))
 	assert_near(RegionDB.half_extent(RegionDB.CITY) * 2.0, 896.0, 1.0, "써디 정글과 같은 크기")
 	assert_true(RegionDB.areas(RegionDB.CITY).has(&"holo_village"))
@@ -104,7 +104,7 @@ func test_city_portal_hidden_without_kingdom_kill() -> void:
 	await wait_physics_frames(4)
 	assert_not_null(game.jungle, "정글에 그대로 있다")
 	assert_null(game.city)
-	assert_eq(portal.label_text, "포디 시티 포탈")
+	assert_eq(portal.label_text, "포르스 시티 포탈")
 	var plaza := Vector2(game.jungle.arena.center.x, game.jungle.arena.center.z)
 	assert_lt(Vector2(portal.global_position.x, portal.global_position.z).distance_to(plaza), JungleLayout.PLAZA_RADIUS,
 		"포탈은 짐승왕의 광장 안에 있다")
@@ -129,7 +129,7 @@ func test_travel_to_city_save_load_and_back() -> void:
 	assert_true(portal.is_shown(), "「동물의 왕-국」을 쓰러뜨린 저장에는 포탈이 보인다")
 	await _travel_by_portal(portal)
 	var c := game.city
-	assert_not_null(c, "포디 시티로 옮겼다")
+	assert_not_null(c, "포르스 시티로 옮겼다")
 	assert_null(game.jungle)
 	assert_eq(GameState.current_region, RegionDB.CITY)
 	assert_true(GameState.regions_visited.has(RegionDB.CITY), "새 지역 발견 기록")
@@ -139,13 +139,13 @@ func test_travel_to_city_save_load_and_back() -> void:
 	assert_eq(c.current_area(), &"holo_village", "홀로그램 마을에 도착")
 	assert_true(game.player.global_position.y > c.terrain.height_at(game.player.global_position.x, game.player.global_position.z) - 0.5,
 		"땅 위에 서 있다")
-	# 저장하고 다시 불러오면 포디 시티에서 시작한다.
+	# 저장하고 다시 불러오면 포르스 시티에서 시작한다.
 	c.day_night.advance_to(22.0)
 	var spot := c.terrain.point_at(CityLayout.VILLAGE + Vector2(6, -8))
 	game.player.global_position = spot + Vector3.UP * 0.2
 	game.player.reset_physics_interpolation()
 	await wait_physics_frames(20)
-	assert_true(game.save_to("1"), "포디 시티에서 저장")
+	assert_true(game.save_to("1"), "포르스 시티에서 저장")
 	var doc := SaveSystem.read("1")
 	assert_eq(String(doc.game.region), String(RegionDB.CITY), "어느 지역인지 저장된다")
 	var saved_pos := game.player.global_position
@@ -155,7 +155,7 @@ func test_travel_to_city_save_load_and_back() -> void:
 	await _start(doc)
 	await wait_physics_frames(10)
 	c = game.city
-	assert_not_null(c, "불러오면 포디 시티에서 시작한다")
+	assert_not_null(c, "불러오면 포르스 시티에서 시작한다")
 	assert_near(game.player.global_position.distance_to(saved_pos), 0.0, 0.6, "저장한 곳")
 	assert_near(c.day_night.hour, 22.0, 0.2, "시각")
 	assert_eq(String(game.checkpoint_point.name), "Supply_holo_village")
@@ -198,7 +198,7 @@ func test_castle_door_to_citadel_and_back() -> void:
 func test_city_places_and_layout() -> void:
 	await _start(doc_with(THREE, RegionDB.CITY, "Supply_holo_village"))
 	var c := game.city
-	assert_eq(c.region_name(), "포디 시티")
+	assert_eq(c.region_name(), "포르스 시티")
 	assert_ge(CityLayout.AREAS.size(), 8, "알아볼 수 있는 장소가 여럿")
 	for id: StringName in CityLayout.AREAS:
 		if id == &"city_streets":
@@ -248,10 +248,10 @@ func test_city_places_and_layout() -> void:
 	assert_true(c.encounters_node.is_baked(), "플레이어 둘레 길찾기 칸을 구웠다")
 	game.menus.open_status(StatusWindow.TAB_MAP)
 	await wait_frames(3)
-	assert_eq(game.menus.status_window._map_view.field, c, "지도가 포디 시티를 보인다")
+	assert_eq(game.menus.status_window._map_view.field, c, "지도가 포르스 시티를 보인다")
 	game.menus.close_all()
 	await wait_frames(2)
-	assert_true(game.hud._area_label.text.begins_with("포디 시티"), "지역 이름: %s" % game.hud._area_label.text)
+	assert_true(game.hud._area_label.text.begins_with("포르스 시티"), "지역 이름: %s" % game.hud._area_label.text)
 
 
 ## 적은 모두 로봇이다: 도시의 무리에는 로봇 종만 있다.
@@ -272,7 +272,7 @@ func test_all_enemies_are_robots() -> void:
 		var d := GameDB.enemy(id)
 		assert_eq(d.bleed_mult, 0.0, "%s: 로봇은 피를 흘리지 않는다" % id)
 		assert_eq(d.poison_mult, 0.0, "%s: 로봇은 독이 듣지 않는다" % id)
-		assert_eq(MonsterCatalog.SPECIES_REGION.get(id, &""), RegionDB.CITY, "%s는 포디 시티 종" % id)
+		assert_eq(MonsterCatalog.SPECIES_REGION.get(id, &""), RegionDB.CITY, "%s는 포르스 시티 종" % id)
 		assert_between_level(d.level, 21, 26, id)
 	# 사장님이 정한 이름: 깨진 글자 그대로
 	assert_eq(GameDB.enemy(&"glitch_robot").display_name, "오)?,<류]난 로#@봇")
@@ -298,14 +298,14 @@ func test_hologram_village_has_forge_and_changer() -> void:
 	var changer := c.village.npc_for(&"changer")
 	assert_not_null(smith, "대장간 주인")
 	assert_not_null(changer, "금전점 주인")
-	assert_eq(smith.region, RegionDB.CITY, "대장간은 포디 시티 무기를 만든다")
+	assert_eq(smith.region, RegionDB.CITY, "대장간은 포르스 시티 무기를 만든다")
 	assert_true(Forge.has_forge(RegionDB.CITY))
 	for base in Forge.weapons_for(RegionDB.CITY):
 		var from_city := false
 		for e in WeaponDrops.sources_of(base):
 			if MonsterCatalog.SPECIES_REGION.get(e, &"") == RegionDB.CITY:
 				from_city = true
-		assert_true(from_city, "포디 시티 대장간의 %s는 이 지역 로봇이 떨어뜨린다" % base)
+		assert_true(from_city, "포르스 시티 대장간의 %s는 이 지역 로봇이 떨어뜨린다" % base)
 	# 홀로그램: 집·나무·주민·시설 주인이 홀로그램 셰이더로 그려진다.
 	assert_gt(c.holo.holograms.size(), 12, "홀로그램으로 그린 것이 많다")
 	assert_eq(c.holo.citizens.size(), HoloVillage.CITIZENS, "홀로그램 주민")
@@ -334,7 +334,7 @@ func test_hologram_village_has_forge_and_changer() -> void:
 	game.services.open_forge(smith)
 	assert_true(_press_choice("만들기!"), "만들기 단추")
 	assert_eq(GameState.bag.size(), 1, "무기가 가방으로")
-	assert_true(Forge.weapons_for(RegionDB.CITY).has(GameState.bag[0].base_id), "포디 시티 대장간 무기 가운데 하나")
+	assert_true(Forge.weapons_for(RegionDB.CITY).has(GameState.bag[0].base_id), "포르스 시티 대장간 무기 가운데 하나")
 	game.menus.close_all()
 	# 금전점
 	GameState.add_silver(300)

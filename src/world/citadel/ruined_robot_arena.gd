@@ -6,7 +6,8 @@ extends Node3D
 ##    밖의 몬스터는 들어오지 못한다(철창이 막고, 싸우는 동안 방 안에 들어온 몬스터는 곧바로 꺼진다).
 ##  - 방 안에 남아 있던 몬스터(왕좌를 지키던 로봇 등)는 보스전이 시작되자마자 모두 꺼져 사라진다(드랍·경험치 없음).
 ##  - 방 밖(문 밖 통로)에서 한 공격은 무효다(RuinedRobot.room_rect, 스핑크스의 방 규칙과 같다).
-##  - 보스는 공격하지 않고 로봇 15마리를 부른다(RuinedRobot). 다 쓰러뜨리면 방벽이 꺼지고 「멈춘 심장」이 드러난다.
+##  - 보스는 공격하지 않고 로봇 15마리를 부른다(RuinedRobot). 15마리를 다 쓰러뜨리면 정예 「고철 거인」 하나가 나오고,
+##    그것까지 쓰러뜨리면 방벽이 꺼지고 「멈춘 심장」이 드러난다(그 뒤로는 더 부르지 않는다).
 ##  - 철창은 보스를 쓰러뜨리거나 플레이어가 쓰러지면 열린다. 싸움이 아닐 때는 늘 열려 있다(갇혀 못 나가는 일이 없게).
 ##  - 상대가 쓰러지거나 방을 떠나 6초가 지나면 싸움이 처음으로 돌아간다(부른 로봇도 사라지고 왕좌 지킴이가 다시 선다).
 ##  - 처음 쓰러뜨리면 전용 보상(울트라 탐사 도검 「멈춘 심장의 칼날」은 공방 창고로, 파멸된 핵, 파멸의 톱니, 은화, 칭호)을
@@ -90,6 +91,8 @@ func spawn_boss() -> void:
 		var a := lerpf(-1.25, 1.25, float(k) / 9.0)
 		var r := 9.0 + float(k % 2) * 3.5
 		boss.spawn_points.append(throne_at + Vector3(sin(a) * r, 0.0, cos(a) * r))
+	# 정예는 방 가운데(왕좌와 문 사이)에 나온다.
+	boss.elite_point = Vector3(center.x, 0.0, center.z)
 	add_child(boss)
 	# 왕좌 앞에서 문(남쪽)을 보고 무릎 꿇고 있다.
 	boss.global_position = throne_at + Vector3.UP * 0.1
@@ -127,7 +130,7 @@ func boss_bar_state() -> Dictionary:
 	var hint := ""
 	var hot := false
 	if boss.guarded:
-		hint = "붉은 방벽 — 불려 온 로봇을 모두 쓰러뜨려라 (남은 %d / %d)" % [boss.robots_left(), RuinedRobot.total_to_summon()]
+		hint = boss.guard_hint()
 	else:
 		hint = "방벽이 꺼졌다 — 가슴의 「멈춘 심장」을 노려라"
 		hot = true
@@ -174,7 +177,7 @@ func _on_boss_awakened() -> void:
 	cleared_at_start = clear_room_monsters()
 	if cleared_at_start > 0:
 		GameEvents.notify("왕좌의 방에 있던 로봇 %d마리가 전원이 꺼져 사라졌다" % cleared_at_start, GameEvents.NoticeKind.INFO)
-	var sub := "공격하지 않는 대신 로봇 15마리를 부른다 · 모두 쓰러뜨리면 방벽이 꺼진다" if first_sight \
+	var sub := "공격하지 않는 대신 로봇 15마리와 정예 하나를 부른다 · 모두 쓰러뜨리면 방벽이 꺼진다" if first_sight \
 		else "%s 보스 · Lv %d" % [RegionDB.region_name(RegionDB.CITY), RuinedRobot.FIXED_LEVEL]
 	GameEvents.announce("보스 · %s" % boss.data.display_name, sub, GameEvents.AnnounceKind.SYSTEM)
 	Sfx.play_ui(&"boss_sting")

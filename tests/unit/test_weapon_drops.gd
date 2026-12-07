@@ -1,7 +1,8 @@
 extends TestCase
 ## 무기 드롭: 모든 무기에 떨어뜨리는 몬스터가 있고, 이름 있는 무기는 희귀 몬스터·보스가 떨어뜨린다
 ## (대장간 제작은 그 지역 드롭 표의 기본 무기만 만든다: test_forge).
-## 살인토끼는 피의 단검을 5% 확률로 떨어뜨린다.
+## 살인토끼는 피의 단검을 5% 확률로 떨어뜨린다. ROYAL·GOD는 끝 지역 몬스터를 잡았을 때만 따로 굴린다
+## (ROYAL 0.0000437% · GOD 0.00000126%, 사장님 결정. 끝 지역은 아직 없다).
 
 
 func after_each() -> void:
@@ -14,9 +15,17 @@ func test_every_weapon_has_a_drop_source() -> void:
 		all.append(w.id)
 	for m: MeleeData in GameDB.MELEE:
 		all.append(m.id)
-	assert_eq(all.size(), 19, "총 8종 · 근접 11종(피의 단검 둘·무지개 뿅망치 포함)")
+	assert_eq(all.size(), 20, "총 8종 · 근접 12종(피의 단검 둘·무지개 뿅망치·창세의 새벽 포함)")
+	var end_only: Array[StringName] = []
+	for id: StringName in WeaponDrops.END_NAMED:
+		end_only.append(StringName(WeaponDrops.END_NAMED[id].base))
+	assert_true(end_only.has(&"genesis_dawn"), "창세의 새벽은 끝 지역 전용")
 	for id in all:
 		var sources := WeaponDrops.sources_of(id)
+		if end_only.has(id):
+			# 끝 지역 전용 무기: 끝 지역이 생기면 그 지역 몬스터가 떨어뜨린다(지금은 없다).
+			assert_true(sources.is_empty(), "%s: 끝 지역이 없어 아직 떨어뜨리는 몬스터가 없다" % id)
+			continue
 		assert_false(sources.is_empty(), "%s: 떨어뜨리는 몬스터가 있어야 한다" % id)
 		for e in sources:
 			assert_not_null(GameDB.enemy(e), "%s: 출처 %s는 실제 몬스터" % [id, e])
@@ -118,3 +127,75 @@ func test_tier_weights_pick_only_allowed_tiers() -> void:
 func test_workshop_no_longer_sells_or_crafts_weapons() -> void:
 	for m in ["shop_weapons", "open_buy_weapons", "buy_weapon", "open_trophy_craft", "craft_trophy", "shop_item"]:
 		assert_false(TownServices.new(null).has_method(m), "공방에 %s가 없다" % m)
+
+
+## 사장님 결정: ROYAL은 0.0000437%(= 4.37e-7), GOD는 0.00000126%(= 1.26e-8). 끝 지역 몬스터를 잡았을 때만 굴린다.
+func test_end_region_royal_god_rates() -> void:
+	assert_eq(WeaponDrops.ROYAL_CHANCE, 4.37e-7, "ROYAL 확률")
+	assert_eq(WeaponDrops.GOD_CHANCE, 1.26e-8, "GOD 확률")
+	assert_near(WeaponDrops.ROYAL_CHANCE * 100.0, 0.0000437, 1e-12, "ROYAL 0.0000437%")
+	assert_near(WeaponDrops.GOD_CHANCE * 100.0, 0.00000126, 1e-14, "GOD 0.00000126%")
+	assert_lt(WeaponDrops.GOD_CHANCE, WeaponDrops.ROYAL_CHANCE, "GOD가 더 드물다")
+	# 0~1 사이 수 하나로 등급을 정한다: GOD 폭 GOD_CHANCE, 그다음 ROYAL 폭 ROYAL_CHANCE, 나머지는 없음.
+	var g := WeaponDrops.GOD_CHANCE
+	var r := WeaponDrops.ROYAL_CHANCE
+	assert_eq(WeaponDrops.end_grade(0.0), ItemRarity.Tier.GOD)
+	assert_eq(WeaponDrops.end_grade(g * 0.999), ItemRarity.Tier.GOD)
+	assert_eq(WeaponDrops.end_grade(g), ItemRarity.Tier.ROYAL)
+	assert_eq(WeaponDrops.end_grade(g + r * 0.999), ItemRarity.Tier.ROYAL)
+	assert_eq(WeaponDrops.end_grade(g + r), -1)
+	assert_eq(WeaponDrops.end_grade(0.5), -1)
+	assert_eq(WeaponDrops.end_grade(1.0), -1)
+	# 난수기(randf)가 그만큼 작은 수를 낼 수 있다(0과 GOD_CHANCE 사이에 낼 수 있는 값이 여럿이다: 2^-32 간격).
+	assert_lt(pow(2.0, -32.0) * 10.0, g, "GOD 확률도 난수기로 표현할 수 있다")
+
+
+## 끝 지역만 굴린다: 끝 지역 목록에 든 지역(과 그 실내 구역)의 몬스터만. 목록은 지금 비어 있다.
+func test_end_region_gate() -> void:
+	assert_true(WeaponDrops.END_REGIONS.is_empty(), "끝 지역은 아직 없다")
+	for rid: StringName in RegionDB.ORDER:
+		assert_false(WeaponDrops.is_end_region(rid), "%s는 끝 지역이 아니다" % rid)
+	# 가짜 끝 지역으로 관문을 시험한다(실내 구역은 바깥 지역으로 센다).
+	var fake: Array[StringName] = [RegionDB.CITY]
+	assert_true(WeaponDrops.is_end_region(RegionDB.CITY, fake))
+	assert_true(WeaponDrops.is_end_region(RegionDB.CITADEL, fake), "기계성 안도 바깥 지역으로 센다")
+	assert_false(WeaponDrops.is_end_region(RegionDB.JUNGLE, fake))
+	assert_false(WeaponDrops.is_end_region(&"", fake))
+	assert_true(WeaponDrops.is_end_species(&"glitch_robot", fake), "그 지역 몬스터")
+	assert_false(WeaponDrops.is_end_species(&"killer_rabbit", fake), "다른 지역 몬스터")
+	assert_false(WeaponDrops.is_end_species(&"no_such_monster", fake))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for i in 200:
+		assert_null(WeaponDrops.roll_end_region(&"killer_rabbit", rng, fake), "끝 지역 밖 몬스터는 굴리지 않는다")
+		assert_null(WeaponDrops.roll_end_region(&"glitch_robot", rng), "지금은 끝 지역이 없다")
+
+
+## ROYAL·GOD가 나오면: 그 등급의 무기 한 자루. GOD는 여러 종류(보통 기본 무기의 GOD + 이름 있는 「창세의 새벽」).
+func test_end_region_weapons() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	assert_null(WeaponDrops.end_weapon(-1, rng))
+	assert_null(WeaponDrops.end_weapon(ItemRarity.Tier.MEME, rng), "ROYAL·GOD 말고는 만들지 않는다")
+	var god_kinds := {}
+	var royal_kinds := {}
+	for i in 600:
+		var gw := WeaponDrops.end_weapon(ItemRarity.Tier.GOD, rng)
+		assert_not_null(gw)
+		assert_eq(gw.rarity, ItemRarity.Tier.GOD, "GOD")
+		assert_true(gw.is_valid())
+		god_kinds[gw.base_id] = true
+		var rw := WeaponDrops.end_weapon(ItemRarity.Tier.ROYAL, rng)
+		assert_not_null(rw)
+		assert_eq(rw.rarity, ItemRarity.Tier.ROYAL, "ROYAL")
+		assert_ne(rw.base_id, &"genesis_dawn", "창세의 새벽은 GOD로만")
+		royal_kinds[rw.base_id] = true
+	assert_true(god_kinds.has(&"genesis_dawn"), "GOD에서 창세의 새벽이 나올 수 있다")
+	assert_gt(god_kinds.size(), 5, "GOD 무기는 종류가 여럿이다")
+	assert_gt(royal_kinds.size(), 5, "ROYAL 무기도 종류가 여럿이다")
+	var pool := WeaponDrops.end_pool(ItemRarity.Tier.GOD)
+	assert_true(pool.has("named:genesis_dawn"))
+	assert_false(WeaponDrops.end_pool(ItemRarity.Tier.ROYAL).has("named:genesis_dawn"))
+	for entry in pool:
+		assert_false(entry.contains("rainbow_mallet") or entry.contains("blood_dagger") or entry.contains("maw_fang"),
+			"드롭 전용 기본 무기는 끝 지역 후보에 넣지 않는다: %s" % entry)

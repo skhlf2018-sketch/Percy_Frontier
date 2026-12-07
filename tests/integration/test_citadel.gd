@@ -1,7 +1,8 @@
 extends TestCase
-## 포디 시티 「기계성」 안: 꺼지는 바닥(땅처럼 보이다 꺼져 구덩이에 갇혀 즉사), 화살 함정(여러 발, 피해, 피할 수 있다),
+## 포르스 시티 「기계성」 안: 꺼지는 바닥(땅처럼 보이다 꺼져 구덩이에 갇혀 즉사), 화살 함정(여러 발, 피해, 피할 수 있다),
 ## 왕좌의 방 규칙(들어가면 철창이 잠겨 밖의 몬스터는 못 들어오고, 안에 남은 몬스터는 보스전이 시작되자마자 사라진다,
-## 방 밖에서 쏜 공격은 무효), 보스 「파멸된 로봇」(공격하지 않고 로봇 15마리를 부른다, 남아 있으면 방벽, 다 잡으면 처치).
+## 방 밖에서 쏜 공격은 무효), 보스 「파멸된 로봇」(공격하지 않고 로봇 15마리를 부른다, 다 잡으면 정예 하나, 남아 있으면 방벽,
+## 정예까지 잡으면 방벽이 꺼지고 더 부르지 않는다, 그 뒤 처치).
 
 const GAME := preload("res://src/main/game.tscn")
 const TEST_DIR := "user://test_saves_citadel"
@@ -151,8 +152,11 @@ func test_collapsing_floor_traps_and_kills() -> void:
 	# 떨어지는 동안 플레이어의 벽 끼임·허공 보호(마지막 안전한 자리로 되돌리기)에 걸려 위로 돌아가면 안 된다.
 	var lowest := INF
 	var bounced := false
+	var saw_doors := false
 	for i in 120:
 		await wait_physics_frames(1)
+		if not trap.shows_closed_slab():
+			saw_doors = true
 		var y := p.global_position.y
 		if y > lowest + 0.3 and lowest < -0.2:
 			bounced = true
@@ -162,12 +166,14 @@ func test_collapsing_floor_traps_and_kills() -> void:
 	assert_false(bounced, "떨어지는 중에 바닥 위로 되돌려지지 않는다")
 	assert_eq(trap.trigger_count, 1, "밟자 꺼졌다")
 	assert_true(died[0], "구덩이에 갇혀 즉사")
+	assert_true(saw_doors, "꺼지는 동안은 두 쪽 문이 벌어진다")
 	assert_false(p.alive)
 	assert_eq(trap.catch_count, 1)
 	assert_lt(p.global_position.y, 0.0, "구덩이 속")
 	assert_false(trap.is_open(), "위가 닫혀 갇혔다")
 	# 쓰러진 채로 구덩이에 남는다(보호 장치가 꺼내 올리지 않는다).
 	await wait_physics_frames(40)
+	assert_true(trap.shows_closed_slab(), "위가 닫히면 다시 한 장짜리 판으로 보인다")
 	assert_lt(p.global_position.y, -0.5, "구덩이에 갇힌 그대로")
 	assert_lt(Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length(), FallTrap.SIZE, "구덩이 안")
 	# 부활(기존 사망·부활 흐름)하면 함정은 다시 바닥처럼 닫힌다.
@@ -177,6 +183,73 @@ func test_collapsing_floor_traps_and_kills() -> void:
 	assert_true(trap.armed, "다시 함정이 된다")
 	hit = cd.get_world_3d().direct_space_state.intersect_ray(q)
 	assert_false(hit.is_empty(), "다시 바닥이 있다")
+
+
+## 사장님 결정: 꺼지는 바닥의 단서는 아주 약하게 — 둘레 바닥과 색이 아주 미세하게 다를 뿐이다(깜빡임·붉은 빛·짙은 틈 없음).
+func test_fall_trap_clue_is_only_a_tiny_color_difference() -> void:
+	await _start()
+	var cd := game.citadel
+	var floor_col := Color(CitadelWorld.FLOOR_COL, 1.0)
+	for trap: FallTrap in cd.fall_traps:
+		# 빛·틈·깜빡이는 재질이 없다: 보이는 것은 바닥과 같은 재질의 판뿐(구덩이는 판 아래).
+		assert_eq(trap.find_children("*", "Light3D", true, false).size(), 0, "불빛 없음")
+		assert_null(trap.find_child("Seam", true, false), "짙은 틈 없음")
+		for n in trap.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.name == "Pit":
+				var top := mi.get_aabb().end.y + mi.position.y
+				assert_lt(top, -0.3, "구덩이는 판 아래에 숨어 있다")
+				continue
+			assert_eq(mi.material_override, cd._floor_mat, "%s: 둘레 바닥과 같은 재질" % mi.name)
+		# 닫혀 있을 때는 한 장짜리 판(둘레 판과 같은 크기, 가운데 이음 없음)
+		assert_true(trap.shows_closed_slab(), "닫힌 판")
+		for h in trap._halves:
+			assert_false(h.visible, "두 쪽 문(가운데 이음)은 꺼질 때만 보인다")
+	# 색: 아주 미세하게 다르다(채널마다 0.015 안쪽, 하지만 같지는 않다). 밝기는 둘레 판이 서로 다른 폭 안이다.
+	var trap0: FallTrap = cd.fall_traps[0]
+	var c := trap0.look_color
+	var max_diff := maxf(absf(c.r - floor_col.r), maxf(absf(c.g - floor_col.g), absf(c.b - floor_col.b)))
+	assert_gt(max_diff, 0.004, "둘레 바닥과 아주 조금은 다르다(주의 깊게 보면 보인다)")
+	assert_lt(max_diff, 0.015, "눈에 띄게 다르지 않다(%.4f)" % max_diff)
+	var luma := func(col: Color) -> float: return 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b
+	var lum_ratio := float(luma.call(c)) / float(luma.call(floor_col))
+	assert_true(lum_ratio > 0.92 and lum_ratio < 1.06, "밝기는 둘레 판끼리의 차이(0.92~1.06배) 안: %.3f" % lum_ratio)
+	assert_true(absf(lum_ratio - 1.0) < 0.01, "밝기는 거의 같다(빛깔만 아주 조금 다르다): %.4f" % lum_ratio)
+	# 판 윗면의 정점 색이 그 색이다(정점 색은 8비트로 저장된다: 1/255 안쪽).
+	var slab := trap0.find_child("Slab", true, false) as MeshInstance3D
+	assert_not_null(slab)
+	var arrays := slab.mesh.surface_get_arrays(0)
+	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var top := -1
+	for i in normals.size():
+		if normals[i].y > 0.99:
+			top = i
+			break
+	assert_ge(top, 0, "윗면")
+	var tc := cols[top]
+	assert_true(absf(tc.r - c.r) < 0.005 and absf(tc.g - c.g) < 0.005 and absf(tc.b - c.b) < 0.005, "판 윗면의 색 %s" % tc)
+	# 8비트로 저장해도 둘레 바닥의 기본색과는 다르다(사라지지 않는다).
+	assert_true(roundi(tc.r * 255.0) != roundi(floor_col.r * 255.0) or roundi(tc.b * 255.0) != roundi(floor_col.b * 255.0),
+		"8비트에서도 아주 조금 다르다")
+	var size := slab.get_aabb().size
+	assert_near(size.x, FallTrap.SIZE - 0.02, 0.01, "둘레 판과 같은 크기")
+	assert_near(size.z, FallTrap.SIZE - 0.02, 0.01)
+	# 깜빡임 없음: 8초(예전 단서의 주기보다 길게) 동안 보이는 것이 하나도 바뀌지 않는다.
+	var snap := func() -> String:
+		var parts: Array[String] = []
+		for n in trap0.find_children("*", "GeometryInstance3D", true, false):
+			var g := n as GeometryInstance3D
+			parts.append("%s:%s:%s:%s" % [g.name, g.is_visible_in_tree(), g.material_override, g.transparency])
+		return "|".join(parts)
+	var before: String = snap.call()
+	var mat_before := cd._floor_mat.albedo_color
+	for i in 480:
+		await wait_physics_frames(1)
+		assert_eq(snap.call(), before, "보이는 것이 바뀌지 않는다(깜빡임 없음)")
+		if snap.call() != before:
+			break
+	assert_eq(cd._floor_mat.albedo_color, mat_before, "재질 색도 그대로")
 
 
 ## 몬스터는 밟아도 꺼지지 않는다(플레이어만).
@@ -313,7 +386,7 @@ func test_throne_room_locks_and_clears_monsters() -> void:
 	ghost.queue_free()
 
 
-func test_boss_never_attacks_and_summons_fifteen() -> void:
+func test_boss_never_attacks_and_summons_fifteen_then_elite() -> void:
 	await _start("Supply_throne_ante")
 	var arena := await _enter_throne_room()
 	var boss := arena.boss
@@ -361,10 +434,41 @@ func test_boss_never_attacks_and_summons_fifteen() -> void:
 	assert_eq(int(species.get(CitySpecies.GLITCH, 0)) + int(species.get(CitySpecies.SPIDER, 0)), 15)
 	assert_gt(int(species.get(CitySpecies.GLITCH, 0)), 0, "오류 로봇이 섞여 있다")
 	assert_gt(int(species.get(CitySpecies.SPIDER, 0)), 0, "로봇 거미가 섞여 있다")
+	# 15마리를 다 잡아도 방벽은 그대로: 정예 몬스터 하나가 나온다(사장님 결정).
 	await _hold(5)
-	assert_false(boss.guarded, "15마리를 다 쓰러뜨리면 방벽이 꺼진다")
+	assert_true(boss.guarded, "15마리를 잡아도 아직 방벽(정예가 남았다)")
+	assert_false(boss.heart_exposed())
+	assert_eq(boss.guard_stage(), 1, "정예 차례")
+	assert_true(String(arena.boss_bar_state().hint).contains("정예"), "정예를 쓰러뜨리라고 안내: %s" % arena.boss_bar_state().hint)
+	assert_true(await _hold_until(func() -> bool: return boss.elite_alive(), 600), "정예가 나온다")
+	var elite := boss.elite
+	assert_eq(elite.data.id, RuinedRobot.ELITE_ID, "도시의 정예 「고철 거인」")
+	assert_eq(elite.data.id, &"scrap_golem")
+	assert_eq(elite.data.threat_tier, EnemyData.ThreatTier.ELITE, "정예 등급")
+	assert_eq(elite.data.level, RuinedRobot.FIXED_LEVEL, "Lv 26")
+	assert_true(elite.summoned, "소환수(경험치만)")
+	assert_true(arena.contains(elite.global_position), "방 안에 나온다")
+	assert_eq(boss.minions_alive(), 1, "정예 하나만")
+	assert_eq(boss.robots_left(), 1)
+	assert_gt(elite.data.max_hp, GameDB.enemy(CitySpecies.GLITCH).max_hp * 2.0, "로봇보다 훨씬 질기다")
+	# 정예가 살아 있으면 방벽이 모든 피해를 막는다.
+	var hp1 := boss.hp
+	assert_null(boss.receive_hit(DamageInfo.create(300.0, DamageInfo.Kind.GUN, game.player), null), "정예가 있으면 방벽이 막는다")
+	boss._apply_damage(99999.0, DamageInfo.create(99999.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.WEAK_POINT)
+	assert_eq(boss.hp, hp1, "피해 0")
+	# 정예는 한 번만 나온다.
+	assert_null(boss.summon_elite(), "정예를 두 번 부르지 않는다")
+	_kill(elite)
+	await _hold(5)
+	assert_false(boss.guarded, "정예까지 쓰러뜨리면 방벽이 꺼진다")
+	assert_eq(boss.guard_stage(), 2)
+	assert_eq(boss.robots_left(), 0)
 	assert_true(boss.heart_exposed(), "「멈춘 심장」이 드러난다")
 	assert_true(String(arena.boss_bar_state().hint).contains("멈춘 심장"))
+	# 방벽이 꺼진 뒤에는 소환이 더 없다(직접 불러도 나오지 않는다).
+	assert_true(boss.summon_next_wave().is_empty(), "더 부르지 않는다(무리)")
+	assert_null(boss.summon_elite(), "더 부르지 않는다(정예)")
+	assert_false(boss.guarded, "방벽이 다시 켜지지 않는다")
 	# 보스는 공격하지 않는다: 곁에 오래 서 있어도 피해가 없다.
 	_place(game.player, boss.global_position + Vector3(0, 0.3, 5.0), boss.global_position)
 	game.player.stats.hp = hp_player
@@ -372,6 +476,8 @@ func test_boss_never_attacks_and_summons_fifteen() -> void:
 		await wait_physics_frames(1)
 	assert_near(game.player.stats.hp, hp_player, 0.01, "보스는 공격하지 않는다")
 	assert_eq(boss.waves, RuinedRobot.WAVES.size(), "더 부르지 않는다")
+	assert_eq(boss.minions_alive(), 0, "방벽이 꺼진 뒤 4초 동안 아무것도 나오지 않았다")
+	assert_false(boss.guarded)
 	var hit := boss.receive_hit(DamageInfo.create(40.0, DamageInfo.Kind.GUN, game.player), null)
 	assert_not_null(hit, "이제 맞는다")
 	boss._apply_damage(boss.hp + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
@@ -386,16 +492,25 @@ func test_first_kill_rewards_and_reset() -> void:
 	var arena := await _enter_throne_room()
 	var boss := arena.boss
 	await _hold_until(func() -> bool: return boss.minions_alive() > 0, 300)
+	# 정예까지 나온 상태에서 쓰러져도 처음으로 돌아간다(무리를 건너뛰고 정예를 바로 부른다).
+	for m in boss.alive_minions():
+		m.queue_free()
+	boss.summoned_total = RuinedRobot.total_to_summon()
+	boss.waves = RuinedRobot.WAVES.size()
+	await wait_physics_frames(2)
+	assert_not_null(boss.summon_elite(), "정예")
 	var kept := boss.alive_minions()
 	assert_gt(kept.size(), 0)
-	# 쓰러지면 싸움이 처음으로: 부른 로봇이 사라지고 다시 잠들며 철창이 열리고 지킴이가 다시 선다.
+	# 쓰러지면 싸움이 처음으로: 부른 로봇·정예가 사라지고 다시 잠들며 철창이 열리고 지킴이가 다시 선다.
 	game.player.stats.take_damage(99999.0)
 	await wait_physics_frames(4)
 	for m in kept:
-		assert_false(is_instance_valid(m) and not m.is_queued_for_deletion(), "부른 로봇이 사라진다")
+		assert_false(is_instance_valid(m) and not m.is_queued_for_deletion(), "부른 로봇·정예가 사라진다")
 	assert_true(boss.dormant, "다시 잠든다")
 	assert_false(arena.is_gate_locked(), "철창이 열린다")
 	assert_eq(boss.summoned_total, 0)
+	assert_false(boss.elite_summoned, "정예도 처음부터")
+	assert_null(boss.elite)
 	await wait_seconds(Game.RESPAWN_DELAY + 0.5)
 	await _hold(10)
 	assert_gt(arena.guards.members.size(), 0, "왕좌 지킴이가 다시 선다")

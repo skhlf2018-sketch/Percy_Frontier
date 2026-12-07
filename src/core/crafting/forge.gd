@@ -5,8 +5,8 @@ extends RefCounted
 ## 표와 예: docs/design/아이템_등급_화폐_시장가치.md §10
 ##
 ##  1. 무기는 고르지 않는다(사장님 결정). 그 지역 대장간 목록(weapons_for: 그 지역 드롭 표의 기본 무기) 가운데
-##     하나가 고르게 무작위로 나온다. 드롭으로만 얻는 무기(피의 단검·[양손] 많은 피의 단검·무지개 뿅망치·늪턱 이빨,
-##     이름 있는 무기)는 나오지 않는다.
+##     하나가 고르게 무작위로 나온다. 드롭으로만 얻는 무기(피의 단검·[양손] 많은 피의 단검·무지개 뿅망치·늪턱 이빨·
+##     창세의 새벽, 이름 있는 무기)는 나오지 않는다.
 ##  2. 넣은 재료 하나의 제작 점수 = 시장가치 × 등급 비율(SCORE_RATIO: 일반 60% … 유니크부터 90%). 희귀할수록 더 쳐 준다.
 ##  3. 점수가 그 대장간의 필요 점수(목록 무기들의 일반 등급 값 평균, need_score) 이상이어야 만들 수 있다.
 ##  4. 등급 확률은 점수로만 정한다(어떤 무기가 나오든 같다). "나올 무기의 기대 시장가치(목록 평균) = 점수"가 되도록
@@ -42,7 +42,7 @@ const SPREAD := 0.6
 ## 보통 등급 확률을 화면에 적는 가장 작은 값(이보다 작으면 줄을 뺀다)
 const SHOWN_MIN := 0.0005
 ## 드롭으로만 얻는 기본 무기(제작에서 나오지 않는다)
-const DROP_ONLY: Array[StringName] = [&"blood_dagger", &"blood_dagger_twin", &"rainbow_mallet", &"maw_fang"]
+const DROP_ONLY: Array[StringName] = [&"blood_dagger", &"blood_dagger_twin", &"rainbow_mallet", &"maw_fang", &"genesis_dawn"]
 
 ## 지역 → 대장간 목록, 지역 → 등급별 평균 시장가치(데이터는 게임 중에 바뀌지 않는다)
 static var _pool_cache: Dictionary = {}

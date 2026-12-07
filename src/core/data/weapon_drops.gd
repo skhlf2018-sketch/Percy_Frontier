@@ -10,6 +10,8 @@ extends RefCounted
 ## 떨어진 무기는 바닥의 무기(WeaponPickup)가 되고, 주우면 가방(인벤토리)에 들어간다.
 ## 확률에는 행운 능력치의 드롭 배율이 곱해진다. 수치는 시험 후 조정한다.
 ## 등급은 14단계(ItemRarity). 굴려서 나오는 무기는 전설까지이고, 신화부터는 이름 있는 무기로만 나온다.
+## ROYAL·GOD는 끝 지역(END_REGIONS, 나중에 만든다) 몬스터를 잡았을 때만 따로 굴린다(roll_end_region, 사장님 결정):
+## ROYAL 0.0000437% · GOD 0.00000126%. 그 밖의 길(일반 드롭·대장간·보스 보상)에서는 절대 나오지 않는다.
 
 ## 등급 가중치 [일반, 초일반, 레어, 에픽, 전설]
 const TIERS_COMMON: Array[int] = [70, 24, 6, 0, 0]
@@ -17,6 +19,21 @@ const TIERS_ELITE: Array[int] = [0, 35, 45, 17, 3]
 
 ## 무지개 뿅망치(meme)의 드롭 확률: 살인토끼 5,000마리에 한 번(0.02%, 행운이 높으면 조금 더)
 const MEME_CHANCE := 0.0002
+
+## 끝 지역(사장님 결정: 나중에 만든다)의 지역 id. 이 지역 몬스터를 잡았을 때만 ROYAL·GOD를 굴린다.
+## 아직 끝 지역이 없어 비어 있다 — 그래서 지금은 어디서도 ROYAL·GOD가 나오지 않는다. 끝 지역을 만들면 여기에 적는다.
+const END_REGIONS: Array[StringName] = []
+## 끝 지역 몬스터 한 마리를 잡을 때 ROYAL 무기가 나올 확률: 0.0000437% (= 4.37e-7, 사장님 결정. 약 229만 마리에 한 번)
+const ROYAL_CHANCE := 4.37e-7
+## 끝 지역 몬스터 한 마리를 잡을 때 GOD 무기가 나올 확률: 0.00000126% (= 1.26e-8, 사장님 결정. 약 7937만 마리에 한 번)
+const GOD_CHANCE := 1.26e-8
+## 끝 지역 전용 이름 있는 무기(ROYAL·GOD). 다른 표(NAMED·지역 표·보스 보상)에는 넣지 않는다.
+## GOD 무기는 여러 종류다: 기본 무기를 GOD 등급으로 굴린 것과 이 표의 이름 있는 GOD 무기.
+## 그 가운데 가장 비싼 것이 「창세의 새벽」(1조 2003억 8226만 7344원, WeaponItem.FIXED_WON)이다.
+const END_NAMED := {
+	&"genesis_dawn": {"base": &"genesis_dawn", "tier": ItemRarity.Tier.GOD, "name": "창세의 새벽",
+		"perks": [&"keen", &"resonant", &"counter_edge", &"chain_weak"], "source": &""},
+}
 
 ## 이름 있는 무기: 기본 무기, 등급, 이름, 특성, 얻는 곳
 const NAMED := {
@@ -40,7 +57,7 @@ const NAMED := {
 	# 2지역 세디아 희귀 몬스터 미라 사제
 	&"priest_sunlight": {"base": &"energy_re2", "tier": ItemRarity.Tier.EPIC, "name": "태양 사제의 빛",
 		"perks": [&"incendiary", &"resonant", &"keen"], "source": &"mummy_priest"},
-	# meme 등급: 게임에서 가장 비싼 무기(시장가치 3억 5082만 원). 살인토끼가 아주아주 드물게 떨어뜨린다.
+	# meme 등급: 지금 얻을 수 있는 가장 비싼 무기(시장가치 3억 5082만 원). 살인토끼가 아주아주 드물게 떨어뜨린다.
 	&"rainbow_mallet": {"base": &"rainbow_mallet", "tier": ItemRarity.Tier.MEME, "name": "무지개 뿅망치",
 		"perks": [&"heavy_blow", &"quick_hands", &"chain_weak"], "source": &"killer_rabbit"},
 }
@@ -111,12 +128,14 @@ const BOSS_REWARDS: Array[StringName] = [&"maw_awl", &"maw_fang", &"riddle_eye",
 const BOSS_REWARD_TIERS: Array[int] = [ItemRarity.Tier.LEGENDARY, ItemRarity.Tier.MYTHIC, ItemRarity.Tier.UNIQUE]
 
 
-## 이름 있는 무기의 정의(지역별 표도 찾는다: 3지역 JungleDrops, 4지역 CityDrops). 모르면 빈 사전.
+## 이름 있는 무기의 정의(지역별 표도 찾는다: 3지역 JungleDrops, 4지역 CityDrops, 끝 지역 END_NAMED). 모르면 빈 사전.
 static func named_def(id: StringName) -> Dictionary:
 	if NAMED.has(id):
 		return NAMED[id]
 	if JungleDrops.NAMED.has(id):
 		return JungleDrops.NAMED[id]
+	if END_NAMED.has(id):
+		return END_NAMED[id]
 	return CityDrops.NAMED.get(id, {})
 
 
@@ -153,6 +172,68 @@ static func roll(enemy_id: StringName, luck_mult: float, first_kill: bool, rng: 
 	return out
 
 
+# --- 끝 지역의 ROYAL·GOD ---
+
+## 끝 지역인지(실내 구역은 바깥 지역으로 센다). regions는 시험에서 가짜 끝 지역을 넣을 때만 바꾼다.
+static func is_end_region(region_id: StringName, regions: Array[StringName] = END_REGIONS) -> bool:
+	if region_id == &"":
+		return false
+	var outer := RegionDB.parent_of(region_id)
+	return regions.has(region_id) or (outer != &"" and regions.has(outer))
+
+
+## 끝 지역 몬스터인지(그 종이 사는 지역이 끝 지역인지, MonsterCatalog.SPECIES_REGION)
+static func is_end_species(enemy_id: StringName, regions: Array[StringName] = END_REGIONS) -> bool:
+	return is_end_region(MonsterCatalog.SPECIES_REGION.get(enemy_id, &""), regions)
+
+
+## 0~1 사이 수 하나(u)로 끝 지역 드롭 등급을 정한다: GOD(u < GOD_CHANCE), ROYAL(그다음 ROYAL_CHANCE 폭), 아니면 -1.
+static func end_grade(u: float) -> int:
+	if u < GOD_CHANCE:
+		return ItemRarity.Tier.GOD
+	if u < GOD_CHANCE + ROYAL_CHANCE:
+		return ItemRarity.Tier.ROYAL
+	return -1
+
+
+## 끝 지역에서 그 등급(ROYAL·GOD)으로 나오는 무기 후보: 대장간이 만드는 보통 기본 무기 전부(그 등급으로 특성을 굴린다)와
+## 끝 지역 전용 이름 있는 무기 가운데 그 등급인 것. "named:<id>" 또는 "base:<id>" 꼴로 돌려준다.
+static func end_pool(grade: int) -> Array[String]:
+	var out: Array[String] = []
+	var bases: Array[StringName] = []
+	for rid: StringName in RegionDB.ORDER:
+		for b in Forge.weapons_for(rid):
+			if not bases.has(b):
+				bases.append(b)
+	for b in bases:
+		out.append("base:%s" % b)
+	for id: StringName in END_NAMED:
+		if int(END_NAMED[id].tier) == grade:
+			out.append("named:%s" % id)
+	return out
+
+
+## 끝 지역 드롭 등급이 정해졌을 때 무기 하나를 만든다(후보 가운데 고르게 하나).
+static func end_weapon(grade: int, rng: RandomNumberGenerator) -> WeaponItem:
+	if grade != ItemRarity.Tier.ROYAL and grade != ItemRarity.Tier.GOD:
+		return null
+	var pool := end_pool(grade)
+	if pool.is_empty():
+		return null
+	var pick := pool[rng.randi() % pool.size()]
+	if pick.begins_with("named:"):
+		return named_item(StringName(pick.trim_prefix("named:")))
+	return WeaponItem.roll(StringName(pick.trim_prefix("base:")), grade, rng)
+
+
+## 끝 지역 몬스터를 잡았을 때만 ROYAL·GOD를 굴린다(그 밖의 몬스터는 늘 null). 확률은 사장님이 정한 그대로
+## (행운 배율을 곱하지 않는다). 지금은 END_REGIONS가 비어 있어 늘 null이다.
+static func roll_end_region(enemy_id: StringName, rng: RandomNumberGenerator, regions: Array[StringName] = END_REGIONS) -> WeaponItem:
+	if not is_end_species(enemy_id, regions):
+		return null
+	return end_weapon(end_grade(rng.randf()), rng)
+
+
 ## 등급 가중치에서 하나를 고른다.
 static func roll_tier(weights: Array, rng: RandomNumberGenerator) -> int:
 	var total := 0.0
@@ -174,7 +255,7 @@ static func sources_of(base_id: StringName) -> Array[StringName]:
 	if MERGED_FROM.has(base_id):
 		return sources_of(MERGED_FROM[base_id])
 	var out: Array[StringName] = []
-	# 지역별 표(3지역 정글은 JungleDrops, 4지역 포디 시티는 CityDrops)도 함께 본다.
+	# 지역별 표(3지역 정글은 JungleDrops, 4지역 포르스 시티는 CityDrops)도 함께 본다.
 	for drops: Dictionary in [TABLE, JungleDrops.TABLE, CityDrops.TABLE]:
 		for enemy_id: StringName in drops:
 			for entry: Dictionary in drops[enemy_id]:

@@ -153,3 +153,16 @@ func test_wallet_saves_and_old_saves_convert() -> void:
 	old["silver"] = 700
 	GameState.from_dict(old)
 	assert_eq(GameState.wallet.coins, [0, 0, 7, 0] as Array[int])
+
+
+## 가장 비싼 GOD 무기(시장가치 1조 2003억 8226만 7344원)를 공방에 팔아도 지갑의 은화 정수가 깨지지 않는다(int64).
+func test_wallet_holds_god_weapon_sale() -> void:
+	var it := WeaponDrops.named_item(&"genesis_dawn")
+	var price := it.sell_value()
+	assert_eq(price, 6_001_911_336, "시장가치(은화 12,003,822,673)의 절반")
+	var w := _wallet(0, 0, 0, 25)
+	w.receive(price)
+	assert_eq(w.total(), price + 25, "합이 정확하다")
+	assert_true(w.can_pay(price))
+	assert_true(w.pay(price))
+	assert_eq(w.total(), 25)
