@@ -132,9 +132,9 @@ func test_boss_reward_weapons_are_legendary_to_unique() -> void:
 			assert_true(WeaponDrops.BOSS_REWARD_TIERS.has(item.rarity), "%s 등급 %d" % [id, item.rarity])
 			tiers[item.rarity] = true
 		assert_gt(tiers.size(), 1, "%s: 늘 같은 등급이 아니다" % id)
-	assert_eq(ParegoDrops.boss_first_kill(&"giant_reko").custom_name, "렉오의 돌기 소총")
+	assert_eq(ParegoDrops.boss_first_kill(&"giant_reko").custom_name, "렉오의 돌격 소총")
 	assert_eq(ParegoDrops.boss_stored(&"giant_reko").custom_name, "렉오의 블록 창")
-	assert_eq(WeaponDrops.boss_first_kill(&"giant_reko").custom_name, "렉오의 돌기 소총", "WeaponDrops도 찾는다")
+	assert_eq(WeaponDrops.boss_first_kill(&"giant_reko").custom_name, "렉오의 돌격 소총", "WeaponDrops도 찾는다")
 	assert_true(WeaponDrops.sources_of(&"rifle_bfa3").has(&"giant_reko"), "얻는 곳에 보스가 적힌다")
 	assert_true(WeaponDrops.sources_of(&"bone_spear").has(&"giant_reko"))
 	assert_true(ItemDB.is_core(&"reko_core"), "렉오의 핵은 보스 핵(대장간)")
@@ -429,7 +429,9 @@ func test_reset_restores_bricks_and_first_kill_rewards() -> void:
 	assert_false(boss.is_alive(), "쓰러뜨렸다")
 	assert_true(GameState.boss_defeated(&"giant_reko"), "처치 기록")
 	assert_true(GameState.titles.has(GiantRekoArena.TITLE), "칭호")
-	assert_eq(TitleDB.title_name(GiantRekoArena.TITLE), "블록 거인을 허문 자")
+	assert_true(GameState.titles.has(GiantRekoArena.TITLE_DIPLOMA), "수료증 칭호")
+	assert_eq(TitleDB.title_name(GiantRekoArena.TITLE_DIPLOMA), "챕터 5 수료증")
+	assert_eq(TitleDB.title_name(GiantRekoArena.TITLE), "렉오를 허문 자")
 	assert_eq(GameState.item_count(&"reko_core"), 1, "렉오의 핵")
 	assert_eq(GameState.item_count(&"giant_brick"), 3, "거대 블록")
 	var stored: WeaponItem = null
@@ -439,7 +441,7 @@ func test_reset_restores_bricks_and_first_kill_rewards() -> void:
 	assert_not_null(stored, "블록 창이 공방 창고로")
 	if stored:
 		assert_true(WeaponDrops.BOSS_REWARD_TIERS.has(stored.rarity), "전설~유니크")
-	assert_true(GameState.boss_loot_pending(&"giant_reko"), "바닥에 「렉오의 돌기 소총」")
+	assert_true(GameState.boss_loot_pending(&"giant_reko"), "바닥에 「렉오의 돌격 소총」")
 	var loot: WeaponPickup = null
 	for n in runner.get_tree().root.find_children("*", "WeaponPickup", true, false):
 		if (n as WeaponPickup).boss_loot == &"giant_reko":

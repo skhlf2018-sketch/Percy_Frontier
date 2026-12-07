@@ -9,7 +9,7 @@ extends Node3D
 ##  - 창살은 보스를 쓰러뜨리거나 플레이어가 쓰러지면 열린다. 싸움이 아닐 때는 늘 열려 있다(갇혀 못 나가는 일이 없게).
 ##  - 상대가 쓰러지거나 안뜰을 떠나 6초가 지나면 싸움이 처음으로 돌아간다(떨어진 블록이 다시 붙고 깨어난 꼬마도 사라진다).
 ##  - 처음 쓰러뜨리면 전용 보상(유니크 블록 창 「렉오의 블록 창」은 공방 창고로, 렉오의 핵, 거대 블록, 은화, 칭호)을 확정으로 주고,
-##    그 자리에 유니크 돌기 소총 「렉오의 돌기 소총」을 떨어뜨린다(보스 보상 무기는 전설~유니크 가운데 하나로 나온다).
+##    그 자리에 유니크 돌기 소총 「렉오의 돌격 소총」을 떨어뜨린다(보스 보상 무기는 전설~유니크 가운데 하나로 나온다).
 ##    처치 기록은 저장되고 다시 나타나지 않는다.
 ##  - 6지역이 아직 없어 다음 지역 포탈은 없다.
 
@@ -24,6 +24,8 @@ const LEAVE_TIME := 6.0
 ## 첫 처치 은화(파멸된 로봇 4,500보다 높게)
 const FIRST_KILL_SILVER := 5500
 const TITLE := &"reko_breaker"
+## 사장님이 정한 두 번째 칭호(첫 처치 때 함께 준다).
+const TITLE_DIPLOMA := &"chapter5_diploma"
 
 var world: RegionWorld
 var castle: ParegoCastle
@@ -240,9 +242,10 @@ func _grant_first_kill() -> void:
 	GameState.add_item(&"reko_core", 1)
 	GameState.add_item(&"giant_brick", 3)
 	GameState.add_silver(FIRST_KILL_SILVER)
+	GameState.grant_title(TITLE_DIPLOMA)
 	GameState.grant_title(TITLE)
 	var stored_text := "%s 「%s」(무기 공방 창고)" % [stored.rarity_name(), stored.display_name()] if stored else ""
 	GameEvents.announce("보스 처치 · %s" % GameDB.enemy(BOSS_ID).display_name,
-		"%s · 렉오의 핵 · 거대 블록 3 · %s · 칭호 「%s」" % [stored_text, Money.text(FIRST_KILL_SILVER), TitleDB.title_name(TITLE)],
+		"%s · 렉오의 핵 · 거대 블록 3 · %s · 칭호 「%s」·「%s」" % [stored_text, Money.text(FIRST_KILL_SILVER), TitleDB.title_name(TITLE_DIPLOMA), TitleDB.title_name(TITLE)],
 		GameEvents.AnnounceKind.DISCOVERY)
 	Sfx.play_ui(&"unlock")

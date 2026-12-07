@@ -6,7 +6,7 @@ extends RefCounted
 ## 포르스 시티와 겹치지 않는 무기들로 골라 대장간 목록이 4지역과 다르다.
 ## 이름 있는 무기: 희귀 「무지개 블록 용」의 「무지개 블록 도끼」(유니크). 여기 오는 플레이어는 4지역 보스의 유니크 레일건·
 ## 울트라 칼을 들고 오므로 희귀 몬스터의 무기를 4지역(신화)보다 한 등급 올렸다.
-## 보스 「거대 렉오」: 처음 쓰러뜨리면 그 자리에 「렉오의 돌기 소총」, 공방 창고로 「렉오의 블록 창」. 둘 다 보스 보상 무기라
+## 보스 「거대 렉오」: 처음 쓰러뜨리면 그 자리에 「렉오의 돌격 소총」, 공방 창고로 「렉오의 블록 창」. 둘 다 보스 보상 무기라
 ## 전설~유니크 가운데 하나로 나온다(WeaponDrops.BOSS_REWARDS, 사장님 결정). 앞 보스들이 쓰지 않은 기본 무기(돌격 소총·뼈 창)로 골랐다.
 
 ## 이름 있는 무기: 기본 무기, 희귀도, 이름, 특성, 얻는 곳
@@ -15,7 +15,7 @@ const NAMED := {
 	&"rainbow_brick_axe": {"base": &"hand_axe", "tier": ItemRarity.Tier.UNIQUE, "name": "무지개 블록 도끼",
 		"perks": [&"heavy_blow", &"pack_breaker", &"keen"], "source": &"rainbow_dragon"},
 	# 5지역 보스 「거대 렉오」
-	&"reko_stud_rifle": {"base": &"rifle_bfa3", "tier": ItemRarity.Tier.UNIQUE, "name": "렉오의 돌기 소총",
+	&"reko_stud_rifle": {"base": &"rifle_bfa3", "tier": ItemRarity.Tier.UNIQUE, "name": "렉오의 돌격 소총",
 		"perks": [&"extended_mag", &"heavy_blow", &"chain_weak"], "source": &"giant_reko"},
 	&"reko_brick_spear": {"base": &"bone_spear", "tier": ItemRarity.Tier.UNIQUE, "name": "렉오의 블록 창",
 		"perks": [&"butcher", &"counter_edge", &"keen"], "source": &"giant_reko"},

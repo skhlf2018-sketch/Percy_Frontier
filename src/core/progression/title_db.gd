@@ -7,7 +7,8 @@ const TITLES := {
 	&"riddle_solver": "수수께끼를 푼 자",
 	&"kingdom_breaker": "왕국을 무너뜨린 자",
 	&"ruin_stopper": "파멸을 멈춘 자",
-	&"reko_breaker": "블록 거인을 허문 자",
+	&"reko_breaker": "렉오를 허문 자",
+	&"chapter5_diploma": "챕터 5 수료증",
 }
 
 
