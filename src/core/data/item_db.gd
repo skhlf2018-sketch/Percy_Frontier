@@ -253,7 +253,7 @@ static func color_of(id: StringName) -> Color:
 	return ITEMS[id].color if ITEMS.has(id) else Color(1, 1, 1)
 
 
-## 재료 등급(무기와 같은 12등급, ItemRarity.Tier). 시장가치로 정한다(ItemRarity.material_tier):
+## 재료 등급(무기와 같은 14등급, ItemRarity.Tier). 시장가치로 정한다(ItemRarity.material_tier):
 ## 일반 ~99 · 초일반 100~ · 레어 200~ · 에픽 400~ · 전설 800~ · 신화 1,600~ · 유니크 3,200~ (은화).
 ## 표에 "grade"를 적으면 그 등급을 쓴다(지금은 없다). 의뢰 물품은 일반.
 static func tier_of(id: StringName) -> int:

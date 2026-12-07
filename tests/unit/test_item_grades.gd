@@ -1,8 +1,9 @@
 extends TestCase
-## 아이템 등급 12단계(순서·이름·색·빛기둥), 무기 시장가치(등급 범위, 가장 비싼 무기 3억 5082만 원),
-## 예전 저장(6단계 희귀도·옛 경제의 은화) 옮기기.
+## 아이템 등급 14단계(순서·이름·색·빛기둥), 무기 시장가치(등급 범위, 지금 얻을 수 있는 가장 비싼 무기 3억 5082만 원),
+## 예전 저장(6단계 희귀도·옛 경제의 은화) 옮기기. ROYAL·GOD(사장님이 나중에 추가)는 아직 얻는 길이 없다.
 
-const ORDER: Array[String] = ["일반", "초일반", "레어", "에픽", "전설", "신화", "유니크", "울트라", "슈퍼", "개발자", "해커", "meme"]
+const ORDER: Array[String] = ["일반", "초일반", "레어", "에픽", "전설", "신화", "유니크", "울트라", "슈퍼", "개발자", "해커", "meme",
+	"ROYAL", "GOD"]
 const TOP_VALUE := 3_508_200
 
 
@@ -20,10 +21,11 @@ func _all_bases() -> Array[StringName]:
 	return out
 
 
-func test_twelve_grades_in_order() -> void:
-	assert_eq(ItemRarity.COUNT, 12)
-	assert_eq(ItemRarity.TABLE.size(), 12)
-	assert_eq(ItemRarity.Tier.size(), 12)
+func test_fourteen_grades_in_order() -> void:
+	assert_eq(ItemRarity.COUNT, 14)
+	assert_eq(ItemRarity.TABLE.size(), 14)
+	assert_eq(ItemRarity.Tier.size(), 14)
+	assert_eq(ORDER.size(), 14)
 	for i in ORDER.size():
 		assert_eq(ItemRarity.tier_name(i), ORDER[i], "%d번째 등급" % (i + 1))
 	assert_eq(ItemRarity.Tier.STANDARD, 0, "일반이 가장 낮다")
@@ -31,9 +33,26 @@ func test_twelve_grades_in_order() -> void:
 	assert_eq(ItemRarity.tier_name(ItemRarity.Tier.MYTHIC), "신화")
 	assert_eq(ItemRarity.tier_name(ItemRarity.Tier.UNIQUE), "유니크")
 	assert_eq(ItemRarity.tier_name(ItemRarity.Tier.HACKER), "해커")
-	assert_eq(ItemRarity.Tier.MEME, 11, "meme가 가장 높다")
-	assert_eq(ItemRarity.TOP, ItemRarity.Tier.MEME)
-	assert_eq(ItemRarity.tier_name(99), "meme", "범위를 넘으면 맨 위 등급")
+	# 새 등급은 enum 끝에 붙었다: 예전 번호(저장에 남는 값)는 그대로다.
+	assert_eq(ItemRarity.Tier.MEME, 11, "meme 번호는 그대로(저장 호환)")
+	assert_eq(ItemRarity.Tier.ROYAL, 12, "ROYAL은 meme 위")
+	assert_eq(ItemRarity.Tier.GOD, 13, "GOD가 가장 높다")
+	assert_eq(ItemRarity.tier_name(ItemRarity.Tier.ROYAL), "ROYAL", "이름은 영문 대문자 그대로")
+	assert_eq(ItemRarity.tier_name(ItemRarity.Tier.GOD), "GOD")
+	assert_eq(ItemRarity.TOP, ItemRarity.Tier.GOD)
+	assert_eq(ItemRarity.tier_name(99), "GOD", "범위를 넘으면 맨 위 등급")
+	assert_eq(ItemRarity.MATERIAL_VALUE_MIN.size(), ItemRarity.COUNT, "재료 등급 표도 14칸")
+	assert_eq(Forge.SCORE_RATIO.size(), ItemRarity.COUNT, "대장간 점수 비율 표도 14칸")
+
+
+func test_old_and_new_grade_numbers_survive_save() -> void:
+	# 예전 저장의 등급 번호(0~11)는 같은 등급으로 읽힌다. ROYAL·GOD도 저장했다가 그대로 읽는다.
+	for t in ItemRarity.COUNT:
+		var it := WeaponItem.from_dict(JSON.parse_string(JSON.stringify(WeaponItem.create(&"rifle_bfa3", t).to_dict())))
+		assert_eq(it.rarity, t, "%s 저장·읽기" % ORDER[t])
+	assert_eq(WeaponItem.from_dict({"base": "rifle_bfa3", "grade": 11}).rarity_name(), "meme", "grade 11은 여전히 meme")
+	assert_eq(WeaponItem.from_dict({"base": "rifle_bfa3", "grade": 12}).rarity_name(), "ROYAL")
+	assert_eq(WeaponItem.from_dict({"base": "rifle_bfa3", "grade": 13}).rarity_name(), "GOD")
 
 
 func test_grade_colors_are_unique_and_distinct() -> void:
@@ -64,6 +83,28 @@ func test_higher_grades_are_flashier() -> void:
 	assert_eq(ItemRarity.animated_color(ItemRarity.Tier.RARE, 3.0), ItemRarity.tier_color(ItemRarity.Tier.RARE), "레어는 움직이지 않는다")
 	assert_true(ItemRarity.bbcode(ItemRarity.Tier.MEME, "x").contains("[rainbow"), "글자도 무지개")
 	assert_true(ItemRarity.bbcode(ItemRarity.Tier.HACKER, "x").contains("[shake"), "글자도 지직")
+	# ROYAL·GOD: 눈부심(두 색 사이를 오가다 흰빛으로 번쩍). ROYAL은 진보라+금빛, GOD는 흰 금빛+흰빛.
+	for t: int in [ItemRarity.Tier.ROYAL, ItemRarity.Tier.GOD]:
+		assert_eq(ItemRarity.fx_of(t), ItemRarity.Fx.RADIANT, "%s: 눈부심" % ORDER[t])
+		var seen := {}
+		var brightest := 0.0
+		for i in 120:
+			var col := ItemRarity.animated_color(t, float(i) * 0.05)
+			seen[col.to_html(false)] = true
+			brightest = maxf(brightest, minf(col.r, minf(col.g, col.b)))
+		assert_gt(seen.size(), 20, "%s 색은 시간에 따라 움직인다" % ORDER[t])
+		assert_gt(brightest, 0.75, "%s는 이따금 흰빛으로 번쩍인다" % ORDER[t])
+		var bb := ItemRarity.bbcode(t, "x")
+		assert_true(bb.contains("[wave") and bb.contains("[pulse"), "%s 글자도 움직인다" % ORDER[t])
+		assert_gt(ItemRarity.frame_style(t).shadow_size, ItemRarity.frame_style(ItemRarity.Tier.MEME).shadow_size, "테두리 빛이 meme보다 넓다")
+	var royal := ItemRarity.tier_color(ItemRarity.Tier.ROYAL)
+	assert_true(royal.b > 0.8 and royal.r > 0.4 and royal.g < 0.2, "ROYAL은 진보라")
+	var royal_alt: Color = ItemRarity.TABLE[ItemRarity.Tier.ROYAL].alt
+	assert_true(royal_alt.r > 0.9 and royal_alt.g > 0.7 and royal_alt.b < 0.4, "ROYAL의 두 번째 색은 금빛")
+	assert_eq(ItemRarity.frame_style(ItemRarity.Tier.ROYAL).shadow_color.to_html(false), royal_alt.to_html(false), "ROYAL 테두리는 금빛으로 번진다")
+	var god := ItemRarity.tier_color(ItemRarity.Tier.GOD)
+	assert_true(god.r > 0.95 and god.g > 0.8 and god.b > 0.5, "GOD는 흰 금빛")
+	assert_eq((ItemRarity.TABLE[ItemRarity.Tier.GOD].alt as Color).to_html(false), "ffffff", "GOD의 두 번째 색은 흰빛")
 
 
 func test_value_ranges_step_up_about_2x() -> void:
@@ -102,14 +143,14 @@ func test_every_weapon_value_stays_in_its_grade() -> void:
 func test_most_expensive_weapon_is_exactly_350820000_won() -> void:
 	var best := 0
 	var best_name := ""
-	# 이름 있는 무기 전부와, 기본 무기를 굴려서 나올 수 있는 등급(전설까지) 전부
+	# 이름 있는 무기 전부와, 기본 무기의 meme까지 모든 등급(ROYAL·GOD는 아직 얻는 길이 없다: 아래 시험)
 	for id: StringName in WeaponDrops.NAMED:
 		var named := WeaponDrops.named_item(id)
 		if named.market_value() > best:
 			best = named.market_value()
 			best_name = named.display_name()
 	for base in _all_bases():
-		for t in ItemRarity.COUNT:
+		for t in ItemRarity.Tier.MEME + 1:
 			var it := WeaponItem.create(base, t)
 			if base != &"rainbow_mallet":
 				assert_lt(it.market_value(), TOP_VALUE, "%s %s는 최고가보다 싸다" % [base, ORDER[t]])
@@ -125,6 +166,52 @@ func test_most_expensive_weapon_is_exactly_350820000_won() -> void:
 	assert_true(mallet.value_line().contains("3억 5082만 원") and mallet.value_line().contains("다이화 350"))
 	mallet.upgrade = 3
 	assert_eq(mallet.market_value(), TOP_VALUE, "강화해도 시장가치는 그대로(강화 값은 판매가에만 더한다)")
+	# ROYAL·GOD 범위는 같은 곡선으로 meme 위에 이었다(값을 meme 아래로 묶을지는 사장님께 여쭘).
+	assert_eq(ItemRarity.value_range(ItemRarity.Tier.ROYAL)[0], TOP_VALUE + 1, "ROYAL은 meme 최고값 바로 위에서 시작")
+	assert_gt(ItemRarity.value_range(ItemRarity.Tier.GOD)[0], ItemRarity.value_range(ItemRarity.Tier.ROYAL)[1])
+
+
+## 사장님은 ROYAL·GOD를 얻는 길을 정하지 않았다: 드롭(굴리는 등급·이름 있는 무기·보스 보상)·고블린·대장간 어디서도 안 나온다.
+func test_royal_and_god_cannot_be_obtained_yet() -> void:
+	var named_tables: Array[Dictionary] = [WeaponDrops.NAMED, JungleDrops.NAMED, CityDrops.NAMED]
+	for table in named_tables:
+		for id: StringName in table:
+			assert_lt(int(table[id].tier), ItemRarity.Tier.ROYAL, "%s는 ROYAL 아래" % id)
+	for t: int in WeaponDrops.BOSS_REWARD_TIERS:
+		assert_lt(t, ItemRarity.Tier.ROYAL, "보스 보상은 ROYAL 아래")
+	# 굴리는 등급 가중치(드롭 표·고블린)는 ROYAL 칸까지 닿지 않는다.
+	var weight_lists: Array = [WeaponDrops.TIERS_COMMON, WeaponDrops.TIERS_ELITE]
+	for drops: Dictionary in [WeaponDrops.TABLE, JungleDrops.TABLE, CityDrops.TABLE]:
+		for enemy_id: StringName in drops:
+			for entry: Dictionary in drops[enemy_id]:
+				if entry.has("tiers"):
+					weight_lists.append(entry.tiers)
+	for role in Goblin.WEAPONS:
+		weight_lists.append(Goblin.WEAPONS[role].tiers)
+	for w: Array in weight_lists:
+		assert_le(w.size(), ItemRarity.Tier.ROYAL, "가중치 칸이 ROYAL까지 닿지 않는다")
+	# 모든 종의 드롭을 처음 처치·행운 최대로 많이 굴려도 ROYAL·GOD는 없다.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var rolled := 0
+	for drops: Dictionary in [WeaponDrops.TABLE, JungleDrops.TABLE, CityDrops.TABLE]:
+		for enemy_id: StringName in drops:
+			for i in 300:
+				for it in WeaponDrops.roll(enemy_id, 50.0, i == 0, rng):
+					rolled += 1
+					assert_lt(it.rarity, ItemRarity.Tier.ROYAL, "%s 드롭 %s" % [enemy_id, it.display_name()])
+	assert_gt(rolled, 1000, "충분히 굴렸다")
+	# 보스 보상(처음 처치 확정·창고로 가는 것)은 전설~유니크 가운데 하나다.
+	for i in 30:
+		for id: StringName in WeaponDrops.BOSS_REWARDS:
+			var reward := WeaponDrops.named_item(id)
+			assert_not_null(reward, "%s 보상" % id)
+			assert_between_int(reward.rarity, ItemRarity.Tier.LEGENDARY, ItemRarity.Tier.UNIQUE, "%s 보상 등급" % id)
+
+
+func assert_between_int(x: int, lo: int, hi: int, message: String = "") -> void:
+	assert_ge(x, lo, message)
+	assert_le(x, hi, message)
 
 
 func test_meme_weapon_is_drop_only_and_very_rare() -> void:

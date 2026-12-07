@@ -1,25 +1,30 @@
 class_name ItemRarity
 extends RefCounted
-## 아이템 등급 12단계(사장님 결정, 표: docs/design/아이템_등급_화폐_시장가치.md). 몬스터 위협 등급과는 별개의 체계다.
+## 아이템 등급 14단계(사장님 결정, 표: docs/design/아이템_등급_화폐_시장가치.md). 몬스터 위협 등급과는 별개의 체계다.
 ## 등급마다 이름·색·움직임·빛기둥·UI 테두리·시장가치 범위를 이 파일의 표(TABLE) 한 곳에서 정한다.
-## 위 등급일수록 화려하다: 전설부터 은은히 숨 쉬고, 울트라·슈퍼는 반짝이며, 개발자·해커·meme는 장난스럽게 움직인다.
+## 위 등급일수록 화려하다: 전설부터 은은히 숨 쉬고, 울트라·슈퍼는 반짝이며, 개발자·해커·meme는 장난스럽게 움직이고,
+## 맨 위 ROYAL·GOD는 눈부시게 빛난다(사장님이 나중에 추가: ROYAL 피해 ×60, GOD 피해 ×100).
 ## 코드의 이름은 예전 6단계 때 이름을 그대로 쓴다(STANDARD = 일반, IMPROVED = 초일반). 다른 코드가 깨지지 않게 하려는 것.
+## 저장에는 등급 번호(0부터)가 남는다. 새 등급은 늘 enum 끝에 덧붙여 예전 번호가 바뀌지 않게 한다(meme = 11 그대로).
 
-enum Tier { STANDARD, IMPROVED, RARE, EPIC, LEGENDARY, MYTHIC, UNIQUE, ULTRA, SUPER, DEVELOPER, HACKER, MEME }
+enum Tier { STANDARD, IMPROVED, RARE, EPIC, LEGENDARY, MYTHIC, UNIQUE, ULTRA, SUPER, DEVELOPER, HACKER, MEME, ROYAL, GOD }
 
 ## 색의 움직임
 ## PULSE 숨 쉬듯 밝아졌다 어두워짐 · SHIMMER 두 색 사이를 물결치듯 · SPARKLE 흰빛으로 반짝 ·
-## BLINK 깜빡임(개발자: 아직 색을 안 칠한 것처럼 흰색↔분홍 체크) · GLITCH 초록 화면이 지직거림 · RAINBOW 무지개
-enum Fx { NONE, PULSE, SHIMMER, SPARKLE, BLINK, GLITCH, RAINBOW }
+## BLINK 깜빡임(개발자: 아직 색을 안 칠한 것처럼 흰색↔분홍 체크) · GLITCH 초록 화면이 지직거림 · RAINBOW 무지개 ·
+## RADIANT 눈부심(두 색 사이를 천천히 오가다 이따금 흰빛으로 번쩍: ROYAL 진보라↔금빛, GOD 흰 금빛↔흰빛)
+enum Fx { NONE, PULSE, SHIMMER, SPARKLE, BLINK, GLITCH, RAINBOW, RADIANT }
 
-const COUNT := 12
-const TOP := Tier.MEME
+const COUNT := 14
+const TOP := Tier.GOD
 
 ## 등급 표. color는 sRGB. alt는 움직일 때 섞는 두 번째 색. beam은 바닥에 떨어진 아이템의 빛기둥 높이(m),
 ## glow는 그 빛의 세기, border는 UI 테두리 두께(px). value는 강화하지 않은 무기의 시장가치 범위(은화).
-## 범위는 등급마다 약 2.1배씩 오르고, 맨 위 meme의 최고값은 정확히 은화 3,508,200(= 3억 5082만 원)이다.
+## 범위는 등급마다 약 2.1배씩 오르고, meme의 최고값은 정확히 은화 3,508,200(= 3억 5082만 원)이다(지금 얻을 수 있는 가장 비싼 무기).
+## ROYAL·GOD 범위는 같은 곡선으로 그 위에 이었다(meme 바로 위에서 시작한다. 값을 meme 아래로 묶을지는 사장님께 여쭘).
 ## damage는 무기 피해 배수(사장님 결정: 등급에 따라 피해가 크게 다르다). 같은 무기라도 일반 ×1 → 전설 ×3이고,
 ## 전설까지는 등급마다 약 1.3배, 그 위는 약 1.4배씩 더 가파르게 오른다(meme ×34). 일반은 예전 피해 그대로다.
+## ROYAL ×60 · GOD ×100은 사장님이 정한 값이다(곡선보다 더 크게 뛴다).
 ## 시장가치(value)와 대장간 규칙(Forge)은 이 배수와 상관없다. 저장에는 등급만 남으므로 예전 무기도 이 배수를 따른다.
 const TABLE := [
 	{"name": "일반", "color": Color(0.71, 0.73, 0.76), "alt": Color(0.71, 0.73, 0.76), "fx": Fx.NONE,
@@ -47,16 +52,22 @@ const TABLE := [
 	# meme는 늘 무지개로 돈다. color는 움직일 수 없는 곳(목록 글자·칩)에 쓰는 라임빛.
 	{"name": "meme", "color": Color(0.72, 1.0, 0.16), "alt": Color(1.0, 0.3, 0.85), "fx": Fx.RAINBOW,
 		"beam": 4.6, "glow": 2.0, "border": 5, "value": [1_700_000, 3_508_200], "damage": 34.0},
+	# ROYAL: 왕관 같은 진보라에 금빛이 번진다. GOD: 흰 금빛이 흰빛으로 눈부시게 번쩍인다.
+	{"name": "ROYAL", "color": Color(0.52, 0.1, 0.92), "alt": Color(1.0, 0.8, 0.28), "fx": Fx.RADIANT,
+		"beam": 5.2, "glow": 2.3, "border": 5, "value": [3_508_201, 7_399_999], "damage": 60.0},
+	{"name": "GOD", "color": Color(1.0, 0.86, 0.6), "alt": Color(1.0, 1.0, 1.0), "fx": Fx.RADIANT,
+		"beam": 6.0, "glow": 2.7, "border": 6, "value": [7_400_000, 15_599_999], "damage": 100.0},
 ]
 
 ## 무기의 기준값(데이터의 price)은 일반 등급일 때의 시장가치로 500~999 은화다. 등급 배수는 그 등급 범위의 최저값 ÷ 500.
 const BASE_VALUE_MIN := 500
 const BASE_VALUE_MAX := 999
 
-## 재료 등급(사장님 결정: 재료도 무기와 같은 12등급): 재료의 시장가치(은화)가 이 값 이상이면 그 등급이다.
+## 재료 등급(사장님 결정: 재료도 무기와 같은 등급, 지금 14등급): 재료의 시장가치(은화)가 이 값 이상이면 그 등급이다.
 ## 재료는 무기보다 싸므로 범위가 따로 있다. 등급마다 2배씩 오른다(일반 ~99 · 초일반 100~ · 레어 200~ · 에픽 400~ ·
-## 전설 800~ · 신화 1,600~ · 유니크 3,200~ …). 희귀 전리품은 전설, 보스 핵은 신화·유니크가 된다.
-const MATERIAL_VALUE_MIN: Array[int] = [0, 100, 200, 400, 800, 1_600, 3_200, 6_400, 12_800, 25_600, 51_200, 102_400]
+## 전설 800~ · 신화 1,600~ · 유니크 3,200~ … ROYAL 204,800~ · GOD 409,600~). 희귀 전리품은 전설, 보스 핵은 신화·유니크가 된다.
+const MATERIAL_VALUE_MIN: Array[int] = [0, 100, 200, 400, 800, 1_600, 3_200, 6_400, 12_800, 25_600, 51_200, 102_400,
+	204_800, 409_600]
 
 ## 예전 6단계(표준·개량·희귀·에픽·전설·유니크)의 값 → 지금 등급. 예전 유니크는 지금 유니크(6)로 옮긴다.
 const LEGACY_TIERS: Array[int] = [Tier.STANDARD, Tier.IMPROVED, Tier.RARE, Tier.EPIC, Tier.LEGENDARY, Tier.UNIQUE]
@@ -96,7 +107,7 @@ static func value_range(tier: int) -> Array[int]:
 	return [int(r[0]), int(r[1])]
 
 
-## 등급 배수: 일반 등급 값에 곱하는 수(일반 1, 초일반 2, 레어 4.4, … meme 3400)
+## 등급 배수: 일반 등급 값에 곱하는 수(일반 1, 초일반 2, 레어 4.4, … meme 3400, ROYAL 약 7016, GOD 14800)
 static func value_mult(tier: int) -> float:
 	return float(value_range(tier)[0]) / float(BASE_VALUE_MIN)
 
@@ -126,7 +137,7 @@ static func material_value_range(tier: int) -> Array[int]:
 
 # --- 피해 배수 ---
 
-## 이 등급 무기의 피해 배수(일반 1, 초일반 1.3, 레어 1.7, 에픽 2.3, 전설 3, 신화 4.2, 유니크 6, … meme 34)
+## 이 등급 무기의 피해 배수(일반 1, 초일반 1.3, 레어 1.7, 에픽 2.3, 전설 3, 신화 4.2, 유니크 6, … meme 34, ROYAL 60, GOD 100)
 static func damage_mult(tier: int) -> float:
 	return float(_row(tier).damage)
 
@@ -183,6 +194,11 @@ static func animated_color(tier: int, t: float) -> Color:
 			return c
 		Fx.RAINBOW:
 			return Color.from_hsv(fposmod(t * 0.35, 1.0), 0.8, 1.0)
+		Fx.RADIANT:
+			# 두 색 사이를 천천히 오가다가(빠르기가 다른 두 물결이 겹쳐) 이따금 흰빛으로 번쩍인다.
+			var base := c.lerp(alt, 0.5 + 0.5 * sin(t * 1.8))
+			var flare := pow(0.5 + 0.5 * sin(t * 4.3), 12.0)
+			return base.lerp(Color(1, 1, 1), 0.8 * flare)
 	return c
 
 
@@ -204,10 +220,15 @@ static func bbcode(tier: int, text: String) -> String:
 			return "[shake rate=22 level=6 connected=0][color=#%s]%s[/color][/shake]" % [hex, text]
 		Fx.RAINBOW:
 			return "[rainbow freq=0.4 sat=0.8 val=1.0][wave amp=18 freq=4]%s[/wave][/rainbow]" % text
+		Fx.RADIANT:
+			# [pulse]는 글자 색에 그 색을 곱한다(어둡게만 바꾼다). 두 색의 가운데 색을 곱해 제 빛깔 안에서 숨 쉬게 한다.
+			var mid := (row.color as Color).lerp(row.alt as Color, 0.5).to_html(false)
+			return "[wave amp=10 freq=2.5][pulse freq=0.9 color=#%s ease=-3.0][color=#%s]%s[/color][/pulse][/wave]" % [mid, hex, text]
 	return "[color=#%s]%s[/color]" % [hex, text]
 
 
 ## 등급 테두리(가방·비교 창): 등급 색 테두리. 위 등급일수록 두껍고, 유니크부터는 등급 색으로 은은히 번진다.
+## 눈부신 등급(ROYAL·GOD)은 두 번째 색으로 번진다(ROYAL 금빛, GOD 흰빛).
 static func frame_style(tier: int) -> StyleBoxFlat:
 	var c := tier_color(tier)
 	var w := border_width(tier)
@@ -223,8 +244,9 @@ static func frame_style(tier: int) -> StyleBoxFlat:
 	sb.corner_radius_bottom_left = 3
 	sb.corner_radius_bottom_right = 3
 	if tier >= Tier.UNIQUE:
-		sb.shadow_color = Color(c, 0.35)
-		sb.shadow_size = 4 + 2 * (tier - Tier.UNIQUE)
+		var halo: Color = _row(tier).alt if fx_of(tier) == Fx.RADIANT else c
+		sb.shadow_color = Color(halo, 0.35)
+		sb.shadow_size = 4 + 2 * (clamp_tier(tier) - Tier.UNIQUE)
 	sb.content_margin_left = 10
 	sb.content_margin_right = 10
 	sb.content_margin_top = 6

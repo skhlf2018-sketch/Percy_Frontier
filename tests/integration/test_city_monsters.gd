@@ -62,7 +62,7 @@ func test_registration_data_and_catalog() -> void:
 	for t: int in [EnemyData.ThreatTier.NORMAL, EnemyData.ThreatTier.ENHANCED, EnemyData.ThreatTier.ELITE, EnemyData.ThreatTier.RARE]:
 		assert_true(tiers.has(t), "위협 등급 %s" % EnemyData.TIER_NAMES[t])
 	assert_eq(GameDB.enemy(&"gold_courier").appears, "night", "황금 배달 로봇은 밤에만")
-	# 재료 값은 12등급 규칙에 맞는다(값으로 등급이 정해진다).
+	# 재료 값은 14등급 규칙에 맞는다(값으로 등급이 정해진다).
 	for id: StringName in CityItems.ITEMS:
 		var t := ItemDB.tier_of(id)
 		var r := ItemRarity.material_value_range(t)

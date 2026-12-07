@@ -1,5 +1,5 @@
 extends TestCase
-## 대장간 제작(사장님 결정): 재료도 12등급, 희귀한 재료를 넣을수록 높은 등급이 잘 나온다. 지역 대장간은 그 지역 무기를 만든다.
+## 대장간 제작(사장님 결정): 재료도 무기와 같은 14등급, 희귀한 재료를 넣을수록 높은 등급이 잘 나온다. 지역 대장간은 그 지역 무기를 만든다.
 ## 무기는 고르지 않는다: 그 대장간 목록 가운데 하나가 고르게 무작위로 나온다.
 ## 보통 재료로는 전설까지, 보스 핵을 넣으면 신화~슈퍼가 아주 드물게(슈퍼보다 위는 절대 안 나온다).
 ## 돈 복사가 안 된다(만든 무기의 기대 시장가치 ≤ 점수 ≤ 재료 시장가치의 90%), 드롭 전용 무기는 안 나온다.
@@ -276,14 +276,18 @@ func test_boss_core_opens_mythic_to_super_rarely() -> void:
 		assert_true(Forge.helps(rid, {&"maw_core": 4, &"gold_horn": 30}, &"kingdom_core"), "더 센 핵으로는 바꿔 칠 수 있다")
 
 
-## 어떤 재료를 넣어도 슈퍼보다 위(개발자·해커·meme)는 절대 안 나오고, 가장 비싼 무기(무지개 뿅망치)도 안 나온다.
+## 어떤 재료를 넣어도 슈퍼보다 위(개발자·해커·meme·ROYAL·GOD)는 절대 안 나오고, 가장 비싼 무기(무지개 뿅망치)도 안 나온다.
 func test_forge_never_makes_above_super_or_meme() -> void:
 	var best := {&"kingdom_core": 99, &"sphinx_core": 99, &"maw_core": 99}
 	for rid in REGIONS:
 		var p := Forge.odds(rid, best)
+		assert_eq(p.size(), ItemRarity.COUNT, "확률 표는 14칸")
 		assert_gt(p[ItemRarity.Tier.SUPER], 0.0)
 		for t in range(ItemRarity.Tier.DEVELOPER, ItemRarity.COUNT):
 			assert_eq(p[t], 0.0, "%s는 제작으로 나오지 않는다" % ItemRarity.tier_name(t))
+		assert_eq(p[ItemRarity.Tier.ROYAL], 0.0, "ROYAL은 제작으로 절대 안 나온다")
+		assert_eq(p[ItemRarity.Tier.GOD], 0.0, "GOD는 제작으로 절대 안 나온다")
+		assert_false(Forge.odds_text(p).contains("ROYAL") or Forge.odds_text(p).contains("GOD"), "확률 줄에도 없다")
 		assert_lt(_at_least(p, ItemRarity.Tier.MYTHIC), 0.1, "핵을 잔뜩 넣어도 신화 이상은 드물다")
 		for base in Forge.weapons_for(rid):
 			assert_lt(Forge.tier_value(base, Forge.CORE_TOP_TIER), 380_000, "제작 무기의 최고 값은 슈퍼 범위")
@@ -294,6 +298,7 @@ func test_forge_never_makes_above_super_or_meme() -> void:
 	for i in 2000:
 		var it := Forge.make(RegionDB.JUNGLE, best, rng)
 		assert_le(it.rarity, ItemRarity.Tier.SUPER)
+		assert_lt(it.rarity, ItemRarity.Tier.ROYAL, "ROYAL·GOD는 만들어지지 않는다")
 		assert_ge(it.rarity, ItemRarity.Tier.LEGENDARY, "핵을 잔뜩 넣으면 전설 이상")
 		assert_ne(it.base_id, &"rainbow_mallet")
 		assert_lt(it.market_value(), 380_000)

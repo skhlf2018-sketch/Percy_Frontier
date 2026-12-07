@@ -257,7 +257,8 @@ func test_first_kill_rewards_once_and_records() -> void:
 			fang = it
 	assert_not_null(fang, "유니크 대검이 창고에 들어온다")
 	if fang:
-		assert_eq(fang.rarity, ItemRarity.Tier.UNIQUE)
+		# 사장님 결정: 보스 보상 무기는 전설~유니크 가운데 하나로 나온다(늘 유니크가 아니다).
+		assert_true(WeaponDrops.BOSS_REWARD_TIERS.has(fang.rarity), "전설~유니크 가운데 하나 (%s)" % fang.rarity_name())
 		assert_true(fang.has_perk(&"serrated"))
 	assert_eq(GameState.item_count(&"maw_core"), 1, "보스 핵")
 	assert_true(GameState.titles.has(&"maw_hunter"), "칭호")

@@ -2,7 +2,7 @@ class_name JungleDrops
 extends RefCounted
 ## 3지역 써디 정글의 무기 드롭(기획서 §11.1, 이 표의 기본 무기는 정글 마을 대장간도 만든다: Forge). 형식은 WeaponDrops와 같고,
 ## WeaponDrops가 이 표도 함께 본다(roll·named_item·sources_of). 등급은 숫자가 아니라 이름(ItemRarity.Tier.EPIC·UNIQUE)으로
-## 적어 두었다(등급 열거가 12단계로 바뀌어도 같은 이름을 따른다). 보스 전용 무기는 유니크, 희귀 몬스터의 것은 에픽.
+## 적어 두었다(등급 열거가 12·14단계로 바뀌어도 같은 이름을 따른다). 보스 전용 무기는 유니크, 희귀 몬스터의 것은 에픽.
 
 ## 이름 있는 무기: 기본 무기, 희귀도, 이름, 특성, 얻는 곳
 const NAMED := {
