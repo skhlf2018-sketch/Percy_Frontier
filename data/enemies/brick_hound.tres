@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"brick_bite"
+display_name = "블록 물기"
+kind = 0
+max_range = 2.0
+windup = 0.45
+active_time = 0.15
+recovery = 0.55
+cooldown = 1.4
+damage = 18
+reach = 1.8
+hit_angle_deg = 80
+knockback = 2
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"roll_charge"
+display_name = "데굴데굴 돌진"
+kind = 2
+parryable = false
+min_range = 4.0
+max_range = 14.0
+windup = 0.9
+active_time = 1.0
+recovery = 0.8
+cooldown = 4.5
+damage = 24
+reach = 1.3
+hit_angle_deg = 60
+move_speed = 13
+knockback = 7
+wall_stun = 2.2
+
+[resource]
+script = ExtResource("2_data")
+id = &"brick_hound"
+display_name = "블록 멍멍이"
+family = "블록 짐승"
+threat_tier = 0
+combat_role = "떼·돌진"
+description = "네 다리와 네모난 주둥이, 꼬리 끝에 하얀 돌기를 단 블록 강아지. 셋이 떼로 다니며 블록 물기(막을 수 있다)를 하고, 몸을 동그랗게 말아 데굴데굴 굴러 돌진한다(막을 수 없다 — 나무·바위에 부딪히면 블록이 흐트러져 한참 어지러워한다). 꼬리 끝 돌기가 약점이다."
+model_id = &"brick_hound"
+max_hp = 1050
+defense = 0.1
+walk_speed = 2.6
+run_speed = 7.6
+turn_speed_deg = 460
+poise = 32
+stagger_duration = 0.9
+mass_kg = 60
+sight_range = 30
+sight_fov_deg = 160
+proximity_sense = 4.0
+hearing_mult = 1.2
+leash_radius = 45
+pack_alert_radius = 20
+burn_mult = 1.4
+shock_mult = 0.6
+bleed_mult = 0.0
+poison_mult = 0.0
+level = 27
+xp_reward = 150
+resonance_on_kill = 6
+ammo_drop_chance = 0.35
+heal_drop_chance = 0.08
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

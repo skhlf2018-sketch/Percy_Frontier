@@ -6,7 +6,7 @@ extends RefCounted
 ## 외부 텍스처 없이 실행할 때 한 번 만들어 모든 개체가 나눠 쓴다.
 
 enum Kind { FUR, FUR_THIN, SKIN, SKIN_THIN, WET_SKIN, SCALE, CHITIN, HORN, EYE, CLOTH, LEATHER, METAL, WOOD, GLOW, SPORE, TEETH, STONE, HIDE,
-	PLATED, ALLOY }
+	PLATED, ALLOY, PLASTIC }
 
 const TEX_SIZE := 256
 const FUR_SHADER := preload("res://assets/shaders/fur_shell.gdshader")
@@ -182,6 +182,15 @@ static func _make(kind: int) -> Material:
 			m.clearcoat = 0.35
 			m.clearcoat_roughness = 0.3
 			m.metallic_specular = 0.6
+			return m
+		Kind.PLASTIC:
+			# 블록 몬스터의 반들한 플라스틱(5지역 파레고): 맨들한 겉칠에 빛이 또렷하게 맺히고, 아주 옅은 결이 반사를 조금 흐트러뜨린다.
+			var m := _base(0.3)
+			_detail(m, normal_texture(&"skin"), 2.5, 0.06)
+			m.metallic_specular = 0.45
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.22
+			m.clearcoat_roughness = 0.18
 			return m
 		Kind.SPORE:
 			var m := _base(0.55)

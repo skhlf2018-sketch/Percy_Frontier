@@ -40,6 +40,11 @@ const VILLAGE_NPCS := {
 		"look": {"build": 2, "skin": 1, "hair_style": 3, "hair_color": 1, "outfit": 4, "accent": 1, "gear": 1}},
 	&"city_changer": {"region": RegionDB.CITY, "service": &"changer", "name": "픽셀", "role": "금전점 · 돈 바꾸기",
 		"look": {"build": 1, "skin": 2, "hair_style": 1, "hair_color": 3, "outfit": 6, "accent": 3, "gear": 0}},
+	# 5지역 파레고의 블록 마을: 블록으로 지은 장난감 노점(ParegoWorld가 노점을 플라스틱으로 바꾼다).
+	&"parego_smith": {"region": RegionDB.PAREGO, "service": &"forge", "name": "뚝딱", "role": "대장장이 · 블록 대장간",
+		"look": {"build": 2, "skin": 0, "hair_style": 4, "hair_color": 4, "outfit": 4, "accent": 2, "gear": 1}},
+	&"parego_changer": {"region": RegionDB.PAREGO, "service": &"changer", "name": "알록", "role": "금전점 · 돈 바꾸기",
+		"look": {"build": 0, "skin": 3, "hair_style": 2, "hair_color": 1, "outfit": 3, "accent": 0, "gear": 0}},
 }
 
 var npc_id: StringName

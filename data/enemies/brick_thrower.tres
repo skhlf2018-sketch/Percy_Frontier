@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"brick_volley"
+display_name = "블록 세 개 던지기"
+kind = 3
+parryable = false
+min_range = 4.0
+max_range = 20.0
+windup = 0.8
+active_time = 0.1
+recovery = 0.7
+cooldown = 3.2
+damage = 14
+knockback = 2
+token_group = 2
+projectile_speed = 15
+projectile_gravity = 12
+projectile_blast_radius = 1.4
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"bag_swing"
+display_name = "블록 가방 휘두르기"
+kind = 0
+max_range = 2.2
+windup = 0.6
+active_time = 0.18
+recovery = 0.7
+cooldown = 2.0
+damage = 20
+reach = 2.1
+hit_angle_deg = 100
+knockback = 5
+
+[resource]
+script = ExtResource("2_data")
+id = &"brick_thrower"
+display_name = "블록 투척꾼"
+family = "블록 병정"
+threat_tier = 0
+combat_role = "사격·덫"
+description = "등에 블록이 가득 든 가방을 멘 땅딸막한 블록 인형. 가까이 오면 뒤로 물러나며 작은 블록 세 개를 부채꼴로 던진다. 던진 블록은 땅에 떨어진 채 한동안 남는데, 밟으면 「아야!」 — 아프고 잠깐 발이 굼떠진다(밟으면 블록이 부서진다). 곁에 붙으면 블록 가방을 휘두른다(막을 수 있다). 등의 블록 가방이 약점이다."
+model_id = &"brick_thrower"
+max_hp = 1200
+defense = 0.08
+walk_speed = 2.2
+run_speed = 5.0
+turn_speed_deg = 360
+poise = 30
+stagger_duration = 1.0
+mass_kg = 70
+sight_range = 32
+sight_fov_deg = 150
+proximity_sense = 4.0
+hearing_mult = 1.1
+leash_radius = 45
+pack_alert_radius = 18
+burn_mult = 1.4
+shock_mult = 0.6
+bleed_mult = 0.0
+poison_mult = 0.0
+level = 28
+xp_reward = 170
+resonance_on_kill = 7
+ammo_drop_chance = 0.5
+heal_drop_chance = 0.1
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

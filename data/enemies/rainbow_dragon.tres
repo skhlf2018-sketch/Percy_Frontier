@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"rainbow_breath"
+display_name = "무지개 블록 숨결"
+kind = 3
+parryable = false
+min_range = 4.0
+max_range = 22.0
+windup = 1.2
+active_time = 0.1
+recovery = 0.9
+cooldown = 5.0
+damage = 18
+knockback = 3
+token_group = 2
+projectile_speed = 18
+projectile_gravity = 4
+projectile_blast_radius = 1.6
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"dragon_bite"
+display_name = "덥석 물기"
+kind = 0
+max_range = 3.4
+windup = 0.7
+active_time = 0.2
+recovery = 0.8
+cooldown = 2.0
+damage = 30
+reach = 3.2
+hit_angle_deg = 80
+knockback = 5
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"tail_spin"
+display_name = "꼬리 한 바퀴"
+kind = 0
+parryable = false
+max_range = 5.4
+windup = 0.9
+active_time = 0.3
+recovery = 1.0
+cooldown = 5.0
+damage = 26
+reach = 5.6
+hit_angle_deg = 360
+knockback = 8
+
+[resource]
+script = ExtResource("2_data")
+id = &"rainbow_dragon"
+display_name = "무지개 블록 용"
+family = "블록 용"
+threat_tier = 2
+combat_role = "사격·근접"
+description = "일곱 빛깔 블록으로 쌓은 네 발 용(몸길이 6m). 낮에만 파란 판 호수 둘레에 나타난다. 숨을 들이쉬어 가슴을 부풀린 뒤 무지개 블록 다섯 개를 부채꼴로 뿜고(막을 수 없다), 덥석 물기(막을 수 있다), 꼬리를 한 바퀴 휘둘러 둘레를 친다(막을 수 없다). 숨을 들이쉬는 동안과 뿜은 직후에만 가슴의 「무지개 블록」(약점)이 반짝이며 드러난다. 처음 쓰러뜨리면 「무지개 블록 도끼」를 반드시 떨어뜨린다."
+model_id = &"rainbow_dragon"
+appears = "day"
+max_hp = 5600
+defense = 0.15
+walk_speed = 2.4
+run_speed = 6.0
+turn_speed_deg = 150
+poise = 200
+stagger_duration = 1.1
+mass_kg = 1400
+sight_range = 36
+sight_fov_deg = 220
+proximity_sense = 6.0
+hearing_mult = 1.1
+leash_radius = 60
+burn_mult = 1.4
+shock_mult = 0.6
+bleed_mult = 0.0
+poison_mult = 0.0
+level = 32
+xp_reward = 760
+resonance_on_kill = 26
+ammo_drop_chance = 1.0
+heal_drop_chance = 0.5
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

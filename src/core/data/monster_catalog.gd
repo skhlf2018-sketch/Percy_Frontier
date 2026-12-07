@@ -8,12 +8,13 @@ const TARGETS := {&"normal": 250, &"rare": 50, &"boss": 12}
 const NAMES := {&"normal": "일반", &"rare": "희귀", &"boss": "보스"}
 ## 지역별 목표(기획서 §25.3: 한 번에 다 만들지 않고 지역별로 채운다). 문서의 「지역별 배분」 표와 같다.
 ## 지금 만든 지역만 적는다(1지역 퍼시 외곽권, 2지역 세디아 — 대피라미드 안은 세디아에 센다, 3지역 써디 정글,
-## 4지역 포르스 시티 — 기계성 안은 포르스 시티에 센다).
+## 4지역 포르스 시티 — 기계성 안은 포르스 시티에 센다, 5지역 파레고).
 const REGION_TARGETS := {
 	&"percy_outskirts": {&"normal": 20, &"rare": 4, &"boss": 1},
 	&"sedia": {&"normal": 22, &"rare": 4, &"boss": 1},
 	&"jungle": {&"normal": 22, &"rare": 4, &"boss": 1},
 	&"city": {&"normal": 22, &"rare": 5, &"boss": 1},
+	&"parego": {&"normal": 22, &"rare": 5, &"boss": 1},
 }
 ## 이 빌드에 있는 종이 사는 지역(도감 지역별 현황). 새 종을 만들면 여기에 적는다(테스트가 빠진 종을 찾는다).
 const SPECIES_REGION := {
@@ -40,6 +41,10 @@ const SPECIES_REGION := {
 	# 4지역 포르스 시티(적은 모두 로봇. 기계성 안 포함)
 	&"glitch_robot": &"city", &"robot_spider": &"city", &"patrol_drone": &"city", &"sentry_turret": &"city",
 	&"guard_robot": &"city", &"scrap_golem": &"city", &"gold_courier": &"city", &"ruined_robot": &"city",
+	# 5지역 파레고(적은 모두 블록을 조립해 만든 몬스터. 「합체 블록 거인」은 꼬마 블록이들이 합체해야만 나온다. 보스 「거대 렉오」)
+	&"brick_soldier": &"parego", &"brick_bit": &"parego", &"brick_titan": &"parego", &"brick_thrower": &"parego",
+	&"brick_hound": &"parego", &"brick_bird": &"parego", &"brick_tower": &"parego", &"rainbow_dragon": &"parego",
+	&"giant_reko": &"parego",
 }
 
 

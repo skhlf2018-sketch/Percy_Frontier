@@ -425,15 +425,17 @@ const PLANS := {
 
 
 static func has_plan(species: StringName) -> bool:
-	return PLANS.has(species) or JungleSpecies.has_plan(species) or CitySpecies.has_plan(species)
+	return PLANS.has(species) or JungleSpecies.has_plan(species) or CitySpecies.has_plan(species) or ParegoSpecies.has_plan(species)
 
 
-## 종의 몸 설계(지역별 파일의 설계도 찾는다: 3지역 JungleSpecies, 4지역 CitySpecies)
+## 종의 몸 설계(지역별 파일의 설계도 찾는다: 3지역 JungleSpecies, 4지역 CitySpecies, 5지역 ParegoSpecies)
 static func plan_of(species: StringName) -> Dictionary:
 	if PLANS.has(species):
 		return PLANS[species]
 	if JungleSpecies.has_plan(species):
 		return JungleSpecies.plan(species)
+	if ParegoSpecies.has_plan(species):
+		return ParegoSpecies.plan(species)
 	return CitySpecies.plan(species)
 
 

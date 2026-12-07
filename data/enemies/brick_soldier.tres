@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"spear_thrust"
+display_name = "블록 창 찌르기"
+kind = 0
+max_range = 2.7
+windup = 0.55
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.6
+damage = 24
+reach = 2.6
+hit_angle_deg = 60
+knockback = 3
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"spear_sweep"
+display_name = "창 크게 휘두르기"
+kind = 0
+parryable = false
+max_range = 2.9
+windup = 0.85
+active_time = 0.2
+recovery = 0.8
+cooldown = 4.0
+damage = 28
+reach = 2.9
+hit_angle_deg = 170
+knockback = 6
+
+[resource]
+script = ExtResource("2_data")
+id = &"brick_soldier"
+display_name = "조립 병정"
+family = "블록 병정"
+threat_tier = 0
+combat_role = "근접·되살아남"
+description = "빨간 블록 몸통에 노란 블록 머리, 뾰족 투구를 쓴 블록 병정. 긴 블록 창으로 찌르고(막을 수 있다), 창을 크게 휘두른다(막을 수 없다). 크게 다치면 와르르 블록이 흩어져 바닥에 쌓이는데, 3초 뒤 다시 조립해 일어난다(체력이 조금 찬다). 흩어진 동안에는 블록 더미 가운데 노랗게 빛나는 「조립 핵」만 맞는다 — 그때 핵을 부수면 다시는 일어나지 못한다. 투구 꼭대기의 돌기가 약점이다. 블록이라 피를 흘리지 않고 독이 듣지 않으며, 플라스틱이라 불에 약하다."
+model_id = &"brick_soldier"
+max_hp = 1500
+defense = 0.12
+walk_speed = 2.2
+run_speed = 5.2
+turn_speed_deg = 380
+poise = 45
+stagger_duration = 0.9
+mass_kg = 120
+sight_range = 28
+sight_fov_deg = 150
+proximity_sense = 4.0
+hearing_mult = 1.0
+leash_radius = 40
+pack_alert_radius = 16
+burn_mult = 1.4
+shock_mult = 0.6
+bleed_mult = 0.0
+poison_mult = 0.0
+level = 28
+xp_reward = 190
+resonance_on_kill = 8
+ammo_drop_chance = 0.4
+heal_drop_chance = 0.1
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])
