@@ -88,16 +88,24 @@ static func run(tour: Variant) -> void:
 	var pit := CitadelLayout.world_rect(CitadelLayout.PIT_HALL)
 	await _cview(tour, "163_pit_hall_looks_safe", Vector3(pit.get_center().x, 0, pit.end.y + 2.0), Vector3(pit.get_center().x, 0.0, pit.position.y), -14.0)
 	if _want(tour, "164_"):
+		# 꺼지는 바닥의 방의 함정 하나. 둘레의 로봇은 치운다(방패가 화면을 가리지 않게).
 		var ft: FallTrap = cd.fall_traps[0]
-		# 4m 떨어진 안전한 판(함정이 아니고 벽 속이 아닌 곳)에 서서 내려다본다.
-		var pos := ft.global_position + Vector3(0, 0, 4.0)
-		for off: Vector3 in [Vector3(0, 0, 4.0), Vector3(0, 0, -4.0), Vector3(4.0, 0, 0), Vector3(-4.0, 0, 0),
-				Vector3(0, 0, 5.0), Vector3(0, 0, -5.0), Vector3(5.0, 0, 0), Vector3(-5.0, 0, 0)]:
-			var at := ft.global_position + off
-			var flat := Vector2(at.x, at.z)
-			if cd.layout.kind(CitadelLayout.cell_at(flat)) != CitadelLayout.Kind.SOLID \
-					and not cd.layout.is_trap(CitadelLayout.tile_at(flat)):
-				pos = at
+		for f: FallTrap in cd.fall_traps:
+			if cd.layout.area_at(Vector2(f.global_position.x, f.global_position.z)) == &"pit_hall":
+				ft = f
+				break
+		for n in tour.get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
+			var en := n as Enemy
+			if en and en.global_position.distance_to(ft.global_position) < 30.0:
+				en.queue_free()
+		# 두 판(5m) 떨어진 안전한 판(함정이 아니고 벽 속이 아닌 판의 가운데)에 서서 내려다본다.
+		var pos := ft.global_position + Vector3(0, 0, 5.0)
+		for off: Vector2i in [Vector2i(0, 2), Vector2i(0, -2), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(1, 2), Vector2i(-1, 2)]:
+			var t := ft.tile + off
+			var flat := CitadelLayout.tile_center(t)
+			if cd.layout.kind(CitadelLayout.cell_at(flat)) != CitadelLayout.Kind.SOLID and not cd.layout.is_trap(t) \
+					and not cd.layout.is_trap(t - off / 2):
+				pos = Vector3(flat.x, 0.0, flat.y)
 				break
 		pl.global_position = pos + Vector3.UP * 0.1
 		pl.yaw = _yaw_to(pl, ft.global_position)
@@ -105,6 +113,8 @@ static func run(tour: Variant) -> void:
 		pl.reset_physics_interpolation()
 		await tour._frames(6)
 		ft.collapse()
+		# 느린 화면(소프트웨어 렌더러)에서는 한 장 그리는 사이 물리가 여러 번 돌아 2초 뒤 문이 다시 닫힌다: 찍는 동안은 열어 둔다.
+		ft._reset_timer = 99.0
 		await tour._frames(20)
 		await tour._shot("164_floor_collapsed")
 		ft.rearm()
