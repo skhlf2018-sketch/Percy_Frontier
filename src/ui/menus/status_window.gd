@@ -296,14 +296,15 @@ func _build_gear() -> void:
 	_build_grade_table(_gear_box)
 	_text(_gear_box, "무기는 몬스터가 떨어뜨린 것을 줍거나, 마을 대장간에서 재료를 넣어 만듭니다. 무기는 가방(%d칸)에 들어가고, 가방에서 골라 "
 		% GameState.BAG_SIZE + "주무기·보조 총기·근접 무기 칸에 바꿔 듭니다(피의 단검 두 자루는 합쳐집니다). 가방이 넘치면 퍼시 무기 공방 "
-		+ "창고에 맡기고, 공방에서 팔고 강화합니다(단계마다 피해 +8%, 최대 +3). 공방은 시장가치의 절반에 사 갑니다.", 17, MUTED)
+		+ "창고에 맡기고, 공방에서 팔고 강화합니다(단계마다 피해 +8%, 최대 +3). 공방은 시장가치의 절반에 사 갑니다. "
+		+ "같은 무기라도 등급이 높을수록 피해가 훨씬 셉니다(위 표의 피해 배수: 일반 ×1 · 전설 ×3).", 17, MUTED)
 
 
-## 등급 12단계 표: 등급 이름(등급 색, 위 등급은 움직인다)과 강화 전 무기의 시장가치 범위(화폐 · 원)
+## 등급 12단계 표: 등급 이름(등급 색, 위 등급은 움직인다), 무기 피해 배수, 강화 전 무기의 시장가치 범위(화폐 · 원)
 func _build_grade_table(box: VBoxContainer) -> void:
-	_section(box, "등급 (낮은 것부터 · 무기 시장가치 범위)")
+	_section(box, "등급 (낮은 것부터 · 피해 배수 · 무기 시장가치 범위)")
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 28)
 	grid.add_theme_constant_override("v_separation", 4)
 	box.add_child(grid)
@@ -317,6 +318,7 @@ func _build_grade_table(box: VBoxContainer) -> void:
 		name_l.add_theme_font_size_override("normal_font_size", 18)
 		name_l.text = "%d. %s" % [t + 1, ItemRarity.bbcode(t, ItemRarity.tier_name(t))]
 		grid.add_child(name_l)
+		_text(grid, "피해 %s" % ItemRarity.damage_text(t), 17, Color(1.0, 0.72, 0.6))
 		var r := ItemRarity.value_range(t)
 		_text(grid, "%s부터" % Money.short_text(r[0]), 17, MUTED)
 		_text(grid, "%s ~ %s" % [Money.won_text(r[0]), Money.won_text(r[1])], 17, Color(0.9, 0.85, 0.66))

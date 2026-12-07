@@ -253,7 +253,8 @@ func test_sphinx_fight_shows_boss_bar_and_quiz_panel() -> void:
 	await wait_frames(2)
 	assert_eq(q.outcome, QuizSession.Outcome.CORRECT, "화면 버튼으로 답했다")
 	assert_true(String(arena.boss_bar_state().hint).begins_with("이마의 보석"), "약점이 드러났다는 안내")
-	# 쓰러뜨리면 첫 처치 보상
+	# 쓰러뜨리면 첫 처치 보상(마지막 단계로 놓고 쓰러뜨린다: 앞 단계는 문턱에서 멈춘다)
+	arena.boss.phase = 3
 	arena.boss._apply_damage(arena.boss.hp + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, p), Hurtbox.Zone.NORMAL)
 	await wait_physics_frames(3)
 	assert_true(GameState.boss_defeated(&"sphinx"), "스핑크스 처치 기록")

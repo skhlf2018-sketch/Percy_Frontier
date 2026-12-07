@@ -5,6 +5,8 @@ extends Enemy
 ##  - 소환수가 하나라도 남아 있으면 금빛 결계 안에서 제자리에 엎드려 지켜본다(맞지 않고 공격하지도 않는다).
 ##  - 소환수를 다 쓰러뜨리면 결계가 깨지며 3초 동안 휘청이고(이마의 보석이 드러난다) 12초 동안 공격할 수 있다.
 ##    그동안은 아래의 단계별 패턴으로 맞서 싸운다. 시간이 다 되면 다시 포효하고 소환을 되풀이한다.
+##  - 단계 문턱(HP 65%·30%)에서는 체력이 멈추고 그 틈이 끝난다: 곧바로 결계를 두르고 포효하며 다시 소환한다
+##    (등급이 높은 무기로 한 틈에 끝내지 못하게, 동물의 왕-국과 같은 규칙).
 ##  - 소환수는 약하게 부른다(HP 60%, 주는 피해 70%). 처치하면 경험치만 준다.
 ## 스킬 「퀴즈타임」: 싸우는 동안 30초마다(퀴즈 시간은 세지 않는다) 수학 문제를 낸다(MathQuiz.Level.BOSS).
 ##  - 결계 안에 있는 동안은 내지 않고 기다렸다가, 결계가 깨지면 낸다(소환수에 둘러싸여 답하지 않게).
@@ -435,10 +437,16 @@ func _clamp_to_floor(point: Vector3, margin: float) -> Vector3:
 
 # --- 단계 ---
 
+## 단계 문턱(동물의 왕-국과 같은 규칙): 한 번에 다음 단계 문턱 아래로는 내려가지 않고, 단계가 바뀌면 공격할 틈이 끝나
+## 곧바로 금빛 결계를 두른 뒤 포효하며 다시 소환한다. 등급이 높은 무기(유니크 ×6 등)로 한 틈에 몰아 깎아 끝내지 못하게
+## 한 틈에 한 단계만 깎인다(적어도 세 번은 소환수를 쓰러뜨려야 한다).
 func _apply_damage(amount: float, info: DamageInfo, zone: int) -> void:
 	# 결계 안에서는 어떤 피해(화상·폭발 포함)도 받지 않는다. 방 밖에서 한 공격도 마찬가지다.
 	if guarded or attack_from_outside(info):
 		return
+	var floor_hp := phase_floor_hp()
+	if hp > floor_hp:
+		amount = minf(amount, hp - floor_hp)
 	super._apply_damage(amount, info, zone)
 	if state == State.DEAD:
 		return
@@ -448,6 +456,33 @@ func _apply_damage(amount: float, info: DamageInfo, zone: int) -> void:
 		phase = want
 		_pending_roar = true
 		phase_changed.emit(phase)
+		_close_window()
+
+
+## 지금 단계에서 내려갈 수 있는 가장 낮은 체력(다음 단계 문턱 바로 아래). 3단계는 0.
+func phase_floor_hp() -> float:
+	if phase >= 3:
+		return 0.0
+	return data.max_hp * (PHASE2_RATIO if phase == 1 else PHASE3_RATIO) - 0.01
+
+
+## 단계가 바뀌었다: 공격할 틈을 끝내고 곧바로 결계를 두른다. 다음 포효(단계가 바뀔 때의 포효)에 소환수를 다시 부른다.
+## 깨어나기 전(잠든 채)이나 이미 결계 안이면 아무것도 하지 않는다.
+func _close_window() -> void:
+	if dormant or guarded:
+		return
+	guarded = true
+	_window_left = 0.0
+	_pending_summon = true
+	_pending_roar = true
+	# 하던 공격(퀴즈를 내려던 참이면 그것도)은 멈추고 곧 포효한다. 퀴즈는 결계가 다시 깨진 뒤에 낸다.
+	if _attack and _attack.id != &"roar":
+		_end_attack(false)
+
+
+## 결계를 둘렀고 소환수를 곧 다시 부른다(단계가 바뀐 뒤 포효하기 전)
+func resummon_pending() -> bool:
+	return guarded and _pending_summon
 
 
 ## 방 밖에 선 플레이어가 한 공격인지(무효)
@@ -494,7 +529,7 @@ func _blocked(info: DamageInfo) -> void:
 	var at := info.hit_position if info.hit_position != Vector3.ZERO else global_position + Vector3.UP * 2.5
 	CombatFx.impact(self, at, Color(1.0, 0.82, 0.35), 0.35, 0.18)
 	Sfx.play_at(&"hit_armor", at, -2.0, 1.3)
-	if _block_notice <= 0.0 and info.is_from_player():
+	if _block_notice <= 0.0 and info.is_from_player() and not resummon_pending():
 		_block_notice = 6.0
 		GameEvents.notify("금빛 결계가 막는다 — 소환된 미라와 사막 고블린을 먼저 쓰러뜨려라 (남은 %d)" % minions_alive(),
 			GameEvents.NoticeKind.INFO)
@@ -849,7 +884,8 @@ func _tick_summons(delta: float) -> void:
 	if dormant or state == State.DEAD:
 		return
 	if guarded:
-		if minions_alive() == 0:
+		# 단계가 바뀌어 결계를 두르고 아직 부르기 전(포효 전)이면 기다린다.
+		if minions_alive() == 0 and not _pending_summon:
 			_break_guard()
 		return
 	if _window_left > 0.0 and not is_quizzing() and target != null:
