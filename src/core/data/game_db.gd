@@ -94,7 +94,7 @@ const ENEMIES := [
 	preload("res://data/enemies/mummy_priest.tres"),
 	preload("res://data/enemies/sand_lizard.tres"),
 	preload("res://data/enemies/dune_fox.tres"),
-] + JungleSpecies.ENEMIES
+] + JungleSpecies.ENEMIES + CitySpecies.ENEMIES
 const CONSUMABLES := [
 	preload("res://data/consumables/field_suture.tres"),
 	preload("res://data/consumables/purge_ampoule.tres"),

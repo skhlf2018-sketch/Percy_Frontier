@@ -37,6 +37,10 @@ var desert: DesertWorld
 var pyramid: PyramidWorld
 ## 3지역 써디 정글에 있을 때만 있다.
 var jungle: JungleWorld
+## 4지역 포디 시티에 있을 때만 있다.
+var city: CityWorld
+## 포디 시티의 실내 구역 기계성 안에 있을 때만 있다.
+var citadel: CitadelWorld
 var player: Player
 var hud: Hud
 var menus: MenuLayer
@@ -141,6 +145,8 @@ func _build_region(id: StringName) -> void:
 	desert = null
 	pyramid = null
 	jungle = null
+	city = null
+	citadel = null
 	match id:
 		RegionDB.SEDIA:
 			desert = DesertWorld.new()
@@ -154,6 +160,14 @@ func _build_region(id: StringName) -> void:
 			jungle = JungleWorld.new()
 			jungle.name = "Jungle"
 			region = jungle
+		RegionDB.CITY:
+			city = CityWorld.new()
+			city.name = "City"
+			region = city
+		RegionDB.CITADEL:
+			citadel = CitadelWorld.new()
+			citadel.name = "Citadel"
+			region = citadel
 		_:
 			field = FieldWorld.new()
 			field.name = "Field"

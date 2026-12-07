@@ -6,7 +6,7 @@ extends RefCounted
 ## 외부 텍스처 없이 실행할 때 한 번 만들어 모든 개체가 나눠 쓴다.
 
 enum Kind { FUR, FUR_THIN, SKIN, SKIN_THIN, WET_SKIN, SCALE, CHITIN, HORN, EYE, CLOTH, LEATHER, METAL, WOOD, GLOW, SPORE, TEETH, STONE, HIDE,
-	PLATED }
+	PLATED, ALLOY }
 
 const TEX_SIZE := 256
 const FUR_SHADER := preload("res://assets/shaders/fur_shell.gdshader")
@@ -173,6 +173,16 @@ static func _make(kind: int) -> Material:
 			m.clearcoat_roughness = 0.4
 			m.metallic_specular = 0.4
 			return m
+		Kind.ALLOY:
+			# 로봇의 칠한 금속 판(4지역 포디 시티): 판 이음 홈과 작은 나사, 칠 위의 얇은 광택. 녹 슨 쇠(METAL)보다 매끈하다.
+			var m := _base(0.38)
+			m.metallic = 0.55
+			_detail(m, normal_texture(&"panel"), 1.6, 0.9)
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.35
+			m.clearcoat_roughness = 0.3
+			m.metallic_specular = 0.6
+			return m
 		Kind.SPORE:
 			var m := _base(0.55)
 			_detail(m, normal_texture(&"spore"), 4.0, 1.0)
@@ -253,6 +263,8 @@ static func _bump_scale(kind: StringName) -> float:
 	match kind:
 		&"plates":
 			return 5.0
+		&"panel":
+			return 3.0
 		&"fur":
 			return 6.0
 		&"scale":
@@ -270,6 +282,8 @@ static func _bump_scale(kind: StringName) -> float:
 static func height_image(kind: StringName) -> Image:
 	if kind == &"plates":
 		return _plates_image()
+	if kind == &"panel":
+		return _panel_image()
 	var n := FastNoiseLite.new()
 	n.seed = hash(String(kind)) & 0xFFFF
 	var w := TEX_SIZE
@@ -374,5 +388,36 @@ static func _plates_image() -> Image:
 		for x in size:
 			var e := smoothstep(0.0, 0.35, a.get_pixel(x, y).r)
 			var h := e * (0.75 + 0.25 * b.get_pixel(x, y).r) + g.get_pixel(x, y).r * 0.12
+			img.set_pixel(x, y, Color(h, h, h, 1.0))
+	return img
+
+
+## 로봇 금속 판: 엇갈려 쌓은 네모 판(가는 이음 홈)과 판 귀퉁이의 둥근 나사, 판 위의 아주 옅은 쓸린 결.
+static func _panel_image() -> Image:
+	var size := TEX_SIZE
+	var grain := FastNoiseLite.new()
+	grain.seed = 5150
+	grain.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	grain.frequency = 0.08
+	grain.fractal_octaves = 3
+	var g := grain.get_seamless_image(size, size, false, false, 0.1, true)
+	g.convert(Image.FORMAT_RGBA8)
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var pw := 64
+	var ph := 48
+	for y in size:
+		var row := y / ph
+		var off := (pw / 2) * (row % 2)
+		for x in size:
+			var lx := (x + off) % pw
+			var ly := y % ph
+			var edge := mini(mini(lx, pw - 1 - lx), mini(ly, ph - 1 - ly))
+			var h := 0.85 - 0.6 * (1.0 - smoothstep(0.0, 2.5, float(edge)))
+			# 나사: 판 귀퉁이 안쪽
+			for c: Vector2 in [Vector2(6, 6), Vector2(pw - 7, 6), Vector2(6, ph - 7), Vector2(pw - 7, ph - 7)]:
+				var d := Vector2(lx, ly).distance_to(c)
+				if d < 3.0:
+					h = maxf(h, 0.85 + 0.15 * (1.0 - d / 3.0))
+			h += (g.get_pixel(x, y).r - 0.5) * 0.06
 			img.set_pixel(x, y, Color(h, h, h, 1.0))
 	return img

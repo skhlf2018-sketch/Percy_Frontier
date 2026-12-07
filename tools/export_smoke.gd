@@ -341,6 +341,81 @@ func _check_jungle(game: Node, p: Node3D) -> void:
 		arena.reset_fight()
 		await _frames(4)
 		print("정글 점검: 써디 정글 포탈, 공명 장치 창, 「동물의 왕-국」의 소환(%d종, Lv 20)과 방벽" % species.size())
+	await _check_city(game)
+
+
+## 4지역 포디 시티: 「동물의 왕-국」을 쓰러뜨린 캐릭터로 짐승왕의 광장의 시티 포탈을 타고 건너가, 공명 장치 창을 거치고
+## 홀로그램 마을(대장간·금전점)을 확인한 뒤 기계성 성문으로 들어가, 꺼지는 바닥이 밟은 플레이어를 가두는지,
+## 화살 함정이 쏘는지, 「파멸된 로봇」이 공격하지 않고 로봇을 부르며 부른 것이 남아 있으면 방벽이 피해를 막는지 본다.
+func _check_city(game: Node) -> void:
+	var game_state: Node = get_node("/root/GameState")
+	game_state.record_boss(&"beast_kingdom", "defeated")
+	var jungle: Node = game.get("jungle")
+	var portal: Node = jungle.get("city_portal") if jungle else null
+	if portal == null or not game.use_portal(game.player, portal):
+		_failures.append("짐승왕의 광장의 시티 포탈을 탈 수 없습니다")
+		game.change_region(&"city")
+	await _frames(30)
+	var city: Node = game.get("city")
+	if city == null:
+		_failures.append("포디 시티로 옮기지 못했습니다")
+		return
+	var p: Node3D = game.player
+	for tab in 7:
+		game.menus.open_status(tab)
+		await _frames(2)
+	game.menus.close_all()
+	if city.region_name() != "포디 시티":
+		_failures.append("4지역 이름이 「포디 시티」가 아닙니다(%s)" % city.region_name())
+	var village: Node = city.get("village")
+	if village == null or village.npc_for(&"forge") == null or village.npc_for(&"changer") == null:
+		_failures.append("홀로그램 마을에 대장간·금전점이 없습니다")
+	game.change_region(&"city_citadel")
+	await _frames(30)
+	var citadel: Node = game.get("citadel")
+	if citadel == null:
+		_failures.append("기계성 안으로 들어가지 못했습니다")
+		return
+	p = game.player
+	# 꺼지는 바닥: 밟은 플레이어가 갇혀 쓰러진다.
+	var trap: Node3D = citadel.fall_traps[0]
+	p.global_position = trap.global_position + Vector3.UP * 0.3
+	p.reset_physics_interpolation()
+	for i in 120:
+		await _frames(1)
+		if not p.alive:
+			break
+	if p.alive or int(trap.catch_count) != 1:
+		_failures.append("꺼지는 바닥이 플레이어를 가두지 않았습니다")
+	for i in 60 * 5:
+		await _frames(1)
+		if p.alive:
+			break
+	var arrow: Node = citadel.arrow_traps[0]
+	if int(arrow.fire()) < 3:
+		_failures.append("화살 함정이 여러 발을 쏘지 않았습니다")
+	var arena: Node = citadel.arena
+	p.global_position = arena.center + Vector3(0, 0.3, 8.0)
+	p.reset_physics_interpolation()
+	var boss: Node = null
+	for i in 400:
+		await _frames(1)
+		p.stats.hp = p.stats.max_hp
+		boss = arena.boss
+		if boss and int(boss.minions_alive()) > 0:
+			break
+	if boss == null or int(boss.minions_alive()) == 0:
+		_failures.append("「파멸된 로봇」이 로봇을 부르지 않았습니다")
+		return
+	if not arena.is_gate_locked():
+		_failures.append("왕좌의 방 철창이 잠기지 않았습니다")
+	var hp_before := float(boss.hp)
+	boss.call("_apply_damage", 500.0, null, 0)
+	if not boss.guarded or float(boss.hp) != hp_before:
+		_failures.append("부른 로봇이 남아 있는데 방벽이 피해를 막지 않았습니다")
+	arena.reset_fight()
+	await _frames(4)
+	print("포디 시티 점검: 시티 포탈, 공명 장치 창, 홀로그램 마을, 기계성(꺼지는 바닥·화살 함정), 「파멸된 로봇」의 소환과 방벽")
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:

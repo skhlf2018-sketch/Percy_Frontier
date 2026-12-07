@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"burst_fire"
+display_name = "세 발 끊어 쏘기"
+kind = 4
+parryable = false
+min_range = 3.0
+max_range = 30.0
+windup = 1.1
+active_time = 0.1
+recovery = 0.6
+cooldown = 2.4
+damage = 9
+token_group = 2
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"mini_missile"
+display_name = "소형 미사일"
+kind = 3
+parryable = false
+min_range = 8.0
+max_range = 34.0
+windup = 1.2
+active_time = 0.1
+recovery = 0.8
+cooldown = 6.0
+damage = 16
+knockback = 4
+token_group = 2
+projectile_speed = 16
+projectile_gravity = 7
+projectile_blast_radius = 2.6
+burn_buildup = 15
+
+[resource]
+script = ExtResource("2_data")
+id = &"sentry_turret"
+display_name = "파수 포탑"
+family = "포탑"
+threat_tier = 0
+combat_role = "고정 사격"
+description = "길바닥의 둥근 덮개 속에 숨어 있다가 가까이 오면 솟아오르는 기관포 포탑. 움직이지 못하고 천천히 돈다. 붉은 조준선을 겨눈 뒤 세 발씩 끊어 쏘고(조준선이 멈춘 순간 비켜라), 멀리 있으면 소형 미사일을 쏜다(화상). 앞쪽 포신 덮개는 장갑이라 총알이 튕긴다 — 옆으로 돌아 등의 냉각 핀(약점)을 노려라."
+model_id = &"sentry_turret"
+max_hp = 950
+defense = 0.15
+walk_speed = 0.0
+run_speed = 0.0
+turn_speed_deg = 70
+poise = 120
+stagger_duration = 0.8
+mass_kg = 600
+sight_range = 32
+sight_fov_deg = 220
+proximity_sense = 3.0
+hearing_mult = 0.8
+leash_radius = 20
+burn_mult = 0.7
+chill_mult = 1.2
+shock_mult = 1.6
+bleed_mult = 0.0
+poison_mult = 0.0
+level = 23
+xp_reward = 140
+resonance_on_kill = 7
+ammo_drop_chance = 0.5
+heal_drop_chance = 0.1
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

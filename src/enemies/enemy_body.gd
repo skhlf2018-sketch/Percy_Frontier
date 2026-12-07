@@ -425,12 +425,16 @@ const PLANS := {
 
 
 static func has_plan(species: StringName) -> bool:
-	return PLANS.has(species) or JungleSpecies.has_plan(species)
+	return PLANS.has(species) or JungleSpecies.has_plan(species) or CitySpecies.has_plan(species)
 
 
-## 종의 몸 설계(지역별 파일의 설계도 찾는다: 3지역 JungleSpecies)
+## 종의 몸 설계(지역별 파일의 설계도 찾는다: 3지역 JungleSpecies, 4지역 CitySpecies)
 static func plan_of(species: StringName) -> Dictionary:
-	return PLANS.get(species, JungleSpecies.plan(species))
+	if PLANS.has(species):
+		return PLANS[species]
+	if JungleSpecies.has_plan(species):
+		return JungleSpecies.plan(species)
+	return CitySpecies.plan(species)
 
 
 ## 종 id로 적을 만든다(장면 없이). 트리에 넣으면 _ready에서 몸이 갖춰진다.

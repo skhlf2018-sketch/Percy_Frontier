@@ -10,6 +10,10 @@ const SEDIA := &"sedia"
 const PYRAMID := &"sedia_pyramid"
 ## 3지역 써디 정글. 스핑크스를 쓰러뜨린 캐릭터만 스핑크스의 방 포탈로 들어온다.
 const JUNGLE := &"jungle"
+## 4지역 포디 시티(미래도시). 「동물의 왕-국」을 쓰러뜨린 캐릭터만 짐승왕의 광장 포탈로 들어온다.
+const CITY := &"city"
+## 포디 시티의 기계성 안(꺼지는 바닥·화살 함정, 보스 「파멸된 로봇」). 도시 북쪽 성문으로 드나든다.
+const CITADEL := &"city_citadel"
 
 ## id → {name, number(지역 번호), boss, unlock_boss(이 지역으로 가는 포탈을 여는 보스),
 ##   parent(실내 구역이면 바깥 지역), subtitle(처음 들어갈 때의 알림 아랫줄)}
@@ -20,9 +24,13 @@ const REGIONS := {
 		"subtitle": "세디아 · 스핑크스가 잠든 미로"},
 	JUNGLE: {"name": "써디 정글", "number": 3, "boss": &"beast_kingdom", "unlock_boss": &"sphinx",
 		"subtitle": "3지역 · 숨 막히는 초록의 바다"},
+	CITY: {"name": "포디 시티", "number": 4, "boss": &"ruined_robot", "unlock_boss": &"beast_kingdom",
+		"subtitle": "4지역 · 홀로그램이 빛나는 미래도시"},
+	CITADEL: {"name": "기계성", "number": 4, "boss": &"ruined_robot", "unlock_boss": &"", "parent": CITY,
+		"subtitle": "포디 시티 · 파멸된 로봇이 잠든 성"},
 }
 ## 지역 순서
-const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE]
+const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL]
 ## 지역 배치의 판: 1 = 0.5까지(작은 지도), 2 = 넓이 8배로 넓힌 지도. 저장에 남겨 예전 저장을 옮길 때 쓴다.
 const LAYOUT_VERSION := 2
 
@@ -39,6 +47,11 @@ static func half_extent(id: StringName) -> float:
 			return maxf(h.x, h.y)
 		JUNGLE:
 			return JungleLayout.HALF_SIZE
+		CITY:
+			return CityLayout.HALF_SIZE
+		CITADEL:
+			var c := CitadelLayout.half_extent()
+			return maxf(c.x, c.y)
 	return 256.0
 
 
@@ -101,6 +114,10 @@ static func areas(id: StringName) -> Dictionary:
 			return PyramidLayout.AREAS
 		JUNGLE:
 			return JungleLayout.AREAS
+		CITY:
+			return CityLayout.AREAS
+		CITADEL:
+			return CitadelLayout.AREAS
 	return {}
 
 
