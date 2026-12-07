@@ -148,16 +148,28 @@ func test_collapsing_floor_traps_and_kills() -> void:
 	var died := [false]
 	p.died.connect(func() -> void: died[0] = true)
 	_place(p, at + Vector3.UP * 0.3)
+	# 떨어지는 동안 플레이어의 벽 끼임·허공 보호(마지막 안전한 자리로 되돌리기)에 걸려 위로 돌아가면 안 된다.
+	var lowest := INF
+	var bounced := false
 	for i in 120:
 		await wait_physics_frames(1)
+		var y := p.global_position.y
+		if y > lowest + 0.3 and lowest < -0.2:
+			bounced = true
+		lowest = minf(lowest, y)
 		if died[0]:
 			break
+	assert_false(bounced, "떨어지는 중에 바닥 위로 되돌려지지 않는다")
 	assert_eq(trap.trigger_count, 1, "밟자 꺼졌다")
 	assert_true(died[0], "구덩이에 갇혀 즉사")
 	assert_false(p.alive)
 	assert_eq(trap.catch_count, 1)
 	assert_lt(p.global_position.y, 0.0, "구덩이 속")
 	assert_false(trap.is_open(), "위가 닫혀 갇혔다")
+	# 쓰러진 채로 구덩이에 남는다(보호 장치가 꺼내 올리지 않는다).
+	await wait_physics_frames(40)
+	assert_lt(p.global_position.y, -0.5, "구덩이에 갇힌 그대로")
+	assert_lt(Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length(), FallTrap.SIZE, "구덩이 안")
 	# 부활(기존 사망·부활 흐름)하면 함정은 다시 바닥처럼 닫힌다.
 	await wait_seconds(Game.RESPAWN_DELAY + 0.5)
 	assert_true(p.alive, "거점에서 부활")

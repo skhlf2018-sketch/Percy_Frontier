@@ -50,7 +50,7 @@ func _apply() -> void:
 	sun.light_energy *= 0.95
 	moon.light_color = Color(0.6, 0.62, 0.9)
 	# 주변광: 낮은 하얀 스모그빛, 밤은 네온이 번진 보랏빛
-	environment.ambient_light_color = Color(0.6, 0.64, 0.7).lerp(Color(0.2, 0.16, 0.32), night).lerp(Color(0.85, 0.55, 0.65), dusk * 0.3)
+	environment.ambient_light_color = Color(0.6, 0.64, 0.7).lerp(Color(0.36, 0.3, 0.52), night).lerp(Color(0.85, 0.55, 0.65), dusk * 0.3)
 	var fog := horizon.lerp(Color(0.66, 0.7, 0.74), day * 0.5)
 	environment.fog_light_color = fog
 	environment.fog_sun_scatter = 0.08 * day + 0.2 * dusk

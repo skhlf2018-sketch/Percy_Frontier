@@ -58,7 +58,7 @@ void fragment() {
 		float h = hash(cell + vec2(seed * 91.7, seed * 13.3));
 		float h2 = hash(cell * 1.7 + vec2(seed * 31.1, 5.3));
 		// 밤에 켜진 창: 건물마다 켜진 비율이 다르다. 낮에도 몇 개는 켜져 있다.
-		float lit_share = mix(0.05, 0.25 + 0.4 * fract(seed * 13.7), night);
+		float lit_share = mix(0.04, 0.18 + 0.3 * fract(seed * 13.7), night);
 		float lit = step(h, lit_share) * win;
 		vec3 warm = vec3(1.0, 0.72, 0.42);
 		vec3 cool = vec3(0.55, 0.8, 1.0);
@@ -79,8 +79,10 @@ void fragment() {
 		ROUGHNESS = mix(style > 1.5 ? 0.45 : 0.75, 0.06, win);
 		METALLIC = mix(style > 1.5 ? 0.6 : 0.0, 0.3, win);
 		SPECULAR = mix(0.4, 0.9, win);
-		float shop_glow = shop ? (0.6 + 1.4 * night) * win : 0.0;
-		float on = lit * (0.4 + 1.6 * night) * (0.6 + 0.8 * h2);
+		float shop_glow = shop ? (0.3 + 0.7 * night) * win : 0.0;
+		// 켜진 창: 블라인드를 반쯤 내린 창, 안쪽이 어둑한 창이 섞여 고르지 않다.
+		float blind = mix(1.0, smoothstep(0.35, 0.55, l.y), step(0.55, hash(cell * 2.3 + seed)));
+		float on = lit * (0.22 + 0.8 * night) * (0.45 + 0.6 * h2) * blind;
 		EMISSION = lamp * (on + shop_glow * (0.6 + 0.4 * h)) * (1.0 - smoothstep(600.0, 900.0, dist) * 0.3);
 	}
 }

@@ -158,6 +158,14 @@ func build(w: CityWorld) -> void:
 	gl.omni_range = 18.0
 	gl.position = gate + Vector3(0, 6.0, 8.0)
 	add_child(gl)
+	# 성벽 밑의 차가운 조명 둘: 밤에도 검은 성벽이 하늘에서 떨어져 보이게 한다.
+	for sx: float in [-1.0, 1.0]:
+		var fl := OmniLight3D.new()
+		fl.light_color = Color(0.7, 0.78, 1.0)
+		fl.light_energy = 2.2
+		fl.omni_range = 24.0
+		fl.position = gate + Vector3(sx * 20.0, 1.5, 4.0)
+		add_child(fl)
 
 
 func _shape(center: Vector3, size: Vector3) -> void:
