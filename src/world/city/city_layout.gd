@@ -446,9 +446,24 @@ func is_open_ground(p: Vector2, margin: float = 1.0) -> bool:
 func encounter_specs() -> Array:
 	var out: Array = []
 	for spec: Array in ENCOUNTERS:
-		out.append([float(spec[0]), float(spec[1]), (spec[2] as Array).duplicate(true), (spec[3] as Dictionary).duplicate()])
+		var p := nudge_open(Vector2(float(spec[0]), float(spec[1])))
+		out.append([p.x, p.y, (spec[2] as Array).duplicate(true), (spec[3] as Dictionary).duplicate()])
 	out.append_array(generated_encounters(out))
 	return out
+
+
+## 건물 바닥이면 가장 가까운 열린 땅(찻길·보도·광장)으로 옮긴다.
+func nudge_open(p: Vector2, margin: float = 4.0) -> Vector2:
+	if is_open_ground(p, margin):
+		return p
+	for ring in range(1, 12):
+		var r := float(ring) * 4.0
+		for k in 16:
+			var a := TAU * float(k) / 16.0
+			var q := p + Vector2(cos(a), sin(a)) * r
+			if is_open_ground(q, margin):
+				return q
+	return p
 
 
 ## 마을에서 멀수록 커지는 위험도(0..1)
