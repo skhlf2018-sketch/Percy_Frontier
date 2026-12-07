@@ -18,32 +18,35 @@ const TOP := Tier.MEME
 ## 등급 표. color는 sRGB. alt는 움직일 때 섞는 두 번째 색. beam은 바닥에 떨어진 아이템의 빛기둥 높이(m),
 ## glow는 그 빛의 세기, border는 UI 테두리 두께(px). value는 강화하지 않은 무기의 시장가치 범위(은화).
 ## 범위는 등급마다 약 2.1배씩 오르고, 맨 위 meme의 최고값은 정확히 은화 3,508,200(= 3억 5082만 원)이다.
+## damage는 무기 피해 배수(사장님 결정: 등급에 따라 피해가 크게 다르다). 같은 무기라도 일반 ×1 → 전설 ×3이고,
+## 전설까지는 등급마다 약 1.3배, 그 위는 약 1.4배씩 더 가파르게 오른다(meme ×34). 일반은 예전 피해 그대로다.
+## 시장가치(value)와 대장간 규칙(Forge)은 이 배수와 상관없다. 저장에는 등급만 남으므로 예전 무기도 이 배수를 따른다.
 const TABLE := [
 	{"name": "일반", "color": Color(0.71, 0.73, 0.76), "alt": Color(0.71, 0.73, 0.76), "fx": Fx.NONE,
-		"beam": 1.1, "glow": 0.5, "border": 1, "value": [500, 999]},
+		"beam": 1.1, "glow": 0.5, "border": 1, "value": [500, 999], "damage": 1.0},
 	{"name": "초일반", "color": Color(0.37, 0.82, 0.41), "alt": Color(0.37, 0.82, 0.41), "fx": Fx.NONE,
-		"beam": 1.4, "glow": 0.62, "border": 1, "value": [1_000, 2_199]},
+		"beam": 1.4, "glow": 0.62, "border": 1, "value": [1_000, 2_199], "damage": 1.3},
 	{"name": "레어", "color": Color(0.25, 0.55, 1.0), "alt": Color(0.25, 0.55, 1.0), "fx": Fx.NONE,
-		"beam": 1.7, "glow": 0.74, "border": 2, "value": [2_200, 4_599]},
+		"beam": 1.7, "glow": 0.74, "border": 2, "value": [2_200, 4_599], "damage": 1.7},
 	{"name": "에픽", "color": Color(0.66, 0.33, 0.97), "alt": Color(0.66, 0.33, 0.97), "fx": Fx.NONE,
-		"beam": 2.0, "glow": 0.86, "border": 2, "value": [4_600, 9_599]},
+		"beam": 2.0, "glow": 0.86, "border": 2, "value": [4_600, 9_599], "damage": 2.3},
 	{"name": "전설", "color": Color(1.0, 0.6, 0.1), "alt": Color(1.0, 0.82, 0.45), "fx": Fx.PULSE,
-		"beam": 2.3, "glow": 1.0, "border": 2, "value": [9_600, 19_999]},
+		"beam": 2.3, "glow": 1.0, "border": 2, "value": [9_600, 19_999], "damage": 3.0},
 	{"name": "신화", "color": Color(1.0, 0.2, 0.27), "alt": Color(1.0, 0.55, 0.5), "fx": Fx.PULSE,
-		"beam": 2.6, "glow": 1.12, "border": 3, "value": [20_000, 41_999]},
+		"beam": 2.6, "glow": 1.12, "border": 3, "value": [20_000, 41_999], "damage": 4.2},
 	{"name": "유니크", "color": Color(0.12, 0.88, 0.82), "alt": Color(0.7, 1.0, 0.96), "fx": Fx.PULSE,
-		"beam": 2.9, "glow": 1.24, "border": 3, "value": [42_000, 87_999]},
+		"beam": 2.9, "glow": 1.24, "border": 3, "value": [42_000, 87_999], "damage": 6.0},
 	{"name": "울트라", "color": Color(1.0, 0.37, 0.79), "alt": Color(0.62, 0.42, 1.0), "fx": Fx.SHIMMER,
-		"beam": 3.2, "glow": 1.36, "border": 3, "value": [88_000, 179_999]},
+		"beam": 3.2, "glow": 1.36, "border": 3, "value": [88_000, 179_999], "damage": 8.5},
 	{"name": "슈퍼", "color": Color(1.0, 0.91, 0.29), "alt": Color(1.0, 1.0, 1.0), "fx": Fx.SPARKLE,
-		"beam": 3.5, "glow": 1.5, "border": 4, "value": [180_000, 379_999]},
+		"beam": 3.5, "glow": 1.5, "border": 4, "value": [180_000, 379_999], "damage": 12.0},
 	{"name": "개발자", "color": Color(0.95, 0.95, 0.95), "alt": Color(1.0, 0.0, 1.0), "fx": Fx.BLINK,
-		"beam": 3.8, "glow": 1.62, "border": 4, "value": [380_000, 799_999]},
+		"beam": 3.8, "glow": 1.62, "border": 4, "value": [380_000, 799_999], "damage": 17.0},
 	{"name": "해커", "color": Color(0.13, 1.0, 0.33), "alt": Color(0.02, 0.3, 0.08), "fx": Fx.GLITCH,
-		"beam": 4.1, "glow": 1.76, "border": 4, "value": [800_000, 1_699_999]},
+		"beam": 4.1, "glow": 1.76, "border": 4, "value": [800_000, 1_699_999], "damage": 24.0},
 	# meme는 늘 무지개로 돈다. color는 움직일 수 없는 곳(목록 글자·칩)에 쓰는 라임빛.
 	{"name": "meme", "color": Color(0.72, 1.0, 0.16), "alt": Color(1.0, 0.3, 0.85), "fx": Fx.RAINBOW,
-		"beam": 4.6, "glow": 2.0, "border": 5, "value": [1_700_000, 3_508_200]},
+		"beam": 4.6, "glow": 2.0, "border": 5, "value": [1_700_000, 3_508_200], "damage": 34.0},
 ]
 
 ## 무기의 기준값(데이터의 price)은 일반 등급일 때의 시장가치로 500~999 은화다. 등급 배수는 그 등급 범위의 최저값 ÷ 500.
@@ -119,6 +122,19 @@ static func material_tier(value: int) -> int:
 static func material_value_range(tier: int) -> Array[int]:
 	var t := clamp_tier(tier)
 	return [MATERIAL_VALUE_MIN[t], MATERIAL_VALUE_MIN[t + 1] - 1 if t + 1 < COUNT else -1]
+
+
+# --- 피해 배수 ---
+
+## 이 등급 무기의 피해 배수(일반 1, 초일반 1.3, 레어 1.7, 에픽 2.3, 전설 3, 신화 4.2, 유니크 6, … meme 34)
+static func damage_mult(tier: int) -> float:
+	return float(_row(tier).damage)
+
+
+## 피해 배수를 짧게 적는다: "×3", "×1.3"
+static func damage_text(tier: int) -> String:
+	var m := damage_mult(tier)
+	return "×%d" % int(m) if is_equal_approx(m, roundf(m)) else "×%.1f" % m
 
 
 # --- 빛기둥·테두리 ---

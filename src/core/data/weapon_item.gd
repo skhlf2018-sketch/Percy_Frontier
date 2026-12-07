@@ -1,6 +1,7 @@
 class_name WeaponItem
 extends RefCounted
 ## 무기 한 자루(기획서 §9.4 등급, §9.5 강화). 같은 기본 무기라도 등급과 특성, 강화 단계가 다를 수 있다.
+## 피해는 기본 무기 데이터의 피해 × 등급 배수(일반 ×1 · 전설 ×3, ItemRarity.damage_mult) × 강화 × 특성이다.
 ## 시장가치는 기준값(데이터의 price, 일반 등급일 때 값) × 등급 배수로 정한다(ItemRarity, 표는 docs/design/아이템_등급_화폐_시장가치.md).
 ## 플레이어는 주무기·보조 총기·근접 무기를 한 자루씩만 든다(§11.5 슬롯 제한). 주운 무기는 가방(GameState.bag)에
 ## 들어가고, 가방에서 골라 바꿔 든다.
@@ -152,9 +153,14 @@ func value_line() -> String:
 
 # --- 효과 ---
 
-## 피해 배율: 강화 단계 + 예리함
+## 등급 피해 배수(일반 ×1 → 전설 ×3 → meme ×34, ItemRarity.damage_mult). 저장에는 등급만 있으므로 예전 무기도 이 값을 따른다.
+func grade_damage_mult() -> float:
+	return ItemRarity.damage_mult(rarity)
+
+
+## 피해 배율: 등급 배수 × 강화 단계 × 예리함. 총·근접·연쇄 약점 폭발이 모두 이 값을 곱한다.
 func damage_mult() -> float:
-	var m := 1.0 + UPGRADE_STEP * upgrade
+	var m := grade_damage_mult() * (1.0 + UPGRADE_STEP * upgrade)
 	if has_perk(&"keen"):
 		m *= 1.1
 	return m
@@ -198,18 +204,19 @@ func extra_buildup() -> Dictionary:
 		15.0 if has_perk(&"serrated") else 0.0, 14.0 if has_perk(&"venomous") else 0.0)
 
 
-## 비교·툴팁에 쓰는 핵심 수치 한 줄
+## 비교·툴팁에 쓰는 핵심 수치 한 줄. 피해는 등급·강화·특성을 곱한 값이고, 일반보다 높은 등급은 끝에 등급 배수를 붙인다.
 func stat_line() -> String:
 	var g := gun_data()
 	var mult := damage_mult()
+	var grade := "" if rarity == ItemRarity.Tier.STANDARD else " · 등급 피해 %s" % ItemRarity.damage_text(rarity)
 	if g:
 		var dmg := ("%d×%d" % [int(round(g.damage * mult)), g.pellets]) if g.pellets > 1 else "%d" % int(round(g.damage * mult))
 		var feed := "과열식" if g.uses_heat else "탄창 %d" % mag_capacity()
-		return "피해 %s · 분당 %d발 · %s" % [dmg, int(g.rounds_per_minute), feed]
+		return "피해 %s · 분당 %d발 · %s%s" % [dmg, int(g.rounds_per_minute), feed, grade]
 	var m := melee_data()
 	if m:
-		return "약공격 %d · 강공격 %d · 패링 %.2f초" % [int(round(m.light_damage * mult)), int(round(m.heavy_damage * mult)),
-			m.parry_window + parry_bonus()]
+		return "약공격 %d · 강공격 %d · 패링 %.2f초%s" % [int(round(m.light_damage * mult)), int(round(m.heavy_damage * mult)),
+			m.parry_window + parry_bonus(), grade]
 	return ""
 
 
