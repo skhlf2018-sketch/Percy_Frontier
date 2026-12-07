@@ -4,7 +4,7 @@ extends DayNight
 ## 빛은 벽의 붉은·푸른 빛줄과 천장 등이 맡고(CitadelWorld), 여기서는 차가운 쇳빛 주변광과 기름 낀 옅은 안개만 둔다.
 
 const AMBIENT := Color(0.42, 0.45, 0.55)
-const AMBIENT_ENERGY := 0.34
+const AMBIENT_ENERGY := 0.55
 const FOG := Color(0.06, 0.06, 0.08)
 
 

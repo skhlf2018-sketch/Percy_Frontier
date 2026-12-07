@@ -340,6 +340,15 @@ func test_boss_never_attacks_and_summons_fifteen() -> void:
 		assert_null(boss.receive_hit(DamageInfo.create(300.0, DamageInfo.Kind.GUN, game.player), null), "방벽이 막는다")
 		boss._apply_damage(300.0, DamageInfo.create(300.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
 		assert_eq(boss.hp, hp0, "피해 0")
+		# 가장 센 무기(meme 무지개 뿅망치 강공격, 등급 ×34)도, 화상·감전 같은 지속 피해(info 없음)도 방벽을 못 뚫는다.
+		var mallet := WeaponDrops.named_item(&"rainbow_mallet")
+		var smash := mallet.melee_data().heavy_damage * mallet.damage_mult()
+		assert_gt(smash, 3000.0)
+		var melee := DamageInfo.create(smash, DamageInfo.Kind.MELEE, game.player)
+		assert_null(boss.receive_hit(melee, null), "meme 강공격도 막는다")
+		boss._apply_damage(smash, melee, Hurtbox.Zone.WEAK_POINT)
+		boss._apply_damage(99999.0, null, Hurtbox.Zone.NORMAL)
+		assert_eq(boss.hp, hp0, "어떤 피해도 0")
 		assert_true(String(arena.boss_bar_state().hint).contains("남은"), "몇 마리 남았는지 안내")
 		assert_false(boss.heart_exposed())
 		for m in made.slice(0, made.size() - 1):

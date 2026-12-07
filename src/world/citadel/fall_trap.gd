@@ -41,16 +41,17 @@ var _t: float = 0.0
 var _hint_phase: float = 0.0
 
 
-func setup(t: Vector2i, floor_mat: Material) -> void:
+## tile_color: 둘레 바닥판과 같은 정점 색(바닥 재질은 정점 색을 바탕색으로 쓴다. 색이 다르면 함정이 한눈에 보인다).
+func setup(t: Vector2i, floor_mat: Material, tile_color: Color) -> void:
 	tile = t
 	name = "FallTrap_%d_%d" % [t.x, t.y]
 	var c := CitadelLayout.tile_center(t)
 	position = Vector3(c.x, 0.0, c.y)
 	_hint_phase = float((t.x * 7 + t.y * 13) % 11) * 0.6
-	_build(floor_mat)
+	_build(floor_mat, tile_color)
 
 
-func _build(floor_mat: Material) -> void:
+func _build(floor_mat: Material, tile_color: Color) -> void:
 	# 바닥판(충돌): 둘레 바닥과 같은 높이
 	_lid = StaticBody3D.new()
 	_lid.name = "Lid"
@@ -68,10 +69,14 @@ func _build(floor_mat: Material) -> void:
 		var hinge := Node3D.new()
 		hinge.position = Vector3(s * SIZE * 0.5, 0, 0)
 		add_child(hinge)
+		# 둘레 바닥판과 같은 방식(같은 모서리 깎기·같은 정점 색)으로 만든다.
+		var hb := MeshKit.Builder.new()
+		hb.tangents = true
+		hb.grain = false
+		hb.default_bevel = 0.03
+		hb.box(Vector3.ZERO, Vector3(SIZE * 0.5 - 0.02, SLAB, SIZE - 0.04), tile_color)
 		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(SIZE * 0.5 - 0.02, SLAB, SIZE - 0.04)
-		mi.mesh = bm
+		mi.mesh = hb.commit()
 		mi.material_override = floor_mat
 		mi.position = Vector3(-s * SIZE * 0.25, -SLAB * 0.5, 0)
 		hinge.add_child(mi)

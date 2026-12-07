@@ -74,10 +74,47 @@ func test_registration_data_and_catalog() -> void:
 	var first := WeaponDrops.roll(&"gold_courier", 1.0, true, RandomNumberGenerator.new())
 	assert_eq(first.size(), 1)
 	assert_eq(first[0].custom_name, "번개 배송")
-	assert_eq(first[0].rarity, ItemRarity.Tier.EPIC)
+	assert_eq(first[0].rarity, ItemRarity.Tier.MYTHIC, "들고 오는 유니크(×6)를 생각해 신화(×4.2)")
 	assert_eq(WeaponDrops.boss_first_kill(&"ruined_robot").custom_name, "파멸의 레일건")
+	assert_eq(WeaponDrops.boss_first_kill(&"ruined_robot").rarity, ItemRarity.Tier.UNIQUE)
+	var blade := CityDrops.boss_stored(&"ruined_robot")
+	assert_eq(blade.rarity, ItemRarity.Tier.ULTRA, "가벼운 탐사 도검이라 울트라(×8.5)")
+	# 들고 오는 「짐승왕의 송곳니」(유니크 대도)와 견줄 만하다: 강공격이 그 90% 이상.
+	var fang := WeaponDrops.named_item(&"beast_king_fang")
+	assert_ge(blade.melee_data().heavy_damage * blade.damage_mult(), fang.melee_data().heavy_damage * fang.damage_mult() * 0.9)
 	assert_true(WeaponDrops.sources_of(&"sniper_l14").has(&"ruined_robot"), "얻는 곳에 보스가 적힌다")
 	assert_true(WeaponDrops.sources_of(&"energy_re2").has(&"patrol_drone"))
+
+
+## 몸통 한 방 피해로 쓰러뜨리는 데 드는 방 수(방어를 뺀 값)
+func _hits(id: StringName, one_hit: float, hp_mult: float = 1.0) -> float:
+	var d := GameDB.enemy(id)
+	return d.max_hp * hp_mult / (one_hit * (1.0 - d.defense))
+
+
+## 체력은 등급 피해 배수를 생각해 정했다: 여기 오는 플레이어는 앞 보스들의 유니크 무기(×6)를 들고 온다.
+## 일반 몬스터는 그런 유니크 무기로 몸통 3~4방쯤(떼로 오는 거미는 2~3방, 날아다니는 드론은 권총으로 4방쯤).
+func test_hp_fits_unique_weapons_brought_in() -> void:
+	var eye := WeaponDrops.named_item(&"riddle_eye")   # 스핑크스 첫 처치: 유니크 볼트 소총
+	var fang := WeaponDrops.named_item(&"beast_king_fang")   # 동물의 왕-국 첫 처치: 유니크 대도
+	var awl := WeaponDrops.named_item(&"maw_awl")   # 늪턱 구렁 첫 처치: 유니크 권총
+	assert_eq(eye.rarity, ItemRarity.Tier.UNIQUE)
+	var bolt := eye.gun_data().damage * eye.damage_mult()
+	var light := fang.melee_data().light_damage * fang.damage_mult()
+	var pistol := awl.gun_data().damage * awl.damage_mult()
+	assert_between(_hits(&"glitch_robot", bolt), 3.0, 4.0, "오류 로봇: 볼트 소총 3~4발")
+	assert_between(_hits(&"glitch_robot", light), 3.0, 5.0, "오류 로봇: 대도 약공격 3~5번")
+	assert_between(_hits(&"sentry_turret", bolt), 3.0, 4.5, "파수 포탑(몸통)")
+	assert_between(_hits(&"robot_spider", bolt), 2.0, 3.5, "로봇 거미(셋씩 떼)")
+	assert_between(_hits(&"patrol_drone", pistol), 3.0, 5.0, "감시 드론: 권총 3~5발")
+	# 강화 < 정예 < 희귀 순으로 단단하고, 일반의 두 배가 넘는다.
+	assert_gt(_hits(&"guard_robot", bolt), _hits(&"glitch_robot", bolt) * 2.0)
+	assert_gt(_hits(&"scrap_golem", bolt), _hits(&"guard_robot", bolt))
+	assert_gt(_hits(&"gold_courier", bolt), _hits(&"guard_robot", bolt))
+	# 「파멸된 로봇」이 부르는 로봇(Lv 26, 체력 70%)도 유니크로 3~4방쯤이다.
+	var minion := EnemyLevel.hp_scale(21, RuinedRobot.FIXED_LEVEL) * RuinedRobot.SUMMON_HP_MULT
+	assert_between(_hits(&"glitch_robot", bolt, minion), 3.0, 4.5, "부른 오류 로봇")
+	assert_between(_hits(&"robot_spider", bolt, minion), 2.0, 3.5, "부른 로봇 거미")
 
 
 ## 같은 족이나 닮은 종끼리도 모델·공격 구성이 다르다(색·능력치만 바꾼 종이 아니다, §14.1~14.2).

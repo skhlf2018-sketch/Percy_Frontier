@@ -89,7 +89,16 @@ static func run(tour: Variant) -> void:
 	await _cview(tour, "163_pit_hall_looks_safe", Vector3(pit.get_center().x, 0, pit.end.y + 2.0), Vector3(pit.get_center().x, 0.0, pit.position.y), -14.0)
 	if _want(tour, "164_"):
 		var ft: FallTrap = cd.fall_traps[0]
+		# 4m 떨어진 안전한 판(함정이 아니고 벽 속이 아닌 곳)에 서서 내려다본다.
 		var pos := ft.global_position + Vector3(0, 0, 4.0)
+		for off: Vector3 in [Vector3(0, 0, 4.0), Vector3(0, 0, -4.0), Vector3(4.0, 0, 0), Vector3(-4.0, 0, 0),
+				Vector3(0, 0, 5.0), Vector3(0, 0, -5.0), Vector3(5.0, 0, 0), Vector3(-5.0, 0, 0)]:
+			var at := ft.global_position + off
+			var flat := Vector2(at.x, at.z)
+			if cd.layout.kind(CitadelLayout.cell_at(flat)) != CitadelLayout.Kind.SOLID \
+					and not cd.layout.is_trap(CitadelLayout.tile_at(flat)):
+				pos = at
+				break
 		pl.global_position = pos + Vector3.UP * 0.1
 		pl.yaw = _yaw_to(pl, ft.global_position)
 		pl.pitch = deg_to_rad(-35.0)

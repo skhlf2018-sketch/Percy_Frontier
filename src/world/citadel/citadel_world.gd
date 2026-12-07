@@ -179,17 +179,17 @@ func _build_lights() -> void:
 		neon.box(Vector3(r.get_center().x, y, r.end.y - inset), Vector3(r.size.x - 1.0, 0.08, 0.04), col)
 		neon.box(Vector3(r.position.x + inset, y, r.get_center().y), Vector3(0.04, 0.08, r.size.y - 1.0), col)
 		neon.box(Vector3(r.end.x - inset, y, r.get_center().y), Vector3(0.04, 0.08, r.size.y - 1.0), col)
-		# 천장 등: 방 크기에 따라 몇 개
-		var nx := maxi(1, int(r.size.x / 15.0))
-		var nz := maxi(1, int(r.size.y / 12.0))
+		# 천장 등: 10m마다 하나(어두우면 함정과 로봇이 안 보여 억울하다)
+		var nx := maxi(1, int(r.size.x / 10.0))
+		var nz := maxi(1, int(r.size.y / 10.0))
 		for iz in nz:
 			for ix in nx:
 				var p := Vector3(r.position.x + (ix + 0.5) * r.size.x / nx, 5.2, r.position.y + (iz + 0.5) * r.size.y / nz)
 				var l := OmniLight3D.new()
 				l.light_color = Color(0.75, 0.82, 1.0).lerp(col, 0.35)
-				l.light_energy = 1.6
-				l.omni_range = 11.0
-				l.omni_attenuation = 1.3
+				l.light_energy = 2.0
+				l.omni_range = 13.0
+				l.omni_attenuation = 1.0
 				l.shadow_enabled = false
 				l.position = p
 				add_child(l)
@@ -251,7 +251,7 @@ func _place_ante_supply() -> void:
 func _build_traps() -> void:
 	for t: Vector2i in layout.trap_tiles:
 		var ft := FallTrap.new()
-		ft.setup(t, _floor_mat)
+		ft.setup(t, _floor_mat, Color(FLOOR_COL, 1.0))
 		add_child(ft)
 		fall_traps.append(ft)
 	var inner := CitadelLayout.CELL * 0.5 - CitadelLayout.WALL_T * 0.5

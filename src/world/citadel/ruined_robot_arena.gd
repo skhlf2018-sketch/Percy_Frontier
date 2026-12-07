@@ -9,7 +9,7 @@ extends Node3D
 ##  - 보스는 공격하지 않고 로봇 15마리를 부른다(RuinedRobot). 다 쓰러뜨리면 방벽이 꺼지고 「멈춘 심장」이 드러난다.
 ##  - 철창은 보스를 쓰러뜨리거나 플레이어가 쓰러지면 열린다. 싸움이 아닐 때는 늘 열려 있다(갇혀 못 나가는 일이 없게).
 ##  - 상대가 쓰러지거나 방을 떠나 6초가 지나면 싸움이 처음으로 돌아간다(부른 로봇도 사라지고 왕좌 지킴이가 다시 선다).
-##  - 처음 쓰러뜨리면 전용 보상(유니크 탐사 도검 「멈춘 심장의 칼날」은 공방 창고로, 파멸된 핵, 파멸의 톱니, 은화, 칭호)을
+##  - 처음 쓰러뜨리면 전용 보상(울트라 탐사 도검 「멈춘 심장의 칼날」은 공방 창고로, 파멸된 핵, 파멸의 톱니, 은화, 칭호)을
 ##    확정으로 주고, 그 자리에 유니크 저격총 「파멸의 레일건」을 떨어뜨린다. 처치 기록은 저장되고 다시 나타나지 않는다.
 ##  - 왕좌 뒤에 다음 지역으로 가는 포탈 자리(아직 닫힌 둥근 틀)가 있다. 5지역은 아직 없다.
 
@@ -257,7 +257,7 @@ func _place_loot(at: Vector2) -> WeaponPickup:
 	return p
 
 
-## 최초 처치 확정 보상: 유니크 탐사 도검(창고), 파멸된 핵, 파멸의 톱니, 은화, 칭호
+## 최초 처치 확정 보상: 울트라 탐사 도검(창고), 파멸된 핵, 파멸의 톱니, 은화, 칭호
 func _grant_first_kill() -> void:
 	var stored := CityDrops.boss_stored(BOSS_ID)
 	if stored:
@@ -267,7 +267,7 @@ func _grant_first_kill() -> void:
 	GameState.add_silver(FIRST_KILL_SILVER)
 	GameState.grant_title(TITLE)
 	GameEvents.announce("보스 처치 · %s" % GameDB.enemy(BOSS_ID).display_name,
-		"유니크 탐사 도검 「멈춘 심장의 칼날」(무기 공방 창고) · 파멸된 핵 · 파멸의 톱니 3 · %s · 칭호 「%s」" % [
+		"울트라 탐사 도검 「멈춘 심장의 칼날」(무기 공방 창고) · 파멸된 핵 · 파멸의 톱니 3 · %s · 칭호 「%s」" % [
 			Money.text(FIRST_KILL_SILVER), TitleDB.title_name(TITLE)], GameEvents.AnnounceKind.DISCOVERY)
 	Sfx.play_ui(&"unlock")
 
