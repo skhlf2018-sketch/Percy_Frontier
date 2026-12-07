@@ -1297,6 +1297,9 @@ func receive_hit(info: DamageInfo, hurtbox: Hurtbox) -> HitResult:
 		var push := info.direction
 		push.y = 0.0
 		_knockback += push.normalized() * info.knockback * clampf(60.0 / data.mass_kg, 0.2, 1.5)
+	# 올려 치기(어퍼컷): 땅 위의 가벼운 적이 살짝 떠오른다. 무거울수록 덜 뜬다.
+	if info.launch > 0.0 and data.mass_kg < 150.0 and not flying and is_on_floor():
+		velocity.y = maxf(velocity.y, info.launch * clampf(60.0 / data.mass_kg, 0.35, 1.0))
 	return result
 
 

@@ -134,6 +134,9 @@ func _run() -> void:
 	if only == "melee":
 		await _melee_shots()
 		return
+	if only == "karambit":
+		await _karambit_shots()
+		return
 	if only == "wide" or only.begins_with("wide:"):
 		await _wide_shots()
 		return
@@ -254,6 +257,70 @@ func _melee_shots() -> void:
 	pl.reset_physics_interpolation()
 	await _frames(20)
 	await _shot("73_melee_drops")
+
+
+## 전설 「갈고리 단검」 콤보(찌르기·되찌르기·주먹 훅·회전 연타·어퍼컷)와 칼 돌리기, 강공격 올려 베기를 차례로 찍는다.
+## 프레임 단위로 맞춰 찍으므로 --fixed-fps 60을 함께 준다.
+func _karambit_shots() -> void:
+	only = ""
+	var t := game.field.landmarks.spots["new_game"] as Transform3D
+	var start := Vector2(t.origin.x, t.origin.z)
+	var pl := game.player
+	var look := start + Vector2(30, 6)
+	GameState.equip_item(WeaponItem.create(&"karambit_hook", ItemRarity.Tier.LEGENDARY))
+	await _frames(3)
+	pl.weapons.select_slot(WeaponManager.Slot.MELEE)
+	await _view("80_karambit_idle", start, look, 10.0, -6.0)
+	# 표적: 1.8m 앞의 훈련용 허수아비
+	var fwd := pl.look_basis() * Vector3.FORWARD
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var dummy: Enemy = load("res://src/enemies/training_dummy.tscn").instantiate()
+	game.field.add_child(dummy)
+	dummy.global_position = game.field.terrain.point_at(Vector2(pl.global_position.x, pl.global_position.z)
+		+ Vector2(fwd.x, fwd.z) * 1.8)
+	dummy.rotation.y = pl.yaw
+	await _frames(20)
+	await _shot("80_karambit_idle")
+	var w := pl.weapons
+	w._twirl(1.0, WeaponManager.IDLE_TWIRL_TIME)
+	await _frames(3)
+	await _shot("81_karambit_twirl_a")
+	await _frames(2)
+	await _shot("81_karambit_twirl_b")
+	await _frames(16)
+	var names := ["82_stab", "83_stab_back", "84_hook", "85_spin_flurry", "86_uppercut"]
+	for i in 5:
+		pl.stats.stamina = pl.stats.max_stamina
+		w.press_trigger()
+		if i == 3:
+			# 회전 연타 준비: 고리로 칼이 도는 중
+			await _frames(6)
+			await _shot("85_spin_flurry_a_twirl")
+		while w._melee_phase != WeaponManager.MeleePhase.RECOVERY:
+			await _frames(1)
+		await _frames(1)
+		await _shot(names[i])
+		if i == 3:
+			await _frames(4)
+			await _shot("85_spin_flurry_b_second")
+		if i == 1 or i == 4:
+			await _frames(5 if i == 1 else 12)
+			await _shot(names[i] + "_twirl")
+		while w._melee_phase != WeaponManager.MeleePhase.NONE:
+			await _frames(1)
+	await _frames(12)
+	# 강공격: 버튼을 모으는 동안 낮게 웅크렸다가 올려 벤다.
+	w.simulate_hold(true)
+	await _frames(int(w.melee.heavy_charge_time * 60.0) - 2)
+	await _shot("87_heavy_crouch")
+	await _frames(3)
+	w.simulate_hold(false)
+	while w._melee_phase != WeaponManager.MeleePhase.RECOVERY:
+		await _frames(1)
+	await _frames(2)
+	await _shot("88_heavy_uppercut")
+	dummy.queue_free()
 
 
 ## 넓어진 퍼시 외곽권(8배)의 새 장소와 먼 풍경, 모두 드러낸 지도(--only=wide, 몇 장만: --only=wide:60_,67_)

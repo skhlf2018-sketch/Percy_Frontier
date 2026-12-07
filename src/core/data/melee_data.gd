@@ -61,3 +61,5 @@ extends Resource
 @export var dual: bool = false
 ## 강공격이 앞쪽이 아니라 주위를 모두 베는 회전 베기다.
 @export var spin_heavy: bool = false
+## 카람빗 콤보: 약공격이 찌르기·되찌르기·주먹 훅·회전 연타·어퍼컷 다섯 단계로 이어지고, 강공격은 올려 베기다(KarambitCombo).
+@export var karambit_combo: bool = false

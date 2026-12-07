@@ -24,6 +24,8 @@ var resonance_mult: float = 1.0
 var parryable: bool = true
 ## 넉백 속도(m/s)
 var knockback: float = 0.0
+## 위로 띄우는 속도(m/s). 어퍼컷처럼 올려 치는 공격이 땅 위의 가벼운 적을 살짝 띄운다.
+var launch: float = 0.0
 ## 부위 판정을 건너뛰는 피해(지속 피해 등)
 var ignore_zones: bool = false
 ## 경직·기절한 대상에게 더하는 피해 비율(무기 특성 「무리 깨기」)
