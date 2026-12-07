@@ -1,0 +1,405 @@
+extends TestCase
+## 포디 시티 「기계성」 안: 꺼지는 바닥(땅처럼 보이다 꺼져 구덩이에 갇혀 즉사), 화살 함정(여러 발, 피해, 피할 수 있다),
+## 왕좌의 방 규칙(들어가면 철창이 잠겨 밖의 몬스터는 못 들어오고, 안에 남은 몬스터는 보스전이 시작되자마자 사라진다,
+## 방 밖에서 쏜 공격은 무효), 보스 「파멸된 로봇」(공격하지 않고 로봇 15마리를 부른다, 남아 있으면 방벽, 다 잡으면 처치).
+
+const GAME := preload("res://src/main/game.tscn")
+const TEST_DIR := "user://test_saves_citadel"
+const FOUR: Array[StringName] = [&"mire_maw", &"sphinx", &"beast_kingdom"]
+
+var game: Game
+var _prev_dir := ""
+
+
+func before_each() -> void:
+	Settings.load_settings("user://test_citadel.cfg")
+	_prev_dir = SaveSystem.directory
+	SaveSystem.directory = TEST_DIR
+	for slot in SaveSystem.all_slots():
+		SaveSystem.delete(slot)
+	GameState.reset_session()
+
+
+func after_each() -> void:
+	if is_instance_valid(game):
+		game.queue_free()
+	runner.get_tree().paused = false
+	TimeFx.reset()
+	await wait_frames(2)
+	for slot in SaveSystem.all_slots():
+		SaveSystem.delete(slot)
+	SaveSystem.directory = _prev_dir
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_citadel.cfg"))
+	Settings.load_settings(Settings.DEFAULT_PATH)
+	GameState.reset_session()
+
+
+func _start(checkpoint: String = "Supply_citadel_gate") -> void:
+	var doc := preload("res://tests/integration/test_city.gd").doc_with(FOUR, RegionDB.CITADEL, checkpoint)
+	game = GAME.instantiate()
+	game.mode = Game.Mode.FIELD
+	game.load_doc = doc
+	runner.add_child(game)
+	await wait_physics_frames(6)
+
+
+func _place(p: Player, at: Vector3, look := Vector3.INF) -> void:
+	p.global_position = at
+	p.velocity = Vector3.ZERO
+	if look != Vector3.INF:
+		p.yaw = atan2(-(look.x - at.x), -(look.z - at.z))
+	p.reset_physics_interpolation()
+
+
+func _hold(frames: int) -> void:
+	for i in frames:
+		await wait_physics_frames(1)
+		if game.player.alive:
+			game.player.stats.hp = game.player.stats.max_hp
+
+
+func _hold_until(cond: Callable, frames: int) -> bool:
+	for i in frames:
+		if cond.call():
+			return true
+		await wait_physics_frames(1)
+		if game.player.alive:
+			game.player.stats.hp = game.player.stats.max_hp
+	return bool(cond.call())
+
+
+# --- 구성 ---
+
+func test_citadel_layout_and_path_to_boss() -> void:
+	var l := CitadelLayout.new()
+	# 입구에서 왕좌의 방까지 한 줄로 이어진다(문을 따라 칸이 이어진다).
+	var from := CitadelLayout.EXIT_CELL
+	var to := Vector2i(4, 2)
+	var seen := {from: true}
+	var queue: Array[Vector2i] = [from]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		for n in l.neighbors(c):
+			if not seen.has(n):
+				seen[n] = true
+				queue.append(n)
+	assert_true(seen.has(to), "입구에서 왕좌의 방까지 갈 수 있다")
+	# 꺼지는 바닥: 여러 곳(꺼지는 바닥의 방에 많이, 화살 복도 2와 톱니 홀에도)
+	var in_pit := 0
+	var elsewhere := 0
+	var pit_tiles := CitadelLayout.tiles_of(CitadelLayout.PIT_HALL)
+	for t: Vector2i in l.trap_tiles:
+		if pit_tiles.has_point(t):
+			in_pit += 1
+		else:
+			elsewhere += 1
+	assert_gt(in_pit, 15, "꺼지는 바닥의 방에 함정이 많다(%d)" % in_pit)
+	assert_ge(elsewhere, 3, "다른 곳에도 함정이 있다")
+	# 안전한 길이 있다(밟아도 되는 판만으로 지나갈 수 있다).
+	var e := CitadelLayout.pit_entry_tiles()
+	assert_true(l.safe_path_exists(e[0], e[1], pit_tiles), "꺼지는 바닥의 방에 안전한 길이 있다")
+	assert_false(l.is_trap(e[0]))
+	assert_false(l.is_trap(e[1]))
+	# 화살 복도 2에서도 반쪽은 늘 지나갈 수 있다.
+	var g2 := CitadelLayout.tiles_of(CitadelLayout.GALLERY2)
+	for z in range(g2.position.y, g2.end.y):
+		assert_false(l.is_trap(Vector2i(8, z)) and l.is_trap(Vector2i(9, z)), "복도의 한 줄을 다 막지 않는다")
+
+
+func test_citadel_world_builds() -> void:
+	await _start()
+	var cd := game.citadel
+	assert_not_null(cd, "기계성 안")
+	assert_eq(cd.region_name(), "기계성")
+	assert_eq(cd.fall_traps.size(), cd.layout.trap_tiles.size(), "함정 판마다 꺼지는 바닥")
+	assert_ge(cd.arrow_traps.size(), 8, "화살 함정 여럿")
+	assert_eq(cd.plates.size(), 3, "발판 셋")
+	assert_not_null(cd.supply_point_by_name("Supply_citadel_gate"))
+	assert_not_null(cd.supply_point_by_name("Supply_throne_ante"))
+	assert_true(cd.arena.is_boss_alive(), "왕좌의 방에 보스가 잠들어 있다")
+	assert_true(cd.arena.boss.dormant)
+	assert_not_null(cd.map_texture())
+	for id: StringName in CitadelLayout.AREAS:
+		var at: Vector2 = cd.area_labels()[id]
+		assert_eq(cd.area_at(at), id, "장소 %s" % id)
+	for i in 240:
+		await wait_physics_frames(1)
+		if cd.is_baked():
+			break
+	assert_true(cd.is_baked(), "길찾기")
+
+
+# --- 꺼지는 바닥 ---
+
+func test_collapsing_floor_traps_and_kills() -> void:
+	await _start()
+	var cd := game.citadel
+	var p := game.player
+	var trap: FallTrap = cd.fall_traps[0]
+	var at := trap.global_position
+	# 땅처럼 보인다: 서 있을 수 있고, 둘레 판과 같은 재질이다.
+	assert_true(trap.armed)
+	assert_false(trap.is_open())
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.0, at + Vector3.DOWN * 2.0, CombatLayers.WORLD)
+	var hit := cd.get_world_3d().direct_space_state.intersect_ray(q)
+	assert_false(hit.is_empty(), "밟기 전에는 바닥이 있다")
+	assert_near((hit.position as Vector3).y, 0.0, 0.05, "둘레 바닥과 같은 높이")
+	# 밟으면 꺼지고 구덩이에 떨어져 갇혀 즉사한다.
+	var died := [false]
+	p.died.connect(func() -> void: died[0] = true)
+	_place(p, at + Vector3.UP * 0.3)
+	for i in 120:
+		await wait_physics_frames(1)
+		if died[0]:
+			break
+	assert_eq(trap.trigger_count, 1, "밟자 꺼졌다")
+	assert_true(died[0], "구덩이에 갇혀 즉사")
+	assert_false(p.alive)
+	assert_eq(trap.catch_count, 1)
+	assert_lt(p.global_position.y, 0.0, "구덩이 속")
+	assert_false(trap.is_open(), "위가 닫혀 갇혔다")
+	# 부활(기존 사망·부활 흐름)하면 함정은 다시 바닥처럼 닫힌다.
+	await wait_seconds(Game.RESPAWN_DELAY + 0.5)
+	assert_true(p.alive, "거점에서 부활")
+	await _hold(10)
+	assert_true(trap.armed, "다시 함정이 된다")
+	hit = cd.get_world_3d().direct_space_state.intersect_ray(q)
+	assert_false(hit.is_empty(), "다시 바닥이 있다")
+
+
+## 몬스터는 밟아도 꺼지지 않는다(플레이어만).
+func test_fall_trap_ignores_monsters() -> void:
+	await _start()
+	var cd := game.citadel
+	var trap: FallTrap = cd.fall_traps[0]
+	var e := EnemyBody.create(&"glitch_robot")
+	cd.add_child(e)
+	e.global_position = trap.global_position + Vector3.UP * 0.3
+	e.reset_physics_interpolation()
+	await _hold(30)
+	assert_eq(trap.trigger_count, 0, "몬스터는 밟아도 그대로")
+	assert_true(e.global_position.y > -0.5, "몬스터는 서 있다")
+	e.queue_free()
+
+
+# --- 화살 함정 ---
+
+func test_arrow_traps_damage_and_can_be_dodged() -> void:
+	await _start()
+	var cd := game.citadel
+	var p := game.player
+	var trap: ArrowTrap = null
+	for t in cd.arrow_traps:
+		if t.mode == ArrowTrap.Mode.PERIODIC:
+			trap = t
+			break
+	assert_not_null(trap)
+	# 화살이 날아가는 줄 위에 서면 맞는다(여러 발).
+	var front := trap.global_position + trap.fire_dir * 2.5
+	_place(p, front, trap.global_position)
+	await _hold(3)
+	var hp0 := p.stats.hp
+	assert_eq(trap.fire(), ArrowTrap.HOLES.size(), "한 번에 여러 발")
+	assert_ge(ArrowTrap.HOLES.size(), 3)
+	await wait_physics_frames(20)
+	assert_lt(p.stats.hp, hp0, "화살에 맞으면 피해")
+	var lost := hp0 - p.stats.hp
+	assert_lt(lost, p.stats.max_hp * 0.5, "한 번에 쓰러질 만큼 세지는 않다(%.0f)" % lost)
+	# 회피(무적 시간)로 피한다.
+	p.stats.hp = p.stats.max_hp
+	await wait_physics_frames(30)
+	hp0 = p.stats.hp
+	p._iframes = 1.0
+	trap.fire()
+	await wait_physics_frames(15)
+	assert_near(p.stats.hp, hp0, 0.01, "회피 중에는 맞지 않는다")
+	# 줄에서 비키면 맞지 않는다(전조가 있다).
+	_place(p, front + trap.fire_dir.cross(Vector3.UP) * 6.0)
+	await wait_physics_frames(3)
+	hp0 = p.stats.hp
+	trap.warn()
+	assert_true(trap._warn > 0.0, "쏘기 전에 전조(붉은 눈·딸깍)")
+	await wait_seconds(ArrowTrap.WARN_TIME + 0.6)
+	assert_near(p.stats.hp, hp0, 0.01, "줄 밖은 안전하다")
+
+
+func test_pressure_plate_fires_linked_trap() -> void:
+	await _start()
+	var cd := game.citadel
+	var plate: PressurePlate = cd.plates[0]
+	var linked: ArrowTrap = plate.traps[0]
+	var shots0 := linked.shots
+	_place(game.player, plate.global_position + Vector3.UP * 0.2)
+	await _hold(6)
+	assert_eq(plate.press_count, 1, "발판을 밟았다")
+	await _hold(int((ArrowTrap.WARN_TIME + 0.3) * 60.0))
+	assert_gt(linked.shots, shots0, "이어진 발사기가 쐈다")
+
+
+# --- 왕좌의 방과 보스 ---
+
+func _enter_throne_room() -> RuinedRobotArena:
+	var arena := game.citadel.arena
+	var p := game.player
+	_place(p, arena.center + Vector3(0, 0.3, 8.0), arena.boss.global_position)
+	await _hold_until(func() -> bool: return arena.fighting, 120)
+	return arena
+
+
+func _kill(e: Enemy) -> void:
+	e._apply_damage(e.hp * 100.0 + 100.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+
+
+func test_throne_room_locks_and_clears_monsters() -> void:
+	await _start("Supply_throne_ante")
+	var cd := game.citadel
+	var arena := cd.arena
+	await _hold(20)
+	# 왕좌를 지키던 로봇이 방 안에 있다.
+	assert_not_null(arena.guards)
+	assert_gt(arena.guards.members.size(), 0, "방 안에 로봇이 있다")
+	var guards := arena.guards.members.duplicate()
+	# 방 밖(앞 방)의 몬스터
+	var outside := EnemyBody.create(&"glitch_robot")
+	cd.add_child(outside)
+	var ante := CitadelLayout.world_rect(CitadelLayout.ANTE)
+	outside.global_position = Vector3(ante.get_center().x + 3.0, 0.2, ante.get_center().y)
+	outside.reset_physics_interpolation()
+	await _hold(3)
+	arena = await _enter_throne_room()
+	assert_true(arena.fighting, "들어서자 보스전이 시작된다")
+	assert_true(arena.is_gate_locked(), "들어온 문이 철창으로 잠긴다")
+	await wait_frames(2)
+	assert_ge(arena.cleared_at_start, guards.size(), "방 안의 몬스터가 사라졌다")
+	for g in guards:
+		assert_false(is_instance_valid(g) and not (g as Node).is_queued_for_deletion(), "지킴이가 꺼졌다")
+	assert_true(is_instance_valid(outside) and not outside.is_queued_for_deletion(), "방 밖의 몬스터는 그대로")
+	# 밖의 몬스터는 들어오지 못한다: 철창이 막고, 어떻게든 들어오면 곧 꺼진다.
+	outside.alert(game.player)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(arena.door_center.x, 1.5, arena.door_center.z + 2.0),
+		Vector3(arena.door_center.x, 1.5, arena.door_center.z - 2.0), CombatLayers.WORLD)
+	var hit := cd.get_world_3d().direct_space_state.intersect_ray(q)
+	assert_false(hit.is_empty(), "철창이 문을 막는다")
+	outside.global_position = arena.center + Vector3(5, 0.2, 5)
+	outside.reset_physics_interpolation()
+	await _hold(40)
+	assert_false(is_instance_valid(outside) and not outside.is_queued_for_deletion(), "싸우는 중 들어온 몬스터는 꺼진다")
+	# 방 밖에서 쏜 공격은 무효
+	var boss := arena.boss
+	boss.break_barrier()
+	var at_door := Vector3(arena.door_center.x, 0.3, arena.door_center.z + 2.5)
+	var ghost := Node3D.new()
+	cd.add_child(ghost)
+	ghost.global_position = at_door
+	var info := DamageInfo.create(200.0, DamageInfo.Kind.GUN, game.player)
+	var hp0 := boss.hp
+	_place(game.player, at_door)
+	assert_true(boss.attack_from_outside(info), "방 밖에 서 있으면")
+	assert_null(boss.receive_hit(info, null), "공격이 닿지 않는다")
+	assert_eq(boss.hp, hp0, "피해 0(무효)")
+	assert_gt(boss.nullified_hits, 0)
+	ghost.queue_free()
+
+
+func test_boss_never_attacks_and_summons_fifteen() -> void:
+	await _start("Supply_throne_ante")
+	var arena := await _enter_throne_room()
+	var boss := arena.boss
+	assert_eq(boss.data.attacks.size(), 0, "공격 패턴이 없다")
+	assert_eq(RuinedRobot.total_to_summon(), 15, "모두 15마리")
+	assert_true(boss.guarded, "깨어나자 방벽")
+	var hp_player := game.player.stats.max_hp
+	var species := {}
+	var total := 0
+	for wave in RuinedRobot.WAVES.size():
+		assert_true(await _hold_until(func() -> bool: return boss.waves > wave and boss.minions_alive() > 0, 600),
+			"%d번째 무리를 부른다" % (wave + 1))
+		var made := boss.alive_minions()
+		assert_eq(made.size(), RuinedRobot.WAVES[wave].x + RuinedRobot.WAVES[wave].y, "무리 크기")
+		for m in made:
+			species[m.data.id] = int(species.get(m.data.id, 0)) + 1
+			assert_true(m.data.id == CitySpecies.GLITCH or m.data.id == CitySpecies.SPIDER, "오류 로봇이나 로봇 거미")
+			assert_eq(m.data.level, RuinedRobot.FIXED_LEVEL, "Lv 26")
+			assert_true(m.summoned, "소환수(경험치만)")
+			assert_true(arena.contains(m.global_position), "방 안에 나온다")
+		total += made.size()
+		# 방벽: 부른 것이 남아 있으면 피해 0
+		var hp0 := boss.hp
+		assert_null(boss.receive_hit(DamageInfo.create(300.0, DamageInfo.Kind.GUN, game.player), null), "방벽이 막는다")
+		boss._apply_damage(300.0, DamageInfo.create(300.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+		assert_eq(boss.hp, hp0, "피해 0")
+		assert_true(String(arena.boss_bar_state().hint).contains("남은"), "몇 마리 남았는지 안내")
+		assert_false(boss.heart_exposed())
+		for m in made.slice(0, made.size() - 1):
+			_kill(m)
+		await wait_physics_frames(3)
+		assert_true(boss.guarded, "하나라도 남으면 방벽")
+		_kill(made[made.size() - 1])
+		await wait_physics_frames(3)
+	assert_eq(total, 15, "15마리")
+	assert_eq(int(species.get(CitySpecies.GLITCH, 0)) + int(species.get(CitySpecies.SPIDER, 0)), 15)
+	assert_gt(int(species.get(CitySpecies.GLITCH, 0)), 0, "오류 로봇이 섞여 있다")
+	assert_gt(int(species.get(CitySpecies.SPIDER, 0)), 0, "로봇 거미가 섞여 있다")
+	await _hold(5)
+	assert_false(boss.guarded, "15마리를 다 쓰러뜨리면 방벽이 꺼진다")
+	assert_true(boss.heart_exposed(), "「멈춘 심장」이 드러난다")
+	assert_true(String(arena.boss_bar_state().hint).contains("멈춘 심장"))
+	# 보스는 공격하지 않는다: 곁에 오래 서 있어도 피해가 없다.
+	_place(game.player, boss.global_position + Vector3(0, 0.3, 5.0), boss.global_position)
+	game.player.stats.hp = hp_player
+	for i in 240:
+		await wait_physics_frames(1)
+	assert_near(game.player.stats.hp, hp_player, 0.01, "보스는 공격하지 않는다")
+	assert_eq(boss.waves, RuinedRobot.WAVES.size(), "더 부르지 않는다")
+	var hit := boss.receive_hit(DamageInfo.create(40.0, DamageInfo.Kind.GUN, game.player), null)
+	assert_not_null(hit, "이제 맞는다")
+	boss._apply_damage(boss.hp + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+	await wait_physics_frames(3)
+	assert_false(boss.is_alive(), "쓰러뜨렸다")
+	assert_true(GameState.boss_defeated(&"ruined_robot"))
+	assert_false(arena.is_gate_locked(), "철창이 열린다")
+
+
+func test_first_kill_rewards_and_reset() -> void:
+	await _start("Supply_throne_ante")
+	var arena := await _enter_throne_room()
+	var boss := arena.boss
+	await _hold_until(func() -> bool: return boss.minions_alive() > 0, 300)
+	var kept := boss.alive_minions()
+	assert_gt(kept.size(), 0)
+	# 쓰러지면 싸움이 처음으로: 부른 로봇이 사라지고 다시 잠들며 철창이 열리고 지킴이가 다시 선다.
+	game.player.stats.take_damage(99999.0)
+	await wait_physics_frames(4)
+	for m in kept:
+		assert_false(is_instance_valid(m) and not m.is_queued_for_deletion(), "부른 로봇이 사라진다")
+	assert_true(boss.dormant, "다시 잠든다")
+	assert_false(arena.is_gate_locked(), "철창이 열린다")
+	assert_eq(boss.summoned_total, 0)
+	await wait_seconds(Game.RESPAWN_DELAY + 0.5)
+	await _hold(10)
+	assert_gt(arena.guards.members.size(), 0, "왕좌 지킴이가 다시 선다")
+	# 첫 처치 보상
+	arena = await _enter_throne_room()
+	boss = arena.boss
+	boss.despawn_minions(false)
+	boss.summoned_total = RuinedRobot.total_to_summon()
+	boss.waves = RuinedRobot.WAVES.size()
+	boss.break_barrier()
+	boss._apply_damage(boss.hp + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, game.player), Hurtbox.Zone.NORMAL)
+	await wait_physics_frames(3)
+	assert_true(GameState.boss_defeated(&"ruined_robot"), "처치 기록")
+	assert_true(GameState.titles.has(&"ruin_stopper"), "칭호")
+	assert_eq(TitleDB.title_name(&"ruin_stopper"), "파멸을 멈춘 자")
+	assert_eq(GameState.item_count(&"ruin_core"), 1, "파멸된 핵")
+	var stored := false
+	for it in GameState.warehouse:
+		if it.custom_name == "멈춘 심장의 칼날":
+			stored = true
+	assert_true(stored, "유니크 도검이 창고로")
+	assert_true(GameState.boss_loot_pending(&"ruined_robot"), "바닥에 「파멸의 레일건」")
+	var loot := 0
+	for n in runner.get_tree().root.find_children("*", "WeaponPickup", true, false):
+		if (n as WeaponPickup).boss_loot == &"ruined_robot":
+			loot += 1
+	assert_eq(loot, 1, "쓰러진 자리에 무기 하나")
+	assert_ne(arena.next_portal_spot, Vector3.ZERO, "다음 지역 포탈 자리(아직 닫힘)")
