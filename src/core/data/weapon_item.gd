@@ -13,7 +13,7 @@ const UPGRADE_STEP := 0.08
 ## 강화 단계별 은화(무기 공방, +1·+2·+3). 팔 때는 강화에 쓴 은화도 절반을 쳐 준다.
 const UPGRADE_SILVER: Array[int] = [400, 800, 1500]
 ## 값이 정해진 무기(기본 무기 id → 시장가치 은화). 그 등급 범위 안에서만 쓴다.
-## 무지개 뿅망치(meme)는 게임에서 가장 비싼 무기다: 은화 3,508,200 = 3억 5082만 원.
+## 무지개 뿅망치(meme)는 지금 얻을 수 있는 가장 비싼 무기다: 은화 3,508,200 = 3억 5082만 원(ROYAL·GOD는 아직 얻는 길이 없다).
 const FIXED_VALUES := {&"rainbow_mallet": 3_508_200}
 
 static var _next_uid: int = 1
@@ -238,7 +238,7 @@ func to_dict() -> Dictionary:
 
 
 ## 저장 문서에서 되살린다. 알 수 없는 무기면 null.
-## 12단계 등급은 "grade"에 있다. 예전 저장(6단계 희귀도 "rarity")은 같은 이름의 등급으로 옮긴다(예전 유니크 → 유니크).
+## 등급(지금 14단계)은 "grade"에 있다. 예전 저장(6단계 희귀도 "rarity")은 같은 이름의 등급으로 옮긴다(예전 유니크 → 유니크).
 static func from_dict(d: Dictionary) -> WeaponItem:
 	var base := StringName(d.get("base", ""))
 	if GameDB.weapon(base) == null and GameDB.melee(base) == null:

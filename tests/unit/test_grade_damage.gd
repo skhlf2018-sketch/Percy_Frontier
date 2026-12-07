@@ -1,8 +1,10 @@
 extends TestCase
 ## 등급별 피해 배수(사장님 결정: 일반과 전설의 피해 차이가 아주 크게 난다, 등급이 높을수록 훨씬 세다).
 ## 일반은 예전 피해 그대로(×1), 전설은 ×3, 그 위는 더 가파르게 오른다. 시장가치와 저장(등급만 남는다)은 그대로다.
+## meme 위의 ROYAL ×60 · GOD ×100은 사장님이 정한 값이다(곡선보다 크게 뛴다).
 
-const ORDER: Array[String] = ["일반", "초일반", "레어", "에픽", "전설", "신화", "유니크", "울트라", "슈퍼", "개발자", "해커", "meme"]
+const ORDER: Array[String] = ["일반", "초일반", "레어", "에픽", "전설", "신화", "유니크", "울트라", "슈퍼", "개발자", "해커", "meme",
+	"ROYAL", "GOD"]
 
 
 func after_each() -> void:
@@ -61,15 +63,32 @@ func test_legendary_hits_three_times_harder_than_common() -> void:
 
 
 func test_grades_above_legendary_climb_steeper() -> void:
-	# 전설까지는 등급마다 약 1.3배, 그 위는 약 1.4배씩.
+	# 전설까지는 등급마다 약 1.3배, 그 위 meme까지는 약 1.4배씩.
 	for t in range(1, ItemRarity.Tier.LEGENDARY + 1):
 		var step := ItemRarity.damage_mult(t) / ItemRarity.damage_mult(t - 1)
 		assert_true(step >= 1.25 and step <= 1.4, "%s: 한 등급에 %.2f배" % [ORDER[t], step])
-	for t in range(ItemRarity.Tier.LEGENDARY + 1, ItemRarity.COUNT):
+	for t in range(ItemRarity.Tier.LEGENDARY + 1, ItemRarity.Tier.MEME + 1):
 		var step := ItemRarity.damage_mult(t) / ItemRarity.damage_mult(t - 1)
 		assert_true(step >= 1.38 and step <= 1.45, "%s: 한 등급에 %.2f배(더 가파르다)" % [ORDER[t], step])
 	assert_near(ItemRarity.damage_mult(ItemRarity.Tier.UNIQUE), 6.0, 0.001, "유니크 ×6")
 	assert_near(ItemRarity.damage_mult(ItemRarity.Tier.MEME), 34.0, 0.001, "meme ×34")
+
+
+func test_royal_and_god_damage_are_boss_numbers() -> void:
+	# 사장님 지시: "ROYAL 등급 추가하고 60배, GOD 등급 추가 후 100배"
+	assert_near(ItemRarity.damage_mult(ItemRarity.Tier.ROYAL), 60.0, 0.001, "ROYAL ×60")
+	assert_near(ItemRarity.damage_mult(ItemRarity.Tier.GOD), 100.0, 0.001, "GOD ×100")
+	assert_eq(ItemRarity.damage_text(ItemRarity.Tier.ROYAL), "×60")
+	assert_eq(ItemRarity.damage_text(ItemRarity.Tier.GOD), "×100")
+	var rifle := WeaponItem.create(&"rifle_bfa3", ItemRarity.Tier.GOD)
+	assert_true(rifle.stat_line().begins_with("피해 1400 ·"), "GOD 소총 14 × 100: %s" % rifle.stat_line())
+	assert_true(rifle.stat_line().ends_with("등급 피해 ×100"))
+	var sword := WeaponItem.create(&"sword_survey", ItemRarity.Tier.ROYAL)
+	assert_true(sword.stat_line().begins_with("약공격 1440 · 강공격 3600"), "ROYAL 도검 24·60 × 60: %s" % sword.stat_line())
+	# 강화·예리함은 그 위에 곱한다.
+	var keen := WeaponItem.create(&"rifle_bfa3", ItemRarity.Tier.GOD, [&"keen"] as Array[StringName])
+	keen.upgrade = 3
+	assert_near(keen.damage_mult(), 100.0 * (1.0 + 3.0 * WeaponItem.UPGRADE_STEP) * 1.1, 0.0001, "GOD × 강화 × 예리함")
 
 
 func test_screen_numbers_differ_by_grade() -> void:
@@ -96,8 +115,8 @@ func test_upgrade_and_keen_stack_on_grade() -> void:
 	it.upgrade = 2
 	assert_near(it.damage_mult(), 3.0 * (1.0 + 2.0 * WeaponItem.UPGRADE_STEP) * 1.1, 0.0001, "등급 × 강화 × 예리함")
 	assert_near(it.grade_damage_mult(), 3.0, 0.0001)
-	# 보스가 주는 유니크 「늪턱의 송곳」(예리함)
-	var awl := WeaponDrops.named_item(&"maw_awl")
+	# 보스가 주는 「늪턱의 송곳」(예리함)이 유니크로 나왔을 때(보스 보상은 전설~유니크 가운데 하나라 등급을 정해 만든다)
+	var awl := WeaponDrops.named_item(&"maw_awl", ItemRarity.Tier.UNIQUE)
 	assert_near(awl.damage_mult(), 6.0 * 1.1, 0.0001, "유니크 ×6, 예리함 +10%")
 
 
