@@ -15,6 +15,8 @@ signal landed(fall_speed: float)
 ## 몬스터가 이 플레이어에게 퀴즈를 냈다 / 퀴즈가 끝났다(답함·시간 초과·취소)
 signal quiz_posed(session: QuizSession)
 signal quiz_closed(session: QuizSession)
+## 벽 속·땅 밑에 끼어 가까운 빈자리로 꺼내졌다(어디서 → 어디로)
+signal unstuck(from: Vector3, to: Vector3)
 
 const STAND_HEIGHT := 1.8
 const CROUCH_HEIGHT := 1.1
@@ -73,6 +75,27 @@ const MAX_RANGED_ATTACKERS := 2
 const COMBAT_LINGER := 5.0
 ## 퀴즈가 떠 있는 동안의 게임 속도(생각할 시간: 다른 몬스터와 날아오는 것도 느려진다)
 const QUIZ_TIME_SCALE := 0.3
+
+## 벽 끼임 막기(사장님이 찾은 버그: 피라미드·나무에 붙어 도약하면 몸이 벽 속에 끼고, 적의 공격이 벽에 막혀 무적이 되던 것).
+## 원인: 적은 플레이어와 부딪치지 않고 플레이어만 적과 부딪친다. 적 몸통이 등에 붙거나 겹친 채 벽 쪽으로 도약·회피하면
+## 물리 엔진(Jolt)이 적과 벽 사이에 낀 몸을 벽 속으로 밀어 넣고(0.3~0.5m), 멈춘 뒤에는 꺼내 주지 않았다.
+## 몸을 이만큼(m) 줄여도 벽·땅과 겹치면 "벽 속에 들어갔다"고 본다. 그보다 얕은 닿음은 물리 엔진이 스스로 푼다.
+const EMBED_TOLERANCE := 0.1
+## 벽 속(또는 땅 밑)에 이만큼 연달아 있으면 가까운 빈자리로 꺼낸다(물리 프레임).
+const STUCK_FRAMES := 3
+## 움직임이 이만큼 연달아 되돌려지면(벽 속으로만 밀린다) 가까운 빈자리로 꺼낸다(물리 프레임).
+const REVERT_FRAMES := 20
+## 적 몸통과 이만큼(m) 넘게 겹치면 그 적과는 부딪치지 않는다(겹친 적이 플레이어를 벽 속으로 밀어 넣지 못하게).
+const ENEMY_OVERLAP_IGNORE := 0.03
+## 마지막으로 안전하게 서 있던 자리가 이보다 가까우면 그리로 꺼낸다. 멀면 둘레의 빈자리를 찾는다(m).
+const SAFE_RETURN_RANGE := 8.0
+## 한 물리 프레임에 이보다 멀리 옮겨졌으면 순간 이동(부활·지역 이동·불러오기)으로 본다(m).
+const TELEPORT_DISTANCE := 3.0
+## 머리 위 이 거리 안에 땅(높이 지도)의 아랫면이 보이면 땅 밑에 빠진 것이다(m).
+const UNDERGROUND_PROBE := 8.0
+## 떨어지는 중 발밑 이 거리 안에 아무것도 없는 프레임이 이만큼 이어지면(세계 밖·땅 밑으로 빠졌다) 안전한 자리로 되돌린다.
+const VOID_PROBE := 400.0
+const VOID_FRAMES := 20
 
 @onready var head: Node3D = $Head
 @onready var camera_rig: CameraRig = $Head/CameraRig
@@ -152,6 +175,17 @@ var thorns_left: float = 0.0
 var thorns_skill: SkillData = null
 ## 스킬 「모래 숨기」: 땅속에 숨어 있는 남은 시간(무적, 적의 눈에 보이지 않음)
 var _burrow_left: float = 0.0
+
+## 벽 끼임 막기: 마지막으로 벽 밖·땅 위에 안전하게 서 있던 자리(없으면 INF), 지난 물리 프레임이 끝난 자리
+var _safe_position := Vector3.INF
+var _last_end_position := Vector3.INF
+var _stuck_frames: int = 0
+var _revert_frames: int = 0
+var _void_frames: int = 0
+## 몸이 겹쳐 있어 부딪치지 않게 해 둔 적 몸통(겹침이 풀리면 다시 부딪친다)
+var _ghost_bodies: Dictionary = {}
+var _embed_shape := CapsuleShape3D.new()
+var _ghost_shape := CapsuleShape3D.new()
 
 
 func _ready() -> void:
@@ -403,7 +437,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if _mantling:
 		_process_mantle(delta)
+		_last_end_position = global_position
 		return
+	_guard_before_move()
 	_update_crouch(delta)
 	var input_dir := Vector2.ZERO
 	if can_act():
@@ -412,7 +448,9 @@ func _physics_process(delta: float) -> void:
 	_apply_movement(input_dir, delta)
 	_apply_jump()
 	var pre_velocity_y := velocity.y
+	var pre_move := global_position
 	move_and_slide()
+	_guard_after_move(pre_move)
 	_after_move(pre_velocity_y, delta)
 	_update_interaction()
 	_update_recoil_return(delta)
@@ -717,7 +755,11 @@ func try_dodge() -> bool:
 
 
 ## 회피·도약 스킬처럼 정해진 속도로 움직인다. 무적 시간을 함께 줄 수 있다.
+## 무적은 iframes 뒤에 반드시 끝난다(_tick_timers가 매 프레임 줄인다). 강제 이동도 time 뒤에 끝난다:
+## 미끄러지는 중이면 미끄러짐을 끝내고 시작한다(예전에는 미끄러짐이 끝날 때까지 멈춰 있다가 무적이 끝난 뒤 다시 움직였다).
 func start_forced_motion(vel: Vector3, time: float, iframes: float) -> void:
+	if sliding:
+		_end_slide()
 	_forced_velocity = vel
 	_forced_time = time
 	_iframes = maxf(_iframes, iframes)
@@ -760,7 +802,13 @@ func try_mantle() -> bool:
 	var target: Vector3 = down.position + Vector3.UP * 0.02
 	if not _has_room_at(target):
 		return false
+	# 넘기는 길(먼저 위로, 이어서 앞으로)은 충돌 검사 없이 옮기므로, 올라선 높이의 제자리에도 몸이 들어갈 틈이 있어야 한다
+	# (머리 위가 막혔으면 넘지 않는다: 막힌 곳을 뚫고 올라가지 않게).
+	if not _has_room_at(Vector3(global_position.x, target.y, global_position.z)):
+		return false
 	_mantling = true
+	# 도약·회피 도중 넘기면 강제 이동은 여기서 끝난다(넘기는 동안 멈춰 있다가 나중에 다시 움직이지 않게).
+	_forced_time = 0.0
 	_mantle_from = global_position
 	_mantle_to = target
 	_mantle_t = 0.0
@@ -798,6 +846,221 @@ func _process_mantle(delta: float) -> void:
 		if not _can_stand():
 			crouching = true
 			_set_collision_height(CROUCH_HEIGHT)
+
+
+# --- 벽 끼임 막기(설명은 EMBED_TOLERANCE) ---
+# (1) 겹친 적 몸통과는 부딪치지 않는다: 적이 몸을 벽 속으로 밀어 넣지 못한다.
+# (2) 움직인 결과가 벽 속이거나 몸 중심이 벽·땅 면을 뚫고 지나갔으면 그 움직임을 되돌린다.
+# (3) 그래도 벽 속·땅 밑에 끼어 있으면(밖에서 옮겨졌다 등) 마지막 안전한 자리나 가까운 빈자리로 꺼낸다.
+
+## 물리 프레임마다 움직이기 전에: 순간 이동을 알아채고, 겹친 적과의 충돌을 끄고, 끼어 있으면 꺼낸다.
+func _guard_before_move() -> void:
+	var here := global_position
+	if _last_end_position == Vector3.INF or here.distance_to(_last_end_position) > TELEPORT_DISTANCE:
+		_safe_position = Vector3.INF
+		_stuck_frames = 0
+		_revert_frames = 0
+		_void_frames = 0
+	_update_ghost_bodies()
+	var stuck := is_embedded_in_world() or is_under_terrain()
+	if stuck:
+		_stuck_frames += 1
+		if _stuck_frames >= STUCK_FRAMES:
+			escape_from_wall()
+		return
+	_stuck_frames = 0
+	# 안전한 자리: 바닥에 서 있고 몸 한가운데 바로 밑에도 바닥이 있다(난간 모서리에 걸친 자리는 빼서 되돌려도 다시 떨어지지 않게).
+	if is_on_floor() and _has_ground_below(here, 0.6):
+		_safe_position = here
+	# 세계 밖·땅 밑으로 떨어지고 있다(발밑에 아무것도 없다).
+	if not is_on_floor() and velocity.y < -12.0 and not _has_ground_below(here, VOID_PROBE):
+		_void_frames += 1
+		if _void_frames >= VOID_FRAMES:
+			escape_from_wall()
+	else:
+		_void_frames = 0
+
+
+## 움직인 뒤에: 벽 속으로 들어갔거나 몸 중심이 벽·땅 면을 뚫고 지나갔으면 이번 움직임을 되돌린다.
+func _guard_after_move(pre_move: Vector3) -> void:
+	var moved := global_position - pre_move
+	if moved.length_squared() < 1e-8 or moved.length() > TELEPORT_DISTANCE:
+		_revert_frames = 0
+		_last_end_position = global_position
+		return
+	var bad := _crosses_surface(pre_move, global_position)
+	if not bad and is_embedded_in_world() and not _embedded_at(pre_move):
+		bad = true
+	if bad:
+		global_position = pre_move
+		velocity = Vector3.ZERO
+		_forced_time = 0.0
+		_revert_frames += 1
+		if _revert_frames >= REVERT_FRAMES:
+			escape_from_wall()
+	else:
+		_revert_frames = 0
+	_last_end_position = global_position
+
+
+## 몸이 벽·땅(WORLD) 속으로 EMBED_TOLERANCE보다 깊이 들어가 있는지
+func is_embedded_in_world() -> bool:
+	return _embedded_at(global_position)
+
+
+func _embedded_at(feet: Vector3) -> bool:
+	if not is_inside_tree():
+		return false
+	var h := _capsule.height
+	# 줄인 몸은 원래 몸과 반구 중심이 같다: 어디에 닿아도 "EMBED_TOLERANCE보다 깊이 들어갔는가"를 잰다.
+	_embed_shape.radius = RADIUS - EMBED_TOLERANCE
+	_embed_shape.height = h - EMBED_TOLERANCE * 2.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _embed_shape
+	q.transform = Transform3D(Basis(), feet + Vector3.UP * (h * 0.5))
+	q.collision_mask = CombatLayers.WORLD
+	q.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## 땅(높이 지도) 밑에 빠져 있는지: 머리 위에서 땅의 아랫면이 보인다. 땅은 한 겹이라 그 밑에 설 자리는 없다.
+func is_under_terrain() -> bool:
+	return _under_terrain_at(global_position, _capsule.height)
+
+
+func _under_terrain_at(feet: Vector3, height: float) -> bool:
+	if not is_inside_tree():
+		return false
+	var top := feet + Vector3.UP * (height - RADIUS)
+	var q := PhysicsRayQueryParameters3D.create(top, top + Vector3.UP * UNDERGROUND_PROBE, CombatLayers.WORLD, [get_rid()])
+	q.hit_back_faces = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return false
+	var body_rid: RID = hit.rid
+	var shape_index: int = hit.shape
+	if shape_index < 0 or shape_index >= PhysicsServer3D.body_get_shape_count(body_rid):
+		return false
+	var shape_rid := PhysicsServer3D.body_get_shape(body_rid, shape_index)
+	return PhysicsServer3D.shape_get_type(shape_rid) == PhysicsServer3D.SHAPE_HEIGHTMAP
+
+
+## 아래쪽 반구 중심이 a에서 b로 가는 사이에 벽·땅 면을 뚫고 지나갔는지(정상이면 몸 중심선은 늘 면에서 반지름만큼 떨어져 있다)
+func _crosses_surface(a: Vector3, b: Vector3) -> bool:
+	var lift := Vector3.UP * RADIUS
+	var q := PhysicsRayQueryParameters3D.create(a + lift, b + lift, CombatLayers.WORLD, [get_rid()])
+	q.hit_back_faces = true
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _has_ground_below(from: Vector3, depth: float) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.5, from + Vector3.DOWN * depth, CombatLayers.WORLD, [get_rid()])
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## 몸과 ENEMY_OVERLAP_IGNORE 넘게 겹친 적 몸통과는 부딪치지 않게 하고, 겹침이 풀린 몸통과는 다시 부딪치게 한다.
+## (적은 플레이어와 부딪치지 않으므로 걸어 들어와 겹칠 수 있다. 겹친 채로 부딪치면 물리 엔진이 플레이어를 벽 쪽으로 밀어낸다.)
+func _update_ghost_bodies() -> void:
+	var now: Dictionary = {}
+	if is_inside_tree():
+		_ghost_shape.radius = RADIUS - ENEMY_OVERLAP_IGNORE
+		_ghost_shape.height = _capsule.height - ENEMY_OVERLAP_IGNORE * 2.0
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = _ghost_shape
+		q.transform = collision_shape.global_transform
+		q.collision_mask = CombatLayers.ENEMY
+		q.exclude = [get_rid()]
+		for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 16):
+			var body := hit.collider as PhysicsBody3D
+			if body == null:
+				continue
+			now[body] = true
+			if not _ghost_bodies.has(body):
+				add_collision_exception_with(body)
+	for b: Variant in _ghost_bodies.keys():
+		if now.has(b):
+			continue
+		if is_instance_valid(b):
+			remove_collision_exception_with(b as PhysicsBody3D)
+	_ghost_bodies = now
+
+
+## 벽 속·땅 밑에 끼었을 때 가까운 빈자리로 꺼낸다. 꺼냈으면 true.
+## 순서: 마지막으로 안전하게 서 있던 자리(가까우면) → 둘레를 넓혀 가며 찾은 가장 가까운 빈자리 → 그 자리의 가장 높은 바닥.
+func escape_from_wall() -> bool:
+	var from := global_position
+	var spot := _find_free_spot(from)
+	_stuck_frames = 0
+	_revert_frames = 0
+	_void_frames = 0
+	if spot == Vector3.INF:
+		# 못 찾았으면 잠시 뒤 다시 찾는다(찾기는 무거우니 매 프레임 하지 않는다).
+		_stuck_frames = -30
+		_void_frames = -30
+		return false
+	global_position = spot
+	velocity = Vector3.ZERO
+	_forced_time = 0.0
+	_end_slide()
+	_mantling = false
+	_safe_position = spot
+	_last_end_position = spot
+	reset_physics_interpolation()
+	unstuck.emit(from, spot)
+	return true
+
+
+func _find_free_spot(from: Vector3) -> Vector3:
+	if _safe_position != Vector3.INF and from.distance_to(_safe_position) <= SAFE_RETURN_RANGE \
+			and _spot_is_free(_safe_position):
+		return _safe_position
+	# 반지름을 잘게 늘려 가장 가까운 빈자리를 고른다(문틀에서 철창에 끼면 몸이 더 들어가 있던 쪽으로 나온다).
+	for r: float in [0.25, 0.4, 0.55, 0.7, 0.9, 1.15, 1.45, 1.8, 2.3, 3.0, 4.0, 5.5]:
+		for lift: float in [0.0, 1.3, 2.6]:
+			for k in 16:
+				var a := TAU * float(k) / 16.0
+				var p := from + Vector3(cos(a) * r, lift + 0.5, sin(a) * r)
+				var g := _floor_under(p, 6.5)
+				if g != Vector3.INF and _spot_is_free(g):
+					return g
+	var top := _floor_under(from + Vector3.UP * 60.0, 140.0)
+	if top != Vector3.INF and _spot_is_free(top):
+		return top
+	# 아주 깊이 빠졌으면 하늘 높이에서 내려다본다.
+	top = _floor_under(Vector3(from.x, 600.0, from.z), 1200.0)
+	if top != Vector3.INF and _spot_is_free(top):
+		return top
+	if _safe_position != Vector3.INF and _spot_is_free(_safe_position):
+		return _safe_position
+	return Vector3.INF
+
+
+## point 아래(depth 안)의 디딜 수 있는 바닥에 선 발 위치(없으면 INF)
+func _floor_under(point: Vector3, depth: float) -> Vector3:
+	var q := PhysicsRayQueryParameters3D.create(point, point + Vector3.DOWN * depth, CombatLayers.WORLD, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return Vector3.INF
+	var n: Vector3 = hit.normal
+	if n.y < 0.6:
+		return Vector3.INF
+	var at: Vector3 = hit.position
+	return at + Vector3.UP * 0.03
+
+
+## 발을 feet에 두고 선 몸이 벽·땅과 겹치지 않고 땅 밑도 아닌지
+func _spot_is_free(feet: Vector3) -> bool:
+	var shape := CapsuleShape3D.new()
+	shape.radius = RADIUS - 0.02
+	shape.height = STAND_HEIGHT - 0.04
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform = Transform3D(Basis(), feet + Vector3.UP * (STAND_HEIGHT * 0.5 + 0.02))
+	q.collision_mask = CombatLayers.WORLD
+	q.exclude = [get_rid()]
+	if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+		return false
+	return not _under_terrain_at(feet, STAND_HEIGHT)
 
 
 # --- 상호작용 ---
@@ -1080,7 +1343,13 @@ func respawn_at(xform: Transform3D) -> void:
 	pitch = 0.0
 	velocity = Vector3.ZERO
 	_forced_time = 0.0
+	_iframes = 0.0
 	_mantling = false
+	_safe_position = Vector3.INF
+	_last_end_position = xform.origin
+	_stuck_frames = 0
+	_revert_frames = 0
+	_void_frames = 0
 	_recoil_pool = Vector2.ZERO
 	crouching = false
 	_crouch_toggled = false
