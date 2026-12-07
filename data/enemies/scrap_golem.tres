@@ -1,0 +1,103 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"fist_swipe"
+display_name = "고철 주먹"
+kind = 0
+max_range = 3.4
+windup = 0.7
+active_time = 0.2
+recovery = 0.8
+cooldown = 2.0
+damage = 24
+reach = 3.2
+hit_angle_deg = 100
+knockback = 6
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"scrap_slam"
+display_name = "고철 내려찍기"
+kind = 0
+parryable = false
+max_range = 4.5
+windup = 1.2
+active_time = 0.25
+recovery = 1.2
+cooldown = 4.5
+damage = 34
+reach = 4.5
+hit_angle_deg = 360
+knockback = 10
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"magnet_pull"
+display_name = "자석 끌어당기기"
+kind = 5
+parryable = false
+min_range = 5.0
+max_range = 16.0
+windup = 1.0
+active_time = 0.8
+recovery = 0.8
+cooldown = 9.0
+damage = 6
+knockback = -14
+token_group = 0
+
+[sub_resource type="Resource" id="Atk_3"]
+script = ExtResource("1_atk")
+id = &"scrap_throw"
+display_name = "고철 던지기"
+kind = 3
+parryable = false
+min_range = 6.0
+max_range = 26.0
+windup = 1.1
+active_time = 0.1
+recovery = 0.8
+cooldown = 4.5
+damage = 20
+knockback = 6
+token_group = 2
+projectile_speed = 15
+projectile_gravity = 9
+projectile_blast_radius = 2.6
+
+[resource]
+script = ExtResource("2_data")
+id = &"scrap_golem"
+display_name = "고철 거인"
+family = "고철 로봇"
+threat_tier = 3
+combat_role = "근접·끌어당김"
+description = "고철 야적장의 쇠붙이가 가슴의 자석 코어에 달라붙어 생긴 거인(키 3.4m). 낡은 차 문, 파이프, 타이어가 몸이다. 고철 주먹(막을 수 있다), 고철 내려찍기(둘레를 친다 — 막을 수 없다), 고철 던지기, 그리고 자석으로 상대를 끌어당긴다. 끌어당기거나 내려찍은 뒤에는 가슴의 자석 코어가 파랗게 드러난다(약점). 야적장에서만 산다."
+model_id = &"scrap_golem"
+max_hp = 1200
+defense = 0.2
+walk_speed = 1.8
+run_speed = 4.4
+turn_speed_deg = 160
+poise = 220
+stagger_duration = 1.2
+mass_kg = 1800
+sight_range = 30
+sight_fov_deg = 160
+proximity_sense = 5.0
+hearing_mult = 0.8
+leash_radius = 45
+burn_mult = 0.6
+shock_mult = 1.2
+bleed_mult = 0.0
+poison_mult = 0.0
+level = 25
+xp_reward = 520
+resonance_on_kill = 18
+ammo_drop_chance = 0.9
+heal_drop_chance = 0.35
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2"), SubResource("Atk_3")])

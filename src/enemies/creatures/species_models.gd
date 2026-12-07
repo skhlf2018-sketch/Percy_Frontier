@@ -114,6 +114,8 @@ static func template(model_id: StringName) -> RigTemplate:
 				b = goblin(model_id)
 			elif JungleModels.has_model(model_id):
 				b = JungleModels.build(model_id)
+			elif CityModels.has_model(model_id):
+				b = CityModels.build(model_id)
 	if b == null:
 		return null
 	var t := b.build()

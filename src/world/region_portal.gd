@@ -16,6 +16,8 @@ const VEIL_SHADER := preload("res://assets/shaders/portal_veil.gdshader")
 @export var required_boss: StringName = &""
 ## 이 포탈이 데려가는 지역(RegionDB)
 @export var destination: StringName = &""
+## 문틀 모양: &"" 돌 문틀(사막·숲), &"tech" 강철과 네온 문틀(4지역 포디 시티 안의 포탈)
+@export var frame_style: StringName = &""
 
 var _visual: Node3D
 var _shape: CollisionShape3D
@@ -153,6 +155,9 @@ func _build() -> void:
 ## 돌 문틀: 두 단의 둥근 받침, 돌을 쌓은 두 기둥, 고리를 감싸는 아치 돌(가운데 쐐기돌), 기둥 앞면에 빛나는 새김 글자.
 ## 사막(세디아) 쪽 포탈은 모래 빛 사암에 모래가 쌓였고, 퍼시 외곽권 쪽은 이끼 낀 회색 돌이다.
 func _build_frame(col: Color) -> void:
+	if frame_style == &"tech":
+		_build_tech_frame(col)
+		return
 	var in_desert := destination != RegionDB.SEDIA and destination != RegionDB.PYRAMID
 	var stone_col := Color(0.84, 0.74, 0.6) if in_desert else Color(0.56, 0.53, 0.48)
 	var b := MeshKit.Builder.new()
@@ -203,6 +208,38 @@ func _build_frame(col: Color) -> void:
 	_visual.add_child(rune_mi)
 
 
+## 강철 문틀(포디 시티): 둥근 강철 받침, 각진 두 기둥과 고리를 감싸는 팔각 테, 기둥 앞면의 빛나는 띠.
+func _build_tech_frame(col: Color) -> void:
+	var b := MeshKit.Builder.new()
+	b.tangents = true
+	b.grain = false
+	b.default_bevel = 0.04
+	var steel := Color(0.22, 0.23, 0.26)
+	b.frustum(Vector3(0, -0.2, 0), Vector3(0, 0.18, 0), 2.6, 2.5, 8, steel)
+	b.frustum(Vector3(0, 0.18, 0), Vector3(0, 0.3, 0), 2.1, 2.1, 8, steel.lightened(0.08))
+	var strips := MeshKit.Builder.new()
+	for side: float in [-1.0, 1.0]:
+		b.box(Vector3(side * 2.02, 2.2, 0), Vector3(0.5, 4.0, 0.62), steel)
+		b.box(Vector3(side * 2.02, 4.35, 0), Vector3(0.7, 0.3, 0.75), steel.lightened(0.05))
+		for face: float in [-1.0, 1.0]:
+			strips.box(Vector3(side * 2.02, 2.2, face * 0.32), Vector3(0.1, 3.4, 0.02), col)
+	var c := Vector3(0, 2.15, 0)
+	for i in 8:
+		var a := TAU * (float(i) + 0.5) / 8.0
+		var dir := Vector3(cos(a), sin(a), 0)
+		b.box(c + dir * 1.9, Vector3(1.5, 0.3, 0.5), steel.lightened(0.04), Basis(Vector3.BACK, a + PI * 0.5))
+	var frame := MeshInstance3D.new()
+	frame.name = "Frame"
+	frame.mesh = b.commit()
+	frame.material_override = CityKit.metal_material()
+	_visual.add_child(frame)
+	var rune_mi := MeshInstance3D.new()
+	rune_mi.mesh = strips.commit()
+	rune_mi.material_override = _ring_mat
+	rune_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_visual.add_child(rune_mi)
+
+
 ## 이름 뒤에 붙는 조사 "로/으로"(받침이 있으면 "으로", ㄹ 받침과 받침 없음은 "로")
 static func ro_particle(word: String) -> String:
 	if word.is_empty():
@@ -214,10 +251,12 @@ static func ro_particle(word: String) -> String:
 	return "로" if jong == 0 or jong == 8 else "으로"
 
 
-## 목적지별 빛깔: 세디아(대피라미드)는 모래빛 금색, 써디 정글은 짙은 풀빛, 퍼시 외곽권은 숲빛 청록
+## 목적지별 빛깔: 세디아(대피라미드)는 모래빛 금색, 써디 정글은 짙은 풀빛, 포디 시티는 네온 분홍, 퍼시 외곽권은 숲빛 청록
 static func portal_color(dest: StringName) -> Color:
 	if dest == RegionDB.JUNGLE:
 		return Color(0.42, 1.0, 0.36)
+	if dest == RegionDB.CITY or dest == RegionDB.CITADEL:
+		return Color(1.0, 0.35, 0.85)
 	return Color(1.0, 0.72, 0.3) if dest == RegionDB.SEDIA or dest == RegionDB.PYRAMID else Color(0.35, 0.95, 0.75)
 
 

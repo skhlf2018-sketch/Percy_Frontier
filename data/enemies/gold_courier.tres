@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"parcel_bomb"
+display_name = "택배 폭탄"
+kind = 3
+parryable = false
+min_range = 2.0
+max_range = 18.0
+windup = 0.8
+active_time = 0.1
+recovery = 0.4
+cooldown = 3.0
+damage = 16
+knockback = 6
+token_group = 2
+projectile_speed = 11
+projectile_gravity = 12
+projectile_blast_radius = 2.6
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"speed_ram"
+display_name = "급발진 박치기"
+kind = 2
+parryable = false
+min_range = 3.0
+max_range = 10.0
+windup = 0.9
+active_time = 0.8
+recovery = 0.9
+cooldown = 6.0
+damage = 18
+reach = 1.4
+hit_angle_deg = 60
+move_speed = 12
+knockback = 8
+wall_stun = 2.0
+
+[resource]
+script = ExtResource("2_data")
+id = &"gold_courier"
+display_name = "황금 배달 로봇"
+family = "배달 로봇"
+threat_tier = 2
+combat_role = "도주·보물"
+description = "밤에만 네온 거리를 달리는 금빛 바퀴 상자 로봇. 금빛 택배 상자를 싣고 있다. 사람을 보면 도망치며 뒤로 택배 폭탄을 던지고, 너무 가까이 오면 급발진해 박는다(막을 수 없다). 한참 달리면 엔진이 뜨거워져 멈춰 서고, 그때 열린 짐칸(약점)이 드러난다. 처음 쓰러뜨리면 「번개 배송」을 반드시 떨어뜨린다."
+model_id = &"gold_courier"
+appears = "night"
+max_hp = 680
+defense = 0.15
+walk_speed = 3.5
+run_speed = 7.2
+turn_speed_deg = 360
+poise = 80
+stagger_duration = 1.0
+mass_kg = 200
+sight_range = 34
+sight_fov_deg = 240
+proximity_sense = 6.0
+hearing_mult = 1.4
+leash_radius = 60
+burn_mult = 0.8
+chill_mult = 1.2
+shock_mult = 1.4
+bleed_mult = 0.0
+poison_mult = 0.0
+level = 24
+xp_reward = 600
+resonance_on_kill = 22
+ammo_drop_chance = 1.0
+heal_drop_chance = 0.5
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

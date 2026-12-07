@@ -5,8 +5,8 @@ extends TestCase
 ## 돈 복사가 안 된다(만든 무기의 기대 시장가치 ≤ 점수 ≤ 재료 시장가치의 90%), 드롭 전용 무기는 안 나온다.
 
 const MAT_CHECK_SEED := 1234
-const REGIONS: Array[StringName] = [RegionDB.PERCY, RegionDB.SEDIA, RegionDB.JUNGLE]
-const CORES: Array[StringName] = [&"maw_core", &"sphinx_core", &"kingdom_core"]
+const REGIONS: Array[StringName] = [RegionDB.PERCY, RegionDB.SEDIA, RegionDB.JUNGLE, RegionDB.CITY]
+const CORES: Array[StringName] = [&"maw_core", &"sphinx_core", &"kingdom_core", &"ruin_core"]
 
 
 func after_each() -> void:
@@ -89,6 +89,9 @@ func test_each_region_forge_makes_its_own_drop_weapons() -> void:
 	assert_eq(Forge.need_score(RegionDB.PYRAMID), Forge.need_score(RegionDB.SEDIA))
 	assert_ne(pools[RegionDB.PERCY], pools[RegionDB.SEDIA], "지역마다 만드는 무기가 다르다")
 	assert_ne(pools[RegionDB.SEDIA], pools[RegionDB.JUNGLE])
+	assert_ne(pools[RegionDB.JUNGLE], pools[RegionDB.CITY], "포디 시티(홀로그램 마을) 대장간은 4지역 무기를 만든다")
+	assert_eq(Forge.weapons_for(RegionDB.CITADEL), pools[RegionDB.CITY], "기계성 안은 포디 시티 대장간")
+	assert_true((pools[RegionDB.CITY] as Array).has(&"energy_re2"), "포디 시티: 감시 드론의 RE-2")
 	assert_true((pools[RegionDB.PERCY] as Array).has(&"sniper_l14"), "퍼시: 외눈 저격수의 L-14")
 	assert_false((pools[RegionDB.JUNGLE] as Array).has(&"sniper_l14"), "밀림에는 L-14가 없다")
 	for rid in REGIONS:

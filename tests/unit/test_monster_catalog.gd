@@ -42,10 +42,11 @@ func test_no_unique_monsters_remain() -> void:
 	# + 2지역 세디아 16종(9 + 보물상자 미믹·사막 고블린·모래 풍뎅이·석상 수호자·미라 사제·모래 도마뱀·사막 여우)
 	# + 3지역 써디 정글 10종(야외의 정글투숭이 + 7종, 보스 「동물의 왕-국」, 보스가 부르는 정글 고블린.
 	#   왕의 분신은 카탈로그에 세지 않는다)
-	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 28 + 16 + 10,
-		"1지역 28종 + 2지역 16종 + 3지역 10종")
+	# + 4지역 포디 시티 8종(로봇 7종: 일반 4·강화 1·정예 1·희귀 1, 보스 「파멸된 로봇」)
+	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 28 + 16 + 10 + 8,
+		"1지역 28종 + 2지역 16종 + 3지역 10종 + 4지역 8종")
 	assert_false(GameDB.enemy(&"beast_kingdom_clone").in_catalog, "왕의 분신은 보스의 일부라 세지 않는다")
-	assert_eq(int(prog[&"boss"].made), 3, "늪턱 구렁, 스핑크스, 동물의 왕-국")
+	assert_eq(int(prog[&"boss"].made), 4, "늪턱 구렁, 스핑크스, 동물의 왕-국, 파멸된 로봇")
 
 
 func test_every_catalog_species_has_distinct_identity() -> void:
@@ -79,12 +80,18 @@ func test_every_species_has_region_and_region_counts() -> void:
 	assert_eq(int(jungle[&"normal"].made), 8, "3지역 일반 8(야외 7 + 정글 고블린, 목표 22)")
 	assert_eq(int(jungle[&"rare"].made), 1, "3지역 희귀 1(이끼섬 거북)")
 	assert_eq(int(jungle[&"boss"].made), 1, "동물의 왕-국")
+	var city := MonsterCatalog.region_progress(RegionDB.CITY)
+	assert_eq(int(city[&"normal"].made), 6, "4지역 일반 6(일반 4·강화 경비 로봇·정예 고철 거인, 목표 22)")
+	assert_eq(int(city[&"rare"].made), 1, "4지역 희귀 1(황금 배달 로봇)")
+	assert_eq(int(city[&"boss"].made), 1, "파멸된 로봇")
 
 
 ## 새 종은 색·능력치만 바꾼 것이 아니다(§14.1~14.2): 같은 족(family)의 종끼리도 모델·공격 구성이 다르다.
 func test_new_species_differ_from_relatives() -> void:
 	var pairs := [[&"desert_goblin", &"goblin_scout"], [&"dune_fox", &"ash_wolf"], [&"mummy_priest", &"bandage_mummy"],
-		[&"gloom_owl", &"cave_bat"], [&"gloom_owl", &"dune_vulture"], [&"chest_mimic", &"barrel_cactus"]]
+		[&"gloom_owl", &"cave_bat"], [&"gloom_owl", &"dune_vulture"], [&"chest_mimic", &"barrel_cactus"],
+		[&"robot_spider", &"cave_spider"], [&"patrol_drone", &"cave_bat"], [&"patrol_drone", &"great_beak"],
+		[&"guard_robot", &"glitch_robot"], [&"scrap_golem", &"guard_robot"]]
 	for pair: Array in pairs:
 		var a := GameDB.enemy(pair[0])
 		var b := GameDB.enemy(pair[1])

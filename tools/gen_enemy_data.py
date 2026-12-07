@@ -818,6 +818,8 @@ SPECIES += [
 # 3지역 써디 정글: 표는 tools/gen_enemy_data_jungle.py에 따로 둔다.
 __import__("sys").dont_write_bytecode = True
 SPECIES += __import__("gen_enemy_data_jungle").SPECIES
+# 4지역 포디 시티(로봇): 표는 tools/gen_enemy_data_city.py에 따로 둔다.
+SPECIES += __import__("gen_enemy_data_city").SPECIES
 
 DATA_FIELDS = [
     "id", "display_name", "family", "threat_tier", "combat_role", "description", "in_catalog", "model_id", "appears",
