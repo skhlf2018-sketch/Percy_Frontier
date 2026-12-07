@@ -16,7 +16,8 @@ const VEIL_SHADER := preload("res://assets/shaders/portal_veil.gdshader")
 @export var required_boss: StringName = &""
 ## 이 포탈이 데려가는 지역(RegionDB)
 @export var destination: StringName = &""
-## 문틀 모양: &"" 돌 문틀(사막·숲), &"tech" 강철과 네온 문틀(4지역 포르스 시티 안의 포탈)
+## 문틀 모양: &"" 돌 문틀(사막·숲), &"tech" 강철과 네온 문틀(4지역 포르스 시티·기계성 안의 포탈),
+## &"brick" 알록달록한 블록 문틀(5지역 파레고 안의 포탈)
 @export var frame_style: StringName = &""
 
 var _visual: Node3D
@@ -135,7 +136,7 @@ func _build() -> void:
 	_visual.add_child(_light)
 	var l := Label3D.new()
 	l.text = label_text
-	l.position = Vector3(0, 5.1, 0)
+	l.position = Vector3(0, 6.0 if frame_style == &"brick" else 5.1, 0)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.font_size = 52
 	l.pixel_size = 0.005
@@ -157,6 +158,9 @@ func _build() -> void:
 func _build_frame(col: Color) -> void:
 	if frame_style == &"tech":
 		_build_tech_frame(col)
+		return
+	if frame_style == &"brick":
+		_build_brick_frame(col)
 		return
 	var in_desert := destination != RegionDB.SEDIA and destination != RegionDB.PYRAMID
 	var stone_col := Color(0.84, 0.74, 0.6) if in_desert else Color(0.56, 0.53, 0.48)
@@ -240,6 +244,37 @@ func _build_tech_frame(col: Color) -> void:
 	_visual.add_child(rune_mi)
 
 
+## 블록 문틀(파레고): 하얀 받침판, 무지개 차례로 쌓은 2×2 블록 기둥 둘, 두 기둥 위에 걸친 빨강·노랑 블록 들보,
+## 기둥 앞면의 빛나는 블록. 모두 돌기 달린 플라스틱 블록이다(고리는 기둥 사이에 뜬다).
+func _build_brick_frame(col: Color) -> void:
+	var b := ParegoKit.Bricks.new()
+	var glow := ParegoKit.Bricks.new()
+	var u := ParegoKit.U
+	var bh := ParegoKit.BRICK_H
+	var ph := ParegoKit.PLATE_H
+	b.brick(Vector3(-4.5 * u, -0.1, -1.5 * u), 9, 3, ph, ParegoKit.WHITE, true, Rect2(-4.5 * u, -1.0 * u, 9.0 * u, 2.0 * u))
+	var top := ph - 0.1 + 4.0 * bh
+	for side: float in [-1.0, 1.0]:
+		var x := side * 3.25 * u
+		for k in 4:
+			var c := ParegoKit.RAINBOW[(k + (0 if side < 0.0 else 3)) % ParegoKit.RAINBOW.size()]
+			b.brick(Vector3(x - u, ph - 0.1 + k * bh, -u), 2, 2, bh, c, false)
+		for face: float in [-1.0, 1.0]:
+			glow.box(Vector3(x, 2.2, face * (u + 0.02)), Vector3(0.36, 0.36, 0.05), col)
+	b.brick(Vector3(-4.5 * u, top, -u), 9, 2, bh, ParegoKit.RED, true, Rect2(-2.5 * u, -u, 5.0 * u, 2.0 * u))
+	b.brick(Vector3(-2.5 * u, top + bh, -u), 5, 2, ph, ParegoKit.YELLOW, true)
+	var frame := MeshInstance3D.new()
+	frame.name = "Frame"
+	frame.mesh = b.commit()
+	frame.material_override = ParegoKit.plastic_material()
+	_visual.add_child(frame)
+	var gm := MeshInstance3D.new()
+	gm.mesh = glow.commit()
+	gm.material_override = _ring_mat
+	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_visual.add_child(gm)
+
+
 ## 이름 뒤에 붙는 조사 "로/으로"(받침이 있으면 "으로", ㄹ 받침과 받침 없음은 "로")
 static func ro_particle(word: String) -> String:
 	if word.is_empty():
@@ -251,8 +286,11 @@ static func ro_particle(word: String) -> String:
 	return "로" if jong == 0 or jong == 8 else "으로"
 
 
-## 목적지별 빛깔: 세디아(대피라미드)는 모래빛 금색, 써디 정글은 짙은 풀빛, 포르스 시티는 네온 분홍, 퍼시 외곽권은 숲빛 청록
+## 목적지별 빛깔: 세디아(대피라미드)는 모래빛 금색, 써디 정글은 짙은 풀빛, 포르스 시티는 네온 분홍, 파레고는 장난감 파랑,
+## 퍼시 외곽권은 숲빛 청록
 static func portal_color(dest: StringName) -> Color:
+	if dest == RegionDB.PAREGO:
+		return Color(0.3, 0.6, 1.0)
 	if dest == RegionDB.JUNGLE:
 		return Color(0.42, 1.0, 0.36)
 	if dest == RegionDB.CITY or dest == RegionDB.CITADEL:

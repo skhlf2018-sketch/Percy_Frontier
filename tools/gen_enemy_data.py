@@ -820,6 +820,8 @@ __import__("sys").dont_write_bytecode = True
 SPECIES += __import__("gen_enemy_data_jungle").SPECIES
 # 4지역 포르스 시티(로봇): 표는 tools/gen_enemy_data_city.py에 따로 둔다.
 SPECIES += __import__("gen_enemy_data_city").SPECIES
+# 5지역 파레고(블록 몬스터): 표는 tools/gen_enemy_data_parego.py에 따로 둔다.
+SPECIES += __import__("gen_enemy_data_parego").SPECIES
 
 DATA_FIELDS = [
     "id", "display_name", "family", "threat_tier", "combat_role", "description", "in_catalog", "model_id", "appears",

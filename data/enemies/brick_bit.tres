@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"hop_bump"
+display_name = "깡충 박치기"
+kind = 1
+min_range = 1.5
+max_range = 5.5
+windup = 0.5
+active_time = 0.4
+recovery = 0.6
+cooldown = 2.0
+damage = 16
+reach = 1.2
+hit_angle_deg = 70
+move_speed = 11
+knockback = 3
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"merge"
+display_name = "합체!"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 40.0
+windup = 1.0
+active_time = 0.5
+recovery = 0.2
+cooldown = 99.0
+weight = 0.0
+token_group = 0
+
+[resource]
+script = ExtResource("2_data")
+id = &"brick_bit"
+display_name = "꼬마 블록이"
+family = "꼬마 블록"
+threat_tier = 0
+combat_role = "떼·합체"
+description = "2×2 블록에 동그란 눈 두 개가 달린 꼬마. 넷다섯이 떼로 깡충깡충 뛰어다니며 몸통 박치기를 한다(막을 수 있다). 싸움이 길어지면 셋 넘게 모인 꼬마 블록이들이 한데 뛰어올라 「합체!」 — 커다란 「합체 블록 거인」이 된다. 합체하기 전에 하나라도 더 쓰러뜨려라. 머리 위의 반짝이는 돌기가 약점이다."
+model_id = &"brick_bit"
+max_hp = 650
+defense = 0.08
+walk_speed = 2.6
+run_speed = 6.6
+turn_speed_deg = 520
+poise = 22
+stagger_duration = 0.8
+mass_kg = 30
+sight_range = 24
+sight_fov_deg = 200
+proximity_sense = 4.5
+hearing_mult = 1.2
+leash_radius = 40
+pack_alert_radius = 14
+burn_mult = 1.4
+shock_mult = 0.6
+bleed_mult = 0.0
+poison_mult = 0.0
+level = 27
+xp_reward = 110
+resonance_on_kill = 5
+ammo_drop_chance = 0.3
+heal_drop_chance = 0.06
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

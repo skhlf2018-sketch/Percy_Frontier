@@ -12,7 +12,7 @@ extends Node3D
 ##  - 상대가 쓰러지거나 방을 떠나 6초가 지나면 싸움이 처음으로 돌아간다(부른 로봇도 사라지고 왕좌 지킴이가 다시 선다).
 ##  - 처음 쓰러뜨리면 전용 보상(울트라 탐사 도검 「멈춘 심장의 칼날」은 공방 창고로, 파멸된 핵, 파멸의 톱니, 은화, 칭호)을
 ##    확정으로 주고, 그 자리에 유니크 저격총 「파멸의 레일건」을 떨어뜨린다. 처치 기록은 저장되고 다시 나타나지 않는다.
-##  - 왕좌 뒤에 다음 지역으로 가는 포탈 자리(아직 닫힌 둥근 틀)가 있다. 5지역은 아직 없다.
+##  - 왕좌 옆(next_portal_spot)에 5지역 파레고로 가는 포탈이 있다(CitadelWorld가 세운다. 보스를 쓰러뜨린 캐릭터에게만 보인다).
 
 signal fight_started
 signal fight_reset
@@ -41,7 +41,7 @@ var guards: EncounterGroup
 var cleared_at_start: int = 0
 ## 싸우는 동안 방에 들어와 꺼진 몬스터 수(테스트용)
 var cleared_intruders: int = 0
-## 다음 지역 포탈 자리
+## 다음 지역(5지역 파레고) 포탈 자리
 var next_portal_spot := Vector3.ZERO
 
 var _leave_timer: float = 0.0
@@ -277,7 +277,7 @@ func _grant_first_kill() -> void:
 
 # --- 무대 ---
 
-## 무너진 왕좌(계단 셋과 높은 등받이, 금 간 붉은 등), 방 둘레의 거대한 톱니바퀴 기둥 넷, 다음 지역 포탈 자리(닫힌 틀)
+## 무너진 왕좌(계단 셋과 높은 등받이, 금 간 붉은 등), 방 둘레의 거대한 톱니바퀴 기둥 넷
 func _build_throne() -> void:
 	var body := StaticBody3D.new()
 	body.name = "ThroneColliders"
@@ -311,21 +311,6 @@ func _build_throne() -> void:
 				var a := TAU * float(t) / 14.0
 				b.box(g + Vector3(0, cos(a) * 3.4, sin(a) * 3.4), Vector3(0.5, 0.5, 0.6), steel.lightened(0.06), Basis(Vector3.RIGHT, a))
 			neon.frustum(p + Vector3.UP * 12.5, p + Vector3.UP * 12.8, 1.15, 1.15, 12, Color(1.0, 0.2, 0.15))
-	# 다음 지역 포탈 자리: 닫힌 둥근 쇠 틀(5지역은 아직 없다)
-	var ps := next_portal_spot
-	b.frustum(ps - Vector3.UP * 0.1, ps + Vector3.UP * 0.25, 2.4, 2.3, 16, steel)
-	for i in 12:
-		var a := TAU * float(i) / 12.0
-		b.box(ps + Vector3(cos(a) * 1.8, 2.3 + sin(a) * 1.8, 0), Vector3(0.6, 0.4, 0.5), steel.darkened(0.1), Basis(Vector3.BACK, a + PI * 0.5))
-	var sign := Label3D.new()
-	sign.text = "닫힌 문 · 다음 지역"
-	sign.font_size = 48
-	sign.pixel_size = 0.01
-	sign.outline_size = 10
-	sign.modulate = Color(0.7, 0.72, 0.78)
-	sign.position = ps + Vector3.UP * 4.8
-	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	add_child(sign)
 	var mi := MeshInstance3D.new()
 	mi.name = "Throne"
 	mi.mesh = b.commit()

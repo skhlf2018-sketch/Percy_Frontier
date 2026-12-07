@@ -14,6 +14,9 @@ const JUNGLE := &"jungle"
 const CITY := &"city"
 ## 포르스 시티의 기계성 안(꺼지는 바닥·화살 함정, 보스 「파멸된 로봇」). 도시 북쪽 성문으로 드나든다.
 const CITADEL := &"city_citadel"
+## 5지역 파레고(블록 장난감 세상). 「파멸된 로봇」을 쓰러뜨린 캐릭터만 기계성 왕좌의 방 포탈로 들어온다.
+## 보스 「거대 렉오」(사장님이 지은 이름)는 북쪽 블록성 안뜰에 있다. 6지역이 아직 없어 이 보스는 다음 지역 포탈을 열지 않는다.
+const PAREGO := &"parego"
 
 ## id → {name, number(지역 번호), boss, unlock_boss(이 지역으로 가는 포탈을 여는 보스),
 ##   parent(실내 구역이면 바깥 지역), subtitle(처음 들어갈 때의 알림 아랫줄)}
@@ -28,9 +31,11 @@ const REGIONS := {
 		"subtitle": "4지역 · 홀로그램이 빛나는 미래도시"},
 	CITADEL: {"name": "기계성", "number": 4, "boss": &"ruined_robot", "unlock_boss": &"", "parent": CITY,
 		"subtitle": "포르스 시티 · 파멸된 로봇이 잠든 성"},
+	PAREGO: {"name": "파레고", "number": 5, "boss": &"giant_reko", "unlock_boss": &"ruined_robot",
+		"subtitle": "5지역 · 알록달록 블록으로 지은 세상"},
 }
 ## 지역 순서
-const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL]
+const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL, PAREGO]
 ## 지역 배치의 판: 1 = 0.5까지(작은 지도), 2 = 넓이 8배로 넓힌 지도. 저장에 남겨 예전 저장을 옮길 때 쓴다.
 const LAYOUT_VERSION := 2
 
@@ -52,6 +57,8 @@ static func half_extent(id: StringName) -> float:
 		CITADEL:
 			var c := CitadelLayout.half_extent()
 			return maxf(c.x, c.y)
+		PAREGO:
+			return ParegoLayout.HALF_SIZE
 	return 256.0
 
 
@@ -82,7 +89,7 @@ static func unlock_boss(id: StringName) -> StringName:
 	return REGIONS[id].unlock_boss if REGIONS.has(id) else &""
 
 
-## 이 지역의 보스
+## 이 지역의 보스(없으면 &"")
 static func boss_of(id: StringName) -> StringName:
 	return REGIONS[id].boss if REGIONS.has(id) else &""
 
@@ -118,6 +125,8 @@ static func areas(id: StringName) -> Dictionary:
 			return CityLayout.AREAS
 		CITADEL:
 			return CitadelLayout.AREAS
+		PAREGO:
+			return ParegoLayout.AREAS
 	return {}
 
 

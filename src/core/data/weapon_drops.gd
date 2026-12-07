@@ -124,11 +124,12 @@ static func named_item(id: StringName, fixed_tier: int = -1) -> WeaponItem:
 
 ## 보스 보상 무기(전설~유니크 가운데 하나로 나온다)
 const BOSS_REWARDS: Array[StringName] = [&"maw_awl", &"maw_fang", &"riddle_eye", &"sand_king_claw", &"roar_of_all", &"beast_king_fang",
-	&"ruin_railgun", &"stopped_heart_blade"]
+	&"ruin_railgun", &"stopped_heart_blade", &"reko_stud_rifle", &"reko_brick_spear"]
 const BOSS_REWARD_TIERS: Array[int] = [ItemRarity.Tier.LEGENDARY, ItemRarity.Tier.MYTHIC, ItemRarity.Tier.UNIQUE]
 
 
-## 이름 있는 무기의 정의(지역별 표도 찾는다: 3지역 JungleDrops, 4지역 CityDrops, 끝 지역 END_NAMED). 모르면 빈 사전.
+## 이름 있는 무기의 정의(지역별 표도 찾는다: 3지역 JungleDrops, 4지역 CityDrops, 5지역 ParegoDrops, 끝 지역 END_NAMED).
+## 모르면 빈 사전.
 static func named_def(id: StringName) -> Dictionary:
 	if NAMED.has(id):
 		return NAMED[id]
@@ -136,6 +137,8 @@ static func named_def(id: StringName) -> Dictionary:
 		return JungleDrops.NAMED[id]
 	if END_NAMED.has(id):
 		return END_NAMED[id]
+	if ParegoDrops.NAMED.has(id):
+		return ParegoDrops.NAMED[id]
 	return CityDrops.NAMED.get(id, {})
 
 
@@ -145,13 +148,15 @@ static func table_of(enemy_id: StringName) -> Array:
 		return TABLE[enemy_id]
 	if JungleDrops.TABLE.has(enemy_id):
 		return JungleDrops.TABLE[enemy_id]
+	if ParegoDrops.TABLE.has(enemy_id):
+		return ParegoDrops.TABLE[enemy_id]
 	return CityDrops.TABLE.get(enemy_id, [])
 
 
 ## 보스가 처음 쓰러질 때 놓는 이름 있는 무기(없으면 null)
 static func boss_first_kill(boss_id: StringName) -> WeaponItem:
 	var id: StringName = BOSS_FIRST_KILL.get(boss_id, JungleDrops.BOSS_FIRST_KILL.get(boss_id,
-		CityDrops.BOSS_FIRST_KILL.get(boss_id, &"")))
+		CityDrops.BOSS_FIRST_KILL.get(boss_id, ParegoDrops.BOSS_FIRST_KILL.get(boss_id, &""))))
 	return named_item(id)
 
 
@@ -255,8 +260,8 @@ static func sources_of(base_id: StringName) -> Array[StringName]:
 	if MERGED_FROM.has(base_id):
 		return sources_of(MERGED_FROM[base_id])
 	var out: Array[StringName] = []
-	# 지역별 표(3지역 정글은 JungleDrops, 4지역 포르스 시티는 CityDrops)도 함께 본다.
-	for drops: Dictionary in [TABLE, JungleDrops.TABLE, CityDrops.TABLE]:
+	# 지역별 표(3지역 정글은 JungleDrops, 4지역 포르스 시티는 CityDrops, 5지역 파레고는 ParegoDrops)도 함께 본다.
+	for drops: Dictionary in [TABLE, JungleDrops.TABLE, CityDrops.TABLE, ParegoDrops.TABLE]:
 		for enemy_id: StringName in drops:
 			for entry: Dictionary in drops[enemy_id]:
 				var b: StringName = entry.get("base", &"")
@@ -265,7 +270,7 @@ static func sources_of(base_id: StringName) -> Array[StringName]:
 				if b == base_id and not out.has(enemy_id):
 					out.append(enemy_id)
 	for table: Dictionary in [BOSS_FIRST_KILL, BOSS_STORED, JungleDrops.BOSS_FIRST_KILL, JungleDrops.BOSS_STORED,
-			CityDrops.BOSS_FIRST_KILL, CityDrops.BOSS_STORED]:
+			CityDrops.BOSS_FIRST_KILL, CityDrops.BOSS_STORED, ParegoDrops.BOSS_FIRST_KILL, ParegoDrops.BOSS_STORED]:
 		for boss_id: StringName in table:
 			var named := named_def(table[boss_id])
 			if named.get("base", &"") == base_id and not out.has(boss_id):

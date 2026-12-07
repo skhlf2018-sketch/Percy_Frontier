@@ -416,6 +416,82 @@ func _check_city(game: Node) -> void:
 	arena.reset_fight()
 	await _frames(4)
 	print("포르스 시티 점검: 시티 포탈, 공명 장치 창, 홀로그램 마을, 기계성(꺼지는 바닥·화살 함정), 「파멸된 로봇」의 소환과 방벽")
+	await _check_parego(game)
+
+
+## 5지역 파레고: 「파멸된 로봇」을 쓰러뜨린 캐릭터로 왕좌의 방의 파레고 포탈을 타고 건너가, 공명 장치 창을 거치고
+## 블록 마을(대장간·금전점)을 확인한 뒤 블록성 안뜰로 들어가, 보스 「거대 렉오」(Lv 33)가 깨어나 성문이 잠기는지,
+## 때리면 몸의 블록이 떨어져 꼬마 블록이(Lv 33, 상한 6)로 깨어나는지, 큰 한 방으로 단계를 건너뛰지 못하는지,
+## 싸움이 처음으로 돌아가면 블록이 다시 붙는지 본다.
+func _check_parego(game: Node) -> void:
+	var game_state: Node = get_node("/root/GameState")
+	game_state.record_boss(&"ruined_robot", "defeated")
+	var citadel: Node = game.get("citadel")
+	var portal: Node = citadel.get("parego_portal") if citadel else null
+	if portal == null or not game.use_portal(game.player, portal):
+		_failures.append("왕좌의 방의 파레고 포탈을 탈 수 없습니다")
+		game.change_region(&"parego")
+	await _frames(30)
+	var pg: Node = game.get("parego")
+	if pg == null:
+		_failures.append("파레고로 옮기지 못했습니다")
+		return
+	var p: Node3D = game.player
+	for tab in 7:
+		game.menus.open_status(tab)
+		await _frames(2)
+	game.menus.close_all()
+	if pg.region_name() != "파레고":
+		_failures.append("5지역 이름이 「파레고」가 아닙니다(%s)" % pg.region_name())
+	var village: Node = pg.get("village")
+	if village == null or village.npc_for(&"forge") == null or village.npc_for(&"changer") == null:
+		_failures.append("블록 마을에 대장간·금전점이 없습니다")
+	var arena: Node = pg.get("arena")
+	if arena == null or arena.boss == null:
+		_failures.append("블록성에 보스 「거대 렉오」가 없습니다")
+		return
+	var boss: Node = arena.boss
+	if pg.boss_marker() == Vector2.INF:
+		_failures.append("파레고에 보스 해골 표식이 없습니다")
+	p.global_position = arena.center + Vector3(0, 0.3, 18.0)
+	p.reset_physics_interpolation()
+	for i in 120:
+		await _frames(1)
+		p.stats.hp = p.stats.max_hp
+		if arena.fighting:
+			break
+	if not arena.fighting:
+		_failures.append("블록성 안뜰에 들어가도 「거대 렉오」와의 싸움이 시작되지 않았습니다")
+		return
+	if not arena.is_gate_locked():
+		_failures.append("블록성 성문이 잠기지 않았습니다")
+	if int(boss.get("data").level) != 33:
+		_failures.append("「거대 렉오」가 Lv 33이 아닙니다(Lv %d)" % boss.get("data").level)
+	var max_hp := float(boss.get("data").max_hp)
+	boss.call("_apply_damage", max_hp * 0.06, null, 0)
+	if int(boss.armor_left()) >= 24:
+		_failures.append("「거대 렉오」를 때려도 몸의 블록이 떨어지지 않았습니다")
+	boss.call("finish_falling")
+	await _frames(2)
+	var minions: Array = boss.call("alive_minions")
+	if minions.is_empty() or int(minions[0].get("data").level) != 33:
+		_failures.append("떨어진 블록이 Lv 33 꼬마 블록이로 깨어나지 않았습니다")
+	boss.call("_apply_damage", max_hp * 50.0, null, 0)
+	if not boss.is_alive() or absf(float(boss.health_ratio()) - 0.65) > 0.01:
+		_failures.append("큰 한 방에 「거대 렉오」의 단계를 건너뛰었습니다(체력 %.2f)" % float(boss.health_ratio()))
+	boss.call("finish_falling")
+	await _frames(2)
+	if int(boss.minions_alive()) > 6:
+		_failures.append("「거대 렉오」의 꼬마 블록이가 상한(6)을 넘었습니다(%d)" % boss.minions_alive())
+	# 성 밖으로 나가 싸움을 처음으로 되돌린다(안에 있으면 곧바로 다시 깨어난다).
+	p.global_position = arena.castle.gate_center + Vector3(0, 0.3, 20.0)
+	p.reset_physics_interpolation()
+	arena.reset_fight()
+	await _frames(4)
+	if int(boss.armor_left()) != 24 or int(boss.minions_alive()) != 0 or arena.is_gate_locked():
+		_failures.append("싸움이 처음으로 돌아갔는데 블록·꼬마·성문이 되돌아가지 않았습니다")
+	else:
+		print("파레고 점검: 파레고 포탈, 공명 장치 창, 블록 마을, 블록성(성문 잠김), 「거대 렉오」의 블록 떨어짐·꼬마 상한·단계 문턱·되돌리기")
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:

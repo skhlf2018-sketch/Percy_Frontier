@@ -2,7 +2,8 @@ class_name CitadelWorld
 extends RegionWorld
 ## 포르스 시티의 실내 구역 「기계성」 안(RegionDB.CITADEL). 도시 북쪽 성문으로 들어온다. 설계는 CitadelLayout:
 ## 남쪽 입구 → 톱니 홀(로봇) → 화살 복도 1(발판·벽 발사기) → 꺼지는 바닥의 방 → 화살 복도 2(엇갈린 발사기·반쪽 함정)
-## → 왕좌의 방 앞(거점) → 왕좌의 방(보스 「파멸된 로봇」, RuinedRobotArena).
+## → 왕좌의 방 앞(거점) → 왕좌의 방(보스 「파멸된 로봇」, RuinedRobotArena). 왕좌 옆에 5지역 파레고로 가는 포탈이 있다
+## (보스를 쓰러뜨린 캐릭터에게만 보인다).
 ## - 안은 어둡다. 벽의 빛줄(붉은 빛은 함정 구역, 푸른 빛은 그 밖)과 천장 등이 비춘다(CitadelDayNight는 시계만 이어 간다).
 ## - 거점 둘: 입구 「기계성 입구」(부활·저장), 왕좌의 방 문 앞 「왕좌의 방 앞」.
 ## - 바닥은 2.5m 쇠판을 깔았다. 그 가운데 몇 장은 꺼지는 바닥(FallTrap)이다 — 둘레 판과 똑같이 생겼고 색만 아주 미세하게 다르다.
@@ -18,6 +19,8 @@ const FLOOR_COL := Color(0.3, 0.31, 0.33)
 var layout: CitadelLayout
 var arena: RuinedRobotArena
 var exit_door: RegionDoor
+## 왕좌 옆의 파레고 포탈(「파멸된 로봇」을 쓰러뜨린 캐릭터에게만 보인다, ParegoWorld.place_entry_portal)
+var parego_portal: RegionPortal
 var gate_supply: SupplyPoint
 var ante_supply: SupplyPoint
 var groups: Array[EncounterGroup] = []
@@ -51,6 +54,7 @@ func _ready() -> void:
 	var dn := CitadelLayout.door_normal(d[0], d[1])
 	arena.setup_chamber(self, CitadelLayout.world_rect(CitadelLayout.THRONE), Vector3(dp.x, 0.0, dp.y), Vector3(dn.x, 0.0, dn.y))
 	add_child(arena)
+	parego_portal = ParegoWorld.place_entry_portal(self)
 	_place_ante_supply()
 	_place_encounters()
 	register_contents()
@@ -399,11 +403,16 @@ func default_respawn() -> Transform3D:
 	return gate_supply.respawn_transform() if gate_supply else Transform3D.IDENTITY
 
 
-func arrival_transform(_from_region: StringName) -> Transform3D:
+## 도시에서 오면 입구 성문 앞에, 파레고에서 돌아오면 왕좌 옆 파레고 포탈 앞에 선다.
+func arrival_transform(from_region: StringName) -> Transform3D:
+	if from_region == RegionDB.PAREGO and parego_portal:
+		return parego_portal.exit_transform()
 	return exit_door.exit_transform() if exit_door else default_respawn()
 
 
-func arrival_point(_from_region: StringName) -> SupplyPoint:
+func arrival_point(from_region: StringName) -> SupplyPoint:
+	if from_region == RegionDB.PAREGO and ante_supply:
+		return ante_supply
 	return gate_supply
 
 

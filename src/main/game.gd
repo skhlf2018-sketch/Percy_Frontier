@@ -41,6 +41,8 @@ var jungle: JungleWorld
 var city: CityWorld
 ## 포르스 시티의 실내 구역 기계성 안에 있을 때만 있다.
 var citadel: CitadelWorld
+## 5지역 파레고에 있을 때만 있다.
+var parego: ParegoWorld
 var player: Player
 var hud: Hud
 var menus: MenuLayer
@@ -147,6 +149,7 @@ func _build_region(id: StringName) -> void:
 	jungle = null
 	city = null
 	citadel = null
+	parego = null
 	match id:
 		RegionDB.SEDIA:
 			desert = DesertWorld.new()
@@ -168,6 +171,10 @@ func _build_region(id: StringName) -> void:
 			citadel = CitadelWorld.new()
 			citadel.name = "Citadel"
 			region = citadel
+		RegionDB.PAREGO:
+			parego = ParegoWorld.new()
+			parego.name = "Parego"
+			region = parego
 		_:
 			field = FieldWorld.new()
 			field.name = "Field"

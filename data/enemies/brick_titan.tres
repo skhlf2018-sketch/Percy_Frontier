@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"titan_punch"
+display_name = "블록 주먹"
+kind = 0
+max_range = 3.4
+windup = 0.7
+active_time = 0.2
+recovery = 0.8
+cooldown = 2.0
+damage = 30
+reach = 3.2
+hit_angle_deg = 100
+knockback = 6
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"titan_slam"
+display_name = "쿵 내려찍기"
+kind = 0
+parryable = false
+max_range = 4.6
+windup = 1.2
+active_time = 0.25
+recovery = 1.2
+cooldown = 4.5
+damage = 40
+reach = 4.6
+hit_angle_deg = 360
+knockback = 10
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"bit_toss"
+display_name = "꼬마 블록 던지기"
+kind = 3
+parryable = false
+min_range = 6.0
+max_range = 24.0
+windup = 1.0
+active_time = 0.1
+recovery = 0.8
+cooldown = 7.0
+damage = 18
+knockback = 5
+token_group = 2
+projectile_speed = 14
+projectile_gravity = 10
+projectile_blast_radius = 2.2
+
+[resource]
+script = ExtResource("2_data")
+id = &"brick_titan"
+display_name = "합체 블록 거인"
+family = "꼬마 블록"
+threat_tier = 3
+combat_role = "근접·소환"
+description = "꼬마 블록이들이 합체해 생긴 거인(키 3.2m). 들판에 혼자 서 있는 일은 없고, 꼬마 블록이가 합체해야만 나타난다. 블록 주먹(막을 수 있다), 쿵 내려찍기(둘레를 친다 — 막을 수 없다), 그리고 제 몸의 꼬마 블록이를 떼어 던진다(떨어진 자리에서 꼬마 블록이가 깨어난다). 등에 무지개빛 「합체 이음새」가 약점이다 — 옆이나 뒤로 돌아가라."
+model_id = &"brick_titan"
+max_hp = 6000
+defense = 0.2
+walk_speed = 1.8
+run_speed = 4.2
+turn_speed_deg = 150
+poise = 230
+stagger_duration = 1.2
+mass_kg = 1600
+sight_range = 30
+sight_fov_deg = 160
+proximity_sense = 5.0
+hearing_mult = 0.8
+leash_radius = 45
+burn_mult = 1.4
+shock_mult = 0.6
+bleed_mult = 0.0
+poison_mult = 0.0
+level = 31
+xp_reward = 640
+resonance_on_kill = 20
+ammo_drop_chance = 0.9
+heal_drop_chance = 0.35
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])
