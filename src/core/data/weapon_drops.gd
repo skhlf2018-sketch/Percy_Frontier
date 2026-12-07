@@ -89,7 +89,8 @@ const MERGED_FROM := {&"blood_dagger_twin": &"blood_dagger"}
 
 
 ## 이름 있는 무기를 새로 만든다. 모르는 id면 null.
-static func named_item(id: StringName) -> WeaponItem:
+## fixed_tier: 0 이상이면 그 등급으로 만든다(시험·표 확인용). 보통은 표의 등급, 보스 보상은 전설~유니크 가운데 하나.
+static func named_item(id: StringName, fixed_tier: int = -1) -> WeaponItem:
 	var d := named_def(id)
 	if d.is_empty():
 		return null
@@ -97,13 +98,16 @@ static func named_item(id: StringName) -> WeaponItem:
 	perks.assign(d.perks)
 	var tier := int(d.tier)
 	# 사장님 결정: 보스를 잡으면 나오는 무기는 전설~유니크 가운데 하나로 나온다(표에 유니크로 적힌 보스 무기).
-	if BOSS_REWARDS.has(id):
+	if fixed_tier >= 0:
+		tier = fixed_tier
+	elif BOSS_REWARDS.has(id):
 		tier = BOSS_REWARD_TIERS[randi() % BOSS_REWARD_TIERS.size()]
 	return WeaponItem.create(d.base, tier, perks, String(d.name))
 
 
 ## 보스 보상 무기(전설~유니크 가운데 하나로 나온다)
-const BOSS_REWARDS: Array[StringName] = [&"maw_awl", &"maw_fang", &"riddle_eye", &"sand_king_claw", &"roar_of_all", &"beast_king_fang"]
+const BOSS_REWARDS: Array[StringName] = [&"maw_awl", &"maw_fang", &"riddle_eye", &"sand_king_claw", &"roar_of_all", &"beast_king_fang",
+	&"ruin_railgun", &"stopped_heart_blade"]
 const BOSS_REWARD_TIERS: Array[int] = [ItemRarity.Tier.LEGENDARY, ItemRarity.Tier.MYTHIC, ItemRarity.Tier.UNIQUE]
 
 

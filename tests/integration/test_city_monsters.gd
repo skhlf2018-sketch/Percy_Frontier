@@ -76,12 +76,17 @@ func test_registration_data_and_catalog() -> void:
 	assert_eq(first[0].custom_name, "번개 배송")
 	assert_eq(first[0].rarity, ItemRarity.Tier.MYTHIC, "들고 오는 유니크(×6)를 생각해 신화(×4.2)")
 	assert_eq(WeaponDrops.boss_first_kill(&"ruined_robot").custom_name, "파멸의 레일건")
-	assert_eq(WeaponDrops.boss_first_kill(&"ruined_robot").rarity, ItemRarity.Tier.UNIQUE)
-	var blade := CityDrops.boss_stored(&"ruined_robot")
-	assert_eq(blade.rarity, ItemRarity.Tier.ULTRA, "가벼운 탐사 도검이라 울트라(×8.5)")
+	# 사장님 결정: 보스 보상 무기는 전설~유니크 가운데 하나로 나온다.
+	for i in 40:
+		var r := WeaponDrops.boss_first_kill(&"ruined_robot").rarity
+		assert_true(r >= ItemRarity.Tier.LEGENDARY and r <= ItemRarity.Tier.UNIQUE, "전설~유니크")
+	var stored := CityDrops.boss_stored(&"ruined_robot")
+	assert_true(stored.rarity >= ItemRarity.Tier.LEGENDARY and stored.rarity <= ItemRarity.Tier.UNIQUE, "전설~유니크")
+	# 같은 유니크끼리 견주면 가벼운 도검이라 대도보다 약하다(더 빠르다): 강공격이 그 55% 이상.
+	var blade := WeaponDrops.named_item(&"stopped_heart_blade", ItemRarity.Tier.UNIQUE)
 	# 들고 오는 「짐승왕의 송곳니」(유니크 대도)와 견줄 만하다: 강공격이 그 90% 이상.
-	var fang := WeaponDrops.named_item(&"beast_king_fang")
-	assert_ge(blade.melee_data().heavy_damage * blade.damage_mult(), fang.melee_data().heavy_damage * fang.damage_mult() * 0.9)
+	var fang := WeaponDrops.named_item(&"beast_king_fang", ItemRarity.Tier.UNIQUE)
+	assert_ge(blade.melee_data().heavy_damage * blade.damage_mult(), fang.melee_data().heavy_damage * fang.damage_mult() * 0.55)
 	assert_true(WeaponDrops.sources_of(&"sniper_l14").has(&"ruined_robot"), "얻는 곳에 보스가 적힌다")
 	assert_true(WeaponDrops.sources_of(&"energy_re2").has(&"patrol_drone"))
 
@@ -95,9 +100,9 @@ func _hits(id: StringName, one_hit: float, hp_mult: float = 1.0) -> float:
 ## 체력은 등급 피해 배수를 생각해 정했다: 여기 오는 플레이어는 앞 보스들의 유니크 무기(×6)를 들고 온다.
 ## 일반 몬스터는 그런 유니크 무기로 몸통 3~4방쯤(떼로 오는 거미는 2~3방, 날아다니는 드론은 권총으로 4방쯤).
 func test_hp_fits_unique_weapons_brought_in() -> void:
-	var eye := WeaponDrops.named_item(&"riddle_eye")   # 스핑크스 첫 처치: 유니크 볼트 소총
-	var fang := WeaponDrops.named_item(&"beast_king_fang")   # 동물의 왕-국 첫 처치: 유니크 대도
-	var awl := WeaponDrops.named_item(&"maw_awl")   # 늪턱 구렁 첫 처치: 유니크 권총
+	var eye := WeaponDrops.named_item(&"riddle_eye", ItemRarity.Tier.UNIQUE)   # 스핑크스 첫 처치: 유니크 볼트 소총
+	var fang := WeaponDrops.named_item(&"beast_king_fang", ItemRarity.Tier.UNIQUE)   # 동물의 왕-국 첫 처치: 유니크 대도
+	var awl := WeaponDrops.named_item(&"maw_awl", ItemRarity.Tier.UNIQUE)   # 늪턱 구렁 첫 처치: 유니크 권총
 	assert_eq(eye.rarity, ItemRarity.Tier.UNIQUE)
 	var bolt := eye.gun_data().damage * eye.damage_mult()
 	var light := fang.melee_data().light_damage * fang.damage_mult()
