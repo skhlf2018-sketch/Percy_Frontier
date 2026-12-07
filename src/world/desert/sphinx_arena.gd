@@ -144,6 +144,8 @@ func boss_bar_state() -> Dictionary:
 	if boss.is_quizzing():
 		hint = "퀴즈타임! 숫자 키 1·2·3 또는 보기를 눌러 답하라"
 		hot = true
+	elif boss.guarded and boss.resummon_pending():
+		hint = "금빛 결계 — 다음 단계! 스핑크스가 다시 미라·사막 고블린을 부른다"
 	elif boss.guarded:
 		hint = "금빛 결계 — 소환된 미라·사막 고블린을 모두 쓰러뜨려라 (남은 %d)" % boss.minions_alive()
 	elif boss.gem_exposed():

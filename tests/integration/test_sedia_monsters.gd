@@ -314,7 +314,11 @@ func test_sphinx_phases_and_obelisk_crash() -> void:
 	await wait_physics_frames(2)
 	sx._apply_damage(sx.data.max_hp * 0.4, null, Hurtbox.Zone.NORMAL)
 	assert_eq(sx.phase, 2, "2단계")
-	sx._apply_damage(sx.data.max_hp * 0.35, null, Hurtbox.Zone.NORMAL)
+	assert_true(sx.guarded, "단계 문턱에서 틈이 끝나고 결계를 두른다(다시 소환)")
+	# 이 시험은 단계 패턴만 본다: 결계를 걷어 내고 3단계로 넘긴다.
+	sx.guarded = false
+	sx._pending_summon = false
+	sx._apply_damage(sx.data.max_hp * 0.4, null, Hurtbox.Zone.NORMAL)
 	assert_eq(sx.phase, 3, "3단계")
 	sx._crash(3.0)
 	await wait_physics_frames(2)

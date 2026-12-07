@@ -97,10 +97,11 @@ func test_phases_unlock_patterns() -> void:
 	assert_false(boss._attack_allowed(_attack(boss, &"submerge")), "1단계에는 잠수가 없다")
 	boss._apply_damage(boss.data.max_hp * 0.4, null, Hurtbox.Zone.NORMAL)
 	assert_eq(boss.phase, 2, "HP 65% 미만이면 2단계")
+	assert_near(boss.health_ratio(), MireMaw.PHASE2_RATIO, 0.002, "한 번에 문턱 아래로는 내려가지 않는다")
 	assert_true(boss._pending_roar, "단계가 바뀌면 포효한다")
 	assert_true(boss._attack_allowed(_attack(boss, &"submerge")), "2단계: 잠수")
 	assert_false(boss._attack_allowed(_attack(boss, &"death_roll")), "2단계에는 몸 굴리기가 없다")
-	boss._apply_damage(boss.data.max_hp * 0.32, null, Hurtbox.Zone.NORMAL)
+	boss._apply_damage(boss.data.max_hp * 0.4, null, Hurtbox.Zone.NORMAL)
 	assert_eq(boss.phase, 3, "HP 30% 미만이면 3단계")
 	assert_eq(phases, [2, 3] as Array[int])
 	boss.rotation.y = 0.0

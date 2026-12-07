@@ -332,7 +332,12 @@ func _clamp_to_floor(point: Vector3, margin: float) -> Vector3:
 
 # --- 단계 ---
 
+## 한 번에 다음 단계 문턱 아래로는 내려가지 않는다(문턱에서 멈추고 포효하며 다음 단계로: 동물의 왕-국과 같은 규칙).
+## 등급이 높은 무기(전설 ×3, meme ×34)의 큰 한 방으로 2·3단계를 건너뛰고 끝나지 않게 한다.
 func _apply_damage(amount: float, info: DamageInfo, zone: int) -> void:
+	var floor_hp := phase_floor_hp()
+	if hp > floor_hp:
+		amount = minf(amount, hp - floor_hp)
 	super._apply_damage(amount, info, zone)
 	if state == State.DEAD:
 		return
@@ -342,6 +347,13 @@ func _apply_damage(amount: float, info: DamageInfo, zone: int) -> void:
 		phase = want
 		_pending_roar = true
 		phase_changed.emit(phase)
+
+
+## 지금 단계에서 내려갈 수 있는 가장 낮은 체력(다음 단계 문턱 바로 아래). 3단계는 0.
+func phase_floor_hp() -> float:
+	if phase >= 3:
+		return 0.0
+	return data.max_hp * (PHASE2_RATIO if phase == 1 else PHASE3_RATIO) - 0.01
 
 
 func receive_hit(info: DamageInfo, hurtbox: Hurtbox) -> HitResult:

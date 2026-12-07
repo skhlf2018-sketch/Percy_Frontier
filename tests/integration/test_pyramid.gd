@@ -550,7 +550,8 @@ func test_entering_sphinx_room_locks_gate_until_someone_falls() -> void:
 	await _hold(p, 2)
 	assert_not_null(boss.receive_hit(DamageInfo.create(50.0, DamageInfo.Kind.GUN, p), null), "방 안에서는 맞는다")
 	assert_lt(boss.hp, hp)
-	# 스핑크스를 쓰러뜨리면 열리고 걸어 나갈 수 있다.
+	# 스핑크스를 쓰러뜨리면 열리고 걸어 나갈 수 있다(마지막 단계로 놓고 쓰러뜨린다: 앞 단계는 문턱에서 멈춘다).
+	boss.phase = 3
 	boss._apply_damage(boss.hp + 10.0, DamageInfo.create(1.0, DamageInfo.Kind.GUN, p), Hurtbox.Zone.NORMAL)
 	await _hold(p, 4)
 	assert_false(boss.is_alive())
