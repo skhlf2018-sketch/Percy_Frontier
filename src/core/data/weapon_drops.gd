@@ -95,7 +95,16 @@ static func named_item(id: StringName) -> WeaponItem:
 		return null
 	var perks: Array[StringName] = []
 	perks.assign(d.perks)
-	return WeaponItem.create(d.base, int(d.tier), perks, String(d.name))
+	var tier := int(d.tier)
+	# 사장님 결정: 보스를 잡으면 나오는 무기는 전설~유니크 가운데 하나로 나온다(표에 유니크로 적힌 보스 무기).
+	if BOSS_REWARDS.has(id):
+		tier = BOSS_REWARD_TIERS[randi() % BOSS_REWARD_TIERS.size()]
+	return WeaponItem.create(d.base, tier, perks, String(d.name))
+
+
+## 보스 보상 무기(전설~유니크 가운데 하나로 나온다)
+const BOSS_REWARDS: Array[StringName] = [&"maw_awl", &"maw_fang", &"riddle_eye", &"sand_king_claw", &"roar_of_all", &"beast_king_fang"]
+const BOSS_REWARD_TIERS: Array[int] = [ItemRarity.Tier.LEGENDARY, ItemRarity.Tier.MYTHIC, ItemRarity.Tier.UNIQUE]
 
 
 ## 보스가 처음 쓰러질 때 놓는 이름 있는 무기(없으면 null)

@@ -64,7 +64,13 @@ func test_boss_named_weapon_is_maw_awl() -> void:
 	assert_not_null(awl)
 	assert_eq(awl.display_name(), "늪턱의 송곳")
 	assert_eq(awl.base_id, &"pistol_bf9")
-	assert_eq(awl.rarity, ItemRarity.Tier.UNIQUE)
+	# 사장님 결정: 보스 보상 무기는 전설~유니크 가운데 하나로 나온다.
+	var seen := {}
+	for i in 200:
+		var w := WeaponDrops.boss_first_kill(&"mire_maw")
+		assert_true(w.rarity >= ItemRarity.Tier.LEGENDARY and w.rarity <= ItemRarity.Tier.UNIQUE, "전설~유니크")
+		seen[w.rarity] = true
+	assert_eq(seen.size(), 3, "전설·신화·유니크가 모두 나온다")
 	assert_true(awl.has_perk(&"last_rounds"))
 	assert_null(WeaponDrops.boss_first_kill(&"killer_rabbit"))
 	var fang := WeaponDrops.named_item(WeaponDrops.BOSS_STORED[&"mire_maw"])
