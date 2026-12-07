@@ -49,6 +49,27 @@ const INSPECT_TIME := 0.9
 const INSPECT_SPINS := 2.0
 ## 카람빗을 꺼낼 때 고리를 축으로 한 바퀴 돌린다.
 const EQUIP_SPINS := 1.0
+## 갈고리 단검(카람빗 콤보): 공격 중에는 손이 더 빨리 자세를 따라간다(찌르기가 늘어지지 않게).
+const KARAMBIT_FOLLOW := 40.0
+## 대기 중 가끔 칼을 고리로 한 바퀴 돌리는 잔동작(초)
+const IDLE_TWIRL_MIN := 3.5
+const IDLE_TWIRL_MAX := 6.5
+const IDLE_TWIRL_TIME := 0.42
+## 카람빗 콤보 동작의 자세(기본 자세에 더하는 위치 m·회전 도): [모으기 위치, 모으기 회전, 내지르기 위치, 내지르기 회전]
+const KARAMBIT_POSES := {
+	KarambitCombo.Move.STAB: [Vector3(0.03, -0.03, 0.05), Vector3(20.0, 10.0, 0.0),
+		Vector3(-0.08, 0.04, -0.18), Vector3(-55.0, 15.0, -10.0)],
+	KarambitCombo.Move.STAB_BACK: [Vector3(0.0, -0.05, 0.05), Vector3(15.0, -10.0, 10.0),
+		Vector3(-0.05, -0.03, -0.18), Vector3(-55.0, 25.0, 0.0)],
+	KarambitCombo.Move.HOOK: [Vector3(0.1, 0.01, 0.04), Vector3(0.0, 45.0, -25.0),
+		Vector3(-0.2, 0.05, -0.1), Vector3(-15.0, -60.0, -40.0)],
+	KarambitCombo.Move.SPIN_FLURRY: [Vector3(0.0, 0.02, 0.05), Vector3(10.0, 0.0, 0.0),
+		Vector3(-0.07, 0.03, -0.18), Vector3(-55.0, 10.0, -5.0)],
+	KarambitCombo.Move.UPPERCUT: [Vector3(0.0, -0.08, 0.03), Vector3(22.0, 12.0, -12.0),
+		Vector3(-0.08, 0.1, -0.12), Vector3(15.0, -10.0, -20.0)],
+}
+## 회전 연타의 세 번 찌르기가 서로 조금씩 다른 곳을 찌르게 한다.
+const FLURRY_JITTER: Array[Vector3] = [Vector3.ZERO, Vector3(-0.04, 0.03, 0.0), Vector3(0.03, -0.03, 0.0)]
 
 const HIP_POSITION := Vector3(0.23, -0.25, -0.55)
 const MELEE_POSITION := Vector3(0.3, -0.36, -0.52)
@@ -114,6 +135,23 @@ var _technique: int = Technique.NONE
 var _tech_elapsed: float = 0.0
 var _tech_left: float = 0.0
 var _tech_hit_done: bool = true
+## 갈고리 단검 콤보: 지금 내는 단계(강공격이면 KarambitCombo.heavy(), 다른 무기면 null)와 그 번호(강공격은 -1)
+var _kstep: KarambitCombo.Step = null
+var _kstep_index: int = -1
+## 남은 연타 수, 다음 연타까지 남은 시간, 첫 타 뒤 지난 시간, 이번 회복의 전체 길이
+var _hits_left: int = 0
+var _hit_gap_left: float = 0.0
+var _strike_elapsed: float = 0.0
+var _recovery_total: float = 0.0
+## 공격 도중에 누른 다음 공격(놓치지 않고 이어 낸다)
+var _queued_attack: bool = false
+## 칼 돌리기(꺼낼 때·살펴볼 때 말고): 공격 사이사이와 대기 중 잔동작
+var _twirl_turns: float = 0.0
+var _twirl_total: float = 0.0
+var _twirl_left: float = 0.0
+## 돌리기 시작까지 남은 시간(찌른 칼이 박히는 순간은 보이고 나서 돈다)
+var _twirl_delay: float = 0.0
+var _idle_twirl_in: float = IDLE_TWIRL_MIN
 
 var _vm_root: Node3D
 var _flash: Node3D
@@ -698,6 +736,12 @@ func _cancel_actions() -> void:
 	_quick_hit_done = true
 	_technique = Technique.NONE
 	_inspect_left = 0.0
+	_kstep = null
+	_kstep_index = -1
+	_hits_left = 0
+	_queued_attack = false
+	_twirl_left = 0.0
+	_twirl_delay = 0.0
 
 
 # --- 근접 ---
@@ -711,14 +755,8 @@ func _update_melee(delta: float) -> void:
 		_combo = 0
 	match _melee_phase:
 		MeleePhase.NONE:
-			if not player.can_act() or not is_ready() or _guard_broken_left > 0.0 \
-					or player.is_busy_with_consumable():
-				return
-			if _trigger_fresh and not is_blocking():
-				if _try_technique():
-					return
-				_melee_phase = MeleePhase.CHARGING
-				_melee_hold = 0.0
+			if _trigger_fresh:
+				_begin_attack_input()
 		MeleePhase.CHARGING:
 			_melee_hold += delta
 			if not _trigger_held:
@@ -727,15 +765,61 @@ func _update_melee(delta: float) -> void:
 				_start_melee_attack(true)
 		MeleePhase.WINDUP:
 			_melee_timer -= delta
+			_queue_attack_input()
 			if _melee_timer <= 0.0:
+				var step := _kstep
 				_perform_melee_hit()
 				_melee_phase = MeleePhase.RECOVERY
 				_melee_timer = _recovery_time(_melee_heavy)
+				_strike_elapsed = 0.0
+				if step:
+					# 연타: 첫 타 뒤 간격마다 한 번씩 더 찌른다. 회복은 마지막 연타 뒤부터 센다.
+					_hits_left = step.hits - 1
+					_hit_gap_left = _hit_gap(step)
+					_melee_timer += _hit_gap(step) * float(_hits_left)
+					if step.spin_recovery > 0.0:
+						# 맞힌 순간의 칼끝을 잠깐 보여 준 뒤 회복 동안 고리로 돌린다.
+						_twirl(step.spin_recovery, _melee_timer * 0.6, _melee_timer * 0.25)
+				_recovery_total = _melee_timer
 		MeleePhase.RECOVERY:
 			_melee_timer -= delta
+			_strike_elapsed += delta
+			_queue_attack_input()
+			if _hits_left > 0 and _kstep:
+				_hit_gap_left -= delta
+				if _hit_gap_left <= 0.0:
+					_hits_left -= 1
+					_hit_gap_left += _hit_gap(_kstep)
+					Sfx.play(&"melee_swing", -6.0, _kstep.swing_pitch)
+					_karambit_strike()
 			if _melee_timer <= 0.0:
 				_melee_phase = MeleePhase.NONE
 				_combo_timer = COMBO_RESET
+				_hits_left = 0
+				if _queued_attack:
+					_queued_attack = false
+					_begin_attack_input()
+
+
+## 공격 입력을 받아 시작한다: 상황 기술(돌진·낙하·질주)이 먼저이고, 아니면 버튼을 얼마나 누르는지 본다(짧게 약공격, 길게 강공격).
+func _begin_attack_input() -> void:
+	if not player.can_act() or not is_ready() or _guard_broken_left > 0.0 \
+			or player.is_busy_with_consumable() or is_blocking():
+		return
+	if _try_technique():
+		return
+	_melee_phase = MeleePhase.CHARGING
+	_melee_hold = 0.0
+
+
+## 갈고리 단검: 공격 도중에 누른 버튼은 기억해 두었다가 이 공격이 끝나는 대로 다음 단계를 낸다.
+func _queue_attack_input() -> void:
+	if _trigger_fresh and melee.karambit_combo:
+		_queued_attack = true
+
+
+func _hit_gap(step: KarambitCombo.Step) -> float:
+	return step.gap / _melee_speed()
 
 
 func _start_melee_attack(heavy: bool) -> void:
@@ -745,15 +829,32 @@ func _start_melee_attack(heavy: bool) -> void:
 		player.stats.drain_stamina(melee.light_stamina)
 		_combo += 1
 	_melee_heavy = heavy
+	_kstep = null
+	_kstep_index = -1
+	_hits_left = 0
+	if melee.karambit_combo:
+		_kstep_index = -1 if heavy else posmod(_combo - 1, KarambitCombo.count())
+		_kstep = KarambitCombo.heavy() if heavy else KarambitCombo.step(_kstep_index)
 	_melee_phase = MeleePhase.WINDUP
 	_melee_timer = _windup_time(heavy)
 	_anim_time = 0.0
 	player.cancel_sprint()
 	player.apply_action_bleed()
-	Sfx.play(&"melee_swing", 0.0 if heavy else -3.0, 0.85 if heavy else 1.0)
+	if _kstep:
+		Sfx.play(&"melee_swing", 0.0 if heavy else -3.0, _kstep.swing_pitch)
+		if _kstep.spin_windup > 0.0:
+			# 찌르기 직전에 손가락 고리로 칼을 휙 돌린다.
+			_twirl(_kstep.spin_windup, _melee_timer)
+	else:
+		Sfx.play(&"melee_swing", 0.0 if heavy else -3.0, 0.85 if heavy else 1.0)
 
 
 func _perform_melee_hit() -> void:
+	if _kstep:
+		_karambit_strike()
+		if _kstep.move == KarambitCombo.Move.UPPERCUT and not _melee_heavy:
+			_combo = 0
+		return
 	var finisher := not _melee_heavy and _combo >= 3
 	var damage := melee.heavy_damage if _melee_heavy else melee.light_damage
 	var stagger := melee.heavy_stagger if _melee_heavy else melee.light_stagger
@@ -772,8 +873,32 @@ func _perform_melee_hit() -> void:
 	melee_strike(damage, stagger, bleed, _melee_heavy, melee.reach, melee.hit_radius)
 
 
+## 갈고리 단검 콤보 한 타: 단계마다 피해·경직·출혈·사거리·띄우기·소리·흔들림이 다르다. 강공격(올려 베기)은 강공격 값을 쓴다.
+func _karambit_strike() -> int:
+	var s := _kstep
+	var damage := melee.heavy_damage if _melee_heavy else melee.light_damage * s.damage
+	var stagger := melee.heavy_stagger if _melee_heavy else melee.light_stagger * s.stagger
+	var bleed := melee.heavy_bleed_buildup if _melee_heavy else melee.bleed_buildup * s.bleed
+	return melee_strike(damage, stagger, bleed, s.heavy, melee.reach * s.reach, melee.hit_radius * s.radius,
+		s.launch, s.shake, s.hit_sound, s.hit_pitch, s.knockback)
+
+
+## 지금 내는 갈고리 단검 콤보 단계 번호(0부터, 강공격·다른 무기·공격 중이 아니면 -1)
+func karambit_step_index() -> int:
+	return _kstep_index if _kstep != null and _melee_phase != MeleePhase.NONE else -1
+
+
+## 지금 내는 갈고리 단검 동작 이름(공격 중이 아니면 "")
+func karambit_move_name() -> String:
+	return _kstep.name if _kstep != null and _melee_phase != MeleePhase.NONE else ""
+
+
 ## 근접 판정. 조준선이 향한 부위를 우선하고, 전방을 휩쓸어 여러 적을 맞힐 수 있다. 맞힌 수를 돌려준다.
-func melee_strike(damage: float, stagger: float, bleed: float, heavy: bool, reach: float, radius: float) -> int:
+## launch: 띄우는 속도(어퍼컷), shake: 맞혔을 때 화면 흔들림(음수면 기본), hit_sound·hit_pitch: 맞힌 소리,
+## knockback: 밀어내는 속도(음수면 기본: 강공격 4, 약공격 1.5)
+func melee_strike(damage: float, stagger: float, bleed: float, heavy: bool, reach: float, radius: float,
+		launch: float = 0.0, shake: float = -1.0, hit_sound: StringName = &"melee_hit", hit_pitch: float = 1.0,
+		knockback: float = -1.0) -> int:
 	var aim := player.get_aim_transform()
 	var origin := aim.origin
 	var fwd := -aim.basis.z
@@ -827,14 +952,15 @@ func melee_strike(damage: float, stagger: float, bleed: float, heavy: bool, reac
 		info.heavy = heavy
 		info.hit_position = hb.global_position
 		info.direction = fwd
-		info.knockback = 4.0 if heavy else 1.5
+		info.knockback = knockback if knockback >= 0.0 else (4.0 if heavy else 1.5)
+		info.launch = launch
 		var result := hb.hit(info)
 		if result:
 			hits += 1
 			handle_hit_result(result, melee_item)
 	if hits > 0:
-		Sfx.play(&"melee_hit", 0.0 if heavy else -2.0)
-		player.camera_rig.add_trauma(0.3 if heavy else 0.12)
+		Sfx.play(hit_sound, 0.0 if heavy else -2.0, hit_pitch)
+		player.camera_rig.add_trauma(shake if shake >= 0.0 else (0.3 if heavy else 0.12))
 		Hearing.emit(get_tree(), origin, 10.0, player, Hearing.Kind.IMPACT)
 		if heavy:
 			_hitstop(0.06)
@@ -850,11 +976,17 @@ func _melee_speed() -> float:
 
 
 func _windup_time(heavy: bool) -> float:
-	return (melee.heavy_windup if heavy else melee.light_windup) / _melee_speed()
+	if heavy:
+		return melee.heavy_windup / _melee_speed()
+	var mult := _kstep.windup if _kstep else 1.0
+	return melee.light_windup * mult / _melee_speed()
 
 
 func _recovery_time(heavy: bool) -> float:
-	return (melee.heavy_recovery if heavy else melee.light_recovery) / _melee_speed()
+	if heavy:
+		return melee.heavy_recovery / _melee_speed()
+	var mult := _kstep.recovery if _kstep else 1.0
+	return melee.light_recovery * mult / _melee_speed()
 
 
 func _hitstop(duration: float) -> void:
@@ -1190,23 +1322,33 @@ func _process(delta: float) -> void:
 		if is_blocking():
 			pos = mview.get("block_pos", MELEE_BLOCK_POS)
 			rot = mview.get("block_rot", MELEE_BLOCK_ROT)
-		match _melee_phase:
-			MeleePhase.CHARGING:
-				var c := clampf(_melee_hold / maxf(melee.heavy_charge_time, 0.01), 0.0, 1.0)
-				rot += Vector3(25.0 * c, 0.0, -20.0 * c)
-				pos += Vector3(0.05 * c, 0.05 * c, 0.05 * c)
-			MeleePhase.WINDUP:
-				var w := 1.0 - _melee_timer / maxf(_windup_time(_melee_heavy), 0.01)
-				if _melee_heavy:
-					rot += Vector3(lerpf(30.0, -70.0, w), 0.0, 0.0)
-				else:
-					rot += Vector3(0.0, lerpf(25.0, -35.0, w), lerpf(-30.0, 55.0, w))
-					if _combo % 2 == 0:
-						rot.y = -rot.y
-						rot.z = -rot.z + 40.0
-			MeleePhase.RECOVERY:
-				var r := _melee_timer / maxf(_recovery_time(_melee_heavy), 0.01)
-				rot += Vector3(-40.0 * r if _melee_heavy else 0.0, -30.0 * r, 50.0 * r)
+		if melee.karambit_combo:
+			var off := _karambit_offset()
+			pos += off[0] as Vector3
+			rot += off[1] as Vector3
+			if _twirl_left > 0.0 and _twirl_delay <= 0.0:
+				# 칼을 돌리는 동안 손을 살짝 들고 손목을 세워, 고리로 도는 칼이 화면 안에서 보이게 한다.
+				var lift := sin((1.0 - _twirl_left / maxf(_twirl_total, 0.01)) * PI)
+				pos += Vector3(-0.03, 0.06, -0.02) * lift
+				rot += Vector3(-8.0, 0.0, 12.0) * lift
+		else:
+			match _melee_phase:
+				MeleePhase.CHARGING:
+					var c := clampf(_melee_hold / maxf(melee.heavy_charge_time, 0.01), 0.0, 1.0)
+					rot += Vector3(25.0 * c, 0.0, -20.0 * c)
+					pos += Vector3(0.05 * c, 0.05 * c, 0.05 * c)
+				MeleePhase.WINDUP:
+					var w := 1.0 - _melee_timer / maxf(_windup_time(_melee_heavy), 0.01)
+					if _melee_heavy:
+						rot += Vector3(lerpf(30.0, -70.0, w), 0.0, 0.0)
+					else:
+						rot += Vector3(0.0, lerpf(25.0, -35.0, w), lerpf(-30.0, 55.0, w))
+						if _combo % 2 == 0:
+							rot.y = -rot.y
+							rot.z = -rot.z + 40.0
+				MeleePhase.RECOVERY:
+					var r := _melee_timer / maxf(_recovery_time(_melee_heavy), 0.01)
+					rot += Vector3(-40.0 * r if _melee_heavy else 0.0, -30.0 * r, 50.0 * r)
 	elif gun:
 		var view: Dictionary = _views.get(gun.data.id, {})
 		var hip := Transform3D(Basis.IDENTITY, HIP_POSITION)
@@ -1248,7 +1390,12 @@ func _process(delta: float) -> void:
 	if aim_w > 0.0:
 		var roll := deg_to_rad(clampf(-_sway.x * 0.03, -3.0, 3.0)) * aim_w
 		target = Transform3D(Basis(Vector3.FORWARD, roll), Vector3.ZERO) * target
-	_vm_root.transform = _vm_root.transform.interpolate_with(target, 1.0 - exp(-22.0 * delta))
+	var follow := 22.0
+	if current_slot == Slot.MELEE and melee.karambit_combo \
+			and (_melee_phase == MeleePhase.WINDUP or _melee_phase == MeleePhase.RECOVERY):
+		follow = KARAMBIT_FOLLOW
+	_vm_root.transform = _vm_root.transform.interpolate_with(target, 1.0 - exp(-follow * delta))
+	_update_twirl(delta)
 	_spin_melee()
 
 
@@ -1264,7 +1411,89 @@ func _spin_melee() -> void:
 			turns = EQUIP_SPINS * _ease_spin(1.0 - _equip_left / MELEE_EQUIP_TIME)
 		elif _inspect_left > 0.0:
 			turns = INSPECT_SPINS * _ease_spin(1.0 - _inspect_left / INSPECT_TIME)
+		elif _twirl_left > 0.0 and _twirl_delay <= 0.0:
+			turns = _twirl_turns * _ease_spin(1.0 - _twirl_left / maxf(_twirl_total, 0.01))
 	spin.rotation.z = -TAU * turns
+
+
+## 갈고리 단검: 손가락 고리로 칼을 turns바퀴 duration초 동안 돌린다(공격 사이사이·찌르기 직전·대기 잔동작).
+## delay초 뒤에 돌기 시작한다.
+func _twirl(turns: float, duration: float, delay: float = 0.0) -> void:
+	_twirl_turns = turns
+	_twirl_total = maxf(duration, 0.05)
+	_twirl_left = _twirl_total
+	_twirl_delay = delay
+	if delay <= 0.0:
+		Sfx.play(&"blade_twirl", -10.0, randf_range(0.95, 1.1))
+
+
+func is_twirling() -> bool:
+	return _twirl_left > 0.0
+
+
+## 칼 돌리기 시간을 흘리고, 갈고리 단검을 들고 가만히 있으면 가끔 한 바퀴 돌린다.
+func _update_twirl(delta: float) -> void:
+	if _twirl_delay > 0.0:
+		_twirl_delay -= delta
+		if _twirl_delay <= 0.0:
+			Sfx.play(&"blade_twirl", -10.0, randf_range(0.95, 1.1))
+		return
+	_twirl_left = maxf(0.0, _twirl_left - delta)
+	if current_slot != Slot.MELEE or not melee.karambit_combo or _twirl_left > 0.0:
+		return
+	if _melee_phase != MeleePhase.NONE or is_blocking() or _inspect_left > 0.0 or _equip_left > 0.0 \
+			or _technique != Technique.NONE or _quick_left > 0.0 or _guard_broken_left > 0.0:
+		_idle_twirl_in = maxf(_idle_twirl_in, 1.0)
+		return
+	_idle_twirl_in -= delta
+	if _idle_twirl_in <= 0.0:
+		_idle_twirl_in = randf_range(IDLE_TWIRL_MIN, IDLE_TWIRL_MAX)
+		_twirl(1.0, IDLE_TWIRL_TIME)
+
+
+## 갈고리 단검 콤보의 1인칭 움직임(기본 자세에 더할 [위치, 회전]).
+## 준비 동안 앞 절반은 당겨 모으고 뒤 절반에 내지르며, 회복 동안 잠깐 버텼다가 돌아온다.
+## 회전 연타는 첫 타 뒤 간격마다 다시 내질렀다 당긴다. 버튼을 모으는 동안(강공격)은 어퍼컷 준비 자세로 낮게 웅크린다.
+func _karambit_offset() -> Array:
+	var none := [Vector3.ZERO, Vector3.ZERO]
+	if _melee_phase == MeleePhase.CHARGING:
+		var low: Array = KARAMBIT_POSES[KarambitCombo.Move.UPPERCUT]
+		# 짧게 눌러 약공격이 나갈 때는 거의 움직이지 않게, 오래 누를수록 웅크린다.
+		var c := smoothstep(0.3, 1.0, _melee_hold / maxf(melee.heavy_charge_time, 0.01))
+		return [(low[0] as Vector3) * c, (low[1] as Vector3) * c]
+	if _kstep == null or _melee_phase == MeleePhase.NONE:
+		return none
+	var keys: Array = KARAMBIT_POSES[_kstep.move]
+	var c_pos: Vector3 = keys[0]
+	var c_rot: Vector3 = keys[1]
+	var s_pos: Vector3 = keys[2]
+	var s_rot: Vector3 = keys[3]
+	if _melee_phase == MeleePhase.WINDUP:
+		var w := clampf(1.0 - _melee_timer / maxf(_windup_time(_melee_heavy), 0.01), 0.0, 1.0)
+		if _melee_heavy:
+			# 강공격은 모으는 동안 이미 웅크렸으므로 바로 올려 친다.
+			w = maxf(w, 0.45)
+		var a := smoothstep(0.0, 0.45, w)
+		var b := smoothstep(0.45, 1.0, w)
+		return [(c_pos * a).lerp(s_pos, b), (c_rot * a).lerp(s_rot, b)]
+	# 회복
+	var gap := _hit_gap(_kstep)
+	var flurry_time := gap * float(_kstep.hits - 1) + gap if _kstep.hits > 1 else 0.0
+	if _strike_elapsed < flurry_time:
+		var i := mini(int(_strike_elapsed / gap), _kstep.hits - 1)
+		var ph := fmod(_strike_elapsed, gap) / gap
+		var pulse := 1.0 - smoothstep(0.0, 0.75, ph)
+		if i == _kstep.hits - 1:
+			pulse = 1.0 - smoothstep(0.0, 1.0, ph) * 0.5
+		var tip := s_pos + FLURRY_JITTER[i % FLURRY_JITTER.size()]
+		return [c_pos.lerp(tip, pulse), c_rot.lerp(s_rot, pulse)]
+	var rest_left := _recovery_total - flurry_time
+	var r := clampf(_melee_timer / maxf(rest_left, 0.01), 0.0, 1.0)
+	var back := smoothstep(0.0, 0.8, r)
+	if _kstep.hits > 1:
+		# 회전 연타는 마지막 찌르기를 반쯤 당긴 데서 돌아온다.
+		return [s_pos.lerp(c_pos, 0.5) * back, s_rot.lerp(c_rot, 0.5) * back]
+	return [s_pos * back, s_rot * back]
 
 
 ## 빠르게 돌다가 끝에서 부드럽게 멈춘다.
