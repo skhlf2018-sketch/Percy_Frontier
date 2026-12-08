@@ -21,6 +21,8 @@ NORMAL, ENHANCED, RARE, ELITE, BOSS = range(5)
 STRIKE, LUNGE, CHARGE, PROJECTILE, SHOT, SPECIAL = range(6)
 # 공격권 그룹(EnemyAttackData.TokenGroup)
 TOKEN_NONE, TOKEN_MELEE, TOKEN_RANGED = range(3)
+# 보스 체력 배수(gen_enemy_data.py의 BOSS_HP_MULT와 같다: 사장님 결정 2026-12, 보스 체력 3배. 부르는 로봇·정예는 그대로)
+BOSS_HP_MULT = 3
 
 # 로봇 공통 상태이상 저항: 피가 없고(출혈 0) 독이 듣지 않는다(독 0).
 ROBOT = dict(bleed_mult=0.0, poison_mult=0.0)
@@ -178,7 +180,8 @@ SPECIES: list[dict] = [
         "부른 로봇이 하나라도 남아 있으면 붉은 방벽이 모든 공격을 막는다. 15마리를 다 쓰러뜨리면 방벽이 꺼지고 가슴의 "
         "「멈춘 심장」(약점)이 드러난다. 왕좌의 방에 들어가면 문이 잠겨 밖의 몬스터가 들어오지 못하고, 방 안에 있던 몬스터는 "
         "싸움이 시작되자마자 꺼져 사라진다. 방 밖에서 쏜 공격은 닿지 않는다.",
-        level=80, max_hp=9000, defense=0.15, walk_speed=0.0, run_speed=0.0, turn_speed_deg=30, poise=9999,
+        # 체력 9,000 × 3(보스 체력 3배, 사장님 결정 2026-12). 부르는 로봇 15마리·정예의 체력은 그대로다.
+        level=80, max_hp=9000 * BOSS_HP_MULT, defense=0.15, walk_speed=0.0, run_speed=0.0, turn_speed_deg=30, poise=9999,
         stagger_duration=0.5, mass_kg=9000, sight_range=60, sight_fov_deg=360, proximity_sense=10.0, hearing_mult=1.0,
         leash_radius=60, boss_status_rules=True,
         attacks=[],

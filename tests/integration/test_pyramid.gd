@@ -562,6 +562,73 @@ func test_entering_sphinx_room_locks_gate_until_someone_falls() -> void:
 	assert_false(arena.contains(p.global_position, 0.0), "문으로 걸어 나갔다")
 
 
+## from에 서서 dir 쪽(수평)으로 seconds초 걸어가 벽·철창에 바짝 붙는다.
+func _hug(p: Player, from: Vector3, dir: Vector3, seconds: float = 1.2) -> void:
+	_place(p, from + Vector3.UP * 0.2)
+	p.yaw = atan2(-dir.x, -dir.z)
+	p.pitch = 0.0
+	Input.action_press(&"move_forward")
+	for i in int(seconds * 60.0):
+		await wait_physics_frames(1)
+		p.stats.hp = p.stats.max_hp
+	Input.action_release(&"move_forward")
+	await _hold(p, 2)
+
+
+## 주임 검사: 방 안인데도 벽에서 0.9m 안쪽(싸움이 시작되는 선 밖)에 바짝 붙어 쏘면 "밖에서 한 공격"으로 무효였다.
+## 철창이 잠긴 뒤에는 잠긴 문 안쪽 어디서든(옆벽·문 옆 벽에 바짝 붙은 자리, 잠긴 철창 바로 앞) 공격이 들어가고,
+## 철창 밖은 여전히 무효다.
+func test_sphinx_hits_count_when_hugging_room_walls() -> void:
+	var arena: SphinxArena = await _pyramid_arena()
+	var p := game.player
+	var boss := arena.boss
+	_place(p, arena.door_center - arena.door_normal * 3.0 + Vector3.UP * 0.2, boss.global_position)
+	await _hold(p, 20)
+	assert_true(arena.fighting and arena.is_gate_locked(), "들어서면 싸움이 시작되고 철창이 잠긴다")
+	assert_true(boss.room_sealed, "보스도 문이 잠긴 것을 안다")
+	# 결계를 깨고(소환수를 모두 쓰러뜨린다) 스핑크스를 멈춰 둔다(맞는 것만 본다).
+	for i in 300:
+		await wait_physics_frames(1)
+		p.stats.hp = p.stats.max_hp
+		if boss.guarded and boss.minions_alive() > 0:
+			break
+	_kill_minions(boss, p)
+	for i in 120:
+		await wait_physics_frames(1)
+		p.stats.hp = p.stats.max_hp
+		if not boss.guarded:
+			break
+	assert_false(boss.guarded, "결계가 깨졌다")
+	boss.set_physics_process(false)
+	var r := arena.rect
+	var c := r.get_center()
+	var z_side := r.position.y + r.size.y * 0.66
+	var spots: Array = [
+		["서쪽 벽", Vector3(r.position.x + 2.0, 0.0, z_side), Vector3.LEFT],
+		["동쪽 벽", Vector3(r.end.x - 2.0, 0.0, z_side), Vector3.RIGHT],
+		["문 옆 남쪽 벽", Vector3(arena.door_center.x + 5.0, 0.0, r.end.y - 2.0), arena.door_normal],
+		["잠긴 철창 바로 앞", arena.door_center - arena.door_normal * 2.0, arena.door_normal],
+	]
+	for s: Array in spots:
+		await _hug(p, s[1], s[2])
+		var at := Vector2(p.global_position.x, p.global_position.z)
+		var gap := minf(minf(at.x - r.position.x, r.end.x - at.x), minf(at.y - r.position.y, r.end.y - at.y))
+		assert_lt(gap, SphinxArena.INSIDE_INSET, "%s에 바짝 붙었다(벽 가운데 줄에서 %.2fm, 예전에는 무효였던 자리)" % [s[0], gap])
+		assert_false(arena.player_inside(p), "%s: 싸움이 시작되는 선 밖" % s[0])
+		var hp := boss.hp
+		var info := DamageInfo.create(50.0, DamageInfo.Kind.GUN, p)
+		assert_false(boss.attack_from_outside(info), "%s: 방 안에서 한 공격" % s[0])
+		assert_not_null(boss.receive_hit(info, null), "%s에서 쏜 공격이 들어간다" % s[0])
+		assert_lt(boss.hp, hp, "%s: 피해가 들어간다" % s[0])
+	# 잠긴 철창 바깥은 여전히 무효
+	_place(p, arena.door_center + arena.door_normal * 1.0 + Vector3.UP * 0.2)
+	await _hold(p, 2)
+	var hp_out := boss.hp
+	assert_null(boss.receive_hit(DamageInfo.create(50.0, DamageInfo.Kind.GUN, p), null), "철창 밖에서 쏜 공격은 무효")
+	assert_eq(boss.hp, hp_out)
+	boss.set_physics_process(true)
+
+
 func test_sphinx_room_never_traps_after_loading() -> void:
 	var arena: SphinxArena = await _pyramid_arena()
 	var p := game.player

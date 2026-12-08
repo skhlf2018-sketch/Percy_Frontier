@@ -5,7 +5,8 @@ extends Node3D
 ##  - 안뜰로 들어서면(성벽 안쪽에서 INSIDE_INSET 넘어서면) 깨어나 싸움이 시작되고, 성문이 블록 창살로 잠긴다(BrickGate).
 ##    밖의 몬스터는 들어오지 못한다(창살이 막고, 싸우는 동안 안뜰에 들어온 몬스터는 곧바로 흩어져 사라진다).
 ##  - 안뜰에 남아 있던 몬스터는 보스전이 시작되자마자 모두 사라진다(드랍·경험치 없음). 보스가 떨어뜨린 블록에서 깨어난 꼬마 블록이는 남는다.
-##  - 성 밖에서 한 공격은 무효다(GiantReko.room_rect).
+##  - 성 밖에서 한 공격은 무효다(GiantReko.room_rect). 싸움이 시작되는 선(INSIDE_INSET)과 공격이 유효한 범위는 다르다(BossRoom):
+##    창살이 잠긴 뒤에는 잠긴 창살 안쪽 어디서든(성벽에 바짝 붙어도, 창살 바로 앞 성문 통로에서도) 들어간다.
 ##  - 창살은 보스를 쓰러뜨리거나 플레이어가 쓰러지면 열린다. 싸움이 아닐 때는 늘 열려 있다(갇혀 못 나가는 일이 없게).
 ##  - 상대가 쓰러지거나 안뜰을 떠나 6초가 지나면 싸움이 처음으로 돌아간다(떨어진 블록이 다시 붙고 깨어난 꼬마도 사라진다).
 ##  - 처음 쓰러뜨리면 전용 보상(유니크 블록 창 「렉오의 블록 창」은 공방 창고로, 렉오의 핵, 거대 블록, 은화, 칭호)을 확정으로 주고,
@@ -70,6 +71,7 @@ func spawn_boss() -> void:
 	if boss == null:
 		return
 	boss.room_rect = rect.grow(-INSIDE_INSET)
+	boss.sealed_rects = sealed_area()
 	add_child(boss)
 	# 왕좌 앞에서 성문(남쪽)을 보고 앉아 있다.
 	boss.global_position = throne_at + Vector3.UP * 0.1
@@ -101,6 +103,23 @@ func is_gate_locked() -> bool:
 	return gate != null and gate.is_locked
 
 
+## 창살이 잠긴 동안 성 안으로 치는 자리: 안뜰 전체(성벽 안쪽 면까지)와 잠긴 창살 안쪽의 성문 통로.
+## 창살은 성벽 두께 가운데에 있으므로 창살 밖(성문 바깥 절반·성 밖)은 들지 않는다.
+func sealed_area() -> Array[Rect2]:
+	var out: Array[Rect2] = [rect]
+	if gate:
+		var passage := BossRoom.inner_passage(rect, gate.door_center, gate.door_normal, gate.width)
+		if passage.has_area():
+			out.append(passage)
+	return out
+
+
+## 보스에게 창살이 잠겼는지 알린다(잠긴 동안은 잠긴 창살 안쪽 어디서든 공격이 들어간다). 창살이 없으면 싸우는 동안.
+func _sync_room() -> void:
+	if is_boss_alive():
+		boss.room_sealed = is_gate_locked() or (gate == null and fighting)
+
+
 func boss_bar_state() -> Dictionary:
 	if not shows_boss_bar():
 		return {}
@@ -119,6 +138,7 @@ func boss_bar_state() -> Dictionary:
 func _process(delta: float) -> void:
 	if is_gate_locked() and (not fighting or not is_boss_alive()):
 		_open_gate()
+	_sync_room()
 	if not is_boss_alive() or player == null or not is_instance_valid(player):
 		return
 	if not fighting:
@@ -161,6 +181,7 @@ func _on_boss_awakened() -> void:
 	Sfx.play_ui(&"boss_sting")
 	if player_inside(player):
 		_close_gate()
+	_sync_room()
 	fight_started.emit()
 
 
@@ -188,11 +209,13 @@ func _close_gate() -> void:
 	if gate and gate.lock():
 		GameEvents.notify("성문에 블록 창살이 솟았다! 밖의 몬스터는 들어오지 못한다 — 거대 렉오를 쓰러뜨려야 나갈 수 있다(쓰러지면 열린다)",
 			GameEvents.NoticeKind.WARNING)
+	_sync_room()
 
 
 func _open_gate() -> void:
 	if gate:
 		gate.unlock()
+	_sync_room()
 
 
 func reset_fight() -> void:

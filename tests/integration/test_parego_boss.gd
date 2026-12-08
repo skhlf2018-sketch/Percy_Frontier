@@ -107,7 +107,10 @@ func test_boss_registered_and_stronger_than_region_four() -> void:
 	assert_gt(d.level, GameDB.enemy(&"ruined_robot").level, "4지역 보스(Lv 80)보다 높다")
 	for id: StringName in ParegoSpecies.ALL:
 		assert_gt(d.level, GameDB.enemy(id).level, "이 지역 몬스터(%s)보다 높다" % id)
-	assert_gt(d.max_hp, GameDB.enemy(&"ruined_robot").max_hp, "4지역 보스보다 질기다")
+	# 보스 체력 3배(사장님 결정 2026-12)에서 「거대 렉오」만 그대로 두었다("렉오는 냅두고"): 16,000.
+	# 그래서 지금은 4지역 보스(9,000 × 3 = 27,000)보다 체력이 적다(사장님께 여쭐 일로 보고했다).
+	assert_eq(d.max_hp, 16000.0, "사장님 결정: 거대 렉오 체력은 그대로")
+	assert_gt(d.max_hp, GameDB.enemy(&"ruined_robot").max_hp / 3.0, "3배로 올리기 전의 4지역 보스(9,000)보다는 질기다")
 	assert_eq(ParegoModels.REKO_ARMOR.size(), 24, "갑옷 블록 24개")
 	# 상표 이름을 쓰지 않는다.
 	for t: String in [d.display_name, d.description, TitleDB.title_name(GiantRekoArena.TITLE),
@@ -242,6 +245,61 @@ func test_courtyard_locks_clears_and_nullifies_outside_attacks() -> void:
 	assert_false(boss.attack_from_outside(info2))
 	_hit(boss, 1200.0)
 	assert_lt(boss.hp, hp0, "안에서는 들어간다")
+
+
+## from에 서서 dir 쪽(수평)으로 seconds초 걸어가 성벽·창살에 바짝 붙는다.
+func _hug(p: Player, from: Vector3, dir: Vector3, seconds: float = 1.2) -> void:
+	_place(p, from + Vector3.UP * 0.3)
+	p.yaw = atan2(-dir.x, -dir.z)
+	p.pitch = 0.0
+	Input.action_press(&"move_forward")
+	await _hold(int(seconds * 60.0))
+	Input.action_release(&"move_forward")
+	await _hold(2)
+
+
+## 주임 검사: 안뜰 안인데도 성벽에서 1.2m 안쪽(싸움이 시작되는 선 밖)에 바짝 붙어 쏘면 무효였다.
+## 창살이 잠긴 뒤에는 잠긴 창살 안쪽 어디서든(성벽에 바짝 붙은 자리, 창살 바로 앞 성문 통로) 공격이 들어가고,
+## 창살 밖은 여전히 무효다. (거대 렉오의 다른 것은 바꾸지 않았다.)
+func test_courtyard_hits_count_when_hugging_walls() -> void:
+	await _start()
+	var arena := await _enter_courtyard()
+	assert_true(arena.fighting, "안뜰에 들어서자 보스전이 시작된다")
+	await _hold_until(func() -> bool: return arena.is_gate_locked(), 30)
+	assert_true(arena.is_gate_locked(), "성문이 잠긴다")
+	var boss := arena.boss
+	assert_true(boss.room_sealed, "보스도 성문이 잠긴 것을 안다")
+	boss.set_physics_process(false)
+	var p := game.player
+	var r := arena.rect
+	var gc := arena.castle.gate_center
+	var spots: Array = [
+		["서쪽 성벽", Vector3(r.position.x + 2.0, 0.0, arena.center.z), Vector3.LEFT],
+		["동쪽 성벽", Vector3(r.end.x - 2.0, 0.0, arena.center.z), Vector3.RIGHT],
+		# 성문 양옆의 문탑(x ±3.2~9.6)은 안뜰 쪽으로 1.6m 나와 있어 그 너머의 성벽에 붙는다.
+		["성문 옆 남쪽 성벽", Vector3(gc.x + 14.0, 0.0, r.end.y - 2.0), Vector3.BACK],
+		["잠긴 창살 바로 앞(성문 통로)", Vector3(gc.x + 0.5, 0.0, r.end.y - 2.0), Vector3.BACK],
+	]
+	for s: Array in spots:
+		await _hug(p, s[1], s[2], 1.6)
+		var at := Vector2(p.global_position.x, p.global_position.z)
+		var gap := minf(minf(at.x - r.position.x, r.end.x - at.x), minf(at.y - r.position.y, r.end.y - at.y))
+		assert_lt(gap, GiantRekoArena.INSIDE_INSET, "%s에 바짝 붙었다(안뜰 가장자리에서 %.2fm, 예전에는 무효였던 자리)" % [s[0], gap])
+		assert_false(arena.player_inside(p), "%s: 싸움이 시작되는 선 밖" % s[0])
+		var hp := boss.hp
+		var info := DamageInfo.create(30.0, DamageInfo.Kind.GUN, p)
+		assert_false(boss.attack_from_outside(info), "%s: 성 안에서 한 공격" % s[0])
+		assert_not_null(boss.receive_hit(info, null), "%s에서 쏜 공격이 들어간다" % s[0])
+		assert_lt(boss.hp, hp, "%s: 피해가 들어간다" % s[0])
+	assert_gt(p.global_position.z, r.end.y, "창살 바로 앞은 안뜰 사각형 밖(성문 통로)이다")
+	# 잠긴 창살 바깥은 여전히 무효
+	_place(p, gc + Vector3(0, 0.3, 1.2))
+	await _hold(2)
+	var hp_out := boss.hp
+	assert_true(boss.attack_from_outside(DamageInfo.create(30.0, DamageInfo.Kind.GUN, p)), "창살 밖")
+	assert_null(boss.receive_hit(DamageInfo.create(30.0, DamageInfo.Kind.GUN, p), null), "창살 밖에서 쏜 공격은 무효")
+	assert_eq(boss.hp, hp_out)
+	boss.set_physics_process(true)
 
 
 # --- 블록이 떨어져 꼬마 블록이가 된다 ---

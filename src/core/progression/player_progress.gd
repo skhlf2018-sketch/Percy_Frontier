@@ -4,8 +4,9 @@ extends RefCounted
 ## 레벨업은 HP·스태미나와 능력 포인트를 준다. 공격력은 레벨만으로 크게 늘지 않고(무기·빌드·약점 활용이 중심),
 ## 능력치 효과도 작게 잡아 플레이 방식을 조금씩 바꾸는 정도로 둔다.
 ## 지역 레벨(사장님 결정: 1지역 몬스터 Lv 1~14·보스 20 … 5지역 Lv 75~98·보스 109)은 예전의 약 3배로 넓다.
-## 그래서 최고 레벨을 120으로 올리고, 레벨 하나가 주는 HP·스태미나·능력 포인트를 예전의 1/3로 했다(HP 6 → 2,
-## 스태미나 3 → 1, 포인트 3 → 1). 같은 진행 지점에서의 HP와 포인트는 예전과 비슷하다.
+## 그래서 최고 레벨을 120으로 올렸다. 레벨업 보상은 예전 그대로 한 번에 능력 포인트 3·최대 HP +6·스태미나 +3이다
+## (사장님 결정: 한때 1/3로 줄였던 것을 되돌렸다. 레벨이 많아진 만큼 캐릭터가 훨씬 세진다).
+## 능력 포인트는 공명 장치 창에서 나눈다(+ 한 번에 1, Shift를 누른 채 +는 10씩, 누르고 있으면 계속 오른다: room_for).
 ## 레벨업 경험치 곡선(xp_to_next)은 예전 식 그대로다. 몬스터 경험치를 지역마다 키워 보스 앞에서 보스 레벨 조금 아래에 닿게 했다
 ## (docs/design/몬스터_카탈로그.md 「레벨과 경험치」).
 ## 예전 곡선의 저장(curve가 없는 저장)은 불러올 때 레벨을 새 지역 레벨에 맞춰 옮긴다(_migrate_legacy).
@@ -125,6 +126,18 @@ func allocate(s: int, points: int = 1) -> bool:
 	unspent_points -= points
 	stats_changed.emit()
 	return true
+
+
+## 분배 계획(pending: 능력치별로 아직 확정하지 않은 포인트)에 능력치 s를 몇 포인트 더 올릴 수 있는지:
+## 남은 포인트와 능력치 상한(MAX_STAT) 가운데 작은 쪽. 공명 장치 창의 +(Shift+는 10씩, 누르고 있으면 계속)가 쓴다.
+func room_for(s: int, pending: Array) -> int:
+	if s < 0 or s >= STAT_COUNT:
+		return 0
+	var planned := 0
+	for i in STAT_COUNT:
+		planned += int(pending[i]) if i < pending.size() else 0
+	var mine := int(pending[s]) if s < pending.size() else 0
+	return maxi(mini(unspent_points - planned, MAX_STAT - stat(s) - mine), 0)
 
 
 ## 분배 계획(능력치별 포인트 배열)을 한 번에 확정한다.

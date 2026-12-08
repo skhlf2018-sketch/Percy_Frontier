@@ -13,6 +13,8 @@ NORMAL, ENHANCED, RARE, ELITE, BOSS = range(5)
 STRIKE, LUNGE, CHARGE, PROJECTILE, SHOT, SPECIAL = range(6)
 # 공격권 그룹(EnemyAttackData.TokenGroup)
 TOKEN_NONE, TOKEN_MELEE, TOKEN_RANGED = range(3)
+# 보스 체력 배수(gen_enemy_data.py의 BOSS_HP_MULT와 같다: 사장님 결정 2026-12, 보스 체력 3배. 소환수·분신은 그대로)
+BOSS_HP_MULT = 3
 
 
 def atk(aid: str, name: str, kind: int, **kw) -> dict:
@@ -193,7 +195,8 @@ SPECIES: list[dict] = [
         "가슴의 「왕국의 심장」(약점)이 드러난다. 왕과 왕이 부르는 것은 모두 Lv 50이다. "
         "부위마다 공격이 다르다: 사자 발톱, 철갑충 뿔 돌진(돌 석상에 부딪히면 기절), 뒤쪽을 노리는 뱀 꼬리 독, "
         "날개 돌풍과 왕부리 씨앗 세례(2단계), 등딱지 지진(3단계).",
-        level=50, max_hp=5200, defense=0.2, walk_speed=2.8, run_speed=7.0, turn_speed_deg=110, poise=420,
+        # 체력 5,200 × 3(보스 체력 3배, 사장님 결정 2026-12). 단계 문턱(%)·부르는 것(분신 포함)의 체력은 그대로다.
+        level=50, max_hp=5200 * BOSS_HP_MULT, defense=0.2, walk_speed=2.8, run_speed=7.0, turn_speed_deg=110, poise=420,
         stagger_duration=1.6, mass_kg=3600, sight_range=55, sight_fov_deg=240, proximity_sense=9.0, hearing_mult=1.0,
         leash_radius=44, boss_status_rules=True,
         attacks=[

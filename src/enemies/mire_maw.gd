@@ -1,11 +1,17 @@
 class_name MireMaw
 extends Enemy
 ## 늪턱 구렁(퍼시 외곽권 보스, 기획서 §16.1 "뱀과 악어의 특징을 가진 하이브리드 포식자").
-## 핵심 질문(§16.2): 지형 활용. 뛰어들어 물기와 몸 굴리기 돌진이 돌기둥이나 구렁 벽에 부딪히면 한참 정신을 잃고,
+## 핵심 질문(§16.2): 지형 활용. 뛰어들어 물기와 몸 굴리기 돌진이 돌기둥이나 구렁 벽에 부딪히면 정신을 잃고,
 ## 그동안 목 아래 붉은 턱살(큰 약점)이 드러난다. 포효할 때, 경직됐을 때, 진흙에서 솟구친 뒤 박혀 있을 때도 드러난다.
-## - 1단계: 턱 내리꽂기(정면·패링 가능), 뛰어들어 물기(돌진), 꼬리 휩쓸기(옆이나 뒤에 있을 때만, 머리 쪽으로 붙으면 피한다)
-## - 2단계(HP 65% 미만): 포효 뒤 진흙 뱉기(둔화)와 잠수(땅속으로 다가와 발밑에서 솟구친다)가 더해진다.
-## - 3단계(HP 30% 미만): 포효 뒤 몸 굴리기 돌진이 더해지고 모든 전조가 짧아진다.
+## 사장님 결정(2026-12): "패턴 없고 겁나 어렵게". 정해진 차례도, 단계마다 늘어나는 공격도 없다:
+## - 처음부터 여섯 공격(턱 내리꽂기·뛰어들어 물기·꼬리 휩쓸기·진흙 뱉기·진흙 속으로·몸 굴려 돌진)을 모두 쓰고,
+##   그때 쓸 수 있는 것 가운데 무작위로 고른다(pick_attack). 바로 앞에 쓴 공격은 다른 것이 있으면 고르지 않고,
+##   두세 번 앞에 쓴 것은 덜 고른다. 같은 공격을 세 번 잇달아 쓰지는 않는다. 자리마다 고를 것이 여럿이 되게 각도·거리를 넓혔다.
+## - 전조·회복·재사용 시간을 줄이고 피해를 올렸다(데이터: tools/gen_enemy_data.py). 단계(HP 65%·30%)마다 포효하고
+##   전조가 더 짧아진다(2단계 ×0.92, 3단계 ×0.85). 그래도 공정하게: 모든 공격에 전조가 있고(가장 짧아도 MIN_TELEGRAPH),
+##   턱 내리꽂기는 패링, 나머지는 회피·옆으로 비키기·머리 쪽으로 붙기(꼬리)·붉은 고리 밖으로 나가기(솟구치기)로 피한다.
+##   가장 센 공격(솟구치기)도 보스 도전 레벨(Lv 18, HP 202)의 절반을 넘지 않는다(한 방에 죽지 않는다).
+## - 한 방에 다음 단계 문턱 아래로 내려가지 않는다(예전 규칙 그대로).
 ## 총(드러난 턱살과 눈 저격), 근접(기절한 틈의 강공격, 등 골판 부수기), 스킬(냉기 둔화, 감전 기절) 모두 통한다.
 ## 싸움터 밖으로 나간 상대는 쫓지 않는다. 대신 진흙 속에 숨어 상처를 아물린다(밖에서 쏘기만 하는 공략 방지).
 
@@ -14,12 +20,18 @@ signal awakened
 
 const PHASE2_RATIO := 0.65
 const PHASE3_RATIO := 0.30
+## 단계마다 전조가 짧아진다(1단계 그대로, 2단계 ×0.92, 3단계 ×0.85). 포효는 빼고.
+const PHASE2_WINDUP_MULT := 0.92
 const PHASE3_WINDUP_MULT := 0.85
-## 잠수: 땅속 이동 속도, 솟구치기 전 표시 시간, 솟구친 뒤 박혀 있는 시간
+## 아무리 짧아져도 공격 전조는 이만큼은 보인다(초).
+const MIN_TELEGRAPH := 0.4
+## 최근에 쓴 공격의 고를 확률 배율: [바로 앞, 두 번 앞, 세 번 앞]. 바로 앞 것은 다른 것이 있으면 고르지 않는다.
+const RECENT_WEIGHT: Array[float] = [0.0, 0.45, 0.75]
+## 잠수: 땅속 이동 속도, 솟구치기 전 붉은 고리를 보이는 시간, 솟구친 뒤 박혀 있는 시간
 const BURROW_SPEED := 9.0
-const BURST_TELEGRAPH := 1.0
+const BURST_TELEGRAPH := 0.75
 const BURST_RADIUS := 3.5
-const STUCK_TIME := 2.5
+const STUCK_TIME := 1.6
 ## 꼬리 휩쓸기: 앞쪽 이 각도 안(머리 쪽)은 맞지 않는다.
 const TAIL_SAFE_FRONT_DEG := 50.0
 ## 싸움터 밖에 숨어 있는 동안 초당 회복(최대 HP 비율). 상대가 이만큼 밖에 머물러야 숨는다.
@@ -31,6 +43,8 @@ const HEAD_CAPSULE_RADIUS := 0.55
 var phase: int = 1
 ## 잠든 채 진흙 속에 잠겨 있다(싸움터가 깨운다).
 var dormant: bool = true
+## 최근에 쓴 공격(오래된 것부터, 포효는 빼고). 같은 공격만 되풀이하지 않게 고를 때 본다.
+var recent_attacks: Array[StringName] = []
 ## 싸움터: 가운데와 보스가 움직이는 바닥 반경, 상대가 이 안에 있으면 싸운다(fight_radius).
 var arena_center := Vector3.ZERO
 var arena_radius: float = 17.0
@@ -59,9 +73,11 @@ var _outside_time: float = 0.0
 ## 드러난 턱살의 붉은 빛(약점이 드러났음을 멀리서도 알 수 있게)
 var _throat_glow: MeshInstance3D = null
 var _glow_mat: StandardMaterial3D = null
+var _rng := RandomNumberGenerator.new()
 
 
 func _on_ready() -> void:
+	_rng.randomize()
 	for hb in find_children("ThroatHurtbox", "Hurtbox", true, false):
 		_throat = hb
 	if not _arena_set:
@@ -140,11 +156,26 @@ func throat_exposed() -> bool:
 	return _throat != null and _throat.is_enabled()
 
 
-## 포효는 공격이 아니므로 전조 표시를 하지 않는다.
+## 포효는 공격이 아니므로 전조 표시를 하지 않는다. 전조 진행은 단계마다 짧아진 전조 시간(windup_time)으로 센다.
 func telegraph_info() -> Dictionary:
 	if _attack and _attack.id == &"roar":
 		return {}
-	return super.telegraph_info()
+	var info := super.telegraph_info()
+	if not info.is_empty():
+		info.progress = clampf(1.0 - _attack_timer / maxf(windup_time(_attack), 0.01), 0.0, 1.0)
+	return info
+
+
+## 이 공격의 전조 시간(초): 난이도 배율 × 단계 배율(2단계 ×0.92, 3단계 ×0.85), 아무리 짧아도 MIN_TELEGRAPH. 포효는 단계 배율 없이.
+func windup_time(a: EnemyAttackData) -> float:
+	var t := a.windup * _telegraph_mult()
+	if a.id == &"roar":
+		return t
+	return maxf(t * phase_windup_mult(), MIN_TELEGRAPH)
+
+
+func phase_windup_mult() -> float:
+	return PHASE3_WINDUP_MULT if phase >= 3 else (PHASE2_WINDUP_MULT if phase == 2 else 1.0)
 
 
 ## 싸움터가 깨운다: 진흙을 뚫고 솟아올라 포효한다.
@@ -185,6 +216,7 @@ func reset_fight() -> void:
 	target = null
 	awareness = 0.0
 	_pending_roar = false
+	recent_attacks.clear()
 	if phase != 1:
 		phase = 1
 		phase_changed.emit(phase)
@@ -367,25 +399,83 @@ func receive_hit(info: DamageInfo, hurtbox: Hurtbox) -> HitResult:
 
 # --- 공격 ---
 
+## 정해진 차례 없이 고른다(사장님 결정: 패턴 없음). 사거리·재사용·각도·공격권을 따져 쓸 수 있는 공격을 모으고,
+## 그 가운데 무작위로 하나를 고른다(pick_attack: 같은 공격만 되풀이하지 않는다).
+func _try_start_attack() -> bool:
+	if target == null or _spawn_grace > 0.0 or not _sees_target:
+		return false
+	var dist := global_position.distance_to(target.global_position)
+	var options: Array[EnemyAttackData] = []
+	for a in data.attacks:
+		if _cooldowns.has(a.id) or dist < a.min_range or dist > a.max_range:
+			continue
+		if not _attack_allowed(a):
+			continue
+		options.append(a)
+	var chosen := MireMaw.pick_attack(options, recent_attacks, _rng)
+	if chosen == null:
+		return false
+	if not target.request_attack_token(self, chosen.token_group):
+		return false
+	_start_attack(chosen)
+	return true
+
+
+## 쓸 수 있는 공격(options) 가운데 하나를 무작위로 고른다(무게 × 최근에 쓴 정도). 바로 앞에 쓴 공격은 다른 것이 있으면
+## 고르지 않고, 두세 번 앞에 쓴 것은 덜 고른다(RECENT_WEIGHT). 바로 앞 공격밖에 쓸 수 없으면 한 번은 더 쓰지만
+## 세 번 잇달아 쓰지는 않는다(그때는 null: 자리를 옮기며 다른 공격을 기다린다). 화면 없이 테스트한다.
+static func pick_attack(options: Array[EnemyAttackData], recent: Array[StringName], rng: RandomNumberGenerator) -> EnemyAttackData:
+	if options.is_empty():
+		return null
+	var weights: Array[float] = []
+	var total := 0.0
+	for a in options:
+		var w := maxf(a.weight, 0.0)
+		var at := recent.rfind(a.id)
+		if at >= 0:
+			var back := recent.size() - 1 - at
+			if back < RECENT_WEIGHT.size():
+				w *= RECENT_WEIGHT[back]
+		weights.append(w)
+		total += w
+	if total <= 0.0:
+		var only := options[0]
+		var twice := recent.size() >= 2 and recent[recent.size() - 1] == only.id and recent[recent.size() - 2] == only.id
+		if options.size() == 1 and only.weight > 0.0 and not twice:
+			return only
+		return null
+	var pick := rng.randf() * total
+	var chosen: EnemyAttackData = null
+	for i in options.size():
+		if weights[i] <= 0.0:
+			continue
+		chosen = options[i]
+		pick -= weights[i]
+		if pick <= 0.0:
+			break
+	return chosen
+
+
+## 자리마다 고를 것이 여럿이 되게 넓게 잡는다(단계로 막지 않는다). 싸움터 밖의 상대는 노리지 않는다(숨어서 기다린다).
 func _attack_allowed(a: EnemyAttackData) -> bool:
-	if target == null:
+	if target == null or _outside_fight(target.global_position):
 		return false
 	var ang := facing_angle_to(target.global_position)
 	match a.id:
 		&"roar":
 			return false
 		&"jaw_snap":
-			return ang <= 45.0
+			return ang <= 50.0
 		&"lunge_bite":
-			return ang <= 30.0
+			return ang <= 35.0
 		&"tail_sweep":
-			return ang >= 70.0
+			return ang >= TAIL_SAFE_FRONT_DEG
 		&"mud_spit":
-			return phase >= 2 and ang <= 60.0
+			return ang <= 70.0
 		&"submerge":
-			return phase >= 2
+			return true
 		&"death_roll":
-			return phase >= 3 and ang <= 30.0
+			return ang <= 35.0
 	return true
 
 
@@ -398,8 +488,11 @@ func _force_attack(id: StringName) -> void:
 
 func _start_attack(a: EnemyAttackData) -> void:
 	super._start_attack(a)
-	if phase >= 3 and a.id != &"roar":
-		_attack_timer *= PHASE3_WINDUP_MULT
+	_attack_timer = windup_time(a)
+	if a.id != &"roar":
+		recent_attacks.append(a.id)
+		while recent_attacks.size() > RECENT_WEIGHT.size():
+			recent_attacks.remove_at(0)
 	if a.id == &"tail_sweep" and target:
 		# 꼬리를 반대쪽으로 감았다가 상대 쪽으로 휘두른다.
 		var local := to_local(target.global_position)
@@ -437,10 +530,10 @@ func _roar() -> void:
 	Hearing.emit(get_tree(), global_position, 40.0, self, Hearing.Kind.IMPACT)
 	match phase:
 		2:
-			GameEvents.notify("%s이(가) 진흙을 끓어오르게 한다 — 진흙 속으로 숨고, 진흙을 뱉는다" % data.display_name,
+			GameEvents.notify("%s이(가) 진흙을 끓어오르게 한다 — 더 빨라진다(전조가 짧아진다)" % data.display_name,
 				GameEvents.NoticeKind.WARNING)
 		3:
-			GameEvents.notify("%s이(가) 미쳐 날뛴다 — 몸을 굴리며 돌진한다" % data.display_name, GameEvents.NoticeKind.WARNING)
+			GameEvents.notify("%s이(가) 미쳐 날뛴다 — 전조가 더 짧아진다" % data.display_name, GameEvents.NoticeKind.WARNING)
 
 
 ## 꼬리 휩쓸기: 둘레를 모두 쓸지만 머리 쪽 앞은 비워 둔다(머리 쪽으로 붙으면 피한다). 맞으면 바깥으로 밀려난다.
@@ -566,7 +659,7 @@ func _burst() -> void:
 			p.camera_rig.add_trauma(0.4)
 		var flat := Vector2(p.global_position.x - _burst_point.x, p.global_position.z - _burst_point.z)
 		if flat.length() <= BURST_RADIUS + Player.RADIUS and absf(p.global_position.y - _burst_point.y) < 3.0:
-			var info := DamageInfo.create(a.damage if a else 34.0, DamageInfo.Kind.ENEMY_MELEE, self)
+			var info := DamageInfo.create(a.damage if a else 90.0, DamageInfo.Kind.ENEMY_MELEE, self)
 			info.parryable = false
 			info.knockback = a.knockback if a else 10.0
 			info.direction = Vector3(flat.x, 0.0, flat.y).normalized() if flat.length_squared() > 0.0001 else -global_basis.z
@@ -633,7 +726,7 @@ func _crash(stun_time: float) -> void:
 func _animate(delta: float) -> void:
 	var want := 1.0 if is_hidden() else 0.0
 	if state == State.ATTACK and _attack and _attack.id == &"submerge" and _attack_phase == AttackPhase.WINDUP:
-		var total := _attack.windup * _telegraph_mult()
+		var total := windup_time(_attack)
 		want = clampf(1.0 - _attack_timer / maxf(total, 0.01), 0.0, 1.0)
 	var rate := 1.3 if want > _sink else 0.9
 	_sink = move_toward(_sink, want, delta * rate)

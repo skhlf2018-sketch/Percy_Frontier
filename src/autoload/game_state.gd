@@ -111,6 +111,7 @@ func _exit_tree() -> void:
 	HandModel.clear_cache()
 	ViewmodelFactory.clear_cache()
 	SkillZone.clear_cache()
+	SilverLoot.clear_cache()
 
 
 func reset_session() -> void:

@@ -12,7 +12,8 @@ extends Enemy
 ##  - 정예까지 쓰러뜨리면 방벽이 꺼지고 다시 켜지지 않는다(더 부르지 않는다). 가슴의 「멈춘 심장」(약점, 배율 2.8)이 드러나고,
 ##    쓰러질 때까지 그냥 맞는다(공격하지 않는다). 부른 로봇은 Lv 80(EnemyLevel), 체력 60%·피해 65%로 부르고 경험치만 준다
 ##    (레벨을 Lv 26에서 80으로 올리며 예전 세기(Lv 26 · 체력 70%·피해 75%)와 비슷하게 맞춘 배율).
-##  - 방 밖에서 쏜 공격은 무효다(room_rect, 스핑크스의 방 규칙과 같다). 잠들어 있을 때 맞으면(방 안에서) 깨어난다.
+##  - 방 밖에서 쏜 공격은 무효다(room_rect·sealed_rects, 스핑크스의 방 규칙과 같다, BossRoom). 문이 잠긴 뒤에는
+##    벽에 바짝 붙어 쏴도 들어간다. 잠들어 있을 때 맞으면(방 안에서) 깨어난다.
 ## 싸움이 처음으로 돌아가면(플레이어가 쓰러지거나 방을 떠나면) 부른 로봇·정예가 사라지고 다시 잠든다.
 
 signal awakened
@@ -52,8 +53,12 @@ var elite: Enemy = null
 var spawn_points: Array[Vector3] = []
 ## 정예가 나오는 자리(싸움터가 정한다. INF면 보스 앞 10m)
 var elite_point := Vector3.INF
-## 공격이 들어가는 자리(x, z): 이 밖에 선 플레이어의 공격은 무효. 크기가 0이면 어디서든 들어간다.
+## 공격이 들어가는 자리(x, z): 싸움이 시작되는 선 안쪽. 문이 열려 있는 동안은 이 밖에 선 플레이어의 공격은 무효.
+## 크기가 0이면 어디서든 들어간다(BossRoom).
 var room_rect := Rect2()
+## 문이 잠긴 동안(room_sealed) 더 방 안으로 치는 자리: 벽에 바짝 붙은 자리까지 방 전체(싸움터가 정한다).
+var sealed_rects: Array[Rect2] = []
+var room_sealed: bool = false
 ## 무효 처리한 공격 수(테스트용)
 var nullified_hits: int = 0
 
@@ -246,14 +251,9 @@ func _try_start_attack() -> bool:
 
 # --- 피해 ---
 
-## 방 밖에 선 플레이어가 한 공격인지(무효)
+## 방 밖에 선 플레이어가 한 공격인지(무효). 문이 잠긴 뒤에는 잠긴 문 안쪽 어디서든 들어간다(BossRoom).
 func attack_from_outside(info: DamageInfo) -> bool:
-	if info == null or room_rect.size == Vector2.ZERO or not info.is_from_player():
-		return false
-	var who := info.attacker as Node3D
-	if who == null or not is_instance_valid(who):
-		return false
-	return not room_rect.has_point(Vector2(who.global_position.x, who.global_position.z))
+	return BossRoom.attack_from_outside(info, room_rect, sealed_rects, room_sealed)
 
 
 func receive_hit(info: DamageInfo, hurtbox: Hurtbox) -> HitResult:

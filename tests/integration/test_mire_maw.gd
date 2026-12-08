@@ -1,7 +1,16 @@
 extends TestCase
-## 1지역 보스 늪턱 구렁: 잠든 채 숨어 있다가 깨어나 포효하고, 단계마다 패턴이 늘고, 돌진이 벽에 부딪히면 기절해
+## 1지역 보스 늪턱 구렁: 잠든 채 숨어 있다가 깨어나 포효하고, 정해진 패턴 없이(처음부터 모든 공격을 무작위로, 같은 공격을
+## 되풀이하지 않게) 짧은 전조로 세게 덮치지만 공정하며(사장님 결정 2026-12), 돌진이 벽에 부딪히면 기절해
 ## 목 아래 약점이 드러나며, 잠수해 발밑에서 솟구친다. 싸움터 밖의 상대는 쫓지 않고 숨어서 회복한다.
 ## 최초 처치 보상과 보스 기록, 의뢰 단계, 저장도 확인한다.
+
+## 예전(2026-12 강화 전) 값: 공격마다 [전조, 회복, 재사용, 피해]
+const BEFORE := {
+	&"jaw_snap": Vector4(0.8, 1.0, 2.4, 26), &"lunge_bite": Vector4(1.1, 1.4, 5.0, 38), &"tail_sweep": Vector4(0.9, 1.1, 4.0, 22),
+	&"mud_spit": Vector4(0.9, 0.8, 4.5, 12), &"death_roll": Vector4(1.2, 1.6, 7.0, 30),
+	# 진흙 속으로: 쉬는 틈 = 회복 0.1 + 솟구친 뒤 박혀 있는 시간 2.5
+	&"submerge": Vector4(0.9, 2.6, 13.0, 34),
+}
 
 var world: TestWorld
 
@@ -85,28 +94,147 @@ func test_awakening_roar_exposes_throat() -> void:
 	assert_true(boss.telegraph_info().is_empty() or boss._attack == null or boss._attack.id != &"roar", "포효는 공격 전조로 표시하지 않는다")
 
 
-func test_phases_unlock_patterns() -> void:
+## 사장님 결정(패턴 없음): 단계마다 공격이 늘지 않고 처음부터 모든 공격을 쓴다. 단계 문턱(65%·30%)과 포효, 한 방에
+## 문턱을 건너뛰지 못하는 규칙은 그대로이고, 단계가 오를수록 전조가 짧아진다.
+func test_all_attacks_from_the_start_and_phases_shorten_telegraphs() -> void:
 	var boss := _spawn_boss()
 	var p := world.spawn_player(Vector3(0, 0, -9))
 	await wait_physics_frames(3)
 	boss.awaken(p)
 	boss.target = p
+	boss.rotation.y = 0.0
 	var phases: Array[int] = []
 	boss.phase_changed.connect(func(ph: int) -> void: phases.append(ph))
-	assert_false(boss._attack_allowed(_attack(boss, &"mud_spit")), "1단계에는 진흙 뱉기가 없다")
-	assert_false(boss._attack_allowed(_attack(boss, &"submerge")), "1단계에는 잠수가 없다")
+	for id: StringName in [&"jaw_snap", &"lunge_bite", &"mud_spit", &"submerge", &"death_roll"]:
+		assert_true(boss._attack_allowed(_attack(boss, id)), "1단계부터 %s" % id)
+	assert_false(boss._attack_allowed(_attack(boss, &"roar")), "포효는 무작위로 고르지 않는다")
+	var jaw := _attack(boss, &"jaw_snap")
+	var w1 := boss.windup_time(jaw)
 	boss._apply_damage(boss.data.max_hp * 0.4, null, Hurtbox.Zone.NORMAL)
 	assert_eq(boss.phase, 2, "HP 65% 미만이면 2단계")
 	assert_near(boss.health_ratio(), MireMaw.PHASE2_RATIO, 0.002, "한 번에 문턱 아래로는 내려가지 않는다")
 	assert_true(boss._pending_roar, "단계가 바뀌면 포효한다")
-	assert_true(boss._attack_allowed(_attack(boss, &"submerge")), "2단계: 잠수")
-	assert_false(boss._attack_allowed(_attack(boss, &"death_roll")), "2단계에는 몸 굴리기가 없다")
+	var w2 := boss.windup_time(jaw)
 	boss._apply_damage(boss.data.max_hp * 0.4, null, Hurtbox.Zone.NORMAL)
 	assert_eq(boss.phase, 3, "HP 30% 미만이면 3단계")
 	assert_eq(phases, [2, 3] as Array[int])
-	boss.rotation.y = 0.0
-	assert_true(boss._attack_allowed(_attack(boss, &"death_roll")), "3단계: 몸 굴리기 돌진")
-	assert_false(boss._attack_allowed(_attack(boss, &"roar")), "포효는 무작위로 고르지 않는다")
+	var w3 := boss.windup_time(jaw)
+	assert_true(w1 > w2 and w2 > w3, "단계가 오를수록 전조가 짧아진다(%.2f → %.2f → %.2f)" % [w1, w2, w3])
+	assert_ge(w3, MireMaw.MIN_TELEGRAPH, "그래도 전조는 보인다")
+	assert_near(boss.windup_time(_attack(boss, &"roar")), _attack(boss, &"roar").windup, 0.001, "포효는 짧아지지 않는다")
+
+
+## 무엇이 나올지 미리 알 수 없다: 쓸 수 있는 공격 가운데 무작위로 고르고, 바로 앞에 쓴 공격은 다시 고르지 않는다.
+func test_attack_choice_is_random_and_never_repeats_back_to_back() -> void:
+	var boss := _spawn_boss()
+	await wait_physics_frames(2)
+	var options: Array[EnemyAttackData] = []
+	for id: StringName in [&"jaw_snap", &"lunge_bite", &"tail_sweep", &"mud_spit", &"submerge", &"death_roll"]:
+		options.append(_attack(boss, id))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var recent: Array[StringName] = []
+	var seq: Array[StringName] = []
+	var pairs := {}
+	for i in 400:
+		var a := MireMaw.pick_attack(options, recent, rng)
+		assert_not_null(a)
+		if seq.size() > 0:
+			assert_ne(a.id, seq[seq.size() - 1], "바로 앞 공격을 되풀이하지 않는다(%d번째)" % i)
+			pairs["%s>%s" % [seq[seq.size() - 1], a.id]] = true
+		seq.append(a.id)
+		recent.append(a.id)
+		if recent.size() > MireMaw.RECENT_WEIGHT.size():
+			recent.remove_at(0)
+	var counts := {}
+	for id in seq:
+		counts[id] = int(counts.get(id, 0)) + 1
+	assert_eq(counts.size(), options.size(), "여섯 공격을 모두 쓴다")
+	for id: StringName in counts:
+		assert_gt(counts[id], 30, "%s도 자주 나온다(%d)" % [id, counts[id]])
+	assert_gt(pairs.size(), 22, "정해진 차례가 없다: 다음 공격이 여러 가지로 이어진다(이어짐 %d가지)" % pairs.size())
+	# 같은 시드가 아니면 다른 순서가 나온다(차례가 정해져 있지 않다).
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 78
+	var recent2: Array[StringName] = []
+	var differs := false
+	for i in 12:
+		var a := MireMaw.pick_attack(options, recent2, rng2)
+		recent2.append(a.id)
+		if recent2.size() > 3:
+			recent2.remove_at(0)
+		if a.id != seq[i]:
+			differs = true
+	assert_true(differs, "싸울 때마다 순서가 다르다")
+	# 쓸 수 있는 공격이 하나뿐이면 한 번은 더 쓰지만 세 번 잇달아 쓰지는 않는다.
+	var one: Array[EnemyAttackData] = [_attack(boss, &"jaw_snap")]
+	assert_not_null(MireMaw.pick_attack(one, [&"lunge_bite", &"jaw_snap"] as Array[StringName], rng), "두 번째는 쓴다")
+	assert_null(MireMaw.pick_attack(one, [&"jaw_snap", &"jaw_snap"] as Array[StringName], rng), "세 번 잇달아 쓰지 않는다")
+	assert_null(MireMaw.pick_attack([] as Array[EnemyAttackData], [] as Array[StringName], rng))
+
+
+## 겁나 어렵지만 공정하다: 모든 공격에 전조가 있고 피하거나 막을 수 있으며, 가장 센 공격도 보스 도전 레벨(Lv 18)
+## 체력의 40~50%다(한 방에 죽지 않는다). 예전보다 전조·쉬는 틈이 짧고 피해가 크다.
+func test_hard_but_fair_numbers() -> void:
+	var boss := _spawn_boss()
+	await wait_physics_frames(2)
+	var pr := PlayerProgress.new()
+	pr.add_xp(PlayerProgress.total_xp_to(18))
+	assert_eq(pr.level, 18)
+	var hp := pr.max_hp()
+	assert_near(hp, 202.0, 0.01, "보스 도전 레벨 Lv 18의 체력")
+	var strongest := 0.0
+	for a in boss.data.attacks:
+		if a.id == &"roar":
+			continue
+		strongest = maxf(strongest, a.damage)
+		assert_lt(a.damage, hp * 0.5, "%s 한 방(%d)이 체력의 절반보다 작다" % [a.id, int(a.damage)])
+		boss.phase = 3
+		assert_ge(boss.windup_time(a), MireMaw.MIN_TELEGRAPH, "%s: 3단계에서도 전조가 있다" % a.id)
+		boss.phase = 1
+		var old: Vector4 = BEFORE[a.id]
+		assert_lt(a.windup, old.x, "%s: 전조가 예전(%.2f초)보다 짧다" % [a.id, old.x])
+		var rest := a.recovery + (MireMaw.STUCK_TIME if a.id == &"submerge" else 0.0)
+		assert_lt(rest, old.y, "%s: 공격 뒤 쉬는 틈이 예전(%.2f초)보다 짧다" % [a.id, old.y])
+		assert_lt(a.cooldown, old.z, "%s: 다시 쓰기까지가 예전(%.1f초)보다 짧다" % [a.id, old.z])
+		assert_gt(a.damage, old.w * 1.9, "%s: 피해가 예전(%d)의 거의 두 배 이상" % [a.id, int(old.w)])
+		# 막거나 피하는 법: 패링(턱), 회피·옆으로 비키기, 꼬리는 머리 쪽, 솟구치기는 붉은 고리 밖
+		assert_true(a.parryable or a.windup > 0.0, "%s: 막거나 피할 수 있다" % a.id)
+	assert_ge(strongest, hp * 0.4, "가장 센 공격이 체력의 40%% 이상(%d)" % int(strongest))
+	assert_le(strongest, hp * 0.5, "가장 센 공격이 체력의 50%% 이하(%d)" % int(strongest))
+	assert_true(_attack(boss, &"jaw_snap").parryable, "턱 내리꽂기는 패링할 수 있다")
+	assert_eq(boss.data.max_hp, 7800.0, "보스 체력 3배(2,600 × 3)")
+	# 솟구치기 붉은 고리: 걸어서도(5.2m/s) 고리 밖으로 나갈 시간이 있다.
+	assert_gt(MireMaw.BURST_TELEGRAPH * Player.WALK_SPEED, MireMaw.BURST_RADIUS + Player.RADIUS, "붉은 고리를 보고 걸어 나갈 수 있다")
+
+
+## 실제로 싸우면(1단계 그대로) 여러 공격이 섞여 나오고, 같은 공격을 세 번 잇달아 쓰지 않는다.
+func test_live_fight_mixes_attacks() -> void:
+	var boss := _spawn_boss()
+	var p := world.spawn_player(Vector3(2, 0, -7))
+	world.bake()
+	await wait_physics_frames(3)
+	boss.awaken(p)
+	var used: Array[StringName] = []
+	var last_attack: EnemyAttackData = null
+	for i in 60 * 40:
+		await wait_physics_frames(1)
+		p.stats.hp = p.stats.max_hp
+		p.global_position = Vector3(2.0 + sin(i * 0.004) * 6.0, p.global_position.y, -7.0 + cos(i * 0.003) * 4.0)
+		var a: EnemyAttackData = boss._attack if boss.state == Enemy.State.ATTACK else null
+		if a and a != last_attack and a.id != &"roar":
+			used.append(a.id)
+		last_attack = a
+		if boss.phase != 1:
+			break
+	assert_eq(boss.phase, 1, "피해 없이 1단계")
+	var kinds := {}
+	for id in used:
+		kinds[id] = true
+	assert_ge(used.size(), 8, "40초 동안 여러 번 공격한다(%d번)" % used.size())
+	assert_ge(kinds.size(), 4, "1단계부터 여러 공격이 섞여 나온다(%s)" % [kinds.keys()])
+	for i in range(2, used.size()):
+		assert_false(used[i] == used[i - 1] and used[i] == used[i - 2], "같은 공격을 세 번 잇달아 쓰지 않는다: %s" % [used])
 
 
 func test_charge_into_wall_stuns_and_exposes_throat() -> void:

@@ -2,6 +2,8 @@ class_name Pickup
 extends Node3D
 ## 떨어진 보상. 가까이 가면 끌려와 자동으로 회수된다(기획서 §11.1: 중요한 보상은 지형에 끼이거나 사라지지 않고 자동 회수).
 ## 가진 양이 가득 차 있으면 회수하지 않고 남겨 둔다.
+## 은화는 양에 따라 모양이 다르다(사장님 결정, SilverLoot): 은화 한 닢 · 쌓아 놓은 은화 · 은화 주머니 · 은화 보물상자 · 회색 지폐 ·
+## 무지개 동전. 떠서 돌지 않고 땅에 놓여 있으며(땅의 기울기에 맞춰 눕는다), 주우면 그 양이 모두 은화로 들어온다.
 
 enum Kind { AMMO, CONSUMABLE, MATERIAL, SILVER }
 
@@ -9,6 +11,8 @@ const MAGNET_RADIUS := 4.0
 const COLLECT_RADIUS := 1.1
 const LIFETIME := 120.0
 const GRAVITY := 14.0
+## 땅에 놓일 때 원점이 땅에서 뜨는 높이(모양은 이만큼 내려 땅에 닿게 둔다)
+const REST_LIFT := 0.15
 ## 탄약 상자 하나가 채우는 양(종류별 시작 보유량 대비)
 const AMMO_FRACTION := 0.35
 
@@ -27,6 +31,8 @@ var _time: float = 0.0
 var _velocity := Vector3.ZERO
 var _grounded: bool = false
 var _mesh: Node3D
+## 은화의 모양(양에 따라 다르다). 은화가 아니면 null.
+var _silver: SilverLoot.View = null
 var _blocked_notice_cooldown: float = 0.0
 
 
@@ -125,9 +131,10 @@ func _place(ctx: Node, position: Vector3) -> Pickup:
 	# 땅속(비탈 안)에 생겼으면 땅 위로 꺼내 둔다. 공중이면 아래로 떨어져 땅에 놓인다(_physics_process).
 	var ground := Pickup.ground_below(self, position)
 	if ground.y > position.y:
-		global_position = ground + Vector3.UP * 0.15
+		global_position = ground + Vector3.UP * REST_LIFT
 		_velocity = Vector3.ZERO
 		_grounded = true
+		_settle(_floor_normal())
 	reset_physics_interpolation()
 	return self
 
@@ -135,6 +142,27 @@ func _place(ctx: Node, position: Vector3) -> Pickup:
 ## 땅에 놓였는지(테스트용)
 func is_grounded() -> bool:
 	return _grounded
+
+
+## 은화의 모양(테스트용, 은화가 아니면 -1): SilverLoot.Shape
+func silver_shape() -> int:
+	return _silver.shape if _silver else -1
+
+
+## 발밑 땅의 기울기(법선). 땅이 없으면 위.
+func _floor_normal() -> Vector3:
+	if not is_inside_tree():
+		return Vector3.UP
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.3, global_position + Vector3.DOWN * 0.6,
+		CombatLayers.WORLD)
+	var hit := Pickup.floor_ray(get_world_3d().direct_space_state, q)
+	return hit.normal if not hit.is_empty() else Vector3.UP
+
+
+## 땅에 놓였다: 은화 모양을 땅의 기울기에 맞춰 눕힌다.
+func _settle(normal: Vector3) -> void:
+	if _silver:
+		_silver.rest_on(normal)
 
 
 func _ready() -> void:
@@ -149,18 +177,12 @@ func _ready() -> void:
 		box.material_override = CombatFx.glow_material(Color(1.0, 0.78, 0.3), 1.2)
 		_mesh.add_child(box)
 	elif kind == Kind.SILVER:
-		for i in 3:
-			var coin := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.07
-			cm.bottom_radius = 0.07
-			cm.height = 0.02
-			cm.radial_segments = 10
-			coin.mesh = cm
-			coin.material_override = CombatFx.glow_material(Color(0.85, 0.88, 0.95), 0.9)
-			coin.position = Vector3(i * 0.03 - 0.03, i * 0.025, 0.0)
-			coin.rotation.x = 0.3 * i
-			_mesh.add_child(coin)
+		# 양에 따라 다른 모양(은화 한 닢 · 쌓은 은화 · 주머니 · 보물상자 · 회색 지폐 · 무지개 동전). 땅에 닿게 내려 둔다.
+		_silver = SilverLoot.build(amount)
+		_silver.position = Vector3.DOWN * REST_LIFT
+		_mesh.add_child(_silver)
+		if _grounded:
+			_settle(_floor_normal())
 	elif kind == Kind.MATERIAL:
 		var pouch := MeshInstance3D.new()
 		var sm := SphereMesh.new()
@@ -214,9 +236,10 @@ func _physics_process(delta: float) -> void:
 		var q := PhysicsRayQueryParameters3D.create(from, to + Vector3.DOWN * 0.15, CombatLayers.WORLD)
 		var hit := Pickup.floor_ray(get_world_3d().direct_space_state, q)
 		if not hit.is_empty() and _velocity.y <= 0.0:
-			global_position = hit.position + Vector3.UP * 0.15
+			global_position = hit.position + Vector3.UP * REST_LIFT
 			_grounded = true
 			_velocity = Vector3.ZERO
+			_settle(hit.normal)
 		else:
 			global_position = to
 		if global_position.y < -50.0:
@@ -224,7 +247,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
-	if _mesh:
+	# 은화는 떠서 돌지 않고 땅에 놓여 있다(실제처럼). 다른 것은 떠서 돌며 눈에 띈다.
+	if _mesh and _silver == null:
 		_mesh.position.y = 0.12 + sin(_time * 3.0) * 0.06
 		_mesh.rotation.y = _time * 1.6
 
@@ -256,8 +280,9 @@ func _give(player: Player) -> void:
 		GameState.add_item(item_id, amount)
 		parts.append("%s +%d" % [ItemDB.name_of(item_id), amount])
 	elif kind == Kind.SILVER:
+		# 모양이 무엇이든(주머니·보물상자·지폐·무지개 동전) 그 양이 모두 은화로 들어온다.
 		GameState.add_silver(amount)
-		parts.append("+%s" % Money.text(amount))
+		parts.append(silver_notice(amount))
 	elif kind == Kind.CONSUMABLE:
 		var c := GameDB.consumable(consumable_id)
 		if player.add_consumable(consumable_id, 1) > 0:
@@ -273,3 +298,8 @@ func _give(player: Player) -> void:
 		return
 	Sfx.play(&"pickup", -4.0)
 	GameEvents.notify(", ".join(parts), GameEvents.NoticeKind.PICKUP)
+
+
+## 은화를 주웠다는 알림: "은화 +1,500"(금화 등으로 나눠 적지 않는다: 모두 은화로 들어온다)
+static func silver_notice(amount: int) -> String:
+	return "은화 +%s" % Money.grouped(amount)

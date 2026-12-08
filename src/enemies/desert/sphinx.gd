@@ -22,8 +22,9 @@ extends Enemy
 ##  - 2단계(HP 65% 미만): 포효 뒤 날갯바람(밀쳐 내기)과 모래 구슬 세 발이 더해진다.
 ##  - 3단계(HP 30% 미만): 포효 뒤 이마의 보석에서 햇빛 광선(붉은 조준선 전조)이 더해지고 모든 전조가 짧아진다.
 ## 싸움터(방) 밖으로 나간 상대는 쫓지 않는다(밖에서 쏘기만 하면 날개로 몸을 감싸 상처를 아물린다).
-## 방 밖에서 한 공격은 무효(사장님 결정): room_rect(싸움터가 정한다) 밖에 선 플레이어의 공격은 잠들어 있든 싸우는 중이든
-## 피해 0이고 깨우지도 않는다. 맞은 자리에 "무효"가 뜬다.
+## 방 밖에서 한 공격은 무효(사장님 결정): 방 밖에 선 플레이어의 공격은 잠들어 있든 싸우는 중이든
+## 피해 0이고 깨우지도 않는다. 맞은 자리에 "무효"가 뜬다. 문이 열려 있으면 room_rect(싸움이 시작되는 선 안쪽) 밖,
+## 문이 잠긴 뒤에는 잠긴 문 바깥이 "방 밖"이다(벽에 바짝 붙어 쏴도 들어간다, BossRoom).
 
 signal phase_changed(phase: int)
 signal awakened
@@ -84,8 +85,12 @@ var mummy_points: Array[Vector3] = []
 var goblin_points: Array[Vector3] = []
 ## 사각형 싸움터(방). 크기가 0이면 원형(arena_radius, fight_radius)을 쓴다.
 var arena_rect := Rect2()
-## 공격이 들어가는 자리(x, z): 이 밖에 선 플레이어의 공격은 무효. 크기가 0이면 어디서든 들어간다.
+## 공격이 들어가는 자리(x, z): 싸움이 시작되는 선 안쪽. 문이 열려 있는 동안은 이 밖에 선 플레이어의 공격은 무효.
+## 크기가 0이면 어디서든 들어간다(BossRoom).
 var room_rect := Rect2()
+## 문이 잠긴 동안(room_sealed) 더 방 안으로 치는 자리: 벽에 바짝 붙은 자리까지 방 전체(싸움터가 정한다).
+var sealed_rects: Array[Rect2] = []
+var room_sealed: bool = false
 
 var _gem: Hurtbox = null
 var _gem_light: OmniLight3D = null
@@ -485,14 +490,9 @@ func resummon_pending() -> bool:
 	return guarded and _pending_summon
 
 
-## 방 밖에 선 플레이어가 한 공격인지(무효)
+## 방 밖에 선 플레이어가 한 공격인지(무효). 문이 잠긴 뒤에는 잠긴 문 안쪽 어디서든 들어간다(BossRoom).
 func attack_from_outside(info: DamageInfo) -> bool:
-	if info == null or room_rect.size == Vector2.ZERO or not info.is_from_player():
-		return false
-	var who := info.attacker as Node3D
-	if who == null or not is_instance_valid(who):
-		return false
-	return not room_rect.has_point(Vector2(who.global_position.x, who.global_position.z))
+	return BossRoom.attack_from_outside(info, room_rect, sealed_rects, room_sealed)
 
 
 ## 무효: 피해 없이 맞은 자리에 "무효"를 띄우고(잠들어 있으면 깨우지도 않는다) 가끔 까닭을 알린다.

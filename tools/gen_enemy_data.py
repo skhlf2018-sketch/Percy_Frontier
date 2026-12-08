@@ -24,6 +24,10 @@ NORMAL, ENHANCED, RARE, ELITE, BOSS = range(5)
 STRIKE, LUNGE, CHARGE, PROJECTILE, SHOT, SPECIAL = range(6)
 # 공격권 그룹(EnemyAttackData.TokenGroup)
 TOKEN_NONE, TOKEN_MELEE, TOKEN_RANGED = range(3)
+# 보스 체력 배수(사장님 결정 2026-12: 「늪턱 구렁」·「스핑크스」·「동물의 왕-국」·「파멸된 로봇」의 최대 체력 3배.
+# 「거대 렉오」는 그대로 — "렉오는 냅두고"). 단계 문턱(%)과 보스가 부르는 소환수의 체력은 바꾸지 않는다.
+# 정글·시티 표(gen_enemy_data_jungle.py·gen_enemy_data_city.py)도 같은 값을 쓴다.
+BOSS_HP_MULT = 3
 
 
 def atk(aid: str, name: str, kind: int, **kw) -> dict:
@@ -400,31 +404,36 @@ SPECIES += [
     # --- 1지역 보스 ---
     dict(
         id="mire_maw", display_name="늪턱 구렁", family="파충류", threat_tier=BOSS, combat_role="보스",
-        description="남서쪽 늪 깊은 구렁에 사는 포식자. 악어의 머리와 뱀의 긴 몸을 가졌다. 가까이서는 턱을 내리꽂고, "
-        "옆이나 뒤로 돌면 꼬리로 휩쓸고, 멀리 있으면 크게 뛰어들어 문다. 뛰어들다 돌기둥에 부딪히면 한참 정신을 잃는다. "
-        "다치면 진흙 속으로 숨어 발밑에서 솟구치고, 크게 다치면 몸을 굴리며 돌진한다. 목 아래의 붉은 턱살이 약점이다.",
-        level=20, max_hp=2600, defense=0.15, walk_speed=2.2, run_speed=5.5, turn_speed_deg=80, poise=320,
+        description="남서쪽 늪 깊은 구렁에 사는 포식자. 악어의 머리와 뱀의 긴 몸을 가졌다. 정해진 순서 없이 무엇을 할지 모른다: "
+        "턱을 내리꽂고, 옆이나 뒤로 돌면 꼬리로 휩쓸고, 크게 뛰어들어 물고, 진흙을 뱉고, 진흙 속으로 숨어 발밑에서 솟구치고, "
+        "몸을 굴리며 돌진한다. 전조가 짧고 한 방 한 방이 아프다. 뛰어들거나 구르다 돌기둥에 부딪히면 정신을 잃는다. "
+        "목 아래의 붉은 턱살이 약점이다.",
+        # 사장님 결정(2026-12): 「겁나 어렵게, 패턴 없이」. 처음부터 모든 공격을 무작위로 고르고(MireMaw._try_start_attack),
+        # 전조·쉬는 틈(회복·재사용)을 줄이고 피해를 올렸다. 패링할 수 없는 공격의 전조는 0.8초까지만 줄였다
+        # (기획서 §8.7 "강한 공격은 충분한 전조", tests/unit/test_game_db.gd). 단계가 오르면 실제 전조는 더 짧아진다.
+        # 가장 센 공격(솟구치기 90)이 도전 레벨 Lv 18 체력 202의 약 45%. 예전 값은 몬스터_카탈로그.md 「늪턱 구렁」 절의 표. 체력 2,600 × 3(보스 체력 3배).
+        level=20, max_hp=2600 * BOSS_HP_MULT, defense=0.15, walk_speed=2.8, run_speed=6.5, turn_speed_deg=110, poise=320,
         stagger_duration=1.6, mass_kg=2500, sight_range=40, sight_fov_deg=200, proximity_sense=6.0, hearing_mult=1.0,
         leash_radius=34, boss_status_rules=True,
         attacks=[
-            atk("jaw_snap", "턱 내리꽂기", STRIKE, max_range=4.2, windup=0.8, active_time=0.2, recovery=1.0, cooldown=2.4,
-                damage=26, reach=4.4, hit_angle_deg=70, knockback=6),
-            atk("lunge_bite", "뛰어들어 물기", CHARGE, parryable=False, min_range=5.0, max_range=15.0, windup=1.1,
-                active_time=0.75, recovery=1.4, cooldown=5.0, damage=38, reach=4.4, hit_angle_deg=60, move_speed=18,
-                knockback=10, wall_stun=3.2),
-            atk("tail_sweep", "꼬리 휩쓸기", STRIKE, parryable=False, max_range=8.5, windup=0.9, active_time=0.3,
-                recovery=1.1, cooldown=4.0, damage=22, reach=8.5, hit_angle_deg=360, knockback=9, weight=1.4),
-            atk("mud_spit", "진흙 뱉기", PROJECTILE, parryable=False, min_range=6.0, max_range=28.0, windup=0.9,
-                active_time=0.1, recovery=0.8, cooldown=4.5, damage=12, projectile_speed=16, projectile_gravity=9,
-                projectile_blast_radius=3.5, chill_buildup=40, token_group=TOKEN_RANGED),
-            atk("submerge", "진흙 속으로", SPECIAL, parryable=False, min_range=0.0, max_range=40.0, windup=0.9,
-                active_time=3.2, recovery=0.1, cooldown=13.0, damage=34, knockback=10, weight=1.2,
+            atk("jaw_snap", "턱 내리꽂기", STRIKE, max_range=4.2, windup=0.5, active_time=0.2, recovery=0.45, cooldown=1.6,
+                damage=55, reach=4.4, hit_angle_deg=70, knockback=6),
+            atk("lunge_bite", "뛰어들어 물기", CHARGE, parryable=False, min_range=3.5, max_range=15.0, windup=0.8,
+                active_time=0.75, recovery=0.7, cooldown=3.0, damage=80, reach=4.4, hit_angle_deg=60, move_speed=19,
+                knockback=10, wall_stun=2.6),
+            atk("tail_sweep", "꼬리 휩쓸기", STRIKE, parryable=False, max_range=8.5, windup=0.8, active_time=0.3,
+                recovery=0.5, cooldown=2.6, damage=50, reach=8.5, hit_angle_deg=360, knockback=9, weight=1.4),
+            atk("mud_spit", "진흙 뱉기", PROJECTILE, parryable=False, min_range=4.0, max_range=28.0, windup=0.8,
+                active_time=0.1, recovery=0.35, cooldown=3.0, damage=30, projectile_speed=19, projectile_gravity=9,
+                projectile_blast_radius=3.5, chill_buildup=50, token_group=TOKEN_RANGED),
+            atk("submerge", "진흙 속으로", SPECIAL, parryable=False, min_range=0.0, max_range=40.0, windup=0.8,
+                active_time=2.4, recovery=0.1, cooldown=8.0, damage=90, knockback=10, weight=1.2,
                 token_group=TOKEN_NONE),
-            atk("roar", "포효", SPECIAL, parryable=False, min_range=0.0, max_range=60.0, windup=1.2, active_time=0.8,
+            atk("roar", "포효", SPECIAL, parryable=False, min_range=0.0, max_range=60.0, windup=0.9, active_time=0.8,
                 recovery=0.5, cooldown=99.0, weight=0.0, token_group=TOKEN_NONE),
-            atk("death_roll", "몸 굴려 돌진", CHARGE, parryable=False, min_range=4.0, max_range=18.0, windup=1.2,
-                active_time=1.2, recovery=1.6, cooldown=7.0, damage=30, reach=4.0, hit_angle_deg=70, move_speed=16,
-                knockback=12, wall_stun=3.6),
+            atk("death_roll", "몸 굴려 돌진", CHARGE, parryable=False, min_range=3.0, max_range=18.0, windup=0.8,
+                active_time=1.2, recovery=0.8, cooldown=4.5, damage=85, reach=4.0, hit_angle_deg=70, move_speed=16,
+                knockback=12, wall_stun=2.8),
         ],
         burn_mult=0.9, chill_mult=1.1, shock_mult=1.2, bleed_mult=0.8, xp_reward=4860, resonance_on_kill=40,
         ammo_drop_chance=1.0, heal_drop_chance=1.0, model_id="mire_maw",
@@ -592,7 +601,8 @@ SPECIES += [
         "소환수를 모두 쓰러뜨려야 결계가 깨져 잠깐 공격할 수 있다. 싸우는 동안 30초마다 「퀴즈타임」을 열어 수학 문제를 낸다. "
         "맞히면 크게 흔들리며 이마의 보석이 드러나고, 틀리면 모래 번개를 내린다. 덮치다 돌기둥에 부딪히면 정신을 잃는다. "
         "다치면 날갯바람과 모래 구슬을, 크게 다치면 이마의 보석에서 햇빛 광선을 쏜다.",
-        level=40, max_hp=3600, defense=0.18, walk_speed=2.6, run_speed=6.5, turn_speed_deg=120, poise=380,
+        # 체력 3,600 × 3(보스 체력 3배, 사장님 결정 2026-12). 단계 문턱(%)·소환수 체력은 그대로다.
+        level=40, max_hp=3600 * BOSS_HP_MULT, defense=0.18, walk_speed=2.6, run_speed=6.5, turn_speed_deg=120, poise=380,
         stagger_duration=1.6, mass_kg=2800, sight_range=50, sight_fov_deg=220, proximity_sense=8.0, hearing_mult=1.0,
         leash_radius=40, boss_status_rules=True,
         attacks=[

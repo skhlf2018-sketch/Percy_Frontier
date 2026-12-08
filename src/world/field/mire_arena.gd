@@ -165,7 +165,8 @@ func _on_boss_awakened() -> void:
 	_leave_timer = 0.0
 	GameState.record_boss(BOSS_ID, "attempts")
 	var first_sight := GameState.record_boss(BOSS_ID, "seen")
-	var sub := "돌진을 돌기둥에 부딪히게 하라 — 정신을 잃으면 목 아래 붉은 턱살이 드러난다" if first_sight else "퍼시 외곽권 보스"
+	var sub := "정해진 순서 없이 덮친다 — 전조를 보고 피하라 · 돌진을 돌기둥에 부딪히게 하면 목 아래 붉은 턱살이 드러난다" \
+		if first_sight else "퍼시 외곽권 보스"
 	GameEvents.announce("보스 · %s" % boss.data.display_name, sub, GameEvents.AnnounceKind.SYSTEM)
 	Sfx.play_ui(&"boss_sting")
 	fight_started.emit()

@@ -29,6 +29,23 @@ var _quests_box: VBoxContainer
 var _map_box: VBoxContainer
 var _map_view: FieldMapView
 var _hint: Label
+## 능력치 칸(다시 만들지 않고 글자만 바꾼다: 누르고 있는 동안 버튼이 사라지면 계속 오르지 않는다)
+var _remaining_label: Label
+var _value_labels: Array[Label] = []
+var _plus_buttons: Array[Button] = []
+var _minus_buttons: Array[Button] = []
+var _undo_button: Button
+var _confirm_button: Button
+## 누르고 있는 + / − 버튼(능력치, 방향 +1·−1). 없으면 _hold_stat = -1
+var _hold_stat: int = -1
+var _hold_dir: int = 0
+var _hold_button: Button
+var _hold_timer: float = 0.0
+
+## +·− 버튼: 처음 누르면 한 번, HOLD_DELAY 넘게 누르고 있으면 HOLD_REPEAT마다 계속. Shift를 누른 채면 SHIFT_STEP씩.
+const HOLD_DELAY := 0.35
+const HOLD_REPEAT := 0.07
+const SHIFT_STEP := 10
 
 
 func _init() -> void:
@@ -193,13 +210,15 @@ func _build_status() -> void:
 	var origin_name := pr.origin_name()
 	_text(left, "Lv %d%s" % [pr.level, "  ·  " + origin_name if origin_name != "" else ""], 22, MUTED)
 	var need := PlayerProgress.xp_to_next(pr.level)
+	var top := pr.level >= PlayerProgress.MAX_LEVEL
 	var xp := ProgressBar.new()
 	xp.custom_minimum_size = Vector2(0, 14)
 	xp.show_percentage = false
 	xp.max_value = need
-	xp.value = pr.xp
+	# 최고 레벨이면 더 오를 레벨이 없으므로 막대를 가득 채운다(HUD와 같다).
+	xp.value = need if top else pr.xp
 	left.add_child(xp)
-	_text(left, "경험치 %d / %d   (누적 %d)" % [pr.xp, need, pr.total_xp], 18, MUTED)
+	_text(left, xp_line(pr), 18, MUTED)
 	_section(left, "자원")
 	var derived := [
 		["최대 HP", "%d" % int(pr.max_hp())],
@@ -225,9 +244,9 @@ func _build_status() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 8)
 	row.add_child(right)
-	var remaining := pr.unspent_points - _pending_total()
+	_hold_end()
 	_section(right, "능력치")
-	_text(right, "남은 능력 포인트: %d" % remaining, 22, Color(1.0, 0.84, 0.4) if remaining > 0 else MUTED)
+	_remaining_label = _text(right, "", 22, MUTED)
 	var stats := GridContainer.new()
 	stats.columns = 5
 	stats.add_theme_constant_override("h_separation", 16)
@@ -238,42 +257,128 @@ func _build_status() -> void:
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_color_override("font_color", MUTED)
 	desc.text = "능력치에 마우스를 올리면 설명이 나옵니다. 레벨이 오를 때마다 포인트 %d개를 얻습니다." % PlayerProgress.POINTS_PER_LEVEL
+	_value_labels.clear()
+	_plus_buttons.clear()
+	_minus_buttons.clear()
 	for i in PlayerProgress.STAT_COUNT:
 		var name_l := _text(stats, "%s  %s" % [PlayerProgress.STAT_NAMES[i], PlayerProgress.STAT_KEYS[i]], 20)
 		name_l.custom_minimum_size = Vector2(150, 0)
 		name_l.mouse_filter = Control.MOUSE_FILTER_PASS
 		var idx := i
 		name_l.mouse_entered.connect(func() -> void: desc.text = PlayerProgress.STAT_DESCRIPTIONS[idx])
-		var value_text := "%d" % pr.stat(i)
-		if _pending[i] > 0:
-			value_text += "  (+%d)" % _pending[i]
-		_text(stats, value_text, 20, Color(1.0, 0.84, 0.4) if _pending[i] > 0 else Color(1, 1, 1)).custom_minimum_size = Vector2(90, 0)
-		var minus := add_button(stats, "−", func() -> void:
-			_pending[idx] = maxi(_pending[idx] - 1, 0)
-			_build_status())
-		minus.disabled = _pending[i] <= 0
-		minus.custom_minimum_size = Vector2(44, 0)
-		var plus := add_button(stats, "+", func() -> void:
-			if GameState.progress.unspent_points - _pending_total() > 0:
-				_pending[idx] += 1
-			_build_status())
-		plus.disabled = remaining <= 0
-		plus.custom_minimum_size = Vector2(44, 0)
+		var value_l := _text(stats, "", 20)
+		value_l.custom_minimum_size = Vector2(90, 0)
+		_value_labels.append(value_l)
+		_minus_buttons.append(_stat_button(stats, "−", idx, -1))
+		_plus_buttons.append(_stat_button(stats, "+", idx, 1))
 		_text(stats, pr.stat_effect_text(i), 17, MUTED)
 	right.add_child(desc)
+	# 여러 개를 한꺼번에 올리는 법(레벨마다 3포인트라 누를 일이 많다)
+	_text(right, "+ 한 번에 1 · Shift를 누른 채 +는 %d씩 · 누르고 있으면 계속 오른다 (−도 같다)" % SHIFT_STEP, 16, ACCENT)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	right.add_child(buttons)
-	var undo := add_button(buttons, "되돌리기", func() -> void:
+	_undo_button = add_button(buttons, "되돌리기", func() -> void:
+		_hold_end()
 		_pending = [0, 0, 0, 0, 0, 0, 0]
 		_build_status())
-	undo.disabled = _pending_total() == 0
-	var confirm := add_button(buttons, "확정", func() -> void:
+	_confirm_button = add_button(buttons, "확정", func() -> void:
+		_hold_end()
 		if GameState.progress.apply_allocation(_pending):
 			Sfx.play_ui(&"ui_confirm")
 		_pending = [0, 0, 0, 0, 0, 0, 0]
 		_build_status())
-	confirm.disabled = _pending_total() == 0
+	_update_stat_rows()
+
+
+## 경험치 한 줄. 최고 레벨이면 더 모을 경험치가 없으므로 "최고 레벨"(HUD와 같다).
+static func xp_line(pr: PlayerProgress) -> String:
+	if pr.level >= PlayerProgress.MAX_LEVEL:
+		return "경험치 최고 레벨 (Lv %d)   (누적 %s)" % [PlayerProgress.MAX_LEVEL, Money.grouped(pr.total_xp)]
+	return "경험치 %d / %d   (누적 %d)" % [pr.xp, PlayerProgress.xp_to_next(pr.level), pr.total_xp]
+
+
+## 능력치 +·− 버튼: 누르는 순간 한 번 바꾸고, 누르고 있으면 계속 바꾼다(_process). 놓으면 멈춘다.
+func _stat_button(parent: Node, text: String, idx: int, dir: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_ALL
+	b.custom_minimum_size = Vector2(44, 0)
+	b.tooltip_text = "Shift를 누른 채 누르면 %d씩, 누르고 있으면 계속" % SHIFT_STEP
+	b.button_down.connect(func() -> void: _hold_begin(idx, dir, b))
+	b.button_up.connect(_hold_end)
+	parent.add_child(b)
+	return b
+
+
+func _hold_begin(idx: int, dir: int, b: Button) -> void:
+	_hold_stat = idx
+	_hold_dir = dir
+	_hold_button = b
+	_hold_timer = HOLD_DELAY
+	if step_stat(idx, dir * (SHIFT_STEP if Input.is_key_pressed(KEY_SHIFT) else 1)) != 0:
+		Sfx.play_ui(&"ui_click")
+	else:
+		_hold_end()
+
+
+func _hold_end() -> void:
+	_hold_stat = -1
+	_hold_dir = 0
+	_hold_button = null
+
+
+func _process(delta: float) -> void:
+	if _hold_stat < 0:
+		return
+	if not visible or _hold_button == null or not is_instance_valid(_hold_button) or not _hold_button.is_pressed():
+		_hold_end()
+		return
+	_hold_timer -= delta
+	while _hold_timer <= 0.0 and _hold_stat >= 0:
+		_hold_timer += HOLD_REPEAT
+		if step_stat(_hold_stat, _hold_dir * (SHIFT_STEP if Input.is_key_pressed(KEY_SHIFT) else 1)) == 0:
+			_hold_end()
+			return
+		Sfx.play_ui(&"ui_click")
+
+
+## 능력치 idx에 아직 확정하지 않은 포인트를 n만큼 더한다(음수면 뺀다). 남은 포인트·능력치 상한까지만(PlayerProgress.room_for),
+## 빼는 것은 이번에 더한 만큼까지만. 실제로 바뀐 수를 돌려주고 칸의 글자를 고친다.
+func step_stat(idx: int, n: int) -> int:
+	if idx < 0 or idx >= PlayerProgress.STAT_COUNT or n == 0:
+		return 0
+	var change := 0
+	if n > 0:
+		change = mini(n, GameState.progress.room_for(idx, _pending))
+	else:
+		change = -mini(-n, _pending[idx])
+	if change != 0:
+		_pending[idx] += change
+		_update_stat_rows()
+	return change
+
+
+## 남은 포인트·능력치 값·버튼 상태를 지금 계획(_pending)에 맞춘다.
+func _update_stat_rows() -> void:
+	if _remaining_label == null or not is_instance_valid(_remaining_label):
+		return
+	var pr := GameState.progress
+	var remaining := pr.unspent_points - _pending_total()
+	_remaining_label.text = "남은 능력 포인트: %d" % remaining
+	_remaining_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.4) if remaining > 0 else MUTED)
+	for i in mini(_value_labels.size(), PlayerProgress.STAT_COUNT):
+		var value_text := "%d" % pr.stat(i)
+		if _pending[i] > 0:
+			value_text += "  (+%d)" % _pending[i]
+		_value_labels[i].text = value_text
+		_value_labels[i].add_theme_color_override("font_color", Color(1.0, 0.84, 0.4) if _pending[i] > 0 else Color(1, 1, 1))
+		_minus_buttons[i].disabled = _pending[i] <= 0
+		_plus_buttons[i].disabled = pr.room_for(i, _pending) <= 0
+	if _undo_button:
+		_undo_button.disabled = _pending_total() == 0
+	if _confirm_button:
+		_confirm_button.disabled = _pending_total() == 0
 
 
 # --- 장비 ---

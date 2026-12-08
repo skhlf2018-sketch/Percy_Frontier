@@ -148,6 +148,117 @@ func test_status_window_allocates_points() -> void:
 	assert_false(runner.get_tree().paused)
 
 
+## 버튼 가운데를 마우스로 누르거나(pressed) 뗀다(실제 입력처럼 화면에 넣는다).
+func _mouse(b: Button, pressed: bool) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = pressed
+	var at := b.get_global_transform_with_canvas() * (b.size * 0.5)
+	ev.position = at
+	ev.global_position = at
+	b.get_viewport().push_input(ev, true)
+
+
+func _shift(pressed: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_SHIFT
+	ev.physical_keycode = KEY_SHIFT
+	ev.pressed = pressed
+	Input.parse_input_event(ev)
+
+
+## 레벨마다 3포인트라 누를 일이 많다(주임 검사): Shift+는 10씩(남은 포인트·상한까지만), 누르고 있으면 계속 오른다.
+func test_status_window_adds_many_points_quickly() -> void:
+	var pr := GameState.progress
+	pr.unspent_points = 25
+	game.menus.open_status(StatusWindow.TAB_STATUS)
+	await wait_frames(3)
+	var win := game.menus.status_window
+	var plus_vit: Button = win._plus_buttons[PlayerProgress.Stat.VIT]
+	var minus_vit: Button = win._minus_buttons[PlayerProgress.Stat.VIT]
+	var plus_str: Button = win._plus_buttons[PlayerProgress.Stat.STR]
+	# 한 번 누르면 1
+	_mouse(plus_vit, true)
+	_mouse(plus_vit, false)
+	await wait_frames(2)
+	assert_eq(win._pending[PlayerProgress.Stat.VIT], 1, "+ 한 번에 1")
+	# Shift를 누른 채 +는 10씩
+	_shift(true)
+	await wait_frames(2)
+	_mouse(plus_vit, true)
+	_mouse(plus_vit, false)
+	await wait_frames(2)
+	assert_eq(win._pending[PlayerProgress.Stat.VIT], 11, "Shift+는 10씩")
+	# 남은 포인트(25 - 11 = 14)까지만: 10 → 남은 4는 다음 Shift+에 4만
+	_mouse(plus_str, true)
+	_mouse(plus_str, false)
+	await wait_frames(2)
+	_mouse(plus_str, true)
+	_mouse(plus_str, false)
+	await wait_frames(2)
+	assert_eq(win._pending[PlayerProgress.Stat.STR], 14, "남은 포인트까지만 오른다")
+	assert_eq(pr.room_for(PlayerProgress.Stat.STR, win._pending), 0)
+	assert_true(plus_vit.disabled, "남은 포인트가 없으면 +를 누를 수 없다")
+	# Shift+−는 10씩 뺀다(이번에 더한 만큼까지만).
+	_mouse(minus_vit, true)
+	_mouse(minus_vit, false)
+	await wait_frames(2)
+	assert_eq(win._pending[PlayerProgress.Stat.VIT], 1, "Shift+−는 10씩 뺀다")
+	_shift(false)
+	await wait_frames(2)
+	# 누르고 있으면 계속 오른다(처음 한 번 + 0.35초 뒤부터 0.07초마다).
+	win._pending = [0, 0, 0, 0, 0, 0, 0]
+	win._update_stat_rows()
+	var plus_agi: Button = win._plus_buttons[PlayerProgress.Stat.AGI]
+	_mouse(plus_agi, true)
+	await wait_seconds(0.75)
+	var held := int(win._pending[PlayerProgress.Stat.AGI])
+	_mouse(plus_agi, false)
+	assert_ge(held, 5, "누르고 있으면 계속 오른다(%d)" % held)
+	await wait_seconds(0.3)
+	assert_eq(int(win._pending[PlayerProgress.Stat.AGI]), held, "떼면 멈춘다")
+	# 능력치 상한(60)까지만: 기본 5에 55를 더할 수 있다.
+	pr.unspent_points = 200
+	win._pending = [0, 0, 0, 0, 0, 0, 0]
+	win._update_stat_rows()
+	for i in 8:
+		win.step_stat(PlayerProgress.Stat.DEX, 10)
+	assert_eq(pr.stat(PlayerProgress.Stat.DEX) + int(win._pending[PlayerProgress.Stat.DEX]), PlayerProgress.MAX_STAT, "상한까지만")
+	assert_true(win._plus_buttons[PlayerProgress.Stat.DEX].disabled, "상한이면 +를 누를 수 없다")
+	# 안내 글
+	var hint_found := false
+	for l in win._status_box.find_children("*", "Label", true, false):
+		if (l as Label).text.contains("Shift"):
+			hint_found = true
+	assert_true(hint_found, "Shift·누르고 있기 안내 글")
+	assert_eq(PlayerProgress.POINTS_PER_LEVEL, 3, "레벨마다 3포인트는 그대로")
+	game.menus.close_all()
+
+
+## 최고 레벨(Lv 120)이면 "경험치 0 / 75188"이 아니라 HUD처럼 "최고 레벨"로 보인다(주임 검사).
+func test_status_window_shows_max_level() -> void:
+	var pr := GameState.progress
+	pr.add_xp(PlayerProgress.total_xp_to(PlayerProgress.MAX_LEVEL) + 10)
+	assert_eq(pr.level, PlayerProgress.MAX_LEVEL)
+	assert_true(StatusWindow.xp_line(pr).contains("최고 레벨"))
+	assert_false(StatusWindow.xp_line(pr).contains("/ %d" % PlayerProgress.xp_to_next(pr.level)), "다음 레벨까지의 경험치를 적지 않는다")
+	game.menus.open_status(StatusWindow.TAB_STATUS)
+	await wait_frames(3)
+	var found := false
+	for l in game.menus.status_window._status_box.find_children("*", "Label", true, false):
+		var t := (l as Label).text
+		assert_false(t.begins_with("경험치 0 /"), "경험치 0 / … 이 보이지 않는다")
+		if t.contains("최고 레벨"):
+			found = true
+	assert_true(found, "상태창에 최고 레벨")
+	var bar: ProgressBar = game.menus.status_window._status_box.find_children("*", "ProgressBar", true, false)[0]
+	assert_near(bar.value, bar.max_value, 0.01, "경험치 막대가 가득 찬다")
+	game.menus.close_all()
+	# 최고 레벨이 아니면 예전처럼
+	var low := PlayerProgress.new()
+	assert_eq(StatusWindow.xp_line(low), "경험치 0 / %d   (누적 0)" % PlayerProgress.xp_to_next(1))
+
+
 func test_status_window_tabs_build_without_errors() -> void:
 	game.menus.open_status(StatusWindow.TAB_GEAR)
 	await wait_frames(2)

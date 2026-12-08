@@ -9,6 +9,8 @@ extends Node3D
 ## - 방 규칙(사장님 결정):
 ##   · 방 밖(문 밖 통로)에서 한 공격은 무효다(피해 0, "무효" 표시). 싸우는 중이어도 방 밖이면 무효(Sphinx.room_rect).
 ##   · 방 안으로 들어서면(문턱을 INSIDE_INSET 넘어서면) 깨어나 싸움이 시작되고, 들어온 문이 철창으로 잠긴다(IronGate).
+##   · "싸움이 시작되는 선"(INSIDE_INSET)과 "공격이 유효한 범위"는 다르다(BossRoom): 철창이 잠긴 뒤에는 잠긴 문 안쪽이면
+##     어디서든(벽에 바짝 붙은 자리, 철창 바로 앞까지) 공격이 들어간다. 예전에는 벽에서 0.9m 안쪽에 서서 쏘면 무효였다.
 ##   · 철창은 스핑크스를 쓰러뜨리거나 플레이어가 쓰러지면 열린다. 싸움이 아닐 때는 언제나 열려 있다
 ##     (불러오기·부활 뒤에 갇혀 못 나가는 일이 없게. 철창은 저장하지 않는다).
 ## - 상대가 쓰러지면 싸움이 처음으로 돌아간다(소환수도 사라진다). 어떻게든 방 밖에 6초 넘게 있으면(순간이동 등)
@@ -21,8 +23,9 @@ signal fight_reset
 signal boss_defeated(first: bool)
 
 const BOSS_ID := &"sphinx"
-## 방 안: 문턱(벽 가운데 줄)에서 이만큼 안쪽부터. 철창(두께 0.35m)과 몸(반지름 0.35m)이 겹치지 않는 거리.
-## 여기 들어서면 깨어나 철창이 잠기고, 여기 밖에서 한 공격은 무효다.
+## 싸움이 시작되는 선: 문턱(벽 가운데 줄)에서 이만큼 안쪽부터. 철창(두께 0.35m)과 몸(반지름 0.35m)이 겹치지 않는 거리.
+## 여기 들어서면 깨어나 철창이 잠긴다. 철창이 열려 있는 동안은 여기 밖에서 한 공격이 무효이고,
+## 철창이 잠긴 뒤에는 잠긴 문 안쪽 어디서든(벽에 바짝 붙어도) 공격이 들어간다(sealed_area).
 const INSIDE_INSET := 0.9
 ## 방에서 이만큼 벗어난 채 LEAVE_TIME이 지나면 싸움이 처음으로 돌아간다.
 const LEAVE_MARGIN := 4.0
@@ -98,8 +101,9 @@ func spawn_boss() -> void:
 	if boss == null:
 		return
 	boss.set_arena_rect(rect.grow(-2.5))
-	# 이 안에서 한 공격만 들어간다(방 밖은 무효).
+	# 문이 열려 있으면 싸움이 시작되는 선 안에서 한 공격만, 철창이 잠긴 뒤에는 잠긴 문 안쪽 어디서든 들어간다(방 밖은 무효).
 	boss.room_rect = rect.grow(-INSIDE_INSET)
+	boss.sealed_rects = sealed_area()
 	boss.mummy_points = mummy_points.duplicate()
 	boss.goblin_points = goblin_points.duplicate()
 	add_child(boss)
@@ -126,13 +130,30 @@ func contains(p: Vector3, inset: float = 0.0) -> bool:
 	return rect.grow(-inset).has_point(Vector2(p.x, p.z))
 
 
-## 플레이어가 방 안에 들어섰는지(문턱을 INSIDE_INSET 넘었다). 이 밖에서 한 공격은 무효다.
+## 플레이어가 방 안에 들어섰는지(문턱을 INSIDE_INSET 넘었다: 싸움이 시작되는 선).
 func player_inside(p: Node3D) -> bool:
 	return p != null and is_instance_valid(p) and contains(p.global_position, INSIDE_INSET)
 
 
 func is_gate_locked() -> bool:
 	return gate != null and gate.is_locked
+
+
+## 철창이 잠긴 동안 방 안으로 치는 자리: 벽 가운데 줄까지의 방 전체(벽에 바짝 붙은 자리, 철창 바로 앞 문턱 안쪽 포함).
+## 철창은 벽 가운데 줄에 있으므로 철창 밖은 들지 않는다.
+func sealed_area() -> Array[Rect2]:
+	var out: Array[Rect2] = [rect]
+	if door_center != Vector3.INF:
+		var passage := BossRoom.inner_passage(rect, door_center, door_normal, PyramidLayout.DOOR_W)
+		if passage.has_area():
+			out.append(passage)
+	return out
+
+
+## 보스에게 문이 잠겼는지 알린다(잠긴 동안은 잠긴 문 안쪽 어디서든 공격이 들어간다). 문이 없는 방이면 싸우는 동안.
+func _sync_room() -> void:
+	if is_boss_alive():
+		boss.room_sealed = is_gate_locked() or (gate == null and fighting)
 
 
 ## HUD 보스 체력바 정보(RegionWorld.boss_bar_state)
@@ -162,6 +183,7 @@ func _process(delta: float) -> void:
 	# 철창은 싸우는 동안에만 잠겨 있다. 보스가 쓰러졌거나 사라졌거나 싸움이 끝났으면 늘 연다(갇히지 않게).
 	if is_gate_locked() and (not fighting or not is_boss_alive()):
 		_open_gate()
+	_sync_room()
 	if not is_boss_alive() or player == null or not is_instance_valid(player):
 		return
 	if not fighting:
@@ -195,6 +217,7 @@ func _on_boss_awakened() -> void:
 	Sfx.play_ui(&"boss_sting")
 	if player_inside(player):
 		_close_gate()
+	_sync_room()
 	fight_started.emit()
 
 
@@ -202,11 +225,13 @@ func _close_gate() -> void:
 	if gate and gate.lock():
 		GameEvents.notify("철창이 내려왔다! 스핑크스를 쓰러뜨려야 방을 나갈 수 있다(쓰러지면 열린다)",
 			GameEvents.NoticeKind.WARNING)
+	_sync_room()
 
 
 func _open_gate() -> void:
 	if gate:
 		gate.unlock()
+	_sync_room()
 
 
 func reset_fight() -> void:

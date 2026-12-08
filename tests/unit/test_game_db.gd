@@ -67,6 +67,20 @@ func test_attack_windups_are_readable() -> void:
 				assert_ge(a.windup, 0.8, "%s/%s 패링 불가 공격은 더 긴 전조" % [e.id, a.id])
 
 
+## 보스 체력 3배(사장님 결정 2026-12): 늪턱 구렁·스핑크스·동물의 왕-국·파멸된 로봇. 「거대 렉오」는 그대로.
+## 보스가 부르는 것(분신·정예·소환수 종)의 체력은 바꾸지 않았다.
+func test_boss_hp_tripled_except_reko() -> void:
+	var before := {&"mire_maw": 2600, &"sphinx": 3600, &"beast_kingdom": 5200, &"ruined_robot": 9000}
+	for id: StringName in before:
+		assert_eq(GameDB.enemy(id).max_hp, float(int(before[id]) * 3), "%s 체력 3배" % id)
+	assert_eq(GameDB.enemy(&"giant_reko").max_hp, 16000.0, "거대 렉오는 그대로")
+	# 보스가 부르는 것: 미라·사막 고블린(스핑크스), 분신·정글 고블린(동물의 왕-국), 오류 로봇·로봇 거미·고철 거인(파멸된 로봇)
+	var summons := {&"bandage_mummy": 150, &"desert_goblin": 120, &"beast_kingdom_clone": 650, &"jungle_goblin": 170,
+		&"glitch_robot": 850, &"robot_spider": 600, &"scrap_golem": 4200}
+	for id: StringName in summons:
+		assert_eq(GameDB.enemy(id).max_hp, float(int(summons[id])), "%s(보스가 부르는 것)의 체력은 그대로" % id)
+
+
 func test_moving_attacks_can_reach_their_max_range() -> void:
 	# 뛰어들기·돌진은 최대 사거리에서 시작해도 판정이 닿아야 한다(헛공격만 하는 패턴 방지).
 	for e: EnemyData in GameDB.ENEMIES:

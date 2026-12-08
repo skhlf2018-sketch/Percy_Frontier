@@ -15,7 +15,8 @@ extends Enemy
 ##    머리 꼭대기의 금빛 돌기(약점 ×2.2)는 처음부터 맞힐 수 있다. 3단계에는 모든 전조가 15% 짧아진다.
 ##  - 공격: 블록 주먹(막을 수 있다), 쿵쿵 발 구르기(둘레 9m의 땅 — 뛰어오르면 피한다), 팔 휩쓸기(앞쪽 넓게, 막을 수 없다),
 ##    블록 대포(멀리 있으면 큰 블록 세 발), 블록 비(2단계부터: 상대 둘레 다섯 곳에 빨간 고리가 생기고 전조가 끝나면 큰 블록이 떨어진다).
-##  - 성 밖에서 쏜 공격은 무효다(room_rect: 기계성 왕좌의 방·스핑크스의 방과 같은 규칙). 잠들어 있을 때 성 안에서 맞으면 깨어난다.
+##  - 성 밖에서 쏜 공격은 무효다(room_rect·sealed_rects: 기계성 왕좌의 방·스핑크스의 방과 같은 규칙, BossRoom). 성문이 잠긴 뒤에는
+##    성벽에 바짝 붙어 쏴도 들어간다. 잠들어 있을 때 성 안에서 맞으면 깨어난다.
 ## 싸움이 처음으로 돌아가면(플레이어가 쓰러지거나 성을 떠나면) 떨어진 블록이 모두 다시 붙고, 깨어난 꼬마도 사라지고, 다시 앉아 잠든다.
 
 signal awakened
@@ -53,8 +54,12 @@ const CORE_GLOW := Color(1.0, 0.85, 0.5)
 
 var phase: int = 1
 var dormant: bool = true
-## 공격이 들어가는 자리(x, z): 이 밖에 선 플레이어의 공격은 무효. 크기가 0이면 어디서든 들어간다. 보스도 이 안에서만 움직인다.
+## 공격이 들어가는 자리(x, z): 싸움이 시작되는 선 안쪽. 문이 열려 있는 동안은 이 밖에 선 플레이어의 공격은 무효.
+## 크기가 0이면 어디서든 들어간다(BossRoom). 보스도 이 안에서만 움직인다.
 var room_rect := Rect2()
+## 성문이 잠긴 동안(room_sealed) 더 성 안으로 치는 자리: 성벽에 바짝 붙은 자리와 잠긴 창살 안쪽 통로(싸움터가 정한다).
+var sealed_rects: Array[Rect2] = []
+var room_sealed: bool = false
 ## 무효 처리한 공격 수(테스트용)
 var nullified_hits: int = 0
 ## 깨어난 꼬마 블록이(살아 있는 것만 센다)
@@ -280,14 +285,9 @@ func _investigate(_point: Vector3) -> void:
 
 # --- 피해·단계 ---
 
-## 방(성 안뜰) 밖에 선 플레이어가 한 공격인지(무효)
+## 방(성 안뜰) 밖에 선 플레이어가 한 공격인지(무효). 성문이 잠긴 뒤에는 잠긴 창살 안쪽 어디서든 들어간다(BossRoom).
 func attack_from_outside(info: DamageInfo) -> bool:
-	if info == null or room_rect.size == Vector2.ZERO or not info.is_from_player():
-		return false
-	var who := info.attacker as Node3D
-	if who == null or not is_instance_valid(who):
-		return false
-	return not room_rect.has_point(Vector2(who.global_position.x, who.global_position.z))
+	return BossRoom.attack_from_outside(info, room_rect, sealed_rects, room_sealed)
 
 
 func receive_hit(info: DamageInfo, hurtbox: Hurtbox) -> HitResult:

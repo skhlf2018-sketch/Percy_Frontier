@@ -5,7 +5,8 @@ extends Node3D
 ##  - 방 안으로 들어서면(문턱을 INSIDE_INSET 넘어서면) 깨어나 싸움이 시작되고, 들어온 문이 철창으로 잠긴다(IronGate).
 ##    밖의 몬스터는 들어오지 못한다(철창이 막고, 싸우는 동안 방 안에 들어온 몬스터는 곧바로 꺼진다).
 ##  - 방 안에 남아 있던 몬스터(왕좌를 지키던 로봇 등)는 보스전이 시작되자마자 모두 꺼져 사라진다(드랍·경험치 없음).
-##  - 방 밖(문 밖 통로)에서 한 공격은 무효다(RuinedRobot.room_rect, 스핑크스의 방 규칙과 같다).
+##  - 방 밖(문 밖 통로)에서 한 공격은 무효다(RuinedRobot.room_rect, 스핑크스의 방 규칙과 같다). 싸움이 시작되는 선(INSIDE_INSET)과
+##    공격이 유효한 범위는 다르다(BossRoom): 철창이 잠긴 뒤에는 잠긴 문 안쪽 어디서든(벽에 바짝 붙어도) 들어간다.
 ##  - 보스는 공격하지 않고 로봇 15마리를 부른다(RuinedRobot). 15마리를 다 쓰러뜨리면 정예 「고철 거인」 하나가 나오고,
 ##    그것까지 쓰러뜨리면 방벽이 꺼지고 「멈춘 심장」이 드러난다(그 뒤로는 더 부르지 않는다).
 ##  - 철창은 보스를 쓰러뜨리거나 플레이어가 쓰러지면 열린다. 싸움이 아닐 때는 늘 열려 있다(갇혀 못 나가는 일이 없게).
@@ -87,6 +88,7 @@ func spawn_boss() -> void:
 	if boss == null:
 		return
 	boss.room_rect = rect.grow(-INSIDE_INSET)
+	boss.sealed_rects = sealed_area()
 	for k in 10:
 		var a := lerpf(-1.25, 1.25, float(k) / 9.0)
 		var r := 9.0 + float(k % 2) * 3.5
@@ -124,6 +126,22 @@ func is_gate_locked() -> bool:
 	return gate != null and gate.is_locked
 
 
+## 철창이 잠긴 동안 방 안으로 치는 자리: 벽 가운데 줄까지의 방 전체(벽에 바짝 붙은 자리, 철창 바로 앞 문턱 안쪽 포함).
+func sealed_area() -> Array[Rect2]:
+	var out: Array[Rect2] = [rect]
+	if door_center != Vector3.INF:
+		var passage := BossRoom.inner_passage(rect, door_center, door_normal, CitadelLayout.DOOR_W)
+		if passage.has_area():
+			out.append(passage)
+	return out
+
+
+## 보스에게 문이 잠겼는지 알린다(잠긴 동안은 잠긴 문 안쪽 어디서든 공격이 들어간다). 문이 없는 방이면 싸우는 동안.
+func _sync_room() -> void:
+	if is_boss_alive():
+		boss.room_sealed = is_gate_locked() or (gate == null and fighting)
+
+
 func boss_bar_state() -> Dictionary:
 	if not shows_boss_bar():
 		return {}
@@ -141,6 +159,7 @@ func boss_bar_state() -> Dictionary:
 func _process(delta: float) -> void:
 	if is_gate_locked() and (not fighting or not is_boss_alive()):
 		_open_gate()
+	_sync_room()
 	if not is_boss_alive() or player == null or not is_instance_valid(player):
 		return
 	if not fighting:
@@ -183,6 +202,7 @@ func _on_boss_awakened() -> void:
 	Sfx.play_ui(&"boss_sting")
 	if player_inside(player):
 		_close_gate()
+	_sync_room()
 	fight_started.emit()
 
 
@@ -209,11 +229,13 @@ func _close_gate() -> void:
 	if gate and gate.lock():
 		GameEvents.notify("철창이 내려왔다! 밖의 몬스터는 들어오지 못한다 — 파멸된 로봇을 쓰러뜨려야 나갈 수 있다(쓰러지면 열린다)",
 			GameEvents.NoticeKind.WARNING)
+	_sync_room()
 
 
 func _open_gate() -> void:
 	if gate:
 		gate.unlock()
+	_sync_room()
 
 
 func reset_fight() -> void:

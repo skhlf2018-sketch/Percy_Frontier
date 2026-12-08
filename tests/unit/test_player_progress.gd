@@ -52,6 +52,23 @@ func test_allocation_spends_points_and_applies_effects() -> void:
 	assert_false(p.apply_allocation([1, 0, 0, 0, 0, 0, 0]))
 
 
+## 공명 장치 창의 +(Shift+는 10씩, 누르고 있으면 계속)가 묻는 "더 올릴 수 있는 포인트": 남은 포인트와 능력치 상한 가운데 작은 쪽
+func test_room_for_respects_points_and_stat_cap() -> void:
+	var p := PlayerProgress.new()
+	p.set_origin(&"blade")
+	p.unspent_points = 100
+	var plan := [0, 0, 0, 0, 0, 0, 0]
+	assert_eq(p.room_for(PlayerProgress.Stat.VIT, plan), PlayerProgress.MAX_STAT - PlayerProgress.BASE_STAT, "상한까지 55")
+	assert_eq(p.room_for(PlayerProgress.Stat.STR, plan), PlayerProgress.MAX_STAT - PlayerProgress.BASE_STAT - 2, "성향 보너스만큼 덜")
+	plan = [50, 0, 0, 0, 0, 0, 0]
+	assert_eq(p.room_for(PlayerProgress.Stat.VIT, plan), 5, "계획한 만큼 빼고 상한까지")
+	assert_eq(p.room_for(PlayerProgress.Stat.LUC, plan), 50, "남은 포인트까지")
+	plan = [55, 0, 45, 0, 0, 0, 0]
+	assert_eq(p.room_for(PlayerProgress.Stat.AGI, plan), 0, "남은 포인트가 없다")
+	assert_eq(p.room_for(-1, plan), 0)
+	assert_eq(p.room_for(PlayerProgress.STAT_COUNT, plan), 0)
+
+
 func test_reset_refunds_points_but_keeps_origin_bonus() -> void:
 	var p := PlayerProgress.new()
 	p.set_origin(&"blade")
