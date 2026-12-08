@@ -116,11 +116,11 @@ const AREA_LABELS := {
 const BITS := [[&"brick_bit", 4]]
 const HOUNDS := [[&"brick_hound", 3]]
 const ENCOUNTERS := [
-	# 마을 밖 첫 들판(Lv 27): 꼬마 블록이 넷, 블록 멍멍이 셋, 조립 병정
+	# 마을 밖 첫 들판(Lv 75~82): 꼬마 블록이 넷, 블록 멍멍이 셋, 조립 병정
 	[-196, 236, BITS, {"spread": 2.6}],
 	[-150, 296, HOUNDS, {"spread": 3.0}],
 	[-232, 214, [[&"brick_soldier", 1]], {}],
-	# 꽃 블록 들판(Lv 27~29)
+	# 꽃 블록 들판(Lv 75~84)
 	[-72, 104, [[&"brick_soldier", 2]], {"spread": 3.0}],
 	[-6, 172, [[&"brick_thrower", 1], [&"brick_soldier", 1]], {"spread": 3.0}],
 	[-104, 164, [[&"brick_bird", 2]], {"spread": 5.0}],
@@ -145,7 +145,7 @@ const ENCOUNTERS := [
 	[262, -342, [[&"brick_tower", 1]], {}],
 	[312, -270, [[&"brick_tower", 1]], {}],
 	[232, -258, [[&"brick_thrower", 1]], {}],
-	# 블록성 앞(Lv 28~30)
+	# 블록성 앞(Lv 80~89)
 	[-42, -248, [[&"brick_soldier", 2]], {"spread": 3.0}],
 	[52, -250, HOUNDS, {"spread": 3.0}],
 	# 블록성 성문 양옆: 흔들 블록탑 둘(성문 탑 앞 장식처럼 서 있다)

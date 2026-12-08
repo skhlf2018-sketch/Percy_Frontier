@@ -3,6 +3,12 @@ extends RefCounted
 ## 플레이어 성장(기획서 §10.1): 레벨, 경험치, 능력치.
 ## 레벨업은 HP·스태미나와 능력 포인트를 준다. 공격력은 레벨만으로 크게 늘지 않고(무기·빌드·약점 활용이 중심),
 ## 능력치 효과도 작게 잡아 플레이 방식을 조금씩 바꾸는 정도로 둔다.
+## 지역 레벨(사장님 결정: 1지역 몬스터 Lv 1~14·보스 20 … 5지역 Lv 75~98·보스 109)은 예전의 약 3배로 넓다.
+## 그래서 최고 레벨을 120으로 올리고, 레벨 하나가 주는 HP·스태미나·능력 포인트를 예전의 1/3로 했다(HP 6 → 2,
+## 스태미나 3 → 1, 포인트 3 → 1). 같은 진행 지점에서의 HP와 포인트는 예전과 비슷하다.
+## 레벨업 경험치 곡선(xp_to_next)은 예전 식 그대로다. 몬스터 경험치를 지역마다 키워 보스 앞에서 보스 레벨 조금 아래에 닿게 했다
+## (docs/design/몬스터_카탈로그.md 「레벨과 경험치」).
+## 예전 곡선의 저장(curve가 없는 저장)은 불러올 때 레벨을 새 지역 레벨에 맞춰 옮긴다(_migrate_legacy).
 ## 능력치 이름과 분배 방식은 공명 장치의 "사용자 정보" 화면(VRMMO식 상태창)으로 보여 준다.
 
 signal xp_changed
@@ -25,13 +31,22 @@ const STAT_DESCRIPTIONS: Array[String] = [
 ]
 const BASE_STAT := 5
 const MAX_STAT := 60
-const MAX_LEVEL := 30
-const POINTS_PER_LEVEL := 3
+const MAX_LEVEL := 120
+const POINTS_PER_LEVEL := 1
 const BASE_HP := 100.0
 const BASE_STAMINA := 100.0
 const BASE_RESONANCE := 100.0
-const HP_PER_LEVEL := 6.0
-const STAMINA_PER_LEVEL := 3.0
+const HP_PER_LEVEL := 2.0
+const STAMINA_PER_LEVEL := 1.0
+
+## 레벨 곡선 판: 1 = 최고 Lv 30·레벨마다 포인트 3(지역 레벨이 Lv 2~33이던 때), 2 = 지금(최고 Lv 120). 저장에 남긴다.
+const CURVE_VERSION := 2
+## 판 1의 최고 레벨
+const LEGACY_MAX_LEVEL := 30
+## 판 1의 저장을 옮길 때 쓰는 레벨 짝 [예전 레벨, 지금 레벨]: 지역 보스 레벨끼리 맞춘다
+## (1지역 9 → 20, 2지역 15 → 40, 3지역 20 → 50, 4지역 26 → 80, 5지역 33 → 109). 사이는 곧게 잇는다.
+const LEGACY_LEVEL_MAP: Array[Vector2] = [Vector2(1, 1), Vector2(9, 20), Vector2(15, 40), Vector2(20, 50),
+	Vector2(26, 80), Vector2(33, 109)]
 
 ## 시작 성향(캐릭터 생성에서 고른다). 능력치 보너스와 짧은 설명.
 const ORIGINS := {
@@ -225,6 +240,7 @@ func to_dict() -> Dictionary:
 	return {
 		"name": character_name, "origin": String(origin), "level": level, "xp": xp,
 		"total_xp": total_xp, "unspent": unspent_points, "allocated": allocated.duplicate(),
+		"curve": CURVE_VERSION,
 	}
 
 
@@ -240,5 +256,62 @@ func from_dict(d: Dictionary) -> void:
 	var a: Array = d.get("allocated", [])
 	for i in STAT_COUNT:
 		allocated[i] = maxi(int(a[i]), 0) if i < a.size() else 0
+	if is_legacy(d):
+		_migrate_legacy(int(d.get("level", 1)), xp)
 	xp_changed.emit()
 	stats_changed.emit()
+
+
+# --- 예전 곡선(판 1)의 저장 옮기기 ---
+
+## 예전 곡선의 저장인지(레벨이 적혀 있는데 곡선 판이 없거나 낮다)
+static func is_legacy(d: Dictionary) -> bool:
+	return d.has("level") and int(d.get("curve", 1)) < CURVE_VERSION
+
+
+## 예전 레벨(소수: 다음 레벨까지 모은 비율을 더한 값)을 지금 레벨(소수)로 옮긴다(LEGACY_LEVEL_MAP 사이를 곧게 잇는다).
+static func legacy_to_level(old_level: float) -> float:
+	var m := LEGACY_LEVEL_MAP
+	if old_level <= m[0].x:
+		return m[0].y
+	for i in range(1, m.size()):
+		if old_level <= m[i].x:
+			return lerpf(m[i - 1].y, m[i].y, (old_level - m[i - 1].x) / (m[i].x - m[i - 1].x))
+	# 마지막 짝 너머는 마지막 기울기로 잇는다(예전 최고 레벨 30은 그 안에 든다).
+	var a := m[m.size() - 2]
+	var b := m[m.size() - 1]
+	return b.y + (old_level - b.x) * (b.y - a.y) / (b.x - a.x)
+
+
+## 예전 곡선의 저장(레벨·그 레벨 안의 경험치)을 옮긴 지금 레벨(소수). 예전 최고 레벨은 30이었다.
+static func legacy_progress_level(old_level: int, old_xp: int) -> float:
+	var old := clampi(old_level, 1, LEGACY_MAX_LEVEL)
+	var frac := 0.0 if old >= LEGACY_MAX_LEVEL else clampf(float(maxi(old_xp, 0)) / float(xp_to_next(old)), 0.0, 0.999)
+	return clampf(legacy_to_level(float(old) + frac), 1.0, float(MAX_LEVEL))
+
+
+## 예전 곡선의 저장 문서(progress)를 옮긴 지금 레벨(저장 목록에 보인다)
+static func migrated_level_of(d: Dictionary) -> int:
+	return clampi(int(floor(legacy_progress_level(int(d.get("level", 1)), int(d.get("xp", 0))) + 0.0001)), 1, MAX_LEVEL)
+
+
+## 레벨 1에서 그 레벨까지 모아야 하는 경험치 합
+static func total_xp_to(for_level: int) -> int:
+	var sum := 0
+	for l in range(1, clampi(for_level, 1, MAX_LEVEL)):
+		sum += xp_to_next(l)
+	return sum
+
+
+## 예전 곡선의 레벨·경험치를 지금 곡선으로 옮긴다. 다음 레벨까지 모은 비율도 이어 간다.
+## 능력 포인트: 지금 레벨까지 얻었을 포인트에서 이미 나눈 포인트를 뺀 만큼이 남는다(나눈 것은 되돌리지 않는다,
+## 이미 나눈 것이 더 많으면 남은 포인트 0).
+func _migrate_legacy(old_level: int, old_xp: int) -> void:
+	var lv := legacy_progress_level(old_level, old_xp)
+	level = clampi(int(floor(lv + 0.0001)), 1, MAX_LEVEL)
+	xp = 0 if level >= MAX_LEVEL else int(floor(clampf(lv - float(level), 0.0, 0.999) * float(xp_to_next(level))))
+	total_xp = total_xp_to(level) + xp
+	var spent := 0
+	for v in allocated:
+		spent += v
+	unspent_points = maxi(0, (level - 1) * POINTS_PER_LEVEL - spent)

@@ -7,10 +7,11 @@ extends Enemy
 ##  - 15마리는 한꺼번에가 아니라 다섯 마리씩 세 번 부른다(WAVES: 오류 로봇 3·거미 2 → 오류 로봇 2·거미 3 → 오류 로봇 3·거미 2,
 ##    합쳐 오류 로봇 8·거미 7). 앞의 무리를 다 쓰러뜨리면 3초 뒤 다음 무리를 부른다.
 ##  - 정예는 이 지역의 정예 「고철 거인」(ELITE_ID)이다. 15마리를 다 쓰러뜨리고 3초 뒤 방 가운데(elite_point)에 나온다.
-##    Lv 26, 체력·피해는 줄이지 않는다(ELITE_HP_MULT·ELITE_DAMAGE_MULT). 소환수라 경험치만 준다.
+##    Lv 80, 체력·피해는 줄이지 않는다(ELITE_HP_MULT·ELITE_DAMAGE_MULT). 소환수라 경험치만 준다.
 ##  - 부른 로봇·정예가 하나라도 남아 있거나 아직 부를 것이 남아 있으면 붉은 방벽이 모든 공격을 막는다(스핑크스·동물의 왕-국과 같다).
 ##  - 정예까지 쓰러뜨리면 방벽이 꺼지고 다시 켜지지 않는다(더 부르지 않는다). 가슴의 「멈춘 심장」(약점, 배율 2.8)이 드러나고,
-##    쓰러질 때까지 그냥 맞는다(공격하지 않는다). 부른 로봇은 Lv 26(EnemyLevel), 체력 70%·피해 75%로 부르고 경험치만 준다.
+##    쓰러질 때까지 그냥 맞는다(공격하지 않는다). 부른 로봇은 Lv 80(EnemyLevel), 체력 60%·피해 65%로 부르고 경험치만 준다
+##    (레벨을 Lv 26에서 80으로 올리며 예전 세기(Lv 26 · 체력 70%·피해 75%)와 비슷하게 맞춘 배율).
 ##  - 방 밖에서 쏜 공격은 무효다(room_rect, 스핑크스의 방 규칙과 같다). 잠들어 있을 때 맞으면(방 안에서) 깨어난다.
 ## 싸움이 처음으로 돌아가면(플레이어가 쓰러지거나 방을 떠나면) 부른 로봇·정예가 사라지고 다시 잠든다.
 
@@ -22,14 +23,14 @@ signal elite_called(elite: Enemy)
 ## 정예까지 다 쓰러뜨려 방벽이 꺼졌다
 signal barrier_broken
 
-## 보스와 부른 로봇의 레벨
-const FIXED_LEVEL := 26
+## 보스와 부른 로봇의 레벨(사장님 결정: 4지역 보스 Lv 80)
+const FIXED_LEVEL := 80
 ## 무리마다 [오류 로봇 수, 로봇 거미 수]
 const WAVES: Array[Vector2i] = [Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 2)]
 const WAVE_GAP := 3.0
 const FIRST_WAVE_DELAY := 1.2
-const SUMMON_HP_MULT := 0.7
-const SUMMON_DAMAGE_MULT := 0.75
+const SUMMON_HP_MULT := 0.6
+const SUMMON_DAMAGE_MULT := 0.65
 ## 15마리 다음에 나오는 정예(이 지역의 정예 종 「고철 거인」)와 그 체력·피해 배율
 const ELITE_ID := &"scrap_golem"
 const ELITE_HP_MULT := 1.0
@@ -418,7 +419,7 @@ func _spawn_point(k: int, i: int, n: int) -> Vector3:
 	return global_position + fwd.rotated(Vector3.UP, a) * 9.0
 
 
-## 한 마리를 부른다: Lv 26에 맞추고 배율을 곱한다(로봇: 체력 70%, 피해 75%). elite면 정예로 올린다(정예 종은 그대로).
+## 한 마리를 부른다: Lv 80에 맞추고 배율을 곱한다(로봇: 체력 60%, 피해 65%). elite면 정예로 올린다(정예 종은 그대로).
 ## 소환수 표시(경험치만 준다).
 func _spawn_minion(id: StringName, at: Vector3, as_elite: bool = false, hp_mult: float = SUMMON_HP_MULT,
 		dmg_mult: float = SUMMON_DAMAGE_MULT) -> Enemy:

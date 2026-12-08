@@ -73,8 +73,9 @@ func test_save_and_load_restores_progress_and_place() -> void:
 	await _start({"name": "서린", "origin": &"marksman", "appearance": {}})
 	game.intro.skip()
 	await wait_seconds(IntroSequence.FADE_TIME + 0.3)
-	GameState.grant_xp(PlayerProgress.xp_to_next(1) + 7, "시험")
-	GameState.progress.allocate(PlayerProgress.Stat.DEX, 2)
+	# 레벨마다 능력 포인트 1이라 Lv 3까지 올려 두 포인트를 나눈다(장소 발견 경험치로 더 오를 수 있으니 저장할 때의 레벨과 비교한다).
+	GameState.grant_xp(PlayerProgress.total_xp_to(3) + 7, "시험")
+	assert_true(GameState.progress.allocate(PlayerProgress.Stat.DEX, 2), "포인트 둘을 나눈다")
 	GameState.complete_all_analysis()
 	var target := game.field.terrain.point_at(FieldLayout.CAMP + Vector2(5, 5))
 	game.player.global_position = target + Vector3.UP * 0.2
@@ -91,6 +92,8 @@ func test_save_and_load_restores_progress_and_place() -> void:
 	game.player.ammo.counts[&"rifle"] = 42
 	assert_true(game.save_to("2"), "수동 저장")
 	var saved_pos := game.player.global_position
+	var saved_level := GameState.progress.level
+	assert_ge(saved_level, 3)
 	var doc := SaveSystem.read("2")
 	game.queue_free()
 	await wait_frames(2)
@@ -98,7 +101,7 @@ func test_save_and_load_restores_progress_and_place() -> void:
 	await _start({}, doc)
 	await wait_physics_frames(20)
 	assert_eq(GameState.progress.character_name, "서린")
-	assert_eq(GameState.progress.level, 2)
+	assert_eq(GameState.progress.level, saved_level)
 	assert_eq(GameState.progress.stat(PlayerProgress.Stat.DEX), PlayerProgress.BASE_STAT + 2 + 2)
 	assert_true(GameState.is_skill_unlocked(&"ambush_leap"), "해금한 스킬이 남는다")
 	assert_near(game.player.global_position.distance_to(saved_pos), 0.0, 0.6, "저장한 곳에서 다시 시작한다")
@@ -107,6 +110,45 @@ func test_save_and_load_restores_progress_and_place() -> void:
 	assert_eq(game.player.ammo.get_count(&"rifle"), 42)
 	assert_eq(String(game.checkpoint_point.name), "Supply_camp", "마지막 거점이 부활 지점이다")
 	assert_false(game.is_intro_playing(), "불러오면 도입부가 없다")
+
+
+## 지역 레벨을 넓히기 전(최고 Lv 30, 레벨마다 포인트 3)의 저장 파일도 깨지지 않고 열린다:
+## 레벨은 지역 보스 레벨끼리 맞춰 옮기고(예전 Lv 12 → 30), 플레이어 HP는 옮긴 레벨의 최대 HP로 찬다.
+func test_legacy_level_save_file_opens() -> void:
+	await _start({"name": "예전", "origin": &"survivor", "appearance": {}})
+	game.intro.skip()
+	await wait_seconds(IntroSequence.FADE_TIME + 0.3)
+	assert_true(game.save_to("3"), "수동 저장")
+	var doc := SaveSystem.read("3")
+	# 예전 판의 저장처럼 고친다: 곡선 판(curve)이 없고, 예전 Lv 12에 포인트 33(나눈 것 30 + 남은 3)
+	var pr: Dictionary = doc.game.state.progress
+	pr.erase("curve")
+	pr.level = 12
+	pr.xp = 0
+	pr.total_xp = 9316
+	pr.unspent = 3
+	pr.allocated = [20, 10, 0, 0, 0, 0, 0]
+	doc.summary.level = 12
+	var f := FileAccess.open(SaveSystem.path_for("3"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(doc))
+	f.close()
+	doc = SaveSystem.read("3")
+	assert_true(SaveSystem.describe(doc).contains("Lv 30"), "목록에도 옮긴 레벨: %s" % SaveSystem.describe(doc))
+	game.queue_free()
+	await wait_frames(2)
+	GameState.reset_session()
+	await _start({}, doc)
+	await wait_physics_frames(20)
+	assert_eq(GameState.progress.character_name, "예전")
+	assert_eq(GameState.progress.level, 30, "예전 Lv 12 → Lv 30")
+	assert_eq(GameState.progress.allocated, [20, 10, 0, 0, 0, 0, 0], "나눈 능력치는 그대로")
+	assert_eq(GameState.progress.unspent_points, 0, "Lv 30까지 29포인트 < 나눈 30")
+	var want_hp := PlayerProgress.BASE_HP + 29 * PlayerProgress.HP_PER_LEVEL + (2 + 20) * 4.0
+	assert_near(GameState.progress.max_hp(), want_hp, 0.01)
+	assert_near(game.player.stats.max_hp, want_hp, 0.01, "플레이어 최대 HP")
+	assert_true(game.player.alive)
+	assert_true(game.save_to("3"), "다시 저장")
+	assert_eq(int(SaveSystem.progress_of(SaveSystem.read("3")).curve), PlayerProgress.CURVE_VERSION, "다시 저장하면 지금 곡선")
 
 
 func test_cannot_save_in_combat_or_training() -> void:

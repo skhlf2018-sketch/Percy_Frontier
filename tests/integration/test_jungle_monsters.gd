@@ -43,7 +43,9 @@ func test_registration_data_and_catalog() -> void:
 		assert_true(ItemDB.SILVER.has(id), "%s: 은화" % id)
 		for d: Array in ItemDB.DROPS[id]:
 			assert_true(ItemDB.has_item(d[0]), "%s: 재료 %s" % [id, d[0]])
-		assert_ge(data.level, 16, "%s: 스핑크스(Lv 15)를 쓰러뜨린 뒤의 레벨대" % id)
+		assert_ge(data.level, 37, "%s: 써디 정글 레벨대(Lv 37~48, 사장님 결정)" % id)
+		assert_le(data.level, BeastKingdom.FIXED_LEVEL)
+		assert_gt(data.level, GameDB.enemy(&"mummy_priest").level, "%s: 세디아의 가장 센 몬스터보다 높다" % id)
 		assert_true(data.description.length() > 40, "%s: 도감 설명" % id)
 	var prog := MonsterCatalog.region_progress(RegionDB.JUNGLE)
 	assert_eq(int(prog[&"normal"].made), 8, "3지역 일반 8(정글투숭이 + 야외 6종 + 정글 고블린)")
@@ -53,9 +55,11 @@ func test_registration_data_and_catalog() -> void:
 	assert_eq(GameDB.enemy(&"beast_kingdom").display_name, "동물의 왕-국", "사장님 지정 이름")
 	assert_eq(GameDB.enemy(&"beast_kingdom").threat_tier, EnemyData.ThreatTier.BOSS)
 	assert_eq(RegionDB.boss_of(RegionDB.JUNGLE), &"beast_kingdom")
-	# 레벨 20 고정(사장님 결정): 왕, 정글 고블린, 분신은 데이터가 Lv 20이다(불려 온 밀림의 생물은 개체만 Lv 20으로 맞춘다).
-	for id: StringName in [&"beast_kingdom", &"jungle_goblin", &"beast_kingdom_clone"]:
-		assert_eq(GameDB.enemy(id).level, 20, "%s: Lv 20" % id)
+	# 레벨 고정(사장님 결정, 처음 Lv 20 → 지금 Lv 50): 왕과 분신은 데이터가 Lv 50이다. 불려 온 밀림의 생물과 정글 고블린은
+	# 개체만 Lv 50으로 맞춘다(정글 고블린의 데이터는 이 지역 몬스터 범위의 꼭대기 Lv 48, 덩굴 신전 둘레에 조금 나온다).
+	for id: StringName in [&"beast_kingdom", &"beast_kingdom_clone"]:
+		assert_eq(GameDB.enemy(id).level, 50, "%s: Lv 50" % id)
+	assert_eq(GameDB.enemy(&"jungle_goblin").level, 48, "정글 고블린 데이터: Lv 48")
 	assert_eq(GameDB.enemy(&"jungle_goblin").display_name, "정글 고블린")
 	# 사장님 결정: 정글 고블린은 왕이 부를 때 말고는 덩굴 신전 둘레(ruins 구역)에만 조금 나온다.
 	assert_eq(JungleSpecies.SUBJECTS.size(), 8)

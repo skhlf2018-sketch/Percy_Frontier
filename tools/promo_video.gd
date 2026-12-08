@@ -100,7 +100,7 @@ func _s_opening() -> void:
 	add_child(title)
 	# 타이틀 화면에는 게임 이름이 이미 있으니 편 제목만 얹는다.
 	await _wait(0.6)
-	_caption("1편 · 프론티어에 떨어지다", "PERCY FRONTIER 플레이 — 새로 시작부터", 5.0)
+	_caption("1편 · 프론티어에 떨어지다", "FIRST LIGHTING 플레이 — 새로 시작부터", 5.0)
 	await _wait(5.0)
 	title._open_creation()
 	await _wait(0.4)
@@ -203,7 +203,7 @@ func _s_title() -> void:
 	f.day_night.advance_to(6.3)
 	_cinematic(true)
 	_card.color = Color(0, 0, 0, 0.0)
-	_card_show(1.0, "PERCY FRONTIER", "몬스터를 분석하고 · 약점을 부수고 · 지도에 없는 존재를 쫓는 1인칭 오픈월드 액션 RPG", "어떤 게임인가?")
+	_card_show(1.0, "퍼스트 라이팅", "몬스터를 분석하고 · 약점을 부수고 · 지도에 없는 존재를 쫓는 1인칭 오픈월드 액션 RPG", "어떤 게임인가?")
 	var d := FieldLayout.DROP_SITE
 	_park_player(d + Vector2(30, 8))
 	await _fly(_g(d + Vector2(90, 40), 26.0), _g(d, 2.0), _g(d + Vector2(48, 18), 9.0), _g(d, 3.0), 6.0, func(t: float) -> void:
@@ -423,7 +423,7 @@ func _s_end() -> void:
 	var tc := FieldLayout.TOWN_CENTER
 	_card.color = Color(0, 0, 0, 0.5)
 	_card_show(0.0, "다음 편 · 퍼시에 도착하다", "구조 신호를 따라 첫 마을로 — 통신탑을 고치고, 늪의 구렁에 도전한다",
-		"PERCY FRONTIER · 퍼시 외곽권 개발 빌드 v%s" % ProjectSettings.get_setting("application/config/version"))
+		"FIRST LIGHTING · 퍼시 외곽권 개발 빌드 v%s" % ProjectSettings.get_setting("application/config/version"))
 	_card_title.label_settings.font_size = 72
 	var tw := create_tween()
 	tw.tween_property(_card, "modulate:a", 1.0, 0.8)

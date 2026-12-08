@@ -12,6 +12,11 @@ signal map_revealed
 ## 칭호·보스 기록이 바뀌었다
 signal exploration_changed
 
+## 게임 이름(사장님 결정: 「Percy Frontier」에서 바꿈)과 영어 철자. project.godot의 config/name도 같은 이름이다.
+## 저장 위치(user://)는 예전 이름의 폴더 그대로다(project.godot의 custom_user_dir_name: 예전 저장이 그대로 보이게).
+const GAME_NAME := "퍼스트 라이팅"
+const GAME_NAME_EN := "First Lighting"
+
 ## 공명 장치 기본 기록에 들어 있는 시작 스킬
 const STARTER_SKILL := &"frost_pulse"
 const SKILL_SLOT_COUNT := 4
@@ -84,6 +89,13 @@ const LEGACY_MAP_CELLS := 64
 
 func _ready() -> void:
 	reset_session()
+	# 창 제목: 한글 이름과 영어 철자를 함께(config/name만으로는 한글 이름만 보인다)
+	get_tree().root.title = window_title()
+
+
+## 창 제목 「퍼스트 라이팅 (First Lighting)」
+static func window_title() -> String:
+	return "%s (%s)" % [GAME_NAME, GAME_NAME_EN]
 
 
 func _exit_tree() -> void:
@@ -313,27 +325,34 @@ func grant_xp(amount: int, reason: String = "") -> void:
 	GameEvents.xp_gained.emit(amount, reason)
 
 
+## 장소·새 지역을 처음 발견할 때의 기본 경험치. 그 지역의 경험치 배수(RegionDB.xp_scale)를 곱해 준다.
+const AREA_XP := 20
+const REGION_XP := 120
+
+
 ## 지역 안의 장소에 처음 들어가면 기록하고 경험치를 준다. 처음이면 true.
-func discover_area(area_id: StringName, area_name: String, xp: int = 20) -> bool:
+## xp를 주지 않으면(-1) 기본 경험치 × 그 지역의 경험치 배수(1지역 108 … 5지역 1,240).
+func discover_area(area_id: StringName, area_name: String, xp: int = -1) -> bool:
 	if discovered_areas.has(area_id):
 		return false
 	discovered_areas.append(area_id)
 	var region_id := RegionDB.region_of_area(area_id)
-	GameEvents.announce("지역 발견 · %s" % area_name,
-		RegionDB.region_name(region_id if region_id != &"" else current_region), GameEvents.AnnounceKind.DISCOVERY)
-	grant_xp(xp, "지역 발견")
+	var where := region_id if region_id != &"" else current_region
+	GameEvents.announce("지역 발견 · %s" % area_name, RegionDB.region_name(where), GameEvents.AnnounceKind.DISCOVERY)
+	grant_xp(xp if xp >= 0 else roundi(AREA_XP * RegionDB.xp_scale(where)), "지역 발견")
 	return true
 
 
 ## 새 지역(포탈 너머)에 처음 들어가면 크게 알리고 경험치를 준다. 처음이면 true.
-func discover_region(region_id: StringName, subtitle: String = "", xp: int = 120) -> bool:
+## xp를 주지 않으면(-1) 기본 경험치 × 그 지역의 경험치 배수.
+func discover_region(region_id: StringName, subtitle: String = "", xp: int = -1) -> bool:
 	if regions_visited.has(region_id) or not RegionDB.has_region(region_id):
 		return false
 	regions_visited.append(region_id)
 	if region_id != RegionDB.PERCY:
 		GameEvents.announce("새 지역 · %s" % RegionDB.region_name(region_id),
 			subtitle if subtitle != "" else RegionDB.region_subtitle(region_id), GameEvents.AnnounceKind.DISCOVERY)
-		grant_xp(xp, "새 지역 발견")
+		grant_xp(xp if xp >= 0 else roundi(REGION_XP * RegionDB.xp_scale(region_id)), "새 지역 발견")
 	return true
 
 

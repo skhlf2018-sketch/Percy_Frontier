@@ -10,13 +10,16 @@ config_version=5
 
 [application]
 
-config/name="Percy Frontier"
-config/description="PC 1인칭 오픈월드 액션 RPG — 퍼시 외곽권 슬라이스"
+config/name="퍼스트 라이팅"
+config/description="퍼스트 라이팅(First Lighting) — PC 1인칭 오픈월드 액션 RPG"
 config/version="0.9.1"
 run/main_scene="res://src/ui/menus/title_screen.tscn"
 run/main_scene.export_smoke="res://tools/export_smoke.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Percy Frontier"
+config/custom_user_dir_name.linuxbsd="godot/app_userdata/Percy Frontier"
 
 [autoload]
 

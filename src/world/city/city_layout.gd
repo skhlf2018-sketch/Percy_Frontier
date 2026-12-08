@@ -78,35 +78,35 @@ const AREA_LABELS := {
 ## 야외 무리: [x, z, 구성, 설정](m 좌표). 넓은 도시의 나머지 무리는 generated_encounters()가 구역별 표에서 고른다.
 const SPIDERS := [[&"robot_spider", 3]]
 const ENCOUNTERS := [
-	# 마을 밖 첫 거리(Lv 21): 오류 로봇, 로봇 거미 떼
+	# 마을 밖 첫 거리(Lv 45~49): 오류 로봇, 로봇 거미 떼
 	[-192, 300, [[&"glitch_robot", 1]], {}],
 	[-150, 336, SPIDERS, {"spread": 2.4}],
 	[-240, 254, [[&"glitch_robot", 2]], {"spread": 3.0}],
-	# 네온 거리(Lv 21~22): 드론과 오류 로봇, 밤의 황금 배달 로봇(희귀)
+	# 네온 거리(Lv 49~52, 희귀 69): 드론과 오류 로봇, 밤의 황금 배달 로봇(희귀)
 	[-96, 288, [[&"patrol_drone", 1], [&"glitch_robot", 1]], {"spread": 3.0}],
 	[0, 296, [[&"glitch_robot", 2]], {"spread": 3.0}],
 	[-20, 280, [[&"gold_courier", 1]], {"cond": "night"}],
 	[60, 292, SPIDERS, {"spread": 2.4}],
-	# 중앙 광장(Lv 22~23): 포탑과 드론
+	# 중앙 광장(Lv 52~59): 포탑과 드론
 	[40, -40, [[&"sentry_turret", 1]], {}],
 	[-40, 40, [[&"sentry_turret", 1]], {}],
 	[0, -60, [[&"patrol_drone", 2]], {"spread": 5.0}],
-	# 고철 야적장(Lv 25): 고철 거인(정예)과 거미 떼
+	# 고철 야적장(Lv 45~73): 고철 거인(정예)과 거미 떼
 	[-288, 0, [[&"scrap_golem", 1]], {}],
 	[-240, -60, SPIDERS, {"spread": 2.4}],
 	[-330, 50, [[&"glitch_robot", 2]], {"spread": 3.0}],
-	# 발전소(Lv 23): 포탑과 드론
+	# 발전소(Lv 52~59): 포탑과 드론
 	[240, 30, [[&"sentry_turret", 1]], {}],
 	[300, -40, [[&"sentry_turret", 1]], {}],
 	[288, 40, [[&"patrol_drone", 2]], {"spread": 5.0}],
-	# 빛의 공원(Lv 22): 거미 떼와 오류 로봇
+	# 빛의 공원(Lv 45~49): 거미 떼와 오류 로봇
 	[170, 260, SPIDERS, {"spread": 2.4}],
 	[230, 320, [[&"glitch_robot", 2]], {"spread": 3.0}],
-	# 마천루 지구(Lv 24): 경비 로봇과 드론
+	# 마천루 지구(Lv 52~66): 경비 로봇과 드론
 	[192, -288, [[&"guard_robot", 1], [&"glitch_robot", 1]], {"spread": 3.0}],
 	[288, -192, [[&"guard_robot", 1]], {}],
 	[288, -330, [[&"patrol_drone", 1], [&"guard_robot", 1]], {"spread": 3.0}],
-	# 기계성으로 가는 길(Lv 24~26): 경비 로봇·포탑
+	# 기계성으로 가는 길(Lv 59~66): 경비 로봇·포탑
 	[-30, -250, [[&"guard_robot", 2]], {"spread": 3.0}],
 	[48, -270, [[&"sentry_turret", 1]], {}],
 	[-48, -270, [[&"sentry_turret", 1]], {}],

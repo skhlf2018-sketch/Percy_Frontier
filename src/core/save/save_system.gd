@@ -98,6 +98,14 @@ static func delete(slot: String) -> void:
 			DirAccess.remove_absolute(p)
 
 
+## 저장 문서 안의 성장 기록(game.state.progress, GameState.to_dict가 남긴 것). 없으면 빈 사전.
+static func progress_of(doc: Dictionary) -> Dictionary:
+	var game: Variant = doc.get("game", {})
+	var state: Variant = (game as Dictionary).get("state", {}) if game is Dictionary else {}
+	var pr: Variant = (state as Dictionary).get("progress", {}) if state is Dictionary else {}
+	return pr if pr is Dictionary else {}
+
+
 ## 목록 표시용 한 줄 설명
 static func describe(doc: Dictionary) -> String:
 	if doc.is_empty():
@@ -105,8 +113,13 @@ static func describe(doc: Dictionary) -> String:
 	var s: Dictionary = doc.get("summary", {})
 	var when := Time.get_datetime_string_from_unix_time(int(doc.get("saved_at", 0)) + _tz_offset(), true)
 	var play := int(s.get("play_time", 0))
+	# 예전 레벨 곡선(최고 Lv 30)의 저장은 불러올 때 레벨을 옮기므로(PlayerProgress), 목록에도 옮긴 레벨을 보인다.
+	var lv := int(s.get("level", 1))
+	var pr := progress_of(doc)
+	if PlayerProgress.is_legacy(pr):
+		lv = PlayerProgress.migrated_level_of(pr)
 	return "%s · Lv %d · %s · 게임 속 %s · 플레이 %d:%02d · %s" % [
-		s.get("name", "?"), int(s.get("level", 1)), s.get("area", ""), s.get("clock", ""),
+		s.get("name", "?"), lv, s.get("area", ""), s.get("clock", ""),
 		play / 3600, (play / 60) % 60, when]
 
 

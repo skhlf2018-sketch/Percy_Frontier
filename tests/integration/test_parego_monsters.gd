@@ -66,7 +66,7 @@ func test_registration_data_and_catalog() -> void:
 		assert_true(ItemDB.SILVER.has(id), "%s: 은화" % id)
 		for d: Array in ItemDB.DROPS[id]:
 			assert_true(ItemDB.has_item(d[0]), "%s: 재료 %s" % [id, d[0]])
-		assert_gt(data.level, 26, "%s: 4지역(Lv 21~26) 다음 레벨대" % id)
+		assert_gt(data.level, GameDB.enemy(&"scrap_golem").level, "%s: 4지역(Lv 45~73) 다음 레벨대" % id)
 		assert_true(data.description.length() > 40, "%s: 도감 설명" % id)
 		assert_true(ParegoModels.has_model(data.model_id), "%s: 블록 모델" % id)
 	# 일반 7(일반 5 + 강화 + 정예) · 희귀 1 · 보스 1
@@ -121,7 +121,7 @@ func test_hp_fits_weapons_brought_in() -> void:
 	assert_gt(_hits(&"brick_titan", shot), _hits(&"brick_tower", shot))
 	assert_gt(_hits(&"rainbow_dragon", shot), _hits(&"brick_tower", shot))
 	assert_gt(_hits(&"giant_reko", shot), _hits(&"brick_titan", shot) * 2.0, "보스")
-	# 보스가 떨어뜨린 블록에서 깨어난 꼬마(Lv 33, 체력 50%)도 레일건 한두 방이다.
+	# 보스가 떨어뜨린 블록에서 깨어난 꼬마(Lv 109, 체력 55%)도 레일건 한두 방이다.
 	var minion := EnemyLevel.hp_scale(GameDB.enemy(&"brick_bit").level, GiantReko.FIXED_LEVEL) * GiantReko.MINION_HP_MULT
 	assert_between(_hits(&"brick_bit", shot, minion), 0.8, 2.0, "보스의 꼬마")
 

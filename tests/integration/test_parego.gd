@@ -257,8 +257,9 @@ func test_all_enemies_are_brick_monsters() -> void:
 		assert_eq(d.poison_mult, 0.0, "%s: 블록은 독이 듣지 않는다" % id)
 		assert_gt(d.burn_mult, 1.0, "%s: 플라스틱이라 불에 약하다" % id)
 		assert_eq(MonsterCatalog.SPECIES_REGION.get(id, &""), RegionDB.PAREGO, "%s는 파레고 종" % id)
-		assert_ge(d.level, 27, "%s: 4지역(Lv 26)보다 높다" % id)
-		assert_le(d.level, 32, "%s 레벨" % id)
+		assert_ge(d.level, 75, "%s: 파레고 레벨대(Lv 75~98, 사장님 결정)" % id)
+		assert_le(d.level, 98, "%s 레벨" % id)
+		assert_gt(d.level, GameDB.enemy(&"scrap_golem").level, "%s: 4지역 몬스터(최고 Lv 73)보다 높다" % id)
 		# 상표 이름을 쓰지 않는다.
 		for bad: String in brand_words():
 			var plain := (d.display_name + " " + d.description).replace("파레고", "")

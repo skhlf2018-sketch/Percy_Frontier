@@ -36,6 +36,9 @@ const REGIONS := {
 }
 ## 지역 순서
 const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL, PAREGO]
+## 지역의 경험치 배수: 지역 레벨을 넓힐 때(사장님 결정, 예전의 약 3배) 그 지역 몬스터 경험치를 예전 값에서 키운 배수.
+## 몬스터 경험치는 데이터(.tres)에 이미 곱해져 있고, 여기 값은 장소·새 지역 발견 경험치에 곱한다(실내 구역은 바깥 지역 값).
+const XP_SCALE := {PERCY: 5.4, SEDIA: 16.0, JUNGLE: 17.0, CITY: 44.0, PAREGO: 62.0}
 ## 지역 배치의 판: 1 = 0.5까지(작은 지도), 2 = 넓이 8배로 넓힌 지도. 저장에 남겨 예전 저장을 옮길 때 쓴다.
 const LAYOUT_VERSION := 2
 
@@ -101,6 +104,13 @@ static func parent_of(id: StringName) -> StringName:
 
 static func is_interior(id: StringName) -> bool:
 	return parent_of(id) != &""
+
+
+## 지역의 경험치 배수(XP_SCALE, 실내 구역은 바깥 지역 값, 모르는 지역은 1지역 값)
+static func xp_scale(id: StringName) -> float:
+	var outer := parent_of(id)
+	var key := outer if outer != &"" else id
+	return float(XP_SCALE.get(key, XP_SCALE[PERCY]))
 
 
 ## 처음 들어갈 때 알림의 아랫줄(정해 두지 않았으면 "n지역")

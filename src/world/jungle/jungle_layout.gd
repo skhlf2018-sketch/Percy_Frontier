@@ -107,39 +107,39 @@ const MONKEY_PAIR := [[&"jungle_monkey", 2]]
 const MONKEY_TWO_PAIRS := [[&"jungle_monkey", 4]]
 const PAIR_SPREAD := 1.1
 const ENCOUNTERS := [
-	# 관문 둘레(Lv 16): 정글투숭이 한 쌍, 낮의 독개구리
+	# 관문 둘레(Lv 37~38): 정글투숭이 한 쌍, 낮의 독개구리
 	[-252, 262, MONKEY_PAIR, {"spread": PAIR_SPREAD}],
 	[-236, 318, [[&"dart_frog", 2]], {"spread": 2.5, "cond": "day"}],
 	[-318, 240, [[&"vine_snake", 1]], {}],
-	# 투숭이 바위(Lv 16~17): 짝들의 터
+	# 투숭이 바위(Lv 38~40): 짝들의 터
 	[-318, 46, MONKEY_TWO_PAIRS, {"spread": 1.6}],
 	[-286, 86, MONKEY_PAIR, {"spread": PAIR_SPREAD}],
 	[-350, 6, MONKEY_PAIR, {"spread": PAIR_SPREAD}],
 	[-300, 0, [[&"great_beak", 2]], {"spread": 6.0, "cond": "day"}],
-	# 천둥 폭포(Lv 17~18): 웅덩이의 희귀 거북, 물가의 개구리·새
+	# 천둥 폭포(Lv 37~47): 웅덩이의 희귀 거북, 물가의 개구리·새
 	[-136, -112, [[&"moss_tortoise", 1]], {}],
 	[-160, -126, [[&"dart_frog", 2]], {"spread": 2.5, "cond": "day"}],
 	[-232, -190, [[&"great_beak", 2]], {"spread": 6.0, "cond": "day"}],
 	[-270, -150, MONKEY_PAIR, {"spread": PAIR_SPREAD}],
-	# 거목의 뿌리(Lv 17): 뿌리 사이의 뱀과 철갑충
+	# 거목의 뿌리(Lv 40~43): 뿌리 사이의 뱀과 철갑충
 	[-90, 150, [[&"vine_snake", 1]], {}],
 	[-30, 104, [[&"rhino_beetle", 1]], {}],
 	[-58, 86, MONKEY_PAIR, {"spread": PAIR_SPREAD}],
-	# 강가(Lv 17~18)
+	# 강가(Lv 40~43)
 	[-40, -110, [[&"dart_frog", 2]], {"spread": 2.5, "cond": "day"}],
 	[60, 30, [[&"great_beak", 2]], {"spread": 6.0, "cond": "day"}],
 	[100, 92, [[&"gulp_trap", 1]], {}],
-	# 덩굴 신전(Lv 19)
+	# 덩굴 신전(Lv 43~48)
 	[252, -168, [[&"rhino_beetle", 1]], {}],
 	[228, -140, [[&"vine_snake", 1]], {}],
 	[278, -196, [[&"shadow_jaguar", 1]], {"cond": "night"}],
 	[226, -196, MONKEY_PAIR, {"spread": PAIR_SPREAD}],
-	# 안개 늪(Lv 18~19): 파리지옥이 숨은 늪
+	# 안개 늪(Lv 41~45): 파리지옥이 숨은 늪
 	[236, 222, [[&"gulp_trap", 1]], {}],
 	[290, 262, [[&"gulp_trap", 1]], {}],
 	[262, 300, [[&"dart_frog", 2]], {"spread": 2.5, "cond": "day"}],
 	[200, 280, [[&"vine_snake", 1]], {}],
-	# 광장으로 가는 길(Lv 19~20)
+	# 광장으로 가는 길(Lv 43~48)
 	[60, -200, [[&"rhino_beetle", 1]], {}],
 	[12, -236, [[&"shadow_jaguar", 1]], {"cond": "night"}],
 	[70, -262, MONKEY_PAIR, {"spread": PAIR_SPREAD}],

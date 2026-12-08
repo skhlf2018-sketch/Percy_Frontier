@@ -7,7 +7,7 @@ extends Enemy
 ##  - 몸을 덮은 알록달록한 갑옷 블록 24개(ParegoModels.REKO_ARMOR)는 남은 체력만큼만 남는다(올림(24 × 체력 비율)).
 ##    맞아서 체력이 깎이면 정해진 차례대로 떨어진다: 어깨 → 등 위 → 아래팔 → 머리 위 → [가슴] → 위팔 → 등 아래 → 허리 →
 ##    허벅지 → 정강이 → 머리 옆. 다 떨어지면 회색 뼈대 블록만 남는다.
-##  - 떨어진 블록은 둘레 땅에 떨어져 「꼬마 블록이」(Lv 33, 체력 50%·피해 70%, 소환수: 경험치만 준다)로 깨어난다.
+##  - 떨어진 블록은 둘레 땅에 떨어져 「꼬마 블록이」(Lv 109, 체력 55%·피해 75%, 소환수: 경험치만 준다)로 깨어난다.
 ##    살아 있는 꼬마(떨어지는 중인 블록 포함)가 MAX_MINIONS(6) 이상이면 깨어나지 않고 부서진다(상한).
 ##  - 단계: 1단계(체력 100~65%), 2단계(65% 미만), 3단계(30% 미만). 한 번에 다음 단계 문턱 아래로는 내려가지 않는다
 ##    (늪턱 구렁·동물의 왕-국과 같은 규칙: 문턱에서 멈추고 포효하며 다음 단계로. 큰 한 방으로 단계를 건너뛰지 못한다).
@@ -25,16 +25,17 @@ signal brick_fell(index: int, becomes_minion: bool)
 ## 떨어진 블록이 꼬마 블록이로 깨어났다
 signal minion_woke(minion: Enemy)
 
-## 보스와 깨어난 꼬마의 레벨(4지역 보스 Lv 26보다 높다)
-const FIXED_LEVEL := 33
+## 보스와 깨어난 꼬마의 레벨(사장님 결정: 5지역 보스 Lv 109, 4지역 보스 Lv 80보다 높다)
+const FIXED_LEVEL := 109
 const PHASE2_RATIO := 0.65
 const PHASE3_RATIO := 0.30
 const PHASE3_WINDUP_MULT := 0.85
 ## 떨어진 블록이 깨어나는 작은 몬스터와 그 수의 상한(한꺼번에 살아 있는 수, 떨어지는 중인 블록 포함)
 const MINION_ID := &"brick_bit"
 const MAX_MINIONS := 6
-const MINION_HP_MULT := 0.5
-const MINION_DAMAGE_MULT := 0.7
+## 꼬마의 체력·피해 배율: Lv 75 → 109로 올리며 예전 세기(Lv 27 → 33 · 체력 50%·피해 70%, 체력 약 516)와 비슷하게 맞춘 값
+const MINION_HP_MULT := 0.55
+const MINION_DAMAGE_MULT := 0.75
 ## 떨어지는 블록이 땅에 닿기까지(초)와 떨어지는 거리(m)
 const FALL_TIME := 0.85
 const FALL_NEAR := 4.0
@@ -465,7 +466,7 @@ func _clear_flights() -> void:
 	_pending = 0
 
 
-## 떨어진 블록에서 꼬마 블록이 하나가 깨어난다(Lv 33, 소환수: 경험치만 준다. 합체하지 않는다).
+## 떨어진 블록에서 꼬마 블록이 하나가 깨어난다(Lv 109, 소환수: 경험치만 준다. 합체하지 않는다).
 func _spawn_minion(at: Vector3) -> Enemy:
 	var parent := get_parent() as Node3D
 	if parent == null:
