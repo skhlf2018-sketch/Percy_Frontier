@@ -4,6 +4,9 @@ extends Node3D
 ## 가진 양이 가득 차 있으면 회수하지 않고 남겨 둔다.
 ## 은화는 양에 따라 모양이 다르다(사장님 결정, SilverLoot): 은화 한 닢 · 쌓아 놓은 은화 · 은화 주머니 · 은화 보물상자 · 회색 지폐 ·
 ## 무지개 동전. 떠서 돌지 않고 땅에 놓여 있으며(땅의 기울기에 맞춰 눕는다), 주우면 그 양이 모두 은화로 들어온다.
+## 다른 전리품도 실제 물건처럼 땅에 놓인다(사장님 결정): 재료는 형태군별 모양에 재료 색(MaterialLoot),
+## 탄약은 줍는 사람의 총이 쓰는 탄 종류의 모양(SupplyLoot: 종이 상자·탄창·산탄·클립, 없으면 탄약통), 회복품은 튜브·앰플.
+## 모양만 바뀐다: 줍는 방법·양·알림은 그대로다.
 
 enum Kind { AMMO, CONSUMABLE, MATERIAL, SILVER }
 
@@ -33,6 +36,13 @@ var _grounded: bool = false
 var _mesh: Node3D
 ## 은화의 모양(양에 따라 다르다). 은화가 아니면 null.
 var _silver: SilverLoot.View = null
+## 재료·탄약·회복품의 모양. 은화면 null.
+var _view: LootMesh.View = null
+## 탄약 모양이 보여 주는 탄 종류(줍는 사람이 총을 바꾸면 모양도 바뀐다)
+var _view_ammo: Array[StringName] = []
+var _ammo_check: float = 0.0
+## 놓인 땅의 기울기(모양을 다시 만들 때 다시 눕힌다)
+var _rest_normal := Vector3.UP
 var _blocked_notice_cooldown: float = 0.0
 
 
@@ -149,6 +159,26 @@ func silver_shape() -> int:
 	return _silver.shape if _silver else -1
 
 
+## 재료의 형태군(테스트용, 재료가 아니면 -1): MaterialLoot.Form
+func loot_form() -> int:
+	return _view.form if _view and kind == Kind.MATERIAL else -1
+
+
+## 탄약의 모양들(테스트용, 탄약이 아니면 빈 배열): SupplyLoot.Ammo
+func ammo_shapes() -> Array[int]:
+	var out: Array[int] = []
+	if _view and kind == Kind.AMMO:
+		out = _view.shapes
+	return out
+
+
+## 바닥에 놓인 모양(테스트용): 은화든 다른 전리품이든 모양 노드
+func loot_model() -> Node3D:
+	if _silver:
+		return _silver.model
+	return _view.model if _view else null
+
+
 ## 발밑 땅의 기울기(법선). 땅이 없으면 위.
 func _floor_normal() -> Vector3:
 	if not is_inside_tree():
@@ -159,50 +189,56 @@ func _floor_normal() -> Vector3:
 	return hit.normal if not hit.is_empty() else Vector3.UP
 
 
-## 땅에 놓였다: 은화 모양을 땅의 기울기에 맞춰 눕힌다.
+## 땅에 놓였다: 모양을 땅의 기울기에 맞춰 눕힌다.
 func _settle(normal: Vector3) -> void:
+	_rest_normal = normal
 	if _silver:
 		_silver.rest_on(normal)
+	if _view:
+		_view.rest_on(normal)
 
 
 func _ready() -> void:
 	add_to_group(&"pickups")
 	_mesh = Node3D.new()
 	add_child(_mesh)
-	if kind == Kind.AMMO:
-		var box := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.28, 0.16, 0.2)
-		box.mesh = bm
-		box.material_override = CombatFx.glow_material(Color(1.0, 0.78, 0.3), 1.2)
-		_mesh.add_child(box)
-	elif kind == Kind.SILVER:
+	if kind == Kind.SILVER:
 		# 양에 따라 다른 모양(은화 한 닢 · 쌓은 은화 · 주머니 · 보물상자 · 회색 지폐 · 무지개 동전). 땅에 닿게 내려 둔다.
 		_silver = SilverLoot.build(amount)
 		_silver.position = Vector3.DOWN * REST_LIFT
 		_mesh.add_child(_silver)
-		if _grounded:
-			_settle(_floor_normal())
 	elif kind == Kind.MATERIAL:
-		var pouch := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.1
-		sm.height = 0.16
-		sm.radial_segments = 8
-		sm.rings = 4
-		pouch.mesh = sm
-		pouch.material_override = CombatFx.glow_material(ItemDB.color_of(item_id), 1.1)
-		_mesh.add_child(pouch)
+		# 형태군별 모양(털가죽 뭉치·비늘판·뿔·주머니·깃털·열매·돌·핵·두루마리·톱니·회로판·전지·블록·메달)에 재료 색
+		_set_view(MaterialLoot.build(item_id, amount))
+	elif kind == Kind.AMMO:
+		_view_ammo = _current_ammo_types()
+		_set_view(SupplyLoot.build_ammo(_view_ammo))
 	else:
-		var c := GameDB.consumable(consumable_id)
-		var color := c.color if c else Color(1, 0.3, 0.3)
-		for size in [Vector3(0.28, 0.09, 0.09), Vector3(0.09, 0.28, 0.09)]:
-			var mi := MeshInstance3D.new()
-			var m := BoxMesh.new()
-			m.size = size
-			mi.mesh = m
-			mi.material_override = CombatFx.glow_material(color, 1.5)
-			_mesh.add_child(mi)
+		_set_view(SupplyLoot.build_consumable(consumable_id))
+	if _grounded:
+		_settle(_floor_normal())
+
+
+## 모양을 바꿔 단다(땅에 닿게 내려 두고, 놓인 땅의 기울기에 맞춘다).
+func _set_view(v: LootMesh.View) -> void:
+	if _view and is_instance_valid(_view):
+		_view.queue_free()
+	_view = v
+	_view.position = Vector3.DOWN * REST_LIFT
+	_mesh.add_child(_view)
+	_view.rest_on(_rest_normal)
+
+
+## 화면의 플레이어가 줍는다면 채워질 탄 종류(탄약 모양을 정한다)
+func _current_ammo_types() -> Array[StringName]:
+	var out: Array[StringName] = []
+	if not is_inside_tree():
+		return out
+	var players := get_tree().get_nodes_in_group(&"player")
+	var player := players[0] as Player if players.size() > 0 else null
+	if player and player.weapons:
+		out = _ammo_types(player)
+	return out
 
 
 func _physics_process(delta: float) -> void:
@@ -214,6 +250,15 @@ func _physics_process(delta: float) -> void:
 		return
 	var players := get_tree().get_nodes_in_group(&"player")
 	var player: Player = players[0] if players.size() > 0 else null
+	if kind == Kind.AMMO and _view:
+		# 줍는 사람이 총을 바꾸면 바닥의 탄 모양도 그 탄으로 바뀐다(주우면 그 탄이 채워지므로).
+		_ammo_check -= delta
+		if _ammo_check <= 0.0:
+			_ammo_check = 0.5
+			var types := _current_ammo_types()
+			if types != _view_ammo:
+				_view_ammo = types
+				_set_view(SupplyLoot.build_ammo(types))
 	# 주인이 아닌 사람에게는 보이지 않는다(멀티플레이 대비).
 	if _mesh:
 		_mesh.visible = player == null or is_for(player)
@@ -244,13 +289,6 @@ func _physics_process(delta: float) -> void:
 			global_position = to
 		if global_position.y < -50.0:
 			queue_free()
-
-
-func _process(_delta: float) -> void:
-	# 은화는 떠서 돌지 않고 땅에 놓여 있다(실제처럼). 다른 것은 떠서 돌며 눈에 띈다.
-	if _mesh and _silver == null:
-		_mesh.position.y = 0.12 + sin(_time * 3.0) * 0.06
-		_mesh.rotation.y = _time * 1.6
 
 
 func _can_accept(player: Player) -> bool:
