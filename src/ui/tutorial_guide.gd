@@ -210,6 +210,8 @@ func _real_enemy_engaged() -> bool:
 func _process(delta: float) -> void:
 	if panel == null:
 		return
+	# 퀴즈 창(세디아의 습힝킁승·스핑크스)이 떠 있는 동안은 가운데가 겹치지 않게 튜토리얼 창과 표시를 숨긴다.
+	panel.visible = not (game != null and game.hud != null and game.hud.quiz_panel != null and game.hud.quiz_panel.visible)
 	if _finish_left >= 0.0:
 		_finish_left -= delta
 		if _finish_left < 0.0:

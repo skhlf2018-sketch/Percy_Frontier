@@ -401,3 +401,94 @@ func test_training_and_plain_field_have_no_tutorial() -> void:
 	assert_false(game.is_tutorial_running(), "훈련장에는 나오지 않는다")
 	game.open_pause()
 	assert_false(game.menus.pause_menu._tutorial_button.visible, "훈련장에서는 다시 하기도 없다")
+
+
+## 주임 검사(QA 12): 퀴즈 창(세디아)이 뜨면 가운데가 겹치므로 튜토리얼 창과 표시를 숨기고, 닫히면 다시 보인다.
+func test_panel_hides_while_quiz_is_open() -> void:
+	await _new_character()
+	assert_true(game.is_tutorial_running())
+	var panel := _guide().panel
+	await wait_physics_frames(3)
+	assert_true(panel.visible, "퀴즈가 없으면 튜토리얼 창이 보인다")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var session := QuizSession.create(MathQuiz.make(MathQuiz.Level.EASY, rng), 30.0, "시험")
+	assert_true(game.player.pose_quiz(session), "퀴즈를 낸다")
+	await wait_frames(3)
+	assert_true(game.hud.quiz_panel.visible, "퀴즈 창이 뜬다")
+	assert_false(panel.visible, "퀴즈 창이 떠 있는 동안 튜토리얼 창은 숨는다(보기를 가리지 않게)")
+	game.player.cancel_quiz()
+	await wait_seconds(QuizPanel.RESULT_TIME + 0.4)
+	assert_false(game.hud.quiz_panel.visible, "퀴즈가 끝나면 퀴즈 창이 닫힌다")
+	assert_true(panel.visible, "퀴즈가 끝나면 튜토리얼 창이 다시 보인다")
+	assert_true(game.is_tutorial_running(), "튜토리얼은 그대로 이어진다")
+
+
+## 단계 번호로 바로 가서 시작한다(저장에서 이어 하는 것과 같은 길).
+func _restart_at(step: int) -> void:
+	if game.is_tutorial_running():
+		game.skip_tutorial()
+	await wait_frames(3)
+	if is_instance_valid(game.tutorial):
+		game.tutorial.queue_free()
+	game.tutorial = null
+	await wait_frames(3)
+	game.start_tutorial(step)
+	await wait_physics_frames(4)
+
+
+## 주임 검사(QA 12): 튜토리얼에서 남은 연습 물건(허수아비·은화·창)이 있는지 센다.
+func _leftovers() -> Dictionary:
+	var dummies := 0
+	for n in runner.get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
+		if n is PracticeDummy and not n.is_queued_for_deletion():
+			dummies += 1
+	var silver := 0
+	for n in runner.get_tree().get_nodes_in_group(&"pickups"):
+		if n is Pickup and (n as Pickup).kind == Pickup.Kind.SILVER and not n.is_queued_for_deletion():
+			silver += 1
+	var panels := 0
+	for n in game.find_children("*", "TutorialPanel", true, false):
+		if not n.is_queued_for_deletion():
+			panels += 1
+	return {"dummy": dummies, "silver": silver, "panel": panels}
+
+
+func test_skip_leaves_no_dummy_silver_or_panel_behind() -> void:
+	await _new_character()
+	for step in [4, 10, 12]:
+		await _restart_at(step)
+		await wait_seconds(1.0)
+		var running := _leftovers()
+		assert_eq(running.panel, 1, "단계 %d: 하는 중에는 창이 하나" % step)
+		if step == 4 or step == 10:
+			assert_eq(running.dummy, 1, "단계 %d: 허수아비가 있다" % step)
+		if step == 12:
+			assert_eq(running.silver, 1, "은화 단계: 은화가 있다")
+		game.skip_tutorial()
+		await wait_seconds(0.5)
+		var left := _leftovers()
+		assert_eq(left.dummy, 0, "단계 %d를 건너뛰면 허수아비가 남지 않는다" % step)
+		assert_eq(left.silver, 0, "단계 %d를 건너뛰면 은화가 남지 않는다" % step)
+		assert_eq(left.panel, 0, "단계 %d를 건너뛰면 창이 남지 않는다" % step)
+		assert_eq(GameState.tutorial, TutorialFlow.SKIPPED)
+
+
+func test_dummy_is_put_back_in_front_when_player_runs_far() -> void:
+	await _new_character()
+	await _restart_at(5)
+	await wait_seconds(0.5)
+	var d := _guide().dummy
+	assert_not_null(d, "허수아비가 선다")
+	var p := game.player
+	var far := d.global_position + Vector3(70.0, 0.0, 0.0)
+	p.global_position = Pickup.ground_below(p, far + Vector3.UP * 3.0, 60.0) + Vector3.UP * 0.05
+	p.velocity = Vector3.ZERO
+	p.reset_physics_interpolation()
+	await wait_seconds(1.0)
+	var d2 := _guide().dummy
+	assert_not_null(d2, "멀리 도망쳐도 허수아비가 있다")
+	if d2:
+		var dist := Vector2(d2.global_position.x - p.global_position.x, d2.global_position.z - p.global_position.z).length()
+		assert_lt(dist, 12.0, "멀리 가면 허수아비가 앞에 다시 선다 (%.1f m)" % dist)
+	assert_true(game.is_tutorial_running())
