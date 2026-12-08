@@ -1,7 +1,7 @@
 extends TestCase
 ## 3지역 써디 정글과 정글 포탈: 스핑크스를 쓰러뜨린 캐릭터에게만 스핑크스의 방에 포탈이 보이고 탈 수 있다.
 ## 포탈을 타면 밀림 관문에 도착하고(돌아가는 포탈도 있다), 어느 지역에 있었는지 저장되며, 나침반 해골은 보스가 있는
-## 짐승왕의 광장을 가리킨다. 보스 「동물의 왕-국」(Lv 20, 부르는 것도 모두 Lv 20)은 1단계에 밀림의 생물을 종류마다 한 마리씩
+## 짐승왕의 광장을 가리킨다. 보스 「동물의 왕-국」(Lv 50, 부르는 것도 모두 Lv 50)은 1단계에 밀림의 생물을 종류마다 한 마리씩
 ## (정글투숭이는 한 쌍), 2단계에 정예 다섯, 3단계에 분신 셋 → 정글 고블린 열을 부르고, 부른 것이 남아 있으면 방벽으로 피해 0.
 
 const GAME := preload("res://src/main/game.tscn")
@@ -308,12 +308,13 @@ func _assert_barrier(boss: BeastKingdom, label: String) -> void:
 		"%s: 방벽 안내 — %s" % [label, game.jungle.arena.boss_bar_state().hint])
 
 
-## 레벨 20 고정(사장님 결정): 왕과 왕이 부른 모든 것
+## 레벨 고정(사장님 결정: 처음 Lv 20, 지금 Lv 50): 왕과 왕이 부른 모든 것
 func _assert_level20(boss: BeastKingdom, label: String) -> void:
-	assert_eq(boss.data.level, BeastKingdom.FIXED_LEVEL, "왕은 Lv 20")
+	assert_eq(BeastKingdom.FIXED_LEVEL, 50)
+	assert_eq(boss.data.level, BeastKingdom.FIXED_LEVEL, "왕은 Lv 50")
 	for m in boss.alive_minions():
-		assert_eq(m.data.level, 20, "%s: %s Lv 20" % [label, m.data.id])
-		assert_true(m.display_label().contains("Lv 20"), "%s: 이름표 %s" % [label, m.display_label()])
+		assert_eq(m.data.level, 50, "%s: %s Lv 50" % [label, m.data.id])
+		assert_true(m.display_label().contains("Lv 50"), "%s: 이름표 %s" % [label, m.display_label()])
 		assert_true(m.summoned, "%s: 소환수 표시(경험치만)" % label)
 
 
@@ -337,14 +338,15 @@ func test_boss_summons_each_jungle_species_once() -> void:
 		assert_eq(int(by_species.get(id, 0)), want, "%s: 종류마다 하나(투숭이는 한 쌍)" % id)
 	assert_eq(boss.minions.size(), 9)
 	_assert_level20(boss, "1단계")
-	# 약하게 부른다: Lv 20 체력의 60%로 꽉 찬 채 나온다(체력바가 처음부터 비어 보이지 않게).
+	# 약하게 부른다: Lv 50 체력의 60%로 꽉 찬 채 나온다(체력바가 처음부터 비어 보이지 않게).
 	for m in boss.alive_minions():
 		var src := GameDB.enemy(m.data.id)
-		var want_hp := roundf(src.max_hp * EnemyLevel.hp_scale(src.level, 20) * BeastKingdom.SUMMON_HP_MULT)
-		assert_near(m.data.max_hp, want_hp, 1.0, "%s: Lv 20 체력 × 60%%" % m.data.id)
+		var want_hp := roundf(src.max_hp * EnemyLevel.hp_scale(src.level, BeastKingdom.FIXED_LEVEL) * BeastKingdom.SUMMON_HP_MULT)
+		assert_near(m.data.max_hp, want_hp, 1.0, "%s: Lv 50 체력 × 60%%" % m.data.id)
 		assert_near(m.hp, m.data.max_hp, 0.01, "%s: 꽉 찬 체력" % m.data.id)
-		assert_eq(src.level < 20, m.data.max_hp > src.max_hp * BeastKingdom.SUMMON_HP_MULT, "%s: 레벨만큼 세진다" % m.data.id)
-	assert_ne(GameDB.enemy(&"jungle_monkey").level, 20, "종의 데이터는 그대로다(불려 온 개체만 Lv 20)")
+		assert_eq(src.level < BeastKingdom.FIXED_LEVEL, m.data.max_hp > src.max_hp * BeastKingdom.SUMMON_HP_MULT,
+			"%s: 레벨만큼 세진다" % m.data.id)
+	assert_ne(GameDB.enemy(&"jungle_monkey").level, BeastKingdom.FIXED_LEVEL, "종의 데이터는 그대로다(불려 온 개체만 Lv 50)")
 	# 투숭이 한 쌍은 서로 짝이다.
 	var monkeys: Array[JungleMonkey] = []
 	for m in boss.minions:
@@ -422,8 +424,8 @@ func test_boss_phases_elites_clones_goblins() -> void:
 		if m.data.id == &"rhino_beetle":
 			beetle = m
 	var src := GameDB.enemy(&"rhino_beetle")
-	assert_near(beetle.data.max_hp, roundf(src.max_hp * EnemyLevel.hp_scale(src.level, 20) * EnemyLevel.ELITE_HP), 1.0,
-		"정예 철갑충: Lv 20 체력 × 정예 1.6")
+	assert_near(beetle.data.max_hp, roundf(src.max_hp * EnemyLevel.hp_scale(src.level, BeastKingdom.FIXED_LEVEL) * EnemyLevel.ELITE_HP),
+		1.0, "정예 철갑충: Lv 50 체력 × 정예 1.6")
 	_assert_level20(boss, "2단계")
 	_assert_barrier(boss, "2단계")
 	assert_true(arena.boss_bar_state().hint.contains("정예 근위대"))

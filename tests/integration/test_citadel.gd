@@ -404,7 +404,7 @@ func test_boss_never_attacks_and_summons_fifteen_then_elite() -> void:
 		for m in made:
 			species[m.data.id] = int(species.get(m.data.id, 0)) + 1
 			assert_true(m.data.id == CitySpecies.GLITCH or m.data.id == CitySpecies.SPIDER, "오류 로봇이나 로봇 거미")
-			assert_eq(m.data.level, RuinedRobot.FIXED_LEVEL, "Lv 26")
+			assert_eq(m.data.level, RuinedRobot.FIXED_LEVEL, "Lv 80")
 			assert_true(m.summoned, "소환수(경험치만)")
 			assert_true(arena.contains(m.global_position), "방 안에 나온다")
 		total += made.size()
@@ -445,7 +445,7 @@ func test_boss_never_attacks_and_summons_fifteen_then_elite() -> void:
 	assert_eq(elite.data.id, RuinedRobot.ELITE_ID, "도시의 정예 「고철 거인」")
 	assert_eq(elite.data.id, &"scrap_golem")
 	assert_eq(elite.data.threat_tier, EnemyData.ThreatTier.ELITE, "정예 등급")
-	assert_eq(elite.data.level, RuinedRobot.FIXED_LEVEL, "Lv 26")
+	assert_eq(elite.data.level, RuinedRobot.FIXED_LEVEL, "Lv 80")
 	assert_true(elite.summoned, "소환수(경험치만)")
 	assert_true(arena.contains(elite.global_position), "방 안에 나온다")
 	assert_eq(boss.minions_alive(), 1, "정예 하나만")

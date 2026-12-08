@@ -43,11 +43,12 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.theme_type_variation = &"TitleLabel"
-	title.text = "PERCY FRONTIER"
+	title.text = GameState.GAME_NAME
 	col.add_child(title)
 	var sub := Label.new()
 	sub.theme_type_variation = &"HeaderLabel"
-	sub.text = "퍼시 외곽권 · 개발 빌드 v%s" % ProjectSettings.get_setting("application/config/version", "0")
+	sub.text = "%s · 퍼시 외곽권 · 개발 빌드 v%s" % [GameState.GAME_NAME_EN.to_upper(),
+		ProjectSettings.get_setting("application/config/version", "0")]
 	col.add_child(sub)
 	var desc := Label.new()
 	desc.theme_type_variation = &"MutedLabel"

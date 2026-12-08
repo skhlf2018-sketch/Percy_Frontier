@@ -273,7 +273,7 @@ func test_all_enemies_are_robots() -> void:
 		assert_eq(d.bleed_mult, 0.0, "%s: 로봇은 피를 흘리지 않는다" % id)
 		assert_eq(d.poison_mult, 0.0, "%s: 로봇은 독이 듣지 않는다" % id)
 		assert_eq(MonsterCatalog.SPECIES_REGION.get(id, &""), RegionDB.CITY, "%s는 포르스 시티 종" % id)
-		assert_between_level(d.level, 21, 26, id)
+		assert_between_level(d.level, 45, 80, id)
 	# 사장님이 정한 이름: 깨진 글자 그대로
 	assert_eq(GameDB.enemy(&"glitch_robot").display_name, "오)?,<류]난 로#@봇")
 	assert_eq(GameDB.enemy(&"robot_spider").display_name, "로봇 거미")

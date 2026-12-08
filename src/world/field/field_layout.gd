@@ -134,7 +134,7 @@ const HILLS := [
 ## 시작 지점에서 멀어질수록 위험해진다(기획서 §4.3, §5.1). 지역마다 어울리는 종이 산다(§12, §14.5).
 ## 넓어진 땅의 나머지 무리는 generated_encounters()가 구역별 표에서 고른다(같은 시드로 늘 같다).
 const ENCOUNTERS := [
-	# 경계 숲(강하 지점 둘레, Lv 2~3): 살인토끼 매복, 뿔토끼, 밤에는 연쇄살인범토끼와 늑대
+	# 경계 숲(강하 지점 둘레, Lv 1~4): 살인토끼 매복, 뿔토끼, 밤에는 연쇄살인범토끼와 늑대
 	[-128, 62, [[&"killer_rabbit", 3], [&"serial_rabbit", 1, "night"]], {"ambush": true}],
 	[-150, 100, [[&"killer_rabbit", 3]], {"ambush": true}],
 	[-84, 22, [[&"killer_rabbit", 4], [&"serial_rabbit", 1, "night"]], {"ambush": true}],
@@ -143,7 +143,7 @@ const ENCOUNTERS := [
 	[-205, 72, [[&"killer_rabbit", 3]], {"ambush": true}],
 	[-60, 92, [[&"thorn_boar", 1]], {}],
 	[-98, -22, [[&"ash_wolf", 3]], {"cond": "night"}],
-	# 가운데(고목 언덕·다리 둘레, Lv 3~4)
+	# 가운데(고목 언덕·다리 둘레, Lv 1~5)
 	[14, 26, [[&"killer_rabbit", 4]], {"ambush": true}],
 	[42, -12, [[&"horn_rabbit", 2]], {}],
 	[-8, -62, [[&"thorn_boar", 2]], {}],
@@ -151,17 +151,17 @@ const ENCOUNTERS := [
 	[72, 58, [[&"killer_rabbit", 3]], {"ambush": true}],
 	[102, 18, [[&"ash_wolf", 3]], {}],
 	[-32, 118, [[&"bog_toad", 1], [&"killer_rabbit", 2]], {"ambush": true}],
-	# 무너진 감시탑의 고블린 초소(Lv 5~8): 탑 위의 외눈 저격수
+	# 무너진 감시탑의 고블린 초소(Lv 2~13): 탑 위의 외눈 저격수
 	[0, 0, [[&"oneeye_sniper", 1]], {"at": &"watchtower", "spread": 0.0, "drop": 12.0, "perch": 2.55}],
 	[14, 14, [[&"goblin_gunner", 2], [&"goblin_brute", 1], [&"goblin_shaman", 1]], {"at": &"watchtower", "spread": 3.5}],
 	[-18, -22, [[&"goblin_scout", 1], [&"goblin_thrower", 1]], {"at": &"watchtower", "spread": 3.0}],
-	# 남쪽 고블린 야영지(Lv 5~7): 두목과 무리
+	# 남쪽 고블린 야영지(Lv 2~12): 두목과 무리
 	[0, 0, [[&"goblin_chief", 1], [&"goblin_brute", 2], [&"goblin_shaman", 1]], {"at": &"goblin_camp", "spread": 4.0}],
 	[22, -16, [[&"goblin_gunner", 2], [&"goblin_thrower", 1]], {"at": &"goblin_camp", "spread": 3.5}],
 	[-22, 16, [[&"goblin_brute", 1], [&"goblin_scout", 2]], {"at": &"goblin_camp", "spread": 3.5}],
 	[-36, -32, [[&"goblin_scout", 1], [&"goblin_gunner", 1]], {"at": &"goblin_camp", "spread": 3.0}],
 	[38, 26, [[&"goblin_thrower", 2], [&"goblin_brute", 1]], {"at": &"goblin_camp", "spread": 3.5}],
-	# 북동 초원(Lv 5~8): 바위등 돌격수와 새끼, 멧돼지, 뿔토끼, 늑대 무리, 드문 황금뿔
+	# 북동 초원(Lv 2~14): 바위등 돌격수와 새끼, 멧돼지, 뿔토끼, 늑대 무리, 드문 황금뿔
 	[150, -118, [[&"rock_charger", 1], [&"mossback_calf", 2]], {"spread": 5.0}],
 	[190, -62, [[&"rock_charger", 1]], {}],
 	[120, -150, [[&"rock_charger", 1], [&"mossback_calf", 1]], {"spread": 5.0}],
@@ -174,7 +174,7 @@ const ENCOUNTERS := [
 	# 북쪽 야영지 바깥
 	[18, -182, [[&"killer_rabbit", 3]], {"ambush": true}],
 	[82, -192, [[&"horn_rabbit", 2], [&"thorn_boar", 1]], {}],
-	# 그늘 숲(Lv 5~7): 나무껍질 사마귀, 거미, 포자 모체, 밤의 늑대와 은갈기
+	# 그늘 숲(Lv 6~11): 나무껍질 사마귀, 거미, 포자 모체, 밤의 늑대와 은갈기
 	[-40, -112, [[&"bark_mantis", 1]], {}],
 	[-102, -98, [[&"bark_mantis", 1]], {}],
 	[-60, -182, [[&"cave_spider", 2]], {}],

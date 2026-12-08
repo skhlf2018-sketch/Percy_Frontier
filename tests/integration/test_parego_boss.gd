@@ -1,6 +1,6 @@
 extends TestCase
 ## 5지역 파레고 보스 「거대 렉오」(사장님이 지은 이름)와 블록성:
-## - 보스는 성 안(블록성 안뜰)에 있고 레벨은 4지역 보스(Lv 26)보다 높다. 나침반 해골 표식이 있고, 6지역이 없어 다음 지역 포탈은 없다.
+## - 보스는 성 안(블록성 안뜰)에 있고 레벨은 4지역 보스(Lv 80)보다 높은 Lv 109다. 나침반 해골 표식이 있고, 6지역이 없어 다음 지역 포탈은 없다.
 ## - 안뜰에 들어서면 성문이 블록 창살로 잠기고, 안뜰의 몬스터는 보스전이 시작되자마자 사라지며, 성 밖에서 쏜 공격은 무효다.
 ## - 때리면 몸의 갑옷 블록이 떨어져(체력이 깎일수록 눈에 띄게 줄어든다) 꼬마 블록이로 깨어난다(한꺼번에 6마리까지, 넘으면 부서진다).
 ## - 한 방에 다음 단계를 건너뛰지 못한다(65%·30% 문턱). 2단계에 가슴 블록이 떨어져 핵 블록(약점)이 드러난다.
@@ -104,7 +104,7 @@ func test_boss_registered_and_stronger_than_region_four() -> void:
 	assert_eq(d.threat_tier, EnemyData.ThreatTier.BOSS)
 	assert_true(d.boss_status_rules, "보스 상태이상 규칙")
 	assert_eq(MonsterCatalog.SPECIES_REGION.get(&"giant_reko", &""), RegionDB.PAREGO)
-	assert_gt(d.level, GameDB.enemy(&"ruined_robot").level, "4지역 보스(Lv 26)보다 높다")
+	assert_gt(d.level, GameDB.enemy(&"ruined_robot").level, "4지역 보스(Lv 80)보다 높다")
 	for id: StringName in ParegoSpecies.ALL:
 		assert_gt(d.level, GameDB.enemy(id).level, "이 지역 몬스터(%s)보다 높다" % id)
 	assert_gt(d.max_hp, GameDB.enemy(&"ruined_robot").max_hp, "4지역 보스보다 질기다")
@@ -158,7 +158,7 @@ func test_castle_skull_marker_and_no_next_portal() -> void:
 	var bp := Vector2(boss.global_position.x, boss.global_position.z)
 	assert_true(ParegoLayout.in_courtyard(bp, 2.0), "보스는 성 안뜰에 있다")
 	assert_true(ParegoLayout.in_castle(bp), "성 안")
-	assert_eq(boss.data.level, 33)
+	assert_eq(boss.data.level, 109, "사장님 결정: 거대 렉오 Lv 109")
 	assert_eq(boss.room_rect, ParegoLayout.COURTYARD.grow(-GiantRekoArena.INSIDE_INSET))
 	assert_false(arena.is_gate_locked(), "싸움이 아닐 때 성문은 열려 있다")
 	assert_eq(pg.area_at(bp), &"reko_castle", "장소 이름: 블록성")
@@ -261,7 +261,7 @@ func test_bricks_fall_off_and_wake_as_capped_minions() -> void:
 	assert_eq(boss.minions_alive(), 1, "떨어진 블록이 꼬마 블록이로 깨어났다")
 	var bit: Enemy = boss.alive_minions()[0]
 	assert_eq(bit.data.id, &"brick_bit", "꼬마 블록이")
-	assert_eq(bit.data.level, GiantReko.FIXED_LEVEL, "Lv 33")
+	assert_eq(bit.data.level, GiantReko.FIXED_LEVEL, "Lv 109")
 	assert_true(bit.summoned, "소환수(경험치만, 합체하지 않는다)")
 	assert_true(arena.contains(bit.global_position), "안뜰 안에 떨어진다")
 	assert_lt(bit.data.max_hp, GameDB.enemy(&"brick_bit").max_hp * 1.2, "약하게 깨어난다")

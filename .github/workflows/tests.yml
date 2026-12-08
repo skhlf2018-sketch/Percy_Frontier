@@ -32,6 +32,6 @@ jobs:
       - name: Windows 빌드 올리기
         uses: actions/upload-artifact@v4
         with:
-          name: PercyFrontier-windows-x64
+          name: FirstLighting-windows-x64
           path: build/package/
           retention-days: 30

@@ -52,8 +52,9 @@ func test_registration_data_and_catalog() -> void:
 		assert_true(ItemDB.SILVER.has(id), "%s: 은화" % id)
 		for d: Array in ItemDB.DROPS[id]:
 			assert_true(ItemDB.has_item(d[0]), "%s: 재료 %s" % [id, d[0]])
-		assert_ge(data.level, 21, "%s: 동물의 왕-국(Lv 20) 다음 레벨대" % id)
-		assert_le(data.level, 26)
+		assert_ge(data.level, 45, "%s: 포르스 시티 레벨대(Lv 45~73, 사장님 결정)" % id)
+		assert_le(data.level, 80)
+		assert_gt(data.level, GameDB.enemy(&"dart_frog").level, "%s: 써디 정글의 가장 약한 종보다 높다" % id)
 		assert_true(data.description.length() > 40, "%s: 도감 설명" % id)
 	# 일반·강화·정예·희귀가 섞여 있다.
 	var tiers := {}
@@ -116,10 +117,11 @@ func test_hp_fits_unique_weapons_brought_in() -> void:
 	assert_gt(_hits(&"guard_robot", bolt), _hits(&"glitch_robot", bolt) * 2.0)
 	assert_gt(_hits(&"scrap_golem", bolt), _hits(&"guard_robot", bolt))
 	assert_gt(_hits(&"gold_courier", bolt), _hits(&"guard_robot", bolt))
-	# 「파멸된 로봇」이 부르는 로봇(Lv 26, 체력 70%)도 유니크로 3~4방쯤이다.
-	var minion := EnemyLevel.hp_scale(21, RuinedRobot.FIXED_LEVEL) * RuinedRobot.SUMMON_HP_MULT
-	assert_between(_hits(&"glitch_robot", bolt, minion), 3.0, 4.5, "부른 오류 로봇")
-	assert_between(_hits(&"robot_spider", bolt, minion), 2.0, 3.5, "부른 로봇 거미")
+	# 「파멸된 로봇」이 부르는 로봇(Lv 80, 체력 60%)도 유니크로 3~4방쯤이다.
+	var glitch_minion := EnemyLevel.hp_scale(GameDB.enemy(&"glitch_robot").level, RuinedRobot.FIXED_LEVEL) * RuinedRobot.SUMMON_HP_MULT
+	var spider_minion := EnemyLevel.hp_scale(GameDB.enemy(&"robot_spider").level, RuinedRobot.FIXED_LEVEL) * RuinedRobot.SUMMON_HP_MULT
+	assert_between(_hits(&"glitch_robot", bolt, glitch_minion), 3.0, 4.5, "부른 오류 로봇")
+	assert_between(_hits(&"robot_spider", bolt, spider_minion), 2.0, 3.5, "부른 로봇 거미")
 
 
 ## 같은 족이나 닮은 종끼리도 모델·공격 구성이 다르다(색·능력치만 바꾼 종이 아니다, §14.1~14.2).

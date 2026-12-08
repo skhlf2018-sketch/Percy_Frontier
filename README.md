@@ -1,4 +1,6 @@
-# Percy Frontier
+# 퍼스트 라이팅 (First Lighting)
+
+> 게임 이름은 「퍼스트 라이팅」(영어 철자 First Lighting)입니다(사장님 결정, 예전 이름 「Percy Frontier」). 저장소·폴더·코드 이름과 저장 위치(`user://`, Windows에서는 `%APPDATA%\Godot\app_userdata\Percy Frontier\`)는 예전 이름 그대로입니다. 저장 위치는 `project.godot`의 `custom_user_dir_name`으로 고정해 두어 예전 저장이 그대로 보입니다.
 
 PC 1인칭 오픈월드 액션 RPG. 총기로 몬스터의 약점과 장갑을 부수고, 몬스터에게서 분석한 스킬로 전투를 넓히며, 몬스터가 떨어뜨린 무기로 장비를 갖춰 가는 게임입니다. 전체 기획은 [통합 기획서](docs/design/Percy_Frontier_통합기획서.md)에 있습니다.
 
@@ -43,9 +45,9 @@ v0.4.0에서 달라진 점:
 
 ### 바로 플레이하기 (Windows)
 
-GitHub의 **Actions → 테스트와 빌드 →** 가장 최근 실행의 **Artifacts**에서 `PercyFrontier-windows-x64`를 받아 압축을 풀고 `PercyFrontier.exe`를 실행합니다. 설치는 필요 없습니다. 코드 서명을 하지 않은 빌드라서 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누릅니다. 함께 들어 있는 `README.txt`에 조작과 확인할 점이 정리되어 있습니다.
+GitHub의 **Actions → 테스트와 빌드 →** 가장 최근 실행의 **Artifacts**에서 `FirstLighting-windows-x64`를 받아 압축을 풀고 `FirstLighting.exe`를 실행합니다. 설치는 필요 없습니다. 코드 서명을 하지 않은 빌드라서 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누릅니다. 함께 들어 있는 `README.txt`에 조작과 확인할 점이 정리되어 있습니다.
 
-직접 빌드하려면 `tools/export.sh`를 실행합니다. 필요한 내보내기 템플릿만 받아 오고, 배포용 엔진으로 게임을 자동으로 돌려 점검한 뒤 `build/PercyFrontier-<버전>-windows-x64.zip`을 만듭니다.
+직접 빌드하려면 `tools/export.sh`를 실행합니다. 필요한 내보내기 템플릿만 받아 오고, 배포용 엔진으로 게임을 자동으로 돌려 점검한 뒤 `build/FirstLighting-<버전>-windows-x64.zip`을 만듭니다.
 
 ### 편집기에서 실행하기
 

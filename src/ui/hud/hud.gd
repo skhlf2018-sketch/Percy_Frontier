@@ -180,7 +180,8 @@ func _build() -> void:
 	_notices.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_place(_notices, Vector2(1, 0), Vector2(-760, 30), Vector2(730, 300))
 
-	var mark := _label("Percy Frontier · 개발 빌드 v%s · ESC 메뉴 · Tab 공명 장치 · M 지도 · J 의뢰" % ProjectSettings.get_setting("application/config/version", "0"),
+	var mark := _label("%s · 개발 빌드 v%s · ESC 메뉴 · Tab 공명 장치 · M 지도 · J 의뢰" % [GameState.GAME_NAME,
+		ProjectSettings.get_setting("application/config/version", "0")],
 		15, &"HudSmallLabel", HORIZONTAL_ALIGNMENT_LEFT)
 	mark.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
 	_place(mark, Vector2(0, 0), Vector2(20, 14), Vector2(760, 22))

@@ -99,3 +99,160 @@ func test_kill_grants_xp_through_game_state() -> void:
 	assert_true(GameState.discover_area(&"test_area", "시험 지역"))
 	assert_false(GameState.discover_area(&"test_area", "시험 지역"), "두 번째 발견은 보상이 없다")
 	GameState.reset_session()
+
+
+## 발견 경험치는 그 지역의 경험치 배수를 곱한다(1지역 장소 108 … 5지역 새 지역 7,440).
+func test_discovery_xp_follows_region_scale() -> void:
+	GameState.reset_session()
+	var before := GameState.progress.total_xp
+	assert_true(GameState.discover_area(&"test_area_scale", "시험 지역"))
+	assert_eq(GameState.progress.total_xp - before, roundi(GameState.AREA_XP * RegionDB.xp_scale(RegionDB.PERCY)))
+	before = GameState.progress.total_xp
+	assert_true(GameState.discover_region(RegionDB.PAREGO))
+	assert_eq(GameState.progress.total_xp - before, roundi(GameState.REGION_XP * RegionDB.xp_scale(RegionDB.PAREGO)))
+	assert_eq(RegionDB.xp_scale(RegionDB.CITADEL), RegionDB.xp_scale(RegionDB.CITY), "실내 구역은 바깥 지역 값")
+	assert_lt(RegionDB.xp_scale(RegionDB.PERCY), RegionDB.xp_scale(RegionDB.SEDIA))
+	GameState.reset_session()
+
+
+## 지역 레벨을 넓힌 뒤(사장님 결정, 5지역 보스 Lv 109): 최고 레벨은 109보다 높고, 레벨 하나가 주는 HP·포인트는 예전의 1/3이다.
+func test_level_cap_covers_region_levels() -> void:
+	assert_gt(PlayerProgress.MAX_LEVEL, 109, "5지역 보스(Lv 109)보다 높이 오를 수 있다")
+	assert_eq(PlayerProgress.MAX_LEVEL, 120)
+	assert_eq(PlayerProgress.POINTS_PER_LEVEL, 1)
+	assert_near(PlayerProgress.HP_PER_LEVEL, 2.0)
+	var p := PlayerProgress.new()
+	assert_eq(p.add_xp(PlayerProgress.total_xp_to(110)), 109, "Lv 110까지 오른다")
+	assert_eq(p.level, 110)
+	assert_near(p.max_hp(), PlayerProgress.BASE_HP + 109 * PlayerProgress.HP_PER_LEVEL)
+	p.add_xp(PlayerProgress.total_xp_to(PlayerProgress.MAX_LEVEL) * 2)
+	assert_eq(p.level, PlayerProgress.MAX_LEVEL, "최고 레벨에서 멈춘다")
+	assert_eq(p.xp, 0)
+
+
+## 지역마다 보통으로 돌면(야외 몬스터를 인구 비율대로 잡으면) 보스 앞에서 보스 레벨 조금 아래에 닿는다.
+## 처치 수는 지역 하나에 수천 마리가 아니라 백 마리 안팎이다(docs/design/몬스터_카탈로그.md 「레벨과 경험치」).
+## 비율은 야외 무리의 낮 구성(희귀·정예 하나씩인 것은 뺐다). 장소 발견 경험치는 넣지 않았다(조금 더 빨라진다).
+func test_normal_play_reaches_boss_level() -> void:
+	# [지역, 보스 전 목표 레벨, 보스, 처치 수 범위]. 1지역 의뢰 경험치(구조 신호·토끼·약초 바구니)도 보스 전에 받는다.
+	var plan := [
+		[&"percy_outskirts", 18, &"mire_maw", 120, 260],
+		[&"sedia", 37, &"sphinx", 90, 220],
+		[&"jungle", 47, &"beast_kingdom", 50, 160],
+		[&"city", 76, &"ruined_robot", 80, 180],
+		[&"parego", 104, &"giant_reko", 80, 180],
+	]
+	var mix := {
+		&"percy_outskirts": {&"killer_rabbit": 287, &"horn_rabbit": 200, &"thorn_boar": 144, &"ash_wolf": 133, &"cave_spider": 68,
+			&"bloat_pod": 58, &"cave_bat": 57, &"bog_toad": 52, &"spore_spitter": 44, &"goblin_scout": 41, &"mossback_calf": 41,
+			&"goblin_gunner": 31, &"goblin_thrower": 23, &"bark_mantis": 23, &"goblin_brute": 16, &"rock_charger": 14},
+		&"sedia": {&"needle_cactus": 123, &"venom_scorpion": 96, &"barrel_cactus": 67, &"dune_vulture": 54, &"sand_worm": 18,
+			&"desert_goblin": 13, &"sand_scarab": 10, &"bandage_mummy": 7},
+		&"jungle": {&"jungle_monkey": 150, &"vine_snake": 50, &"great_beak": 44, &"dart_frog": 42, &"rhino_beetle": 32,
+			&"shadow_jaguar": 16, &"gulp_trap": 8},
+		&"city": {&"robot_spider": 123, &"glitch_robot": 96, &"patrol_drone": 30, &"sentry_turret": 18, &"guard_robot": 14,
+			&"scrap_golem": 5},
+		&"parego": {&"brick_bit": 134, &"brick_hound": 90, &"brick_soldier": 62, &"brick_bird": 52, &"brick_thrower": 31,
+			&"brick_tower": 14},
+	}
+	var total := 0
+	var quests_before := 0
+	for q: StringName in [&"main_signal", &"rabbit_trouble", &"herb_basket"]:
+		quests_before += int(QuestDB.get_quest(q).reward.xp)
+	for row: Array in plan:
+		var rid: StringName = row[0]
+		var target: int = row[1]
+		var m: Dictionary = mix[rid]
+		var n := 0
+		var sum := 0
+		for id: StringName in m:
+			n += int(m[id])
+			sum += GameDB.enemy(id).xp_reward * int(m[id])
+		var avg := float(sum) / float(n)
+		if rid == &"percy_outskirts":
+			total += quests_before
+		var kills := float(PlayerProgress.total_xp_to(target) - total) / avg
+		_assert_between(kills, float(row[3]), float(row[4]), "%s: Lv %d까지 %d마리" % [rid, target, int(kills)])
+		total = PlayerProgress.total_xp_to(target) + GameDB.enemy(row[2]).xp_reward
+		if rid == &"percy_outskirts":
+			total += int(QuestDB.get_quest(&"mire_maw_hunt").reward.xp)
+		var p := PlayerProgress.new()
+		p.add_xp(total)
+		var boss_lv := GameDB.enemy(row[2]).level
+		# 보스가 부른 소환수의 경험치(본래의 1/3)는 넣지 않았다. 그것까지 받으면 보스 레벨쯤에 닿는다.
+		assert_lt(p.level, boss_lv, "%s: 보스 경험치까지 받아도 보스 레벨(%d)보다는 낮다(Lv %d)" % [rid, boss_lv, p.level])
+		assert_ge(p.level, boss_lv - 4, "%s: 보스를 잡으면 보스 레벨 근처(Lv %d)" % [rid, p.level])
+
+
+func _assert_between(v: float, lo: float, hi: float, message: String) -> void:
+	assert_ge(v, lo, message)
+	assert_le(v, hi, message)
+
+
+## 예전 레벨 곡선(최고 Lv 30, 레벨마다 포인트 3)의 저장은 불러올 때 레벨을 지역 보스 레벨끼리 맞춰 옮긴다.
+func test_legacy_save_moves_level_to_new_scale() -> void:
+	# 예전 Lv 20(3지역 보스 레벨) → Lv 50, 나눈 포인트 57은 그대로 두고 남은 포인트는 0
+	var q := PlayerProgress.new()
+	q.from_dict({"name": "예전", "origin": "blade", "level": 20, "xp": 0, "total_xp": 35026, "unspent": 0,
+		"allocated": [20, 10, 27, 0, 0, 0, 0]})
+	assert_eq(q.level, 50)
+	assert_eq(q.xp, 0)
+	assert_eq(q.total_xp, PlayerProgress.total_xp_to(50))
+	assert_eq(q.allocated, [20, 10, 27, 0, 0, 0, 0], "나눈 포인트는 되돌리지 않는다")
+	assert_eq(q.unspent_points, 0)
+	assert_near(q.max_hp(), PlayerProgress.BASE_HP + 49 * PlayerProgress.HP_PER_LEVEL + 20 * 4.0)
+	# 예전 Lv 9 → 20, 남은 포인트는 지금 레벨까지 얻었을 포인트에서 나눈 것을 뺀 만큼
+	var r := PlayerProgress.new()
+	r.from_dict({"level": 9, "xp": 0, "unspent": 24, "allocated": [0, 0, 0, 0, 0, 0, 0]})
+	assert_eq(r.level, 20)
+	assert_eq(r.unspent_points, 19)
+	# 다음 레벨까지 모은 비율도 이어 간다: 예전 Lv 12의 절반 → 12.5 → 지금 Lv 31.67
+	var s := PlayerProgress.new()
+	s.from_dict({"level": 12, "xp": PlayerProgress.xp_to_next(12) / 2, "allocated": [0, 0, 0, 0, 0, 0, 0]})
+	assert_eq(s.level, 31)
+	_assert_between(float(s.xp) / float(PlayerProgress.xp_to_next(31)), 0.6, 0.72, "Lv 31의 약 2/3")
+	# 예전 최고 레벨 30 → 지금 Lv 96
+	var t := PlayerProgress.new()
+	t.from_dict({"level": 30, "xp": 0})
+	assert_eq(t.level, 96)
+	# 지금 곡선의 저장은 그대로 읽는다(curve가 있으면 옮기지 않는다)
+	var u := PlayerProgress.new()
+	u.from_dict(q.to_dict())
+	assert_eq(u.level, 50)
+	assert_eq(int(u.to_dict().curve), PlayerProgress.CURVE_VERSION)
+	assert_false(PlayerProgress.is_legacy(u.to_dict()))
+	assert_true(PlayerProgress.is_legacy({"level": 3}))
+	assert_false(PlayerProgress.is_legacy({}), "빈 진행(새 게임)은 옮길 것이 없다")
+
+
+## 예전 저장 파일 전체를 불러와도 깨지지 않고, 저장 목록에도 옮긴 레벨이 보인다.
+func test_legacy_save_document_loads() -> void:
+	var old_game := {"progress": {"name": "예전 탐사자", "origin": "survivor", "level": 25, "xp": 100, "total_xp": 50000,
+		"unspent": 6, "allocated": [30, 20, 0, 10, 0, 0, 6]}, "silver": 1200, "economy": Money.ECONOMY_VERSION,
+		"bosses": {"mire_maw": {"seen": true, "defeated": true, "attempts": 1, "loot": true}}}
+	# 저장 파일의 꼴(SaveSystem.write · Game): {"summary": ..., "game": {"state": GameState.to_dict(), "player": ..., ...}}
+	var doc := {"version": SaveSystem.VERSION, "saved_at": 0, "summary": {"name": "예전 탐사자", "level": 25},
+		"game": {"state": old_game, "region": "city"}}
+	assert_eq(SaveSystem.progress_of(doc).level, 25)
+	assert_true(SaveSystem.describe(doc).contains("Lv 75"), SaveSystem.describe(doc))
+	var fresh := {"version": SaveSystem.VERSION, "saved_at": 0, "summary": {"name": "지금", "level": 12},
+		"game": {"state": {"progress": PlayerProgress.new().to_dict()}}}
+	assert_true(SaveSystem.describe(fresh).contains("Lv 12"), "지금 곡선의 저장은 적힌 레벨 그대로")
+	GameState.from_dict(JSON.parse_string(JSON.stringify(old_game)))
+	var pr := GameState.progress
+	assert_eq(pr.level, 75, "예전 Lv 25 → Lv 75")
+	assert_eq(pr.unspent_points, 8, "Lv 75까지 74포인트 − 나눈 66")
+	assert_eq(pr.stat(PlayerProgress.Stat.VIT), PlayerProgress.BASE_STAT + 2 + 30)
+	var again: Dictionary = JSON.parse_string(JSON.stringify(GameState.to_dict()))
+	assert_eq(int(again.progress.curve), PlayerProgress.CURVE_VERSION, "다시 저장하면 지금 곡선의 저장")
+	GameState.reset_session()
+
+
+## 게임 이름은 「퍼스트 라이팅」(영어 First Lighting)이고, 저장 위치(user://)는 예전 이름의 폴더 그대로다.
+func test_game_name_and_save_folder() -> void:
+	assert_eq(GameState.GAME_NAME, "퍼스트 라이팅")
+	assert_eq(GameState.GAME_NAME_EN, "First Lighting")
+	assert_eq(String(ProjectSettings.get_setting("application/config/name")), GameState.GAME_NAME)
+	assert_true(GameState.window_title().contains("퍼스트 라이팅") and GameState.window_title().contains("First Lighting"))
+	assert_true(bool(ProjectSettings.get_setting("application/config/use_custom_user_dir")))
+	assert_true(OS.get_user_data_dir().replace("\\", "/").ends_with("app_userdata/Percy Frontier"), OS.get_user_data_dir())

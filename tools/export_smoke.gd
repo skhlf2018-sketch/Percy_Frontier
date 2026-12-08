@@ -1,7 +1,7 @@
 extends Node
 ## 내보낸 빌드 점검. 배포용 엔진으로 모든 스크립트·장면·리소스를 불러오고, 실제 게임을 잠깐 자동으로 돌린다.
 ##   tools/export.sh 가 Linux 빌드를 만든 뒤 실행한다:
-##   build/linux/PercyFrontier.x86_64 --headless --fixed-fps 60 res://tools/export_smoke.tscn
+##   build/smoke/FirstLightingSmoke.x86_64 --headless --fixed-fps 60 res://tools/export_smoke.tscn
 ## 편집기·테스트에서는 통과해도 배포용 엔진에서만 실패하는 코드를 잡기 위한 것이다.
 ## (예: 노드가 자기 자신을 free()로 지우는 코드는 배포용 엔진에서 컴파일 에러가 난다)
 ## Linux 점검 빌드에만 포함되고 Windows 배포본에는 들어가지 않는다.
@@ -286,7 +286,7 @@ func _play_field() -> void:
 
 
 ## 3지역 써디 정글: 스핑크스를 쓰러뜨린 캐릭터로 스핑크스의 방의 정글 포탈을 타고 건너가,
-## 공명 장치 창을 거치고 「동물의 왕-국」(Lv 20)이 밀림의 생물 여덟 종을 Lv 20으로 부르는지,
+## 공명 장치 창을 거치고 「동물의 왕-국」(Lv 50)이 밀림의 생물 여덟 종을 Lv 50으로 부르는지,
 ## 부른 것이 남아 있는 동안 방벽이 피해를 0으로 막고 다 쓰러뜨리면 풀리는지 본다.
 func _check_jungle(game: Node, p: Node3D) -> void:
 	var game_state: Node = get_node("/root/GameState")
@@ -323,8 +323,8 @@ func _check_jungle(game: Node, p: Node3D) -> void:
 		return
 	var boss: Node = arena.boss
 	for m: Node in boss.minions:
-		if int(m.get("data").level) != 20 or int(boss.get("data").level) != 20:
-			_failures.append("「동물의 왕-국」과 부른 것이 Lv 20이 아닙니다(%s Lv %d)" % [m.get("data").id, m.get("data").level])
+		if int(m.get("data").level) != 50 or int(boss.get("data").level) != 50:
+			_failures.append("「동물의 왕-국」과 부른 것이 Lv 50이 아닙니다(%s Lv %d)" % [m.get("data").id, m.get("data").level])
 			break
 	var hp_before := float(boss.hp)
 	boss.call("_apply_damage", 500.0, null, 0)
@@ -340,7 +340,7 @@ func _check_jungle(game: Node, p: Node3D) -> void:
 	else:
 		arena.reset_fight()
 		await _frames(4)
-		print("정글 점검: 써디 정글 포탈, 공명 장치 창, 「동물의 왕-국」의 소환(%d종, Lv 20)과 방벽" % species.size())
+		print("정글 점검: 써디 정글 포탈, 공명 장치 창, 「동물의 왕-국」의 소환(%d종, Lv 50)과 방벽" % species.size())
 	await _check_city(game)
 
 
@@ -420,8 +420,8 @@ func _check_city(game: Node) -> void:
 
 
 ## 5지역 파레고: 「파멸된 로봇」을 쓰러뜨린 캐릭터로 왕좌의 방의 파레고 포탈을 타고 건너가, 공명 장치 창을 거치고
-## 블록 마을(대장간·금전점)을 확인한 뒤 블록성 안뜰로 들어가, 보스 「거대 렉오」(Lv 33)가 깨어나 성문이 잠기는지,
-## 때리면 몸의 블록이 떨어져 꼬마 블록이(Lv 33, 상한 6)로 깨어나는지, 큰 한 방으로 단계를 건너뛰지 못하는지,
+## 블록 마을(대장간·금전점)을 확인한 뒤 블록성 안뜰로 들어가, 보스 「거대 렉오」(Lv 109)가 깨어나 성문이 잠기는지,
+## 때리면 몸의 블록이 떨어져 꼬마 블록이(Lv 109, 상한 6)로 깨어나는지, 큰 한 방으로 단계를 건너뛰지 못하는지,
 ## 싸움이 처음으로 돌아가면 블록이 다시 붙는지 본다.
 func _check_parego(game: Node) -> void:
 	var game_state: Node = get_node("/root/GameState")
@@ -465,8 +465,8 @@ func _check_parego(game: Node) -> void:
 		return
 	if not arena.is_gate_locked():
 		_failures.append("블록성 성문이 잠기지 않았습니다")
-	if int(boss.get("data").level) != 33:
-		_failures.append("「거대 렉오」가 Lv 33이 아닙니다(Lv %d)" % boss.get("data").level)
+	if int(boss.get("data").level) != 109:
+		_failures.append("「거대 렉오」가 Lv 109가 아닙니다(Lv %d)" % boss.get("data").level)
 	var max_hp := float(boss.get("data").max_hp)
 	boss.call("_apply_damage", max_hp * 0.06, null, 0)
 	if int(boss.armor_left()) >= 24:
@@ -474,8 +474,8 @@ func _check_parego(game: Node) -> void:
 	boss.call("finish_falling")
 	await _frames(2)
 	var minions: Array = boss.call("alive_minions")
-	if minions.is_empty() or int(minions[0].get("data").level) != 33:
-		_failures.append("떨어진 블록이 Lv 33 꼬마 블록이로 깨어나지 않았습니다")
+	if minions.is_empty() or int(minions[0].get("data").level) != 109:
+		_failures.append("떨어진 블록이 Lv 109 꼬마 블록이로 깨어나지 않았습니다")
 	boss.call("_apply_damage", max_hp * 50.0, null, 0)
 	if not boss.is_alive() or absf(float(boss.health_ratio()) - 0.65) > 0.01:
 		_failures.append("큰 한 방에 「거대 렉오」의 단계를 건너뛰었습니다(체력 %.2f)" % float(boss.health_ratio()))

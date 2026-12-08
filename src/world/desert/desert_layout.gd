@@ -107,12 +107,12 @@ const MESA_ROCKS := [
 ## 선인장 괴물은 혼자 서 있는 선인장처럼 보이게 한 마리씩 둔다(spread 0).
 ## 넓어진 땅의 나머지 무리는 generated_encounters()가 구역별 표에서 고른다.
 const ENCOUNTERS := [
-	# 관문 둘레(Lv 9~10): 가시 선인장이 길가에 몇 그루, 통선인장
+	# 관문 둘레(Lv 18~19): 가시 선인장이 길가에 몇 그루, 통선인장
 	[-84, 70, [[&"needle_cactus", 1]], {}],
 	[-66, 96, [[&"barrel_cactus", 1]], {}],
 	[-96, 46, [[&"needle_cactus", 1]], {}],
 	[-40, 84, [[&"needle_cactus", 1]], {}],
-	# 모래 언덕 바다(Lv 10~11): 선인장, 하늘의 독수리
+	# 모래 언덕 바다(Lv 18~21): 선인장, 하늘의 독수리
 	[-20, 52, [[&"needle_cactus", 1]], {}],
 	[8, 30, [[&"barrel_cactus", 1]], {}],
 	[-34, 12, [[&"needle_cactus", 1]], {}],
@@ -120,7 +120,7 @@ const ENCOUNTERS := [
 	[-2, 76, [[&"barrel_cactus", 1]], {}],
 	[10, 46, [[&"dune_vulture", 2]], {"spread": 6.0}],
 	[-48, 28, [[&"barrel_cactus", 1]], {}],
-	# 선인장 골짜기(Lv 11~13): 선인장이 숲처럼, 한가운데 선인장 거인
+	# 선인장 골짜기(Lv 18~28): 선인장이 숲처럼, 한가운데 선인장 거인
 	[0, 0, [[&"cactus_giant", 1]], {"at": &"valley"}],
 	[-14, 12, [[&"needle_cactus", 1]], {"at": &"valley"}],
 	[14, 16, [[&"needle_cactus", 1]], {"at": &"valley"}],
@@ -130,25 +130,25 @@ const ENCOUNTERS := [
 	[22, 2, [[&"barrel_cactus", 1]], {"at": &"valley"}],
 	[2, 28, [[&"needle_cactus", 1]], {"at": &"valley"}],
 	[-32, 24, [[&"needle_cactus", 1]], {"at": &"valley"}],
-	# 바위 탁자 대지(Lv 11~12): 바위 그늘의 독전갈
+	# 바위 탁자 대지(Lv 22): 바위 그늘의 독전갈
 	[-96, -40, [[&"venom_scorpion", 2]], {"spread": 3.0}],
 	[-80, -50, [[&"venom_scorpion", 1]], {}],
 	[-118, -34, [[&"venom_scorpion", 2]], {"spread": 3.0}],
 	[-64, -12, [[&"needle_cactus", 1]], {}],
 	[-112, 18, [[&"venom_scorpion", 1], [&"needle_cactus", 1]], {"spread": 4.0}],
-	# 무너진 신전(Lv 12~13): 습힝킁승, 밤에는 붕대 미라
+	# 무너진 신전(Lv 24~25): 습힝킁승, 밤에는 붕대 미라
 	[0, 0, [[&"baby_sphinx", 1]], {"at": &"ruins"}],
 	[-18, -14, [[&"bandage_mummy", 2]], {"at": &"ruins", "cond": "night", "spread": 3.0}],
 	[16, 12, [[&"bandage_mummy", 1]], {"at": &"ruins", "cond": "night"}],
 	[-12, 18, [[&"venom_scorpion", 1]], {"at": &"ruins"}],
 	[30, -66, [[&"baby_sphinx", 1]], {}],
 	[78, -56, [[&"cactus_giant", 1]], {}],
-	# 울리는 모래밭(Lv 12): 모래 속의 모래굴 벌레
+	# 울리는 모래밭(Lv 24): 모래 속의 모래굴 벌레
 	[0, 0, [[&"sand_worm", 1]], {"at": &"worm_flats"}],
 	[-14, -26, [[&"sand_worm", 1]], {"at": &"worm_flats"}],
 	[14, 26, [[&"sand_worm", 1]], {"at": &"worm_flats"}],
 	[96, 30, [[&"needle_cactus", 1]], {}],
-	# 북쪽 길목(Lv 12~13): 뜰로 가는 길
+	# 북쪽 길목(Lv 22~28): 뜰로 가는 길
 	[-26, -48, [[&"barrel_cactus", 1]], {}],
 	[16, -54, [[&"needle_cactus", 1]], {}],
 	[-40, -80, [[&"dune_vulture", 2]], {"spread": 6.0}],
