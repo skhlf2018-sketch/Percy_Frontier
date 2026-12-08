@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/enemies/training_dummy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://src/enemies/practice_dummy.gd" id="2_script"]
+
+[node name="PracticeDummy" instance=ExtResource("1_base")]
+script = ExtResource("2_script")

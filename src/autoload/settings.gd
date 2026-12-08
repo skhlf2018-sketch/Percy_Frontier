@@ -37,6 +37,7 @@ const REBINDABLE := [
 	[&"status_window", "공명 장치(상태·장비·소지품·스킬·도감)"],
 	[&"map", "지도"],
 	[&"journal", "의뢰·탐사 기록"],
+	[&"tutorial_skip", "튜토리얼 건너뛰기(길게 누르기)"],
 ]
 
 enum Difficulty { STORY, STANDARD, CHALLENGE }

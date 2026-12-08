@@ -55,6 +55,8 @@ var new_game_config: Dictionary = {}
 ## 불러올 저장 문서. 비어 있으면 next_load를 따른다.
 var load_doc: Dictionary = {}
 var intro: IntroSequence
+## 조작 튜토리얼(새 캐릭터로 처음 시작할 때, 또는 일시정지 메뉴에서 다시 할 때)
+var tutorial: TutorialGuide
 ## 퍼시 주민과 시설(필드일 때만)
 var services: TownServices
 
@@ -114,6 +116,7 @@ func _ready() -> void:
 	menus.title_requested.connect(_go_to_title)
 	menus.save_menu.save_requested.connect(_on_manual_save)
 	menus.save_menu.load_requested.connect(_on_load_slot)
+	menus.pause_menu.tutorial_requested.connect(_on_tutorial_requested)
 	player.died.connect(_on_player_died)
 	player.quiz_posed.connect(_on_quiz_posed)
 	player.quiz_closed.connect(_on_quiz_closed)
@@ -130,6 +133,7 @@ func _ready() -> void:
 		_apply_loaded(load_doc.get("game", {}))
 		hud.notify("저장한 곳에서 이어서 시작합니다.", GameEvents.NoticeKind.INFO)
 		_start_main_quest()
+		_maybe_start_tutorial()
 	elif not new_game_config.is_empty():
 		_start_intro()
 	elif region:
@@ -261,7 +265,7 @@ func change_region(to: StringName) -> void:
 ## 지역에 남은 일시적인 것(떨어진 무기·재료, 투사체, 효과)을 치운다.
 func _clear_transients() -> void:
 	for c in get_children():
-		if c == world or c == player or c == hud or c == menus or c == intro:
+		if c == world or c == player or c == hud or c == menus or c == intro or c == tutorial:
 			continue
 		if c is Node3D:
 			c.queue_free()
@@ -288,8 +292,58 @@ func _start_intro() -> void:
 	intro.finished.connect(func() -> void:
 		player.input_enabled = true
 		intro = null
-		_start_main_quest())
+		_start_main_quest()
+		_maybe_start_tutorial())
 	add_child(intro)
+
+
+# --- 조작 튜토리얼(사장님 결정: 처음 시작할 때 구르기 등을 배운다) ---
+
+## 저장된 튜토리얼 상태가 「아직」이면 시작한다(새 캐릭터, 또는 튜토리얼 도중에 저장한 캐릭터).
+## 튜토리얼이 생기기 전의 옛 저장에는 나오지 않는다(GameState.from_dict가 DONE으로 읽는다).
+func _maybe_start_tutorial() -> void:
+	if TutorialFlow.should_run(GameState.tutorial):
+		start_tutorial(GameState.tutorial_step)
+
+
+## 튜토리얼을 시작한다(지역에서만). from_step 단계부터.
+func start_tutorial(from_step: int = 0) -> void:
+	if region == null or is_tutorial_running():
+		return
+	GameState.tutorial = TutorialFlow.PENDING
+	GameState.tutorial_step = from_step
+	tutorial = TutorialGuide.new()
+	tutorial.name = "Tutorial"
+	add_child(tutorial)
+	tutorial.ended.connect(_on_tutorial_ended)
+	tutorial.begin(self, from_step)
+
+
+func is_tutorial_running() -> bool:
+	return tutorial != null and is_instance_valid(tutorial) and tutorial.is_running()
+
+
+func skip_tutorial() -> void:
+	if is_tutorial_running():
+		tutorial.skip()
+
+
+func _on_tutorial_ended(_skipped: bool) -> void:
+	request_autosave()
+
+
+## 일시정지 메뉴의 튜토리얼 버튼: 하는 중이면 건너뛰고, 아니면 처음부터 다시 한다.
+func _on_tutorial_requested() -> void:
+	menus.close_all()
+	if is_tutorial_running():
+		skip_tutorial()
+	elif player.is_in_combat():
+		hud.notify("전투 중에는 튜토리얼을 다시 할 수 없어요.", GameEvents.NoticeKind.WARNING)
+	else:
+		if tutorial and is_instance_valid(tutorial):
+			tutorial.queue_free()
+		tutorial = null
+		start_tutorial(0)
 
 
 ## 메인 의뢰 「구조 신호」를 시작한다(새 게임은 도입부가 끝난 뒤, 불러온 게임은 아직 없을 때).
@@ -347,6 +401,7 @@ func _notification(what: int) -> void:
 func open_pause() -> void:
 	var reason := save_block_reason()
 	menus.pause_menu.set_save_state(region != null, reason == "", reason)
+	menus.pause_menu.set_tutorial_state(region != null and not is_intro_playing(), is_tutorial_running())
 	menus.open_pause()
 
 

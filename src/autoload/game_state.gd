@@ -82,6 +82,11 @@ var bosses: Dictionary = {}
 ## 다 쓰러져 다시 생기기를 기다리는 야외 무리: "지역:무리 경로" → 다 쓰러진 시각(play_time).
 ## 지역을 떠났다 오거나 저장을 불러와도 이어진다(EncounterGroup). 휴식하면 모두 지운다.
 var wiped_groups: Dictionary = {}
+## 조작 튜토리얼 상태(TutorialFlow.PENDING·DONE·SKIPPED). 새 캐릭터만 PENDING으로 시작한다.
+## 튜토리얼이 생기기 전의 옛 저장과 캐릭터 없는 시험 세션은 DONE이라 나오지 않는다.
+var tutorial: StringName = TutorialFlow.DONE
+## 튜토리얼 도중에 저장했으면 이어 할 단계
+var tutorial_step: int = 0
 
 ## 지도 칸: 8m 칸 180×180(1,440m). 가장 넓은 지역(퍼시 외곽권)을 덮고, 작은 지역은 가운데만 쓴다.
 const MAP_CELLS := 180
@@ -151,6 +156,8 @@ func reset_session() -> void:
 	titles = []
 	bosses = {}
 	wiped_groups = {}
+	tutorial = TutorialFlow.DONE
+	tutorial_step = 0
 	quests.boss_counter = func(boss_id: StringName) -> int: return 1 if boss_defeated(boss_id) else 0
 	skills_changed.emit()
 	loadout_changed.emit()
@@ -167,6 +174,9 @@ func start_new_character(config: Dictionary) -> void:
 	progress.set_origin(StringName(config.get("origin", "")))
 	appearance = HumanoidModel.default_appearance()
 	appearance.merge(config.get("appearance", {}), true)
+	# 새 캐릭터는 처음 한 번 조작 튜토리얼을 한다(사장님 결정).
+	tutorial = TutorialFlow.PENDING
+	tutorial_step = 0
 	# 근접 탐사자는 쌍검을 들고 시작한다(다른 무기는 퍼시 공방에서 바꾼다).
 	if progress.origin == &"blade":
 		var sword := equip_item(WeaponItem.create(&"twin_moon"))
@@ -210,6 +220,8 @@ func to_dict() -> Dictionary:
 		"titles": titles.map(func(x: StringName) -> String: return String(x)),
 		"bosses": _string_keys(bosses),
 		"wiped_groups": _wiped_dict(),
+		"tutorial": String(tutorial),
+		"tutorial_step": tutorial_step,
 	}
 
 
@@ -317,6 +329,10 @@ func from_dict(d: Dictionary) -> void:
 			loot = named != null and not owns_named(named.custom_name)
 		bosses[id] = {"seen": bool(rec.get("seen", false)), "defeated": defeated,
 			"attempts": maxi(int(rec.get("attempts", 0)), 0), "loot": loot}
+	# 튜토리얼 기록이 없는 저장(튜토리얼이 생기기 전에 진행한 캐릭터)에는 튜토리얼을 보여 주지 않는다.
+	var tut := StringName(String(d.get("tutorial", String(TutorialFlow.DONE))))
+	tutorial = tut if tut in [TutorialFlow.PENDING, TutorialFlow.DONE, TutorialFlow.SKIPPED] else TutorialFlow.DONE
+	tutorial_step = clampi(int(d.get("tutorial_step", 0)), 0, TutorialFlow.step_count() - 1)
 	var wg: Variant = d.get("wiped_groups", {})
 	if wg is Dictionary:
 		for k in wg:

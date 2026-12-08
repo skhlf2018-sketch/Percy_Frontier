@@ -160,6 +160,8 @@ var _flash_left: float = 0.0
 var _kick: float = 0.0
 var _sway := Vector2.ZERO
 var _anim_time: float = 0.0
+## 스킬 「패리」 받아치기 자세의 정도(0~1). 자세가 열리면 빠르게 오르고 닫히면 천천히 내려온다.
+var _parry_pose: float = 0.0
 
 
 func setup(p: Player) -> void:
@@ -1375,6 +1377,22 @@ func _process(delta: float) -> void:
 		if scope > 0.0:
 			# 조준경에 눈을 대면 조준경 화면이 덮이고, 모델은 그 사이 화면 밖으로 내려 둔다.
 			base = base.interpolate_with(Transform3D(Basis.IDENTITY, SCOPED_POSITION), smoothstep(0.4, 1.0, scope))
+	# 패리(받아치기 자세): 들고 있는 무기를 비스듬히 앞으로 홱 들어 공격을 쳐 내는 몸짓.
+	var parrying := player.is_parrying()
+	_parry_pose = move_toward(_parry_pose, 1.0 if parrying else 0.0, delta * (16.0 if parrying else 3.5))
+	if _parry_pose > 0.0:
+		var k := smoothstep(0.0, 1.0, _parry_pose)
+		if current_slot == Slot.MELEE and melee.dual:
+			# 쌍검: 두 날을 함께 앞으로 들어 올려 막아 낸다(화면 가운데를 가리지 않게 작게).
+			pos += Vector3(0.0, 0.05, -0.06) * k
+			rot += Vector3(16.0, 0.0, 0.0) * k
+		elif current_slot == Slot.MELEE:
+			pos += Vector3(-0.06, 0.08, -0.06) * k
+			rot += Vector3(15.0, -15.0, 40.0) * k
+		else:
+			pos += Vector3(-0.07, 0.07, 0.05) * k
+			rot += Vector3(18.0, 10.0, 38.0) * k
+		aim_w *= 1.0 - k
 	if _equip_left > 0.0 or _lowered_left > 0.0 or _guard_broken_left > 0.0:
 		pos += Vector3(0.0, -0.25, 0.0)
 		rot += Vector3(-30.0, 0.0, 0.0)
