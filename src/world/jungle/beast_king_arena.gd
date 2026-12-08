@@ -175,7 +175,7 @@ func _place_loot(at: Vector2) -> WeaponPickup:
 	return p
 
 
-## 최초 처치 확정 보상: 유니크 대도(창고), 핵, 갈기 조각, 은화, 칭호
+## 최초 처치 확정 보상: 대도(창고, 전설~유니크 가운데 하나 — 알림에는 실제 등급을 쓴다), 핵, 갈기 조각, 은화, 칭호
 func _grant_first_kill() -> void:
 	var stored := JungleDrops.boss_stored(BOSS_ID)
 	if stored:
@@ -185,7 +185,7 @@ func _grant_first_kill() -> void:
 	GameState.add_silver(FIRST_KILL_SILVER)
 	GameState.grant_title(TITLE)
 	GameEvents.announce("보스 처치 · %s" % GameDB.enemy(BOSS_ID).display_name,
-		"유니크 대도 「짐승왕의 송곳니」(무기 공방 창고) · 왕국의 핵 · 키메라 갈기 3 · %s · 칭호 「%s」" % [
+		"%s 대도 「%s」(무기 공방 창고) · 왕국의 핵 · 키메라 갈기 3 · %s · 칭호 「%s」" % [stored.rarity_name() if stored else "", stored.display_name() if stored else "",
 			Money.text(FIRST_KILL_SILVER), TitleDB.title_name(TITLE)], GameEvents.AnnounceKind.DISCOVERY)
 	Sfx.play_ui(&"unlock")
 

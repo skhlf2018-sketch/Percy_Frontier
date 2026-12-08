@@ -273,7 +273,7 @@ func _place_loot(at: Vector2) -> WeaponPickup:
 	return p
 
 
-## 최초 처치 확정 보상: 유니크 반달 단검(창고), 핵, 금빛 갈기, 은화, 칭호
+## 최초 처치 확정 보상: 반달 단검(창고, 전설~유니크 가운데 하나 — 알림에는 실제 등급을 쓴다), 핵, 금빛 갈기, 은화, 칭호
 func _grant_first_kill() -> void:
 	var stored := WeaponDrops.named_item(WeaponDrops.BOSS_STORED[BOSS_ID])
 	GameState.store_reward(stored)
@@ -282,7 +282,7 @@ func _grant_first_kill() -> void:
 	GameState.add_silver(FIRST_KILL_SILVER)
 	GameState.grant_title(&"riddle_solver")
 	GameEvents.announce("보스 처치 · 스핑크스",
-		"유니크 반달 단검 「모래왕의 발톱」(무기 공방 창고) · 스핑크스의 핵 · 금빛 갈기 3 · %s · 칭호 「%s」" % [
+		"%s 반달 단검 「%s」(무기 공방 창고) · 스핑크스의 핵 · 금빛 갈기 3 · %s · 칭호 「%s」" % [stored.rarity_name(), stored.display_name(),
 			Money.text(FIRST_KILL_SILVER), TitleDB.title_name(&"riddle_solver")], GameEvents.AnnounceKind.DISCOVERY)
 	Sfx.play_ui(&"unlock")
 

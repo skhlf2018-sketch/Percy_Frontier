@@ -216,7 +216,7 @@ func _place_loot(at: Vector2) -> WeaponPickup:
 	return p
 
 
-## 최초 처치 확정 보상(기획서 §16.2): 유니크 대검(창고), 핵, 비늘판, 은화, 칭호
+## 최초 처치 확정 보상(기획서 §16.2): 대검(창고, 전설~유니크 가운데 하나 — 알림에는 실제 등급을 쓴다), 핵, 비늘판, 은화, 칭호
 func _grant_first_kill() -> void:
 	var fang := WeaponDrops.named_item(WeaponDrops.BOSS_STORED[BOSS_ID])
 	GameState.store_reward(fang)
@@ -225,8 +225,8 @@ func _grant_first_kill() -> void:
 	GameState.add_silver(FIRST_KILL_SILVER)
 	GameState.grant_title(&"maw_hunter")
 	GameEvents.announce("보스 처치 · 늪턱 구렁",
-		"유니크 대검 「늪턱 이빨」(무기 공방 창고) · 늪턱 구렁의 핵 · 비늘판 3 · %s · 칭호 「%s」" % [Money.text(FIRST_KILL_SILVER),
-			TitleDB.title_name(&"maw_hunter")], GameEvents.AnnounceKind.DISCOVERY)
+		"%s 대검 「%s」(무기 공방 창고) · 늪턱 구렁의 핵 · 비늘판 3 · %s · 칭호 「%s」" % [fang.rarity_name(), fang.display_name(),
+			Money.text(FIRST_KILL_SILVER), TitleDB.title_name(&"maw_hunter")], GameEvents.AnnounceKind.DISCOVERY)
 	Sfx.play_ui(&"unlock")
 
 
