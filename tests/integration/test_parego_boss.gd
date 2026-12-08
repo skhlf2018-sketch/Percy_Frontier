@@ -107,9 +107,9 @@ func test_boss_registered_and_stronger_than_region_four() -> void:
 	assert_gt(d.level, GameDB.enemy(&"ruined_robot").level, "4지역 보스(Lv 80)보다 높다")
 	for id: StringName in ParegoSpecies.ALL:
 		assert_gt(d.level, GameDB.enemy(id).level, "이 지역 몬스터(%s)보다 높다" % id)
-	# 보스 체력 3배(사장님 결정 2026-12)에서 「거대 렉오」만 그대로 두었다("렉오는 냅두고"): 16,000.
+	# 사장님 결정(2026-12): 「거대 렉오」 체력은 38,000(4지역 보스 27,000보다 세다).
 	# 그래서 지금은 4지역 보스(9,000 × 3 = 27,000)보다 체력이 적다(사장님께 여쭐 일로 보고했다).
-	assert_eq(d.max_hp, 16000.0, "사장님 결정: 거대 렉오 체력은 그대로")
+	assert_eq(d.max_hp, 38000.0, "사장님 결정: 거대 렉오 체력 38,000")
 	assert_gt(d.max_hp, GameDB.enemy(&"ruined_robot").max_hp / 3.0, "3배로 올리기 전의 4지역 보스(9,000)보다는 질기다")
 	assert_eq(ParegoModels.REKO_ARMOR.size(), 24, "갑옷 블록 24개")
 	# 상표 이름을 쓰지 않는다.

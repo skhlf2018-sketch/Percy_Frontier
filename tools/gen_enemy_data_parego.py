@@ -183,7 +183,7 @@ SPECIES: list[dict] = [
     ),
     # --- 보스(사장님이 지은 이름 「거대 렉오」) ---
     # 레벨은 4지역 보스 「파멸된 로봇」(Lv 80)보다 높게, 이 지역 몬스터(Lv 75~98)보다도 높게 Lv 109.
-    # 체력은 파멸된 로봇(9000)을 예전 레벨 차이(Lv 26 → 33, ×1.08^7 ≈ 1.71)만큼 올린 정도(16000). 여기 오는 플레이어의 유니크 레일건
+    # 체력은 파멸된 로봇(9000)을 예전 레벨 차이(Lv 26 → 33, ×1.08^7 ≈ 1.71)만큼 올린 정도(16000). 사장님 결정(2026-12)으로 38000. 여기 오는 플레이어의 유니크 레일건
     # (510)으로 몸통 30발 남짓, 약점(×2.2~2.8)을 노리면 그 절반쯤. 맞을 때마다 블록이 떨어져 꼬마 블록이가 깨어난다(GiantReko).
     dict(
         id="giant_reko", display_name="거대 렉오", family="블록 거인", threat_tier=BOSS, combat_role="보스·블록 조각",
@@ -195,7 +195,7 @@ SPECIES: list[dict] = [
         "3단계(30% 미만)에는 모든 전조가 짧아진다. 머리 꼭대기의 큰 돌기도 약점이다. 한 방에 다음 단계를 건너뛰지 못한다. "
         "성 안뜰에 들어서면 성문이 블록 창살로 잠겨 밖의 몬스터가 들어오지 못하고, 안뜰에 있던 몬스터는 싸움이 시작되자마자 사라진다. "
         "성 밖에서 쏜 공격은 닿지 않는다.",
-        level=109, max_hp=16000, defense=0.18, walk_speed=1.8, run_speed=3.6, turn_speed_deg=80, poise=900,
+        level=109, max_hp=38000, defense=0.18, walk_speed=1.8, run_speed=3.6, turn_speed_deg=80, poise=900,
         stagger_duration=1.4, mass_kg=12000, sight_range=70, sight_fov_deg=360, proximity_sense=12.0, hearing_mult=1.0,
         leash_radius=80, boss_status_rules=True,
         attacks=[

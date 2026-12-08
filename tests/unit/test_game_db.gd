@@ -73,7 +73,7 @@ func test_boss_hp_tripled_except_reko() -> void:
 	var before := {&"mire_maw": 2600, &"sphinx": 3600, &"beast_kingdom": 5200, &"ruined_robot": 9000}
 	for id: StringName in before:
 		assert_eq(GameDB.enemy(id).max_hp, float(int(before[id]) * 3), "%s 체력 3배" % id)
-	assert_eq(GameDB.enemy(&"giant_reko").max_hp, 16000.0, "거대 렉오는 그대로")
+	assert_eq(GameDB.enemy(&"giant_reko").max_hp, 38000.0, "사장님 결정: 거대 렉오 38,000")
 	# 보스가 부르는 것: 미라·사막 고블린(스핑크스), 분신·정글 고블린(동물의 왕-국), 오류 로봇·로봇 거미·고철 거인(파멸된 로봇)
 	var summons := {&"bandage_mummy": 150, &"desert_goblin": 120, &"beast_kingdom_clone": 650, &"jungle_goblin": 170,
 		&"glitch_robot": 850, &"robot_spider": 600, &"scrap_golem": 4200}
