@@ -112,6 +112,7 @@ func _exit_tree() -> void:
 	ViewmodelFactory.clear_cache()
 	SkillZone.clear_cache()
 	SilverLoot.clear_cache()
+	LootMesh.clear_cache()
 
 
 func reset_session() -> void:
