@@ -2,7 +2,7 @@ class_name WeaponManager
 extends Node3D
 ## 무기 3슬롯(주무기·보조 총기·근접) 관리(기획서 §7, §8.3, §8.4, §9.1).
 ## 사격(히트스캔·투사체·관통·산탄), 정조준, 반동, 재장전, 교체,
-## 근접 약·강공격과 연속 공격, 방어·패링, 빠른 근접 공격을 처리한다.
+## 근접 약·강공격과 연속 공격, 방어(피해 감소), 빠른 근접 공격을 처리한다.
 
 signal weapon_changed(slot: int)
 signal ammo_changed
@@ -1129,7 +1129,9 @@ func is_using_technique() -> bool:
 	return _technique != Technique.NONE
 
 
-## 적 공격을 막거나 흘린다. 결과: {} 또는 { parried } 또는 { blocked, reduction, stamina_per_damage }
+## 적 공격을 막는다(앞쪽 70도 안). 결과: {} 또는 { blocked, reduction, stamina_per_damage }
+## 막기는 피해를 줄일 뿐이다: 예전의 「막기 시작 직후 패링」은 없앴고, 받아치기는 스킬 「패리」가 맡는다(사장님 결정).
+## 가벼운 공격(info.parryable)은 block_reduction만큼, 강한 공격은 unparryable_block_reduction만큼 줄인다.
 func try_block(info: DamageInfo, source_position: Vector3) -> Dictionary:
 	if current_slot != Slot.MELEE or not is_blocking() or not melee.can_block:
 		return {}
@@ -1140,8 +1142,6 @@ func try_block(info: DamageInfo, source_position: Vector3) -> Dictionary:
 	if fwd.length_squared() > 0.0001 and to_source.length_squared() > 0.0001:
 		if fwd.normalized().dot(to_source.normalized()) < cos(deg_to_rad(70.0)):
 			return {}
-	if info.parryable and _clock - _block_started <= melee.parry_window + (melee_item.parry_bonus() if melee_item else 0.0):
-		return {"parried": true}
 	var reduction := melee.block_reduction if info.parryable else melee.unparryable_block_reduction
 	return {"blocked": true, "reduction": reduction,
 		"stamina_per_damage": melee.block_stamina_per_damage * GameState.progress.guard_cost_mult()}

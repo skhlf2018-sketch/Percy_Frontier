@@ -1,7 +1,8 @@
 class_name EnemyAttackData
 extends Resource
 ## 적 공격 패턴 하나. 전조(windup) → 판정(active) → 회복(recovery) 순서로 진행한다.
-## 강한 공격은 충분한 전조를 가지며, 패링 가능 여부를 모양·색·소리로 구분해 알린다(기획서 §8.4, §8.7).
+## 강한 공격은 충분한 전조를 가진다(기획서 §8.7). 전조의 모양·색·소리는 스킬 「패리」가 통하는지를 알린다
+## (보스가 아닌 적의 공격은 노란 ◇와 짧은 두 음, 보스의 공격은 빨간 ▲와 낮은 울음, Enemy.telegraph_info).
 
 enum TokenGroup { NONE, MELEE, RANGED }
 
@@ -23,6 +24,9 @@ enum Kind {
 @export var id: StringName
 @export var display_name: String = ""
 @export var kind: Kind = Kind.STRIKE
+## 가벼운 공격인지(막기로 잘 막힌다). false면 강한 공격: 막아도 조금만 줄고 전조가 0.8초 이상이다.
+## 예전 「막기 타이밍 패링」 가능 여부였던 값이라 이름이 그대로다. 스킬 「패리」는 이 값과 상관없이
+## 보스가 아닌 적의 공격이면 통한다(Enemy.parry_works_on).
 @export var parryable: bool = true
 @export var min_range: float = 0.0
 @export var max_range: float = 2.5

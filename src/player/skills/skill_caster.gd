@@ -9,6 +9,8 @@ const PULL_AIM_DEG := 9.0
 const PULL_STOP_DISTANCE := 2.2
 ## 사마귀 낫: 연속 베기 사이 간격
 const SLASH_INTERVAL := 0.14
+## 패리: 받아친 공격 피해 가운데 공격한 적에게 돌려주는 몫(사장님 결정: 20%)
+const PARRY_REFLECT_RATIO := 0.2
 
 signal skill_cast(slot: int, skill: SkillData)
 signal cast_failed(slot: int, reason: String)
@@ -118,6 +120,8 @@ func cast_slot(slot: int) -> bool:
 			_cast_venom(skill)
 		SkillData.Kind.BURROW:
 			_cast_burrow(skill)
+		SkillData.Kind.PARRY:
+			_cast_parry(skill)
 	skill_cast.emit(slot, skill)
 	return true
 
@@ -299,7 +303,7 @@ func _cast_howl(skill: SkillData) -> void:
 		_hit_entity(entity, _skill_damage(skill, entity.global_position, dir.normalized()))
 		if entity is Enemy and is_instance_valid(entity):
 			var e := entity as Enemy
-			if e.is_alive() and e.data.threat_tier < EnemyData.ThreatTier.BOSS:
+			if e.is_alive() and not e.is_boss():
 				e.stagger(skill.linger, true)
 	CombatFx.ring(player, player.global_position + Vector3.UP * 0.1, skill.radius, skill.color, 0.6)
 	Sfx.play(&"wolf_howl")
@@ -545,3 +549,35 @@ func _burrow_erupt(skill: SkillData) -> void:
 	Sfx.play(&"mud_burst")
 	player.camera_rig.add_trauma(0.2)
 	Hearing.emit(player.get_tree(), center, 20.0, player, Hearing.Kind.IMPACT)
+
+
+# --- 공명 장치 기본 기록: 패리(사장님 결정) ---
+
+# 패리: 짧은 받아치기 자세를 잡는다. 그 사이 들어온 보스가 아닌 적의 공격은 피해 없이 받아치고(Player.receive_enemy_attack·
+# receive_area_damage), 그 피해의 20%를 공격한 적에게 돌려준다(parry_reflect). 들고 있는 무기와 상관없이 쓴다.
+func _cast_parry(skill: SkillData) -> void:
+	player.start_parry(parry_window(skill))
+	CombatFx.ring(player, player.global_position + Vector3.UP * 1.0, 1.1, skill.color, maxf(skill.duration, 0.2))
+	Sfx.play(&"block", -8.0, 1.5)
+
+
+## 패리 자세 시간(초): 스킬 기본 시간 + 근접 칸 무기의 보너스(특성 「균형 잡힌 날」 +0.05초, WeaponItem.parry_bonus)
+func parry_window(skill: SkillData) -> float:
+	var item: WeaponItem = player.weapons.melee_item if player and player.weapons else null
+	return skill.duration + (item.parry_bonus() if item else 0.0)
+
+
+## 패리로 받아친 공격 피해의 몫(amount)을 공격한 적에게 돌려준다. 방어력·부위와 상관없이 그 양 그대로 들어간다.
+func parry_reflect(attacker: Enemy, amount: float) -> void:
+	if attacker == null or not is_instance_valid(attacker) or not attacker.is_alive() or amount <= 0.0:
+		return
+	var at := attacker.global_position + Vector3.UP * attacker.eye_height * 0.6
+	var dir := attacker.global_position - player.global_position
+	dir.y = 0.0
+	var info := DamageInfo.create(amount, DamageInfo.Kind.SKILL, player)
+	info.hit_position = at
+	info.direction = dir.normalized() if dir.length_squared() > 0.0001 else _flat_forward()
+	info.ignore_zones = true
+	info.ignore_defense = true
+	_hit_entity(attacker, info)
+	CombatFx.impact(player, at, Color(1.0, 0.82, 0.2), 0.22, 0.2)

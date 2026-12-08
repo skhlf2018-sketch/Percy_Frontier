@@ -204,8 +204,9 @@ func test_skill_fails_without_resonance() -> void:
 	var reasons: Array[String] = []
 	p.skills.cast_failed.connect(func(_slot: int, reason: String) -> void: reasons.append(reason))
 	assert_false(p.skills.cast_slot(0))
-	assert_false(p.skills.cast_slot(1), "빈 슬롯")
-	assert_eq(reasons.size(), 2)
+	assert_false(p.skills.cast_slot(1), "패리도 공명이 없으면 못 쓴다")
+	assert_false(p.skills.cast_slot(2), "빈 슬롯")
+	assert_eq(reasons.size(), 3)
 
 
 func test_rabbit_detects_and_bites_player() -> void:
@@ -257,7 +258,8 @@ func test_pack_alert_spreads_to_nearby_rabbits() -> void:
 	assert_eq(b.target, p, "경고 울음으로 무리가 합류한다")
 
 
-func test_parry_staggers_attacker() -> void:
+## 예전의 「막기 시작 직후 패링」은 없앴다(사장님 결정: 패리는 스킬). 막기는 시작 직후에도 피해를 줄일 뿐이다.
+func test_block_start_no_longer_parries() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 0))
 	await wait_physics_frames(2)
 	p.weapons.select_slot(WeaponManager.Slot.MELEE)
@@ -268,20 +270,21 @@ func test_parry_staggers_attacker() -> void:
 	rabbit.alert(p)
 	p.weapons.simulate_aim(true)
 	await wait_physics_frames(1)
+	assert_true(p.weapons.is_blocking(), "막기 시작")
 	var info := DamageInfo.create(10.0, DamageInfo.Kind.ENEMY_MELEE, rabbit)
 	info.parryable = true
 	info.hit_position = rabbit.global_position
 	var result := p.receive_enemy_attack(info)
-	assert_true(result.parried, "막기 시작 직후에는 패링")
-	assert_eq(rabbit.state, Enemy.State.STAGGER)
-	assert_near(p.stats.resonance, 20.0, 0.01)
-	await wait_seconds(0.5)
-	var blocked := p.receive_enemy_attack(info)
-	assert_true(blocked.blocked, "패링 시간이 지나면 방어")
-	assert_lt(blocked.damage, 10.0)
+	assert_false(result.parried, "막기 시작 직후라도 받아치지 않는다")
+	assert_true(result.blocked, "막기로 피해를 줄인다")
+	var taken := 10.0 * float(Settings.difficulty_params().damage_taken)
+	assert_near(result.damage, taken * (1.0 - p.weapons.melee.block_reduction), 0.01, "가벼운 공격은 막기 감소율만큼 줄인다")
+	assert_ne(rabbit.state, Enemy.State.STAGGER, "막기로는 적이 경직되지 않는다")
+	assert_near(p.stats.resonance, 0.0, 0.01, "막기로는 공명을 얻지 않는다")
+	assert_false(p.has_counter(), "반격 기회도 열리지 않는다")
 
 
-func test_unparryable_attack_is_not_parried() -> void:
+func test_heavy_attack_block_reduces_less() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 0))
 	await wait_physics_frames(2)
 	p.weapons.select_slot(WeaponManager.Slot.MELEE)
@@ -297,7 +300,7 @@ func test_unparryable_attack_is_not_parried() -> void:
 	var result := p.receive_enemy_attack(info)
 	assert_false(result.parried)
 	assert_true(result.blocked)
-	assert_gt(result.damage, 26.0 * 0.5, "패링 불가 공격은 방어해도 대부분 들어온다")
+	assert_gt(result.damage, 26.0 * 0.5, "강한 공격은 방어해도 대부분 들어온다")
 
 
 func test_dodge_grants_invulnerability() -> void:

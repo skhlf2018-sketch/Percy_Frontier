@@ -626,7 +626,7 @@ func _build_skills() -> void:
 			b.custom_minimum_size = Vector2(48, 0)
 			b.disabled = slot == i
 			b.tooltip_text = "슬롯 %d에 넣기" % (i + 1)
-	_text(_skills_box, "몬스터를 관찰·처치·약점 공격·패링·회피하면 분석도가 오르고, 100%가 되면 그 몬스터의 스킬을 얻습니다.", 17, MUTED)
+	_text(_skills_box, "몬스터를 관찰·처치·약점 공격·패리·회피하면 분석도가 오르고, 100%가 되면 그 몬스터의 스킬을 얻습니다. 서리 파동과 패리는 공명 장치 기본 기록이라 처음부터 가지고 있습니다.", 17, MUTED)
 
 
 # --- 도감 ---

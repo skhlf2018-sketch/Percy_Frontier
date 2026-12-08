@@ -12,15 +12,18 @@ func after_each() -> void:
 func test_session_starts_with_starter_skill() -> void:
 	assert_eq(GameState.skill_slots.size(), GameState.SKILL_SLOT_COUNT)
 	assert_eq(GameState.skill_slots[0], GameState.STARTER_SKILL)
-	assert_eq(GameState.skill_slots[1], &"")
+	assert_eq(GameState.skill_slots[1], GameState.PARRY_SKILL, "패리는 처음부터 슬롯 2(키 5)")
+	assert_eq(GameState.skill_slots[2], &"")
 	assert_true(GameState.is_skill_unlocked(&"frost_pulse"))
+	assert_true(GameState.is_skill_unlocked(&"parry"))
 
 
 func test_unlock_fills_next_empty_slot() -> void:
-	assert_eq(GameState.unlock_skill(&"fire_spore"), 1)
-	assert_eq(GameState.unlock_skill(&"ambush_leap"), 2)
-	assert_eq(GameState.unlock_skill(&"fire_spore"), 1, "이미 해금한 스킬은 같은 슬롯")
-	assert_eq(GameState.skill_slots, [&"frost_pulse", &"fire_spore", &"ambush_leap", &""] as Array[StringName])
+	assert_eq(GameState.unlock_skill(&"fire_spore"), 2)
+	assert_eq(GameState.unlock_skill(&"ambush_leap"), 3)
+	assert_eq(GameState.unlock_skill(&"fire_spore"), 2, "이미 해금한 스킬은 같은 슬롯")
+	assert_eq(GameState.skill_slots, [&"frost_pulse", &"parry", &"fire_spore", &"ambush_leap"] as Array[StringName])
+	assert_eq(GameState.unlock_skill(&"carapace_guard"), -1, "빈 슬롯이 없으면 해금만 된다")
 
 
 func test_unknown_skill_is_rejected() -> void:
@@ -35,7 +38,7 @@ func test_bestiary_unlock_equips_skill_and_notifies() -> void:
 	GameState.bestiary.complete(GameDB.enemy(&"rock_charger"))
 	GameEvents.notice.disconnect(cb)
 	assert_true(GameState.is_skill_unlocked(&"carapace_guard"))
-	assert_eq(GameState.skill_slots[1], &"carapace_guard")
+	assert_eq(GameState.skill_slots[2], &"carapace_guard")
 	var found := false
 	for n in notices:
 		if n.contains("갑각 방벽"):

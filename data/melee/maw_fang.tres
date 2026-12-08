@@ -33,7 +33,6 @@ heavy_bleed_buildup = 34.0
 block_reduction = 0.75
 unparryable_block_reduction = 0.35
 block_stamina_per_damage = 1.0
-parry_window = 0.16
 block_move_mult = 0.5
 quick_damage = 28.0
 quick_stagger = 24.0

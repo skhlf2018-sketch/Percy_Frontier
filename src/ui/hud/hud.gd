@@ -323,7 +323,7 @@ func bind(p: Player) -> void:
 	GameEvents.hit_confirmed.connect(_on_hit)
 	GameEvents.player_damaged.connect(_on_player_damaged)
 	GameEvents.notice.connect(_notices.push)
-	GameEvents.parry_succeeded.connect(func(_e: Node) -> void: flash_center("패링!", Color(1.0, 0.9, 0.4)))
+	GameEvents.parry_succeeded.connect(func(_e: Node) -> void: flash_center("패리!", Color(1.0, 0.9, 0.4)))
 	GameEvents.attack_evaded.connect(func(_e: Node) -> void: flash_center("회피", Color(0.7, 0.9, 1.0)))
 	GameEvents.perfect_evaded.connect(func(_e: Node) -> void:
 		flash_center("간발의 회피! · 반격 기회", Color(0.55, 1.0, 0.95))
@@ -459,7 +459,7 @@ func _update_weapon() -> void:
 	_weapon_name.add_theme_color_override("font_color", cur_item.color_at(now).lightened(0.2) if cur_item else Color(1, 1, 1))
 	if w.is_melee_equipped():
 		_weapon_name.text = w.melee_item.display_name() if w.melee_item else w.melee.display_name
-		_weapon_detail.text = "근접 · 누르고 있으면 강공격 · %s 방어(시작 직후 패링)" % Settings.binding_text(&"aim")
+		_weapon_detail.text = "근접 · 누르고 있으면 강공격 · %s 방어(피해 감소)" % Settings.binding_text(&"aim")
 		_ammo.text = ""
 		_reserve.text = ""
 		_heat.visible = false

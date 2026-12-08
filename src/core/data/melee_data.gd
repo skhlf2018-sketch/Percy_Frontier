@@ -1,6 +1,7 @@
 class_name MeleeData
 extends Resource
-## 근접 무기 정의(기획서 §8.4, §9.3). 약공격·강공격·방어/패링 중 무기 특성에 맞는 행동을 제공한다.
+## 근접 무기 정의(기획서 §8.4, §9.3). 약공격·강공격·방어 중 무기 특성에 맞는 행동을 제공한다.
+## 받아치기는 무기가 아니라 스킬 「패리」가 맡는다(예전 무기별 패링 시간 parry_window는 없앴다).
 
 @export var id: StringName
 @export var display_name: String = ""
@@ -44,11 +45,9 @@ extends Resource
 @export var can_block: bool = true
 ## 방어 성공 시 피해 감소율
 @export var block_reduction: float = 0.7
-## 패링 불가 공격을 방어했을 때 피해 감소율
+## 강한 공격(EnemyAttackData.parryable = false)을 방어했을 때 피해 감소율
 @export var unparryable_block_reduction: float = 0.25
 @export var block_stamina_per_damage: float = 1.2
-## 방어 시작 직후 패링이 성립하는 시간
-@export var parry_window: float = 0.18
 @export var block_move_mult: float = 0.55
 
 @export_group("빠른 근접")

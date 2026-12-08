@@ -19,7 +19,7 @@ const PERKS := {
 	&"quick_hands": {"name": "재빠른 손", "kind": Kind.MINOR, "for": "any", "desc": "총: 재장전 +20% · 근접: 공격 속도 +12%"},
 	&"extended_mag": {"name": "확장 탄창", "kind": Kind.MINOR, "for": "mag", "desc": "탄창 +30%"},
 	&"steady": {"name": "안정된 총열", "kind": Kind.MINOR, "for": "gun", "desc": "반동 -25%"},
-	&"balanced": {"name": "균형 잡힌 날", "kind": Kind.MINOR, "for": "melee", "desc": "패링 판정 +0.05초"},
+	&"balanced": {"name": "균형 잡힌 날", "kind": Kind.MINOR, "for": "melee", "desc": "스킬 「패리」 자세 +0.05초"},
 	&"resonant": {"name": "공명 각인", "kind": Kind.BUILD, "for": "any", "desc": "약점을 맞히면 공명 +3"},
 	&"serrated": {"name": "톱니", "kind": Kind.BUILD, "for": "any", "desc": "명중마다 출혈 누적 +15"},
 	&"incendiary": {"name": "발화", "kind": Kind.BUILD, "for": "any", "desc": "명중마다 화상 누적 +12"},

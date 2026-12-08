@@ -19,6 +19,10 @@ const GAME_NAME_EN := "First Lighting"
 
 ## 공명 장치 기본 기록에 들어 있는 시작 스킬
 const STARTER_SKILL := &"frost_pulse"
+## 스킬 「패리」(사장님 결정): 공명 50. 처음부터 가지고 슬롯 2(키 5)에 들어 있다. 예전 저장을 열어도 생긴다.
+const PARRY_SKILL := &"parry"
+## 처음부터 가진 기본 기록 스킬(분석으로 배우지 않는다)
+const BASE_SKILLS: Array[StringName] = [STARTER_SKILL, PARRY_SKILL]
 const SKILL_SLOT_COUNT := 4
 
 var bestiary: Bestiary
@@ -123,8 +127,8 @@ func reset_session() -> void:
 	bestiary.skill_unlocked.connect(_on_skill_unlocked)
 	bestiary.analysis_changed.connect(_on_analysis_changed)
 	bestiary.entry_discovered.connect(_on_entry_discovered)
-	unlocked_skills = [STARTER_SKILL]
-	skill_slots = [STARTER_SKILL, &"", &"", &""]
+	unlocked_skills = BASE_SKILLS.duplicate()
+	skill_slots = [STARTER_SKILL, PARRY_SKILL, &"", &""]
 	equipped = {
 		WeaponItem.Slot.PRIMARY: WeaponItem.create(&"rifle_bfa3"),
 		WeaponItem.Slot.SECONDARY: WeaponItem.create(&"pistol_bf9"),
@@ -240,15 +244,23 @@ func from_dict(d: Dictionary) -> void:
 	progress.from_dict(d.get("progress", {}))
 	appearance.merge(d.get("appearance", {}), true)
 	bestiary.from_dict(d.get("bestiary", {}))
-	unlocked_skills = [STARTER_SKILL]
+	unlocked_skills = BASE_SKILLS.duplicate()
+	var knew_parry := false
 	for s in d.get("unlocked_skills", []):
 		var id := StringName(s)
+		knew_parry = knew_parry or id == PARRY_SKILL
 		if GameDB.skill(id) and not unlocked_skills.has(id):
 			unlocked_skills.append(id)
 	var slots: Array = d.get("skill_slots", [])
 	for i in SKILL_SLOT_COUNT:
 		var id := StringName(slots[i]) if i < slots.size() else &""
 		skill_slots[i] = id if (id == &"" or unlocked_skills.has(id)) else &""
+	# 패리 스킬이 생기기 전의 저장: 패리를 첫 빈 슬롯에 넣는다(빈 슬롯이 없으면 해금만 되고 공명 장치 → 스킬에서 넣는다).
+	# 패리를 이미 알던 저장에서 플레이어가 슬롯에서 뺐다면 그대로 둔다.
+	if not knew_parry and not skill_slots.has(PARRY_SKILL):
+		var free := skill_slots.find(&"")
+		if free >= 0:
+			skill_slots[free] = PARRY_SKILL
 	_load_weapons(d)
 	discovered_areas = []
 	for a in d.get("areas", []):

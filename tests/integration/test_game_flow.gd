@@ -187,8 +187,10 @@ func test_hud_reflects_state() -> void:
 	await wait_frames(2)
 	assert_near(hud._hp.value, 0.7, 0.01)
 	assert_eq(hud._ammo.text, "30")
-	assert_true(hud._skill_slots[1].empty, "빈 스킬 슬롯은 비어 있음으로 표시")
+	assert_true(hud._skill_slots[2].empty, "빈 스킬 슬롯은 비어 있음으로 표시")
 	assert_false(hud._skill_slots[0].empty)
+	assert_eq(hud._skill_slots[1].title, "패리", "패리는 처음부터 슬롯 2")
+	assert_eq(hud._skill_slots[1].sub_text, "공명 50")
 	GameEvents.notify("시험 알림", GameEvents.NoticeKind.INFO)
 	await wait_frames(1)
 	var found := false

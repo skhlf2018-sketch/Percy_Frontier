@@ -39,7 +39,7 @@ func test_every_skill_is_obtainable() -> void:
 	# 핵심 스킬을 확률 드롭에만 의존시키지 않는다(기획서 §10.3): 모든 스킬은 기본 기록이거나 분석으로 확정 해금된다.
 	for skill: SkillData in GameDB.SKILLS:
 		if skill.source_enemy == &"":
-			assert_eq(skill.id, GameState.STARTER_SKILL, "기본 기록 스킬은 시작 스킬")
+			assert_true(GameState.BASE_SKILLS.has(skill.id), "기본 기록 스킬(%s)은 처음부터 가진다" % skill.id)
 		else:
 			var enemy := GameDB.enemy(skill.source_enemy)
 			assert_not_null(enemy, "%s 출처" % skill.id)
@@ -64,7 +64,7 @@ func test_attack_windups_are_readable() -> void:
 		for a in e.attacks:
 			assert_ge(a.windup, 0.4, "%s/%s 전조" % [e.id, a.id])
 			if not a.parryable:
-				assert_ge(a.windup, 0.8, "%s/%s 패링 불가 공격은 더 긴 전조" % [e.id, a.id])
+				assert_ge(a.windup, 0.8, "%s/%s 강한 공격은 더 긴 전조" % [e.id, a.id])
 
 
 ## 보스 체력 3배(사장님 결정 2026-12): 늪턱 구렁·스핑크스·동물의 왕-국·파멸된 로봇. 「거대 렉오」는 그대로.

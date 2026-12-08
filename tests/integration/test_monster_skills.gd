@@ -58,7 +58,7 @@ func _hits_on(target: Node) -> int:
 
 
 func test_new_skills_come_from_first_region_and_differ() -> void:
-	assert_eq(GameDB.SKILLS.size(), 15, "기존 4종 + 1지역 새 8종 + 2지역 세디아 3종")
+	assert_eq(GameDB.SKILLS.size(), 16, "기존 4종 + 패리 + 1지역 새 8종 + 2지역 세디아 3종")
 	var kinds := {}
 	for s: SkillData in GameDB.SKILLS:
 		assert_false(kinds.has(s.kind), "%s: 스킬마다 기능(종류)이 다르다" % s.id)
@@ -81,7 +81,7 @@ func test_new_skills_come_from_first_region_and_differ() -> void:
 func test_analysis_and_core_unlock_new_skills_into_slots() -> void:
 	GameState.bestiary.complete(GameDB.enemy(&"bog_toad"))
 	assert_true(GameState.is_skill_unlocked(&"tongue_pull"), "분석도 100%로 해금")
-	assert_eq(GameState.skill_slots[1], &"tongue_pull", "빈 슬롯에 들어간다")
+	assert_eq(GameState.skill_slots[2], &"tongue_pull", "빈 슬롯에 들어간다(1·2는 서리 파동·패리)")
 	var bestiary := GameState.bestiary
 	bestiary.rng.seed = 1
 	var unlocked := false
@@ -91,7 +91,7 @@ func test_analysis_and_core_unlock_new_skills_into_slots() -> void:
 			break
 	assert_true(unlocked and GameState.is_skill_unlocked(&"echo_sonar"), "스킬 핵으로도 해금")
 	GameState.complete_all_analysis()
-	assert_eq(GameState.unlocked_skills.size(), GameDB.SKILLS.size(), "분석으로 모든 스킬(1지역 12종 + 세디아 3종)")
+	assert_eq(GameState.unlocked_skills.size(), GameDB.SKILLS.size(), "분석으로 모든 스킬(1지역 12종 + 세디아 3종, 패리는 처음부터)")
 	assert_eq(GameState.skill_slots.size(), GameState.SKILL_SLOT_COUNT, "슬롯은 그대로 4개")
 
 
@@ -102,7 +102,7 @@ func test_hud_and_skill_window_show_new_skill() -> void:
 	await wait_physics_frames(4)
 	GameState.unlock_skill(&"web_snare")
 	await wait_frames(3)
-	var slot: SkillSlot = game.hud._skill_slots[1]
+	var slot: SkillSlot = game.hud._skill_slots[2]
 	assert_false(slot.empty, "HUD 스킬 칸에 들어간다")
 	assert_eq(slot.title, "거미줄")
 	assert_eq(slot.sub_text, "공명 25")

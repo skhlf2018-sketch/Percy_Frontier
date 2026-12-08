@@ -5,7 +5,7 @@ extends Node3D
 ## - PERIODIC: 정해진 간격(interval, 시작 어긋남 offset)으로 계속 쏜다.
 ## - PLATE: 발판(PressurePlate)을 밟으면 쏜다.
 ## 쏘기 전에(전조 WARN_TIME) 붉은 눈이 밝아지고 딸깍 소리가 난다 — 그 사이 비키거나 회피(무적 시간)로 피한다.
-## 화살은 곧게 날아가고(중력 없음) 벽에 박히면 사라진다. 플레이어에게 맞으면 피해(막기로 줄일 수 있고 받아넘길 수는 없다).
+## 화살은 곧게 날아가고(중력 없음) 벽에 박히면 사라진다. 플레이어에게 맞으면 피해(막기로 줄일 수 있고, 스킬 「패리」로는 받아칠 수 없다 — 되돌려 줄 상대가 없다).
 ## 플레이어가 멀리(ACTIVE_RANGE) 있으면 쉬어 계산을 아낀다.
 
 signal fired(arrows: int)
@@ -158,7 +158,7 @@ func _launch(parent: Node, origin: Vector3, dir: Vector3) -> void:
 	p.launch(parent, origin, dir * ARROW_SPEED)
 
 
-## 화살이 무언가에 맞았다: 플레이어면 피해(받아넘길 수 없다), 벽이면 불꽃만 튄다.
+## 화살이 무언가에 맞았다: 플레이어면 피해(패리로 받아칠 수 없다, Enemy.parry_works_on), 벽이면 불꽃만 튄다.
 static func arrow_hit(ctx: Node3D, hit: Dictionary, dir: Vector3, src_ref: WeakRef) -> void:
 	var at: Vector3 = hit.position
 	CombatFx.impact(ctx, at, Color(1.0, 0.6, 0.3), 0.08, 0.1)

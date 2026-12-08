@@ -8,8 +8,9 @@ extends Resource
 ## CHARGE 밀려나지 않는 돌진(부딪힌 적을 튕겨 냄), SONAR 주변 적 노출, MINE 밟으면 터지는 포자낭,
 ## REGEN 지혈과 지속 회복, SLASH 전방 부채꼴 연속 베기,
 ## THORNS 가시 갑옷(근접으로 때린 적에게 피해와 출혈을 되돌린다), VENOM 조준한 적 하나에 곧게 꽂히는 독침(약점 배율 적용),
-## BURROW 모래 속에 숨어(무적, 적의 눈에 보이지 않음) 빠르게 움직이다 끝나면 솟구쳐 둘레를 쳐 올린다
-enum Kind { PULSE, DASH, SHIELD, PROJECTILE, HOWL, PULL, TRAP, CHARGE, SONAR, MINE, REGEN, SLASH, THORNS, VENOM, BURROW }
+## BURROW 모래 속에 숨어(무적, 적의 눈에 보이지 않음) 빠르게 움직이다 끝나면 솟구쳐 둘레를 쳐 올린다,
+## PARRY 짧은 패리 자세(duration초): 그 사이 들어온 보스가 아닌 적의 공격은 피해 없이 받아치고 그 피해의 20%를 공격한 적에게 돌려준다
+enum Kind { PULSE, DASH, SHIELD, PROJECTILE, HOWL, PULL, TRAP, CHARGE, SONAR, MINE, REGEN, SLASH, THORNS, VENOM, BURROW, PARRY }
 enum Role { DAMAGE, MOBILITY, CONTROL, DEFENSE, SUPPORT }
 
 const ROLE_NAMES := ["피해", "이동", "제어", "방어", "탐지"]
@@ -32,7 +33,7 @@ const ROLE_NAMES := ["피해", "이동", "제어", "방어", "탐지"]
 @export var radius: float = 6.0
 ## 돌진 거리
 @export var distance: float = 8.0
-## 돌진 시간 또는 보호막 지속 시간
+## 돌진 시간, 보호막 지속 시간, 패리 자세 시간
 @export var duration: float = 0.25
 @export var speed: float = 30.0
 @export var gravity: float = 12.0

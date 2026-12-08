@@ -9,7 +9,7 @@ enum AnnounceKind { LEVEL_UP, DISCOVERY, SKILL, QUEST, SYSTEM }
 signal hit_confirmed(result: HitResult)
 ## 플레이어가 공격받았다. source_position은 피격 방향 표시에 쓴다.
 signal player_damaged(amount: float, source_position: Vector3, blocked: bool)
-## 패링 성공
+## 스킬 「패리」로 적의 공격을 받아쳤다
 signal parry_succeeded(enemy: Node)
 ## 회피 무적으로 공격을 피했다
 signal attack_evaded(enemy: Node)

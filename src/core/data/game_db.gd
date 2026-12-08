@@ -31,6 +31,8 @@ const MELEE := [
 ]
 const SKILLS := [
 	preload("res://data/skills/frost_pulse.tres"),
+	# 공명 장치 기본 기록: 처음부터 가진 받아치기(사장님 결정, 공명 50)
+	preload("res://data/skills/parry.tres"),
 	preload("res://data/skills/ambush_leap.tres"),
 	preload("res://data/skills/carapace_guard.tres"),
 	preload("res://data/skills/fire_spore.tres"),

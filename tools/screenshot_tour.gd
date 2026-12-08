@@ -106,7 +106,7 @@ func _run() -> void:
 	GameState.set_primary_weapon(&"rifle_bfa3")
 	await _frames(40)
 
-	# 6. 살인토끼 무리: 패링 가능 전조(◇)
+	# 6. 살인토끼 무리: 스킬 「패리」가 통하는 전조(◇)
 	_place(p, Vector3(0, 0, 24))
 	p.yaw = 0.0
 	p.pitch = -0.1
@@ -128,7 +128,7 @@ func _run() -> void:
 	game.arena.clear_test_spawns()
 	await _frames(5)
 
-	# 7. 돌격수: 패링 불가 전조(▲)와 체력바
+	# 7. 돌격수: 전조와 체력바(보스가 아니라 ◇ — 빨간 ▲는 보스의 공격에만 뜬다)
 	_place(p, Vector3(0, 0, 22))
 	p.yaw = 0.0
 	p.pitch = -0.05

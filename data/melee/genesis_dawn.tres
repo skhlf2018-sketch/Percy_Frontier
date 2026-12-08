@@ -25,6 +25,5 @@ heavy_stagger = 48.0
 reach = 2.8
 hit_radius = 0.95
 armor_damage_mult = 2.2
-parry_window = 0.2
 quick_damage = 20.0
 quick_stagger = 16.0

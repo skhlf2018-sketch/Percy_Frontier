@@ -198,11 +198,12 @@ func test_hard_but_fair_numbers() -> void:
 		assert_lt(rest, old.y, "%s: 공격 뒤 쉬는 틈이 예전(%.2f초)보다 짧다" % [a.id, old.y])
 		assert_lt(a.cooldown, old.z, "%s: 다시 쓰기까지가 예전(%.1f초)보다 짧다" % [a.id, old.z])
 		assert_gt(a.damage, old.w * 1.9, "%s: 피해가 예전(%d)의 거의 두 배 이상" % [a.id, int(old.w)])
-		# 막거나 피하는 법: 패링(턱), 회피·옆으로 비키기, 꼬리는 머리 쪽, 솟구치기는 붉은 고리 밖
+		# 막거나 피하는 법: 막기(턱), 회피·옆으로 비키기, 꼬리는 머리 쪽, 솟구치기는 붉은 고리 밖(보스라 스킬 「패리」는 안 통한다)
 		assert_true(a.parryable or a.windup > 0.0, "%s: 막거나 피할 수 있다" % a.id)
 	assert_ge(strongest, hp * 0.4, "가장 센 공격이 체력의 40%% 이상(%d)" % int(strongest))
 	assert_le(strongest, hp * 0.5, "가장 센 공격이 체력의 50%% 이하(%d)" % int(strongest))
-	assert_true(_attack(boss, &"jaw_snap").parryable, "턱 내리꽂기는 패링할 수 있다")
+	assert_true(_attack(boss, &"jaw_snap").parryable, "턱 내리꽂기는 가벼운 공격이라 막기로 크게 줄인다")
+	assert_false(boss.parry_skill_works(), "보스에게는 스킬 「패리」가 통하지 않는다")
 	assert_eq(boss.data.max_hp, 7800.0, "보스 체력 3배(2,600 × 3)")
 	# 솟구치기 붉은 고리: 걸어서도(5.2m/s) 고리 밖으로 나갈 시간이 있다.
 	assert_gt(MireMaw.BURST_TELEGRAPH * Player.WALK_SPEED, MireMaw.BURST_RADIUS + Player.RADIUS, "붉은 고리를 보고 걸어 나갈 수 있다")

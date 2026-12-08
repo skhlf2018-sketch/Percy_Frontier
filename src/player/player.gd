@@ -60,7 +60,7 @@ const PERFECT_DODGE_WINDOW := 0.15
 const PERFECT_SLOW_SCALE := 0.3
 const PERFECT_SLOW_TIME := 0.45
 const PERFECT_RESONANCE := 18.0
-## 간발의 회피·패링 뒤 반격 기회(근접 피해와 경직이 커진다)
+## 간발의 회피 뒤 반격 기회(근접 피해와 경직이 커진다)
 const COUNTER_WINDOW := 1.5
 
 const MANTLE_MIN_HEIGHT := 0.45
@@ -175,6 +175,8 @@ var thorns_left: float = 0.0
 var thorns_skill: SkillData = null
 ## 스킬 「모래 숨기」: 땅속에 숨어 있는 남은 시간(무적, 적의 눈에 보이지 않음)
 var _burrow_left: float = 0.0
+## 스킬 「패리」: 받아치기 자세가 끝나는 시각(_clock 기준). 이때까지 들어온 보스가 아닌 적의 공격을 받아친다.
+var _parry_until: float = -100.0
 
 ## 벽 끼임 막기: 마지막으로 벽 밖·땅 위에 안전하게 서 있던 자리(없으면 INF), 지난 물리 프레임이 끝난 자리
 var _safe_position := Vector3.INF
@@ -1165,6 +1167,7 @@ func start_regen(amount: float, duration: float) -> void:
 # --- 피격 ---
 
 ## 적의 공격을 받는다. 결과: { "evaded", "parried", "blocked", "damage" }
+## 순서: 회피 무적 → 스킬 「패리」 자세(보스가 아닌 적의 공격이면 피해 0, 20% 되돌림) → 근접 무기 막기(피해 감소).
 func receive_enemy_attack(info: DamageInfo) -> Dictionary:
 	var result := {"evaded": false, "parried": false, "blocked": false, "damage": 0.0}
 	if not alive:
@@ -1183,18 +1186,10 @@ func receive_enemy_attack(info: DamageInfo) -> Dictionary:
 		else:
 			GameEvents.attack_evaded.emit(attacker)
 		return result
-	var guard := weapons.try_block(info, source_pos)
-	if guard.get("parried", false):
+	if _try_parry(info):
 		result.parried = true
-		stats.add_resonance(20.0)
-		_record_on_attacker(attacker, Bestiary.Event.PARRY)
-		if attacker and attacker.has_method("on_parried"):
-			attacker.on_parried(self)
-		Sfx.play(&"parry")
-		camera_rig.add_trauma(0.25)
-		open_counter()
-		GameEvents.parry_succeeded.emit(attacker)
 		return result
+	var guard := weapons.try_block(info, source_pos)
 	if thorns_left > 0.0 and thorns_skill and info.kind == DamageInfo.Kind.ENEMY_MELEE and attacker is Enemy:
 		skills.thorns_reflect(attacker as Enemy, thorns_skill)
 	var amount := info.amount * float(Settings.difficulty_params().damage_taken)
@@ -1230,7 +1225,7 @@ func receive_enemy_attack(info: DamageInfo) -> Dictionary:
 	return result
 
 
-## 폭발처럼 방어·패링할 수 없는 범위 피해
+## 폭발·내려찍기 같은 범위 피해. 막을 수 없고, 회피 무적으로 피하거나 스킬 「패리」로 받아친다(보스의 것은 못 받아친다).
 func receive_area_damage(info: DamageInfo) -> void:
 	if not alive:
 		return
@@ -1239,6 +1234,8 @@ func receive_area_damage(info: DamageInfo) -> void:
 		if info.attacker:
 			_record_on_attacker(info.attacker, Bestiary.Event.EVADE)
 		GameEvents.attack_evaded.emit(info.attacker)
+		return
+	if _try_parry(info):
 		return
 	var amount := info.amount * float(Settings.difficulty_params().damage_taken)
 	var lost := stats.take_damage(amount)
@@ -1337,6 +1334,7 @@ func respawn_at(xform: Transform3D) -> void:
 	cancel_quiz()
 	_end_slide()
 	_counter_until = -100.0
+	_parry_until = -100.0
 	_air_steps_left = AIR_STEPS
 	global_transform = Transform3D(Basis(), xform.origin)
 	yaw = xform.basis.get_euler().y
@@ -1424,6 +1422,31 @@ func _on_perfect_evade(attacker: Node) -> void:
 
 func open_counter() -> void:
 	_counter_until = _clock + COUNTER_WINDOW
+
+
+# --- 스킬 「패리」(사장님 결정) ---
+
+## 받아치기 자세를 연다(SkillCaster가 부른다). window초 동안 보스가 아닌 적의 공격을 피해 없이 받아친다.
+func start_parry(window: float) -> void:
+	_parry_until = _clock + maxf(window, 0.0)
+
+
+func is_parrying() -> bool:
+	return alive and _clock <= _parry_until
+
+
+## 패리 자세 중에 들어온 공격을 받아친다: 보스가 아닌 적의 공격이면 피해 0, 그 공격 피해의 20%를 공격한 적에게 돌려준다.
+## 보스의 공격, 함정, 주인이 사라진 투사체는 받아치지 못한다(그대로 맞는다). 받아쳤으면 true.
+func _try_parry(info: DamageInfo) -> bool:
+	if not is_parrying() or not Enemy.parry_works_on(info.attacker):
+		return false
+	var attacker := info.attacker as Enemy
+	_record_on_attacker(attacker, Bestiary.Event.PARRY)
+	skills.parry_reflect(attacker, info.amount * SkillCaster.PARRY_REFLECT_RATIO)
+	Sfx.play(&"parry")
+	camera_rig.add_trauma(0.2)
+	GameEvents.parry_succeeded.emit(attacker)
+	return true
 
 
 func has_counter() -> bool:

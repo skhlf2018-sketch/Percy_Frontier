@@ -26,7 +26,6 @@ reach = 2.3
 hit_radius = 0.85
 armor_damage_mult = 2.8
 block_reduction = 0.6
-parry_window = 0.16
 block_move_mult = 0.55
 quick_damage = 20.0
 quick_stagger = 18.0

@@ -2,7 +2,7 @@ class_name Enemy
 extends CharacterBody3D
 ## 적 공통 동작(기획서 §8.7, §14.4, §14.5).
 ## - 시각과 청각을 구분해 감지한다. 소리는 위치만 알려 주며, 무리형만 경고 울음으로 위치를 공유한다.
-## - 공격은 전조(windup) → 판정(active) → 회복(recovery). 전조는 모양·색·소리로 패링 가능 여부를 알린다.
+## - 공격은 전조(windup) → 판정(active) → 회복(recovery). 전조는 모양·색·소리로 스킬 「패리」가 통하는지(보스가 아닌지)를 알린다.
 ## - 생성 직후와 벽 너머에서는 공격하지 않는다.
 ## - 경직 저항이 있어 무한 경직이 불가능하다.
 ## - 어그로 규칙(사장님 결정, 모든 종 같음): 한번 플레이어를 쫓기 시작하면 시간이 지나도, 보이지 않아도 포기하지 않고
@@ -42,6 +42,7 @@ const PULL_MAX_SPEED := 40.0
 ## 노출(음파 탐지)된 적의 윤곽 색(벽 너머로도 보인다)
 const EXPOSED_COLOR := Color(0.35, 0.95, 1.0, 0.22)
 
+## 전조 덧칠 색: 스킬 「패리」가 통하는 공격(보스가 아닌 적)은 노랑, 보스의 공격은 빨강
 const TELEGRAPH_PARRY_COLOR := Color(1.0, 0.82, 0.2)
 const TELEGRAPH_HEAVY_COLOR := Color(1.0, 0.18, 0.12)
 
@@ -231,13 +232,33 @@ func hidden_from_hud() -> bool:
 	return false
 
 
+## 보스인지(위협 등급 BOSS). 보스 판정은 이 함수 하나로 묻는다.
+## 보스가 부른 소환수, 「동물의 왕-국의 분신」(정예), 보스전에 나오는 정예 몬스터는 보스가 아니다.
+func is_boss() -> bool:
+	return data != null and data.threat_tier == EnemyData.ThreatTier.BOSS
+
+
+## 스킬 「패리」가 이 적의 공격에 통하는지(사장님 결정: 보스에게는 안 통한다).
+func parry_skill_works() -> bool:
+	return not is_boss()
+
+
+## 공격한 쪽(DamageInfo.attacker)에게 스킬 「패리」가 통하는지. 보스가 아닌 적이어야 한다.
+## 적이 아닌 것(성의 화살 함정 등)과 주인이 사라진 투사체에는 통하지 않는다.
+static func parry_works_on(attacker: Node) -> bool:
+	if attacker == null or not is_instance_valid(attacker) or not (attacker is Enemy):
+		return false
+	return (attacker as Enemy).parry_skill_works()
+
+
 ## 공격 전조 정보. 전조 중이 아니면 빈 사전.
+## parryable: 스킬 「패리」가 통하는 공격인지(노란 ◇·짧은 두 음). 보스의 공격은 늘 false(빨간 ▲·낮은 울음).
 func telegraph_info() -> Dictionary:
 	if _attack == null or _attack_phase != AttackPhase.WINDUP:
 		return {}
 	var total := _attack.windup * _telegraph_mult()
 	return {
-		"parryable": _attack.parryable,
+		"parryable": parry_skill_works(),
 		"progress": clampf(1.0 - _attack_timer / maxf(total, 0.01), 0.0, 1.0),
 		"name": _attack.display_name,
 	}
@@ -683,7 +704,7 @@ func flat_distance_to(point: Vector3) -> float:
 
 ## 이 종이 거리 규칙으로 어그로를 푸는지(보스는 싸움터 규칙을 따른다)
 func releases_aggro_by_distance() -> bool:
-	return data.threat_tier != EnemyData.ThreatTier.BOSS
+	return not is_boss()
 
 
 ## 플레이어가 어그로가 풀리는 거리보다 멀리 떨어졌는지(풀리는 한도는 다가올수록 22.5m까지 준다).
@@ -924,7 +945,7 @@ func _start_attack(a: EnemyAttackData) -> void:
 	_aim_locked = false
 	_aim_point = target.get_chest_position()
 	_set_state(State.ATTACK)
-	var sound := &"tele_parry" if a.parryable else &"tele_heavy"
+	var sound := &"tele_parry" if parry_skill_works() else &"tele_heavy"
 	Sfx.play_at(sound, global_position + Vector3.UP * eye_height, 2.0)
 	var bleed := status.on_action()
 	if bleed > 0.0:
@@ -1111,7 +1132,7 @@ func _projectile_blast_sound() -> StringName:
 	return &"sac_burst"
 
 
-## 투사체 폭발: 범위 안의 플레이어에게 방어·패링할 수 없는 피해(회피 무적으로 피할 수 있다).
+## 투사체 폭발: 범위 안의 플레이어에게 막을 수 없는 피해(회피 무적으로 피할 수 있고, 보스의 탄이 아니면 스킬 「패리」로 받아칠 수 있다).
 static func projectile_blast(ctx: Node3D, a: EnemyAttackData, position: Vector3, attacker_ref: WeakRef,
 		color := Color(1.0, 0.5, 0.15), sound := &"sac_burst", dmg_mult: float = 1.0) -> void:
 	CombatFx.explosion(ctx, position, a.projectile_blast_radius, color)
@@ -1235,15 +1256,6 @@ static func ballistic_velocity(from: Vector3, to: Vector3, speed: float, gravity
 	return dir * cos(angle) * speed + Vector3.UP * sin(angle) * speed
 
 
-## 플레이어가 패링에 성공했다.
-func on_parried(_by: Node) -> void:
-	if state == State.DEAD:
-		return
-	if _attack:
-		_end_attack(false)
-	stagger(data.stagger_duration * 1.3, true)
-
-
 # --- 피격 ---
 
 ## 피해를 받는다. hurtbox가 null이면(범위 공격) 일반 부위로 처리한다.
@@ -1266,7 +1278,7 @@ func receive_hit(info: DamageInfo, hurtbox: Hurtbox) -> HitResult:
 		if hurtbox.is_armor_intact():
 			armor_left = hurtbox.armor_current
 	var calc := DamageMath.resolve_zone(info.amount, zone, mult, armor_left, armor_pass,
-		info.armor_damage_mult * status.armor_damage_multiplier(), data.defense)
+		info.armor_damage_mult * status.armor_damage_multiplier(), 0.0 if info.ignore_defense else data.defense)
 	var damage: float = calc.damage * status.damage_taken_multiplier(info)
 	if info.bonus_vs_staggered > 0.0 and state in [State.STAGGER, State.STUNNED]:
 		damage *= 1.0 + info.bonus_vs_staggered

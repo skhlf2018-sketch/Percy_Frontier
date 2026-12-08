@@ -206,6 +206,7 @@ func recoil_mult() -> float:
 	return 0.75 if has_perk(&"steady") else 1.0
 
 
+## 스킬 「패리」의 자세 시간 보너스(초). 근접 칸에 든 무기의 특성 「균형 잡힌 날」이면 +0.05초(SkillCaster.parry_window).
 func parry_bonus() -> float:
 	return 0.05 if has_perk(&"balanced") else 0.0
 
@@ -235,8 +236,7 @@ func stat_line() -> String:
 		return "피해 %s · 분당 %d발 · %s%s" % [dmg, int(g.rounds_per_minute), feed, grade]
 	var m := melee_data()
 	if m:
-		return "약공격 %d · 강공격 %d · 패링 %.2f초%s" % [int(round(m.light_damage * mult)), int(round(m.heavy_damage * mult)),
-			m.parry_window + parry_bonus(), grade]
+		return "약공격 %d · 강공격 %d%s" % [int(round(m.light_damage * mult)), int(round(m.heavy_damage * mult)), grade]
 	return ""
 
 
