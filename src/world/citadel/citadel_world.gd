@@ -336,6 +336,9 @@ func _bake_navigation() -> void:
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "Navigation"
 	add_child(nav_region)
+	# 구운 메시를 지도에 넣는 계산을 주 스레드에서 한다(RegionEncounters와 같다). 백그라운드 갱신으로 두면 구운 영역이 지도에
+	# 들어오지 않아 길이 비어 소환수·몬스터가 기둥·왕좌 뒤에서 곧장 걸어가다 걸려 멈춘다(주임 검사 0.10.0).
+	NavigationServer3D.region_set_use_async_iterations(nav_region.get_region_rid(), RegionEncounters.ASYNC_REGIONS)
 	var nm := NavigationMesh.new()
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = CombatLayers.WORLD
