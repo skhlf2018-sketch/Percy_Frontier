@@ -32,12 +32,12 @@ const STAT_DESCRIPTIONS: Array[String] = [
 const BASE_STAT := 5
 const MAX_STAT := 60
 const MAX_LEVEL := 120
-const POINTS_PER_LEVEL := 1
+const POINTS_PER_LEVEL := 3
 const BASE_HP := 100.0
 const BASE_STAMINA := 100.0
 const BASE_RESONANCE := 100.0
-const HP_PER_LEVEL := 2.0
-const STAMINA_PER_LEVEL := 1.0
+const HP_PER_LEVEL := 6.0
+const STAMINA_PER_LEVEL := 3.0
 
 ## 레벨 곡선 판: 1 = 최고 Lv 30·레벨마다 포인트 3(지역 레벨이 Lv 2~33이던 때), 2 = 지금(최고 Lv 120). 저장에 남긴다.
 const CURVE_VERSION := 2

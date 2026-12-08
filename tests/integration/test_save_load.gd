@@ -142,7 +142,7 @@ func test_legacy_level_save_file_opens() -> void:
 	assert_eq(GameState.progress.character_name, "예전")
 	assert_eq(GameState.progress.level, 30, "예전 Lv 12 → Lv 30")
 	assert_eq(GameState.progress.allocated, [20, 10, 0, 0, 0, 0, 0], "나눈 능력치는 그대로")
-	assert_eq(GameState.progress.unspent_points, 0, "Lv 30까지 29포인트 < 나눈 30")
+	assert_eq(GameState.progress.unspent_points, 29 * PlayerProgress.POINTS_PER_LEVEL - 30, "Lv 30까지 얻었을 포인트 − 나눈 30")
 	var want_hp := PlayerProgress.BASE_HP + 29 * PlayerProgress.HP_PER_LEVEL + (2 + 20) * 4.0
 	assert_near(GameState.progress.max_hp(), want_hp, 0.01)
 	assert_near(game.player.stats.max_hp, want_hp, 0.01, "플레이어 최대 HP")

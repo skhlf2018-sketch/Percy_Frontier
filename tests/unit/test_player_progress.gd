@@ -115,12 +115,12 @@ func test_discovery_xp_follows_region_scale() -> void:
 	GameState.reset_session()
 
 
-## 지역 레벨을 넓힌 뒤(사장님 결정, 5지역 보스 Lv 109): 최고 레벨은 109보다 높고, 레벨 하나가 주는 HP·포인트는 예전의 1/3이다.
+## 지역 레벨을 넓힌 뒤(사장님 결정, 5지역 보스 Lv 109): 최고 레벨은 109보다 높고, 레벨 하나가 주는 HP·포인트는 예전 그대로다(사장님 결정: 포인트 3, HP +6).
 func test_level_cap_covers_region_levels() -> void:
 	assert_gt(PlayerProgress.MAX_LEVEL, 109, "5지역 보스(Lv 109)보다 높이 오를 수 있다")
 	assert_eq(PlayerProgress.MAX_LEVEL, 120)
-	assert_eq(PlayerProgress.POINTS_PER_LEVEL, 1)
-	assert_near(PlayerProgress.HP_PER_LEVEL, 2.0)
+	assert_eq(PlayerProgress.POINTS_PER_LEVEL, 3)
+	assert_near(PlayerProgress.HP_PER_LEVEL, 6.0)
 	var p := PlayerProgress.new()
 	assert_eq(p.add_xp(PlayerProgress.total_xp_to(110)), 109, "Lv 110까지 오른다")
 	assert_eq(p.level, 110)
@@ -199,13 +199,13 @@ func test_legacy_save_moves_level_to_new_scale() -> void:
 	assert_eq(q.xp, 0)
 	assert_eq(q.total_xp, PlayerProgress.total_xp_to(50))
 	assert_eq(q.allocated, [20, 10, 27, 0, 0, 0, 0], "나눈 포인트는 되돌리지 않는다")
-	assert_eq(q.unspent_points, 0)
+	assert_eq(q.unspent_points, 49 * PlayerProgress.POINTS_PER_LEVEL - 57, "Lv 50까지 얻었을 포인트 − 나눈 57")
 	assert_near(q.max_hp(), PlayerProgress.BASE_HP + 49 * PlayerProgress.HP_PER_LEVEL + 20 * 4.0)
 	# 예전 Lv 9 → 20, 남은 포인트는 지금 레벨까지 얻었을 포인트에서 나눈 것을 뺀 만큼
 	var r := PlayerProgress.new()
 	r.from_dict({"level": 9, "xp": 0, "unspent": 24, "allocated": [0, 0, 0, 0, 0, 0, 0]})
 	assert_eq(r.level, 20)
-	assert_eq(r.unspent_points, 19)
+	assert_eq(r.unspent_points, 19 * PlayerProgress.POINTS_PER_LEVEL)
 	# 다음 레벨까지 모은 비율도 이어 간다: 예전 Lv 12의 절반 → 12.5 → 지금 Lv 31.67
 	var s := PlayerProgress.new()
 	s.from_dict({"level": 12, "xp": PlayerProgress.xp_to_next(12) / 2, "allocated": [0, 0, 0, 0, 0, 0, 0]})
@@ -241,7 +241,7 @@ func test_legacy_save_document_loads() -> void:
 	GameState.from_dict(JSON.parse_string(JSON.stringify(old_game)))
 	var pr := GameState.progress
 	assert_eq(pr.level, 75, "예전 Lv 25 → Lv 75")
-	assert_eq(pr.unspent_points, 8, "Lv 75까지 74포인트 − 나눈 66")
+	assert_eq(pr.unspent_points, 74 * PlayerProgress.POINTS_PER_LEVEL - 66, "Lv 75까지 얻었을 포인트 − 나눈 66")
 	assert_eq(pr.stat(PlayerProgress.Stat.VIT), PlayerProgress.BASE_STAT + 2 + 30)
 	var again: Dictionary = JSON.parse_string(JSON.stringify(GameState.to_dict()))
 	assert_eq(int(again.progress.curve), PlayerProgress.CURVE_VERSION, "다시 저장하면 지금 곡선의 저장")
