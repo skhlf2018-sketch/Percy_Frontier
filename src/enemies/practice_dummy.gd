@@ -15,7 +15,7 @@ enum Mode { IDLE, HEAVY, LIGHT }
 ## 이만큼(m) 안에 플레이어가 있으면 공격한다.
 const ATTACK_RANGE := 4.5
 ## 공격 사이 쉬는 시간(초)
-const ATTACK_GAP := 1.3
+const ATTACK_GAP := 1.8
 ## 맞으면 받는 피해(아주 작다)
 const HIT_DAMAGE := 3.0
 ## 전조 시간(초). 늪턱 구렁(0.4~0.8초)보다 넉넉하다.
