@@ -19,6 +19,7 @@ const FORMS := {
 	&"thorn_bristle": Form.FUR, &"silver_mane": Form.FUR, &"fox_ear_tuft": Form.FUR, &"sphinx_mane": Form.FUR,
 	&"sphinx_whisker": Form.FUR, &"monkey_tuft": Form.FUR, &"jaguar_pelt": Form.FUR, &"chimera_mane": Form.FUR,
 	&"drum_hide": Form.FUR, &"saber_pelt": Form.FUR, &"bear_pelt": Form.FUR, &"mammoth_wool": Form.FUR, &"rhino_wool": Form.FUR,
+	&"dog_collar": Form.FUR,
 	# 비늘·껍질 판(겹쳐 놓인 굽은 판 세 장)
 	&"stone_scale": Form.SCALE, &"maw_scale": Form.SCALE, &"scorpion_carapace": Form.SCALE, &"scarab_shell": Form.SCALE,
 	&"vine_scale": Form.SCALE, &"beak_shell": Form.SCALE, &"beetle_shell": Form.SCALE, &"tortoise_scute": Form.SCALE,
@@ -30,6 +31,7 @@ const FORMS := {
 	&"trap_tooth": Form.BONE, &"beetle_horn": Form.BONE, &"goblin_dart": Form.BONE,
 	&"saber_fang": Form.BONE, &"bear_claw": Form.BONE, &"mammoth_tusk": Form.BONE, &"elk_antler": Form.BONE,
 	&"elk_crown": Form.BONE, &"rhino_horn": Form.BONE, &"frill_shard": Form.BONE, &"club_knob": Form.BONE, &"long_neck_bone": Form.BONE,
+	&"dog_fang": Form.BONE,
 	# 살·점액·독주머니(젖은 주머니와 웅덩이)
 	&"spore_sac": Form.FLESH, &"toad_gland": Form.FLESH, &"venom_sac": Form.FLESH, &"venom_gland": Form.FLESH,
 	&"mimic_tongue": Form.FLESH, &"frog_slime": Form.FLESH, &"trap_nectar": Form.FLESH,
@@ -45,17 +47,19 @@ const FORMS := {
 	&"flint_spearhead": Form.STONE, &"ochre_paint": Form.STONE, &"sling_stone": Form.STONE,
 	# 핵(속에서 빛나며 뛰는 심장 같은 덩어리)
 	&"mother_core": Form.CORE, &"maw_core": Form.CORE, &"sphinx_core": Form.CORE, &"kingdom_core": Form.CORE,
-	&"ruin_core": Form.CORE, &"reko_core": Form.CORE, &"cho_core": Form.CORE,
+	&"ruin_core": Form.CORE, &"reko_core": Form.CORE, &"cho_core": Form.CORE, &"warden_core": Form.CORE,
 	# 천·붕대·실(풀려 나온 두루마리)
 	&"old_bandage": Form.CLOTH, &"turban_cloth": Form.CLOTH, &"spider_silk": Form.CLOTH, &"sling_cord": Form.CLOTH,
 	# 쇠붙이 부품(톱니바퀴와 볼트·너트)
 	&"scrap_parts": Form.GEAR, &"spider_leg_part": Form.GEAR, &"drone_rotor": Form.GEAR, &"cooling_fin": Form.GEAR,
 	&"turret_barrel": Form.GEAR, &"scrap_chunk": Form.GEAR, &"gold_bolt": Form.GEAR, &"ruin_gear": Form.GEAR,
 	&"windup_key": Form.GEAR, &"oneeye_lens": Form.GEAR,
+	&"guard_button": Form.GEAR, &"shield_shard": Form.GEAR, &"jailer_keyring": Form.GEAR, &"taser_coil": Form.GEAR,
 	# 회로판·칩(모서리가 깨진 기판)
 	&"broken_circuit": Form.CIRCUIT, &"glitch_chip": Form.CIRCUIT, &"drone_lens": Form.CIRCUIT,
+	&"broken_radio": Form.CIRCUIT, &"visor_glass": Form.CIRCUIT, &"searchlight_lens": Form.CIRCUIT,
 	# 전지(쇠 마개와 빛나는 띠가 있는 원통 전지)
-	&"mini_battery": Form.CELL, &"shock_cell": Form.CELL, &"magnet_core": Form.CELL,
+	&"mini_battery": Form.CELL, &"shock_cell": Form.CELL, &"magnet_core": Form.CELL, &"stun_cell": Form.CELL,
 	# 조립 블록(돌기 달린 2×4 블록과 옆으로 누운 1×2 블록)
 	&"soldier_brick": Form.BLOCK, &"assembly_core": Form.BLOCK, &"tiny_brick": Form.BLOCK, &"shiny_stud": Form.BLOCK,
 	&"merge_seam": Form.BLOCK, &"big_brick": Form.BLOCK, &"ouch_brick": Form.BLOCK, &"bag_strap": Form.BLOCK,
@@ -66,6 +70,7 @@ const FORMS := {
 	&"cursed_amulet": Form.TRINKET, &"old_gold_coin": Form.TRINKET, &"priest_mask": Form.TRINKET,
 	&"wood_mask_shard": Form.TRINKET, &"guard_badge": Form.TRINKET, &"golden_parcel": Form.TRINKET,
 	&"bone_mask": Form.TRINKET, &"chief_chili": Form.TRINKET,
+	&"guard_badge_7": Form.TRINKET, &"golden_whistle": Form.TRINKET,
 }
 
 ## 형태군마다 이름표 높이(m, 모양 위)

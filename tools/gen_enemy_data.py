@@ -837,6 +837,8 @@ SPECIES += __import__("gen_enemy_data_city").SPECIES
 SPECIES += __import__("gen_enemy_data_parego").SPECIES
 # 6지역 식시티(옛날 세상): 표는 tools/gen_enemy_data_sik.py에 따로 둔다.
 SPECIES += __import__("gen_enemy_data_sik").SPECIES
+# 7지역 잿빛 감옥(교도관): 표는 tools/gen_enemy_data_prison.py에 따로 둔다.
+SPECIES += __import__("gen_enemy_data_prison").SPECIES
 
 DATA_FIELDS = [
     "id", "display_name", "family", "threat_tier", "combat_role", "description", "in_catalog", "model_id", "appears",

@@ -22,6 +22,8 @@ var encounters_node: SikEncounters
 var arena: GochujangArena
 ## 블록성 안뜰로 돌아가는 포탈(「거대 렉오」를 쓰러뜨린 캐릭터에게만 보인다)
 var return_portal: RegionPortal
+## 7지역 「잿빛 감옥」으로 가는 포탈(고인돌 제단 앞, 초~고추장을 쓰러뜨린 캐릭터에게만 보인다)
+var prison_portal: RegionPortal
 var gate_supply: SupplyPoint
 
 var _current_area: StringName = &""
@@ -57,6 +59,7 @@ func _ready() -> void:
 	decor.finish()
 	_place_return_portal()
 	_place_beacons()
+	_place_prison_portal()
 	decor.structures.add_to_group(RegionEncounters.NAV_SOURCE_GROUP)
 	encounters_node = SikEncounters.new()
 	encounters_node.name = "Encounters"
@@ -77,6 +80,21 @@ func _place_return_portal() -> void:
 	return_portal.position = terrain.point_at(at)
 	return_portal.rotation.y = PI
 	add_child(return_portal)
+
+
+## 7지역 「잿빛 감옥」으로 가는 포탈: 고인돌 제단 앞 거점 옆. 「초~고추장」을 쓰러뜨린 캐릭터에게만 보이고 그 캐릭터만 탄다.
+## 앞(+Z)이 거점 쪽을 본다. 감옥에서 탈옥해 돌아오면 이 포탈 앞에 선다.
+func _place_prison_portal() -> void:
+	prison_portal = RegionPortal.new()
+	prison_portal.name = "PrisonPortal"
+	prison_portal.required_boss = RegionDB.unlock_boss(RegionDB.PRISON)
+	prison_portal.destination = RegionDB.PRISON
+	var front: Vector2 = SikLayout.BEACONS[&"altar_front"]
+	var at := front + Vector2(10, 4)
+	prison_portal.position = terrain.point_at(at)
+	var look := front - at
+	prison_portal.rotation.y = atan2(look.x, look.y)
+	add_child(prison_portal)
 
 
 func _place_beacons() -> void:
@@ -140,8 +158,11 @@ func default_respawn() -> Transform3D:
 	return return_portal.exit_transform() if return_portal else Transform3D(Basis(), terrain.point_at(SikLayout.VILLAGE))
 
 
-## 파레고에서 오면 움집 마을의 포탈 앞에, 제단 밑(식#@싯2347..?티)에서 올라오면 고인돌 제단 앞 거점에 선다.
+## 파레고에서 오면 움집 마을의 포탈 앞에, 제단 밑(식#@싯2347..?티)에서 올라오면 고인돌 제단 앞 거점에,
+## 잿빛 감옥에서 탈옥해 오면 제단 앞의 감옥 포탈 앞에 선다.
 func arrival_transform(from_region: StringName) -> Transform3D:
+	if from_region == RegionDB.PRISON and prison_portal:
+		return prison_portal.exit_transform()
 	if from_region == RegionDB.SIK_DEEP:
 		var sp := altar_supply()
 		if sp:
@@ -150,7 +171,7 @@ func arrival_transform(from_region: StringName) -> Transform3D:
 
 
 func arrival_point(from_region: StringName) -> SupplyPoint:
-	if from_region == RegionDB.SIK_DEEP and altar_supply():
+	if (from_region == RegionDB.SIK_DEEP or from_region == RegionDB.PRISON) and altar_supply():
 		return altar_supply()
 	return gate_supply
 

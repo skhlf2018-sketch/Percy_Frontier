@@ -8,7 +8,7 @@ const TARGETS := {&"normal": 250, &"rare": 50, &"boss": 12}
 const NAMES := {&"normal": "일반", &"rare": "희귀", &"boss": "보스"}
 ## 지역별 목표(기획서 §25.3: 한 번에 다 만들지 않고 지역별로 채운다). 문서의 「지역별 배분」 표와 같다.
 ## 지금 만든 지역만 적는다(1지역 퍼시 외곽권, 2지역 세디아 — 대피라미드 안은 세디아에 센다, 3지역 써디 정글,
-## 4지역 포르스 시티 — 기계성 안은 포르스 시티에 센다, 5지역 파레고, 6지역 식시티).
+## 4지역 포르스 시티 — 기계성 안은 포르스 시티에 센다, 5지역 파레고, 6지역 식시티, 7지역 잿빛 감옥).
 const REGION_TARGETS := {
 	&"percy_outskirts": {&"normal": 20, &"rare": 4, &"boss": 1},
 	&"sedia": {&"normal": 22, &"rare": 4, &"boss": 1},
@@ -16,6 +16,7 @@ const REGION_TARGETS := {
 	&"city": {&"normal": 22, &"rare": 5, &"boss": 1},
 	&"parego": {&"normal": 22, &"rare": 5, &"boss": 1},
 	&"sikcity": {&"normal": 22, &"rare": 5, &"boss": 1},
+	&"prison": {&"normal": 22, &"rare": 5, &"boss": 1},
 }
 ## 이 빌드에 있는 종이 사는 지역(도감 지역별 현황). 새 종을 만들면 여기에 적는다(테스트가 빠진 종을 찾는다).
 const SPECIES_REGION := {
@@ -52,6 +53,9 @@ const SPECIES_REGION := {
 	&"cho_gochujang": &"sikcity",
 	# 식시티 고인돌 제단 밑 「식#@싯2347..?티」의 공룡(식시티에 센다)
 	&"tri_horn": &"sikcity", &"club_tail": &"sikcity", &"long_neck": &"sikcity",
+	# 7지역 잿빛 감옥(이름은 임시): 교도관(전부 Lv 145~180)과 보스 「교도관 대표」
+	&"patrol_guard": &"prison", &"guard_dog": &"prison", &"shock_guard": &"prison", &"shield_guard": &"prison",
+	&"tower_gunner": &"prison", &"head_jailer": &"prison", &"warden_chief": &"prison",
 }
 ## 보스 등급(패리가 안 통하고 보스 체력바가 뜬다)이지만 지역 보스가 아닌 부하 보스. 카탈로그에서는 일반으로 센다
 ## (보스 12종 = 기본 12개 지역마다 1종, 기획서 §16.1).

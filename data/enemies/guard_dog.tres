@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"dog_bite"
+display_name = "물어뜯기"
+kind = 0
+max_range = 2.0
+windup = 0.4
+active_time = 0.15
+recovery = 0.5
+cooldown = 1.2
+damage = 44
+reach = 2.0
+hit_angle_deg = 70
+knockback = 2
+bleed_buildup = 25
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"dog_pounce"
+display_name = "덮치기"
+kind = 1
+parryable = false
+min_range = 3.0
+max_range = 9.0
+windup = 0.7
+active_time = 0.45
+recovery = 0.7
+cooldown = 3.8
+damage = 52
+reach = 1.5
+hit_angle_deg = 60
+move_speed = 15
+knockback = 6
+
+[resource]
+script = ExtResource("2_data")
+id = &"guard_dog"
+display_name = "감시견"
+family = "교도관"
+threat_tier = 0
+combat_role = "빠른 추적·냄새"
+description = "가시 박힌 목줄을 찬 검은 큰 개. 손전등은 없지만 코가 좋아 숨은 사람도 가까우면(6m) 냄새로 찾아내고 크게 짖어 경보를 울린다 — 사물함에 숨어도 개가 다가오면 들킨다. 아주 빨라서 달려 도망치기 어렵다. 물고(막을 수 있다, 피를 흘린다), 덮친다(막을 수 없다). 목줄 바로 아래 목이 약점이다."
+model_id = &"guard_dog"
+max_hp = 2200
+defense = 0.06
+walk_speed = 2.2
+run_speed = 8.6
+turn_speed_deg = 520
+poise = 40
+stagger_duration = 0.9
+mass_kg = 55
+sight_range = 22
+sight_fov_deg = 200
+proximity_sense = 3.5
+hearing_mult = 1.6
+leash_radius = 60
+level = 152
+xp_reward = 42000
+resonance_on_kill = 12
+ammo_drop_chance = 0.35
+heal_drop_chance = 0.1
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

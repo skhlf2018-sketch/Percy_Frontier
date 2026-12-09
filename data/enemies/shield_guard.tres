@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"shield_bash"
+display_name = "방패 후려치기"
+kind = 0
+max_range = 2.6
+windup = 0.6
+active_time = 0.18
+recovery = 0.7
+cooldown = 1.8
+damage = 55
+reach = 2.5
+hit_angle_deg = 80
+knockback = 6
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"shield_charge"
+display_name = "방패 돌진"
+kind = 2
+parryable = false
+min_range = 4.0
+max_range = 14.0
+windup = 1.0
+active_time = 0.9
+recovery = 0.8
+cooldown = 5.5
+damage = 62
+reach = 1.8
+hit_angle_deg = 60
+move_speed = 11
+knockback = 9
+wall_stun = 2.2
+
+[resource]
+script = ExtResource("2_data")
+id = &"shield_guard"
+display_name = "방패 교도관"
+family = "교도관"
+threat_tier = 0
+combat_role = "정면 방패·돌진"
+description = "안면 가리개 헬멧을 쓰고 몸을 다 가리는 진압 방패를 든 덩치 큰 교도관. 앞에서 쏘거나 베면 방패가 거의 다 막는다(방패는 깨지지 않는다) — 옆이나 뒤로 돌아가라. 방패로 후려치고(막을 수 있다), 방패를 앞세워 곧게 들이받는다(막을 수 없다, 벽에 부딪히면 잠깐 휘청인다). 등의 무전기 배낭이 약점이다. 느리다."
+model_id = &"shield_guard"
+max_hp = 3600
+defense = 0.2
+walk_speed = 1.3
+run_speed = 4.6
+turn_speed_deg = 200
+poise = 220
+stagger_duration = 1.0
+mass_kg = 120
+sight_range = 26
+sight_fov_deg = 110
+proximity_sense = 2.6
+hearing_mult = 1.2
+leash_radius = 60
+level = 165
+xp_reward = 52000
+resonance_on_kill = 14
+ammo_drop_chance = 0.5
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

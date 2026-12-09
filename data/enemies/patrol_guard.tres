@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"baton_strike"
+display_name = "곤봉 내려치기"
+kind = 0
+max_range = 2.5
+windup = 0.55
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.5
+damage = 48
+reach = 2.4
+hit_angle_deg = 70
+knockback = 3
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"shoulder_rush"
+display_name = "어깨 밀치기"
+kind = 1
+parryable = false
+min_range = 2.5
+max_range = 7.0
+windup = 0.8
+active_time = 0.4
+recovery = 0.8
+cooldown = 4.5
+damage = 54
+reach = 1.6
+hit_angle_deg = 50
+move_speed = 12
+knockback = 7
+
+[resource]
+script = ExtResource("2_data")
+id = &"patrol_guard"
+display_name = "순찰 교도관"
+family = "교도관"
+threat_tier = 0
+combat_role = "순찰·손전등"
+description = "짙은 잿빛 제복에 챙 모자를 눌러쓴 교도관. 왼손의 손전등으로 앞을 비추며 정해진 길을 천천히 돈다. 손전등 불빛 안이나 밝은 곳에 서 있으면 들킨다 — 불빛이 닿지 않는 어둠이나 사물함·환기구에 숨어라. 들키면 호루라기를 불어 경보를 울린다. 곤봉으로 내려치고(막을 수 있다), 어깨로 밀쳐 들이받는다(막을 수 없다). 가슴의 무전기가 약점이다."
+model_id = &"patrol_guard"
+max_hp = 2600
+defense = 0.12
+walk_speed = 1.5
+run_speed = 5.4
+turn_speed_deg = 320
+poise = 70
+stagger_duration = 0.9
+mass_kg = 90
+sight_range = 26
+sight_fov_deg = 120
+proximity_sense = 2.6
+hearing_mult = 1.3
+leash_radius = 60
+level = 145
+xp_reward = 38000
+resonance_on_kill = 12
+ammo_drop_chance = 0.45
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

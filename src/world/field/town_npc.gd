@@ -50,6 +50,11 @@ const VILLAGE_NPCS := {
 		"look": {"build": 2, "skin": 3, "hair_style": 3, "hair_color": 0, "outfit": 4, "accent": 0, "gear": 1}},
 	&"sik_changer": {"region": RegionDB.SIKCITY, "service": &"changer", "name": "조개", "role": "금전점 · 돈 바꾸기",
 		"look": {"build": 1, "skin": 2, "hair_style": 1, "hair_color": 0, "outfit": 7, "accent": 4, "gear": 0}},
+	# 7지역 잿빛 감옥의 죄수 은신처: 먼저 갇혀 있던 죄수들(이름은 임시).
+	&"prison_smith": {"region": RegionDB.PRISON, "service": &"forge", "name": "땜쟁이", "role": "대장장이 · 은신처 대장간",
+		"look": {"build": 2, "skin": 1, "hair_style": 0, "hair_color": 2, "outfit": 2, "accent": 3, "gear": 1}},
+	&"prison_changer": {"region": RegionDB.PRISON, "service": &"changer", "name": "동전쥐", "role": "금전점 · 돈 바꾸기",
+		"look": {"build": 0, "skin": 2, "hair_style": 2, "hair_color": 3, "outfit": 5, "accent": 1, "gear": 0}},
 }
 
 var npc_id: StringName

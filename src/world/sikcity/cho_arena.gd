@@ -44,6 +44,8 @@ var cleared_at_start: int = 0
 var cleared_intruders: int = 0
 ## 식시티로 돌아가는 포탈(초~고추장을 쓰러뜨린 캐릭터에게만 보인다)
 var portal: RegionPortal
+## 7지역 「잿빛 감옥」으로 가는 포탈(돌아가는 포탈 옆, 초~고추장을 쓰러뜨린 캐릭터에게만 보인다)
+var prison_portal: RegionPortal
 
 ## 되살아날 때 나온 스포츠카 / 되살리기 연출 / 되살아난 횟수(테스트용)
 var cars: Array[Enemy] = []
@@ -70,6 +72,12 @@ func setup(w: RegionWorld, floor_rect: Rect2, gate_at: Vector3, gate_w: float, g
 	portal.position = Vector3(center.x, 0.0, rect.position.y + 7.0)
 	# 앞(+Z)이 둥지 가운데(남쪽)를 본다.
 	portal.rotation.y = 0.0
+	prison_portal = RegionPortal.new()
+	prison_portal.name = "PrisonPortal"
+	prison_portal.required_boss = BOSS_ID
+	prison_portal.destination = RegionDB.PRISON
+	prison_portal.position = Vector3(center.x + 12.0, 0.0, rect.position.y + 7.0)
+	prison_portal.rotation.y = 0.0
 
 
 func _ready() -> void:
@@ -77,6 +85,8 @@ func _ready() -> void:
 		add_child(gate)
 	if portal and portal.get_parent() == null:
 		add_child(portal)
+	if prison_portal and prison_portal.get_parent() == null:
+		add_child(prison_portal)
 	if world == null:
 		return
 	if not GameState.boss_defeated(BOSS_ID):
@@ -300,7 +310,8 @@ func _on_boss_died(_e: Enemy) -> void:
 		var at := boss.global_position + Vector3(0, 0, 6.0) if is_instance_valid(boss) else center
 		GameState.set_boss_loot(BOSS_ID, true)
 		_place_loot(Vector2(at.x, at.z))
-		GameEvents.notify("둥지 북쪽에 포탈이 열렸다 — 식시티 고인돌 제단으로 돌아가는 길(E로 탄다)", GameEvents.NoticeKind.INFO)
+		GameEvents.notify("둥지 북쪽에 포탈 둘이 열렸다 — 식시티 고인돌 제단으로 돌아가는 길, 그리고 7지역 「%s」로 가는 길(E로 탄다)" %
+			RegionDB.region_name(RegionDB.PRISON), GameEvents.NoticeKind.INFO)
 	boss_defeated.emit(first)
 
 
