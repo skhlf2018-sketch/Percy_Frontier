@@ -117,3 +117,38 @@ func test_dropping_the_lure_before_the_ghost_takes_it() -> void:
 	assert_not_null(it)
 	await _finish_story()
 	_check_loadout_ok("버린 뒤")
+
+
+## 둥지 앞 거점에서 쉬고 둥지에서 쓰러지면 둥지 앞에서 다시 시작한다(둥지 안이 아니다). 초~고추장은 처음으로 돌아가고 문이 열린다.
+func test_rest_at_den_front_then_die_in_den_respawns_outside() -> void:
+	var doc := preload("res://tests/integration/test_city.gd").doc_with(FIVE.duplicate(), RegionDB.SIK_DEEP, "Supply_deep_landing")
+	(doc.game.state as Dictionary)["story"] = ["gochu_ghost_seen"]
+	game = GAME.instantiate()
+	game.mode = Game.Mode.FIELD
+	game.load_doc = doc
+	runner.add_child(game)
+	await wait_physics_frames(6)
+	var deep := game.sikdeep
+	assert_eq(game.checkpoint_point, deep.landing_supply)
+	# 둥지 앞 거점으로 걸어와 쉰다(여기서는 자리를 옮긴다)
+	game.player.global_position = deep.den_supply.global_position + Vector3(0, 0.3, 2.0)
+	game.player.velocity = Vector3.ZERO
+	await wait_physics_frames(6)
+	game.rest_at(game.player, deep.den_supply)
+	assert_eq(game.checkpoint_point, deep.den_supply, "둥지 앞이 부활 지점")
+	# 둥지에 들어가 싸움을 시작한다
+	var arena := deep.arena
+	var spot := arena.center + Vector3(0, 0.3, 12.0)
+	game.player.global_position = spot
+	await _hold_until(func() -> bool: return arena.fighting, 120, spot)
+	assert_true(arena.fighting)
+	assert_true(arena.is_gate_locked())
+	game.player.stats.take_damage(99999.0)
+	await wait_seconds(Game.RESPAWN_DELAY + 0.8)
+	assert_true(game.player.alive, "다시 살아났다")
+	assert_false(arena.fighting)
+	assert_false(arena.is_gate_locked(), "문이 열렸다")
+	assert_lt(game.player.global_position.distance_to(deep.den_supply.global_position), 6.0, "둥지 앞에서 다시 시작")
+	assert_false(arena.contains(game.player.global_position), "둥지 안이 아니다")
+	assert_near(arena.boss.health_ratio(), 1.0, 0.0001, "초~고추장 체력 가득")
+	assert_eq(game.region.region_id(), RegionDB.SIK_DEEP)

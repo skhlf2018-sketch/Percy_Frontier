@@ -164,3 +164,7 @@ func test_dinos_chase_through_the_maze_without_clipping() -> void:
 	print("[QA2] 공룡 ", dinos.size(), "마리, 40초 뒤 12m 안 ", near, "마리, 가장 가까운 ", snappedf(closest, 0.1), "m, 벽 속/땅 밑: ", bad.size())
 	assert_eq(bad.size(), 0, "벽 속·땅 밑으로 빠진 공룡: %s" % str(bad.slice(0, 5)))
 	assert_gt(near, 0, "쫓아온 공룡이 있다")
+	# 뒷정리: 다음 시험에 물리 충돌 정보가 남지 않게 공룡을 먼저 치운다.
+	for g in deep.groups:
+		g.despawn_all()
+	await wait_physics_frames(10)
