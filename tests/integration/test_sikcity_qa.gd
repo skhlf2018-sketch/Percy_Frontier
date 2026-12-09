@@ -29,6 +29,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	await _settle_bakes()
 	if GameEvents.announcement.is_connected(_on_banner):
 		GameEvents.announcement.disconnect(_on_banner)
 	if GameEvents.notice.is_connected(_on_notice):
@@ -55,6 +56,24 @@ func _on_notice(text: String, _kind: int) -> void:
 	_notices.append(text)
 
 
+## 게임을 치우기 전에 길찾기 굽기가 끝나길 기다린다(굽는 도중에 월드가 사라지면 엔진이 지난 호출 오류를 남긴다).
+func _settle_bakes() -> void:
+	if not is_instance_valid(game) or game.region == null:
+		return
+	for i in 600:
+		var r: Node = game.region
+		var done := true
+		if r.has_method("is_baked"):
+			done = bool(r.call("is_baked"))
+		var enc: Variant = r.get("encounters_node")
+		if done and enc != null and (enc as Object).has_method("is_baked"):
+			done = bool((enc as Object).call("is_baked"))
+		if done:
+			break
+		await wait_physics_frames(1)
+	await wait_physics_frames(4)
+
+
 func _start(region: StringName, checkpoint: String, flags: Array = [], doc_in: Dictionary = {}) -> void:
 	var doc := doc_in
 	if doc.is_empty():
@@ -65,6 +84,8 @@ func _start(region: StringName, checkpoint: String, flags: Array = [], doc_in: D
 	game.mode = Game.Mode.FIELD
 	game.load_doc = doc
 	runner.add_child(game)
+	# 고인돌 제단은 Lv 120부터 열린다(사장님 결정).
+	GameState.progress.level = maxi(GameState.progress.level, GochujangArena.MIN_LEVEL)
 	await wait_physics_frames(6)
 
 
@@ -277,9 +298,9 @@ func test_walk_every_branch_cell_reachable_by_walking() -> void:
 	assert_eq(stuck.size(), 0, "막힌 곳 없음: %s" % str(stuck))
 
 
-# --- 3. 아래에서 죽기·덩굴·구멍 ---
+# --- 3. 아래에서 죽기·보급(덩굴 출구는 없다) ---
 
-func test_die_below_respawn_vine_and_hole_after_real_fall() -> void:
+func test_die_below_repeatedly_respawn_and_resupply_after_real_fall() -> void:
 	await _start(RegionDB.SIKCITY, "Supply_altar_front")
 	var arena := await _chief_dead_with_lure()
 	arena.lure.interact(game.player)
@@ -300,18 +321,24 @@ func test_die_below_respawn_vine_and_hole_after_real_fall() -> void:
 	assert_eq(game.region.region_id(), RegionDB.SIK_DEEP)
 	var land := deep.landing_supply.global_position
 	assert_lt(game.player.global_position.distance_to(land), 6.0, "떨어진 자리에서 부활")
-	# 덩굴 → 제단 앞 → 구멍으로 다시 아래로
-	assert_true(game.use_portal(game.player, deep.vine_exit))
-	ok = await _hold_until(func() -> bool: return game.sikcity != null, 30)
-	assert_true(ok, "올라왔다")
-	var sk := game.sikcity
-	assert_not_null(sk.arena.fall_hole, "제단 앞에 꺼진 구멍(연출을 본 캐릭터)")
-	assert_null(sk.arena.chief, "고~추장이 다시 나오지 않는다")
-	assert_true(game.use_portal(game.player, sk.arena.fall_hole))
-	ok = await _hold_until(func() -> bool: return game.sikdeep != null and game.region.region_id() == RegionDB.SIK_DEEP, 30)
-	assert_true(ok, "구멍으로 다시 내려갔다")
-	assert_eq(game.checkpoint_point, game.sikdeep.landing_supply)
-	# 오르내리며 같은 알림이 되풀이되지 않는다(발견은 한 번)
+	# 덩굴 출구는 없다(사장님 결정): 아래에서 계속 죽어도 떨어진 자리에서 살아나고, 거기서 쉬면 탄약·HP가 채워진다.
+	assert_null(deep.find_child("VineExit", true, false), "덩굴 출구는 없다")
+	for round in 3:
+		_place(game.player, Vector3(far.x, 0.3, far.y))
+		await wait_physics_frames(2)
+		game.player.stats.take_damage(999999.0)
+		await wait_seconds(Game.RESPAWN_DELAY + 0.8)
+		assert_true(game.player.alive, "%d번째 죽음 뒤에도 살아난다" % (round + 1))
+		assert_eq(game.region.region_id(), RegionDB.SIK_DEEP)
+		assert_lt(game.player.global_position.distance_to(land), 6.0, "%d번째도 떨어진 자리에서 부활" % (round + 1))
+	# 거점에서 쉬면 탄약이 채워진다(아래에서 탄약이 바닥나도 막히지 않는다).
+	var primary := game.player.weapons.primary
+	game.player.ammo.counts[primary.ammo_type] = 0
+	game.player._last_combat = -1000.0
+	game.rest_at(game.player, deep.landing_supply)
+	assert_gt(int(game.player.ammo.counts[primary.ammo_type]), 0, "쉬면 탄약이 채워진다")
+	assert_eq(game.player.stats.hp, game.player.stats.max_hp)
+	# 오르내림이 없어도 알림은 한 번뿐이다(발견은 한 번)
 	var count := 0
 	for b in _banners:
 		if b.contains("새 지역 · 식#@싯2347..?티"):
@@ -333,6 +360,7 @@ func test_quit_during_fall_then_reload_is_not_stuck() -> void:
 	assert_false(game.save_to("slot1"))
 	# 연출 한가운데(떨어지는 중)에서 꺼진다.
 	await _hold_until(func() -> bool: return game.ghost_fall != null and game.ghost_fall.t > 1.5, 200)
+	await _settle_bakes()
 	game.queue_free()
 	await wait_frames(3)
 	GameState.reset_session()
@@ -369,6 +397,7 @@ func test_quit_after_fall_reload_below_and_save_menu_summary() -> void:
 	assert_true(game.save_to("slot1"), "아래에서 저장된다 (%s)" % game.save_block_reason())
 	var doc := SaveSystem.read("slot1")
 	assert_eq(String(doc.game.region), "sikcity_deep")
+	await _settle_bakes()
 	game.queue_free()
 	await wait_frames(3)
 	GameState.reset_session()
@@ -377,3 +406,49 @@ func test_quit_after_fall_reload_below_and_save_menu_summary() -> void:
 	assert_true(GochuGhostFall.seen())
 	assert_eq(game.checkpoint_point, game.sikdeep.landing_supply)
 	assert_false(GameState.owns_named(SikDrops.lure_name()))
+
+
+# --- 6. 고인돌 제단은 Lv 120부터(사장님 결정) ---
+
+func test_altar_door_note_and_no_entry_at_level_119() -> void:
+	await _start(RegionDB.SIKCITY, "Supply_altar_front")
+	GameState.progress.level = GochujangArena.MIN_LEVEL - 1
+	var arena := game.sikcity.arena
+	_notices.clear()
+	# 문 앞(밖)에 선다.
+	var gate_front := arena.gate_center + Vector3(0, 0.3, 4.0)
+	_place(game.player, gate_front)
+	await _hold(90, gate_front)
+	print("[QA] Lv 119 문 앞 알림: ", _notices)
+	var found := false
+	for n in _notices:
+		if n.contains("고인돌 제단은 잠겨 있다") and n.contains("Lv 120"):
+			found = true
+	assert_true(found, "문 앞에서 알림이 뜬다")
+	assert_true(arena.level_locked())
+	assert_true(arena.is_gate_locked(), "문이 닫혀 있다")
+	# 들어가 보려 해도 못 들어간다: 문 쪽으로 걸어 본다.
+	var start := game.player.global_position
+	Input.action_press(&"move_forward")
+	var inside := false
+	for i in 240:
+		var d := arena.center - game.player.global_position
+		game.player.yaw = atan2(-d.x, -d.z)
+		game.player.stats.hp = game.player.stats.max_hp
+		await wait_physics_frames(1)
+		if arena.player_inside(game.player):
+			inside = true
+			break
+	Input.action_release(&"move_forward")
+	assert_false(inside, "Lv 119는 제단 안으로 들어갈 수 없다")
+	assert_false(arena.fighting)
+	assert_true(arena.active_boss().dormant, "고~추장은 깨어나지 않는다")
+	# 레벨이 되면 문이 열리고 들어가면 싸움이 시작된다.
+	GameState.progress.level = GochujangArena.MIN_LEVEL
+	await _hold(10)
+	assert_false(arena.is_gate_locked(), "Lv 120이 되면 문이 열린다")
+	var spot := arena.center + Vector3(0, 0.3, 20.0)
+	_place(game.player, spot)
+	var ok := await _hold_until(func() -> bool: return arena.fighting, 120, spot)
+	assert_true(ok, "Lv 120이면 싸움이 시작된다")
+	print("[QA] 문에서 시작 거리: ", snappedf(start.distance_to(arena.gate_center), 0.1))

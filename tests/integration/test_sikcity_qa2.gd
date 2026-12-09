@@ -19,6 +19,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	await _settle_bakes()
 	if is_instance_valid(game):
 		game.queue_free()
 	runner.get_tree().paused = false
@@ -32,6 +33,24 @@ func after_each() -> void:
 	GameState.reset_session()
 
 
+## 게임을 치우기 전에 길찾기 굽기가 끝나길 기다린다(굽는 도중에 월드가 사라지면 엔진이 지난 호출 오류를 남긴다).
+func _settle_bakes() -> void:
+	if not is_instance_valid(game) or game.region == null:
+		return
+	for i in 600:
+		var r: Node = game.region
+		var done := true
+		if r.has_method("is_baked"):
+			done = bool(r.call("is_baked"))
+		var enc: Variant = r.get("encounters_node")
+		if done and enc != null and (enc as Object).has_method("is_baked"):
+			done = bool((enc as Object).call("is_baked"))
+		if done:
+			break
+		await wait_physics_frames(1)
+	await wait_physics_frames(4)
+
+
 func _start(region: StringName, checkpoint: String, flags: Array = []) -> void:
 	var doc := preload("res://tests/integration/test_city.gd").doc_with(FIVE.duplicate(), region, checkpoint)
 	var st: Dictionary = doc.game.state
@@ -40,6 +59,8 @@ func _start(region: StringName, checkpoint: String, flags: Array = []) -> void:
 	game.mode = Game.Mode.FIELD
 	game.load_doc = doc
 	runner.add_child(game)
+	# 고인돌 제단은 Lv 120부터 열린다(사장님 결정).
+	GameState.progress.level = maxi(GameState.progress.level, GochujangArena.MIN_LEVEL)
 	await wait_physics_frames(6)
 
 
