@@ -138,7 +138,7 @@ static func build(id: StringName, amount: int) -> LootMesh.View:
 	# 무기 빛기둥(일반 1.1m)보다 낮고 옅다. 등급이 높을수록 조금 높고 진하다.
 	var spec := Vector3(0.5 + 0.9 * lv, 0.05 + 0.08 * lv, 0.1 + 0.25 * lv)
 	v.setup(build_model(id), label_text(id, amount), ItemDB.tier_color_of(id), spec,
-		LABEL_Y[clampi(form, 0, LABEL_Y.size() - 1)], ItemDB.display_tier_of(id))
+		LABEL_Y[clampi(form, 0, LABEL_Y.size() - 1)], tier)
 	v.form = form
 	if form == Form.CORE:
 		v.pulse = true

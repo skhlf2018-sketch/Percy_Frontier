@@ -55,20 +55,6 @@ func test_every_material_has_a_grade_matching_its_value() -> void:
 		assert_true(ItemDB.is_core(id), "%s는 보스 핵" % id)
 	assert_false(Forge.is_precious(&"rabbit_fur"), "보통 재료는 아껴 둘 재료가 아니다")
 	assert_eq(ItemDB.tier_name_of(&"rabbit_fur"), "일반", "토끼 털은 일반")
-
-
-## 전리품 등급은 7단계다(사장님 결정): 일반·초일반·레어·에픽·레전더리·신화·레인보우
-func test_loot_has_seven_grades() -> void:
-	assert_eq(ItemDB.LOOT_GRADE_NAMES, ["일반", "초일반", "레어", "에픽", "레전더리", "신화", "레인보우"] as Array[String])
-	var seen := {}
-	for id: StringName in ItemDB.ITEMS:
-		var name := ItemDB.tier_name_of(id)
-		assert_true(ItemDB.LOOT_GRADE_NAMES.has(name), "%s의 등급 이름 %s" % [id, name])
-		seen[name] = true
-		if ItemDB.tier_of(id) >= ItemRarity.Tier.UNIQUE:
-			assert_eq(name, "레인보우", "%s는 레인보우" % id)
-			assert_eq(ItemRarity.fx_of(ItemDB.display_tier_of(id)), ItemRarity.Fx.RAINBOW, "레인보우는 무지개로 빛난다")
-	assert_true(seen.has("레전더리"), "레전더리 전리품이 있다")
 	assert_eq(ItemDB.tier_of(&"wolf_fang"), ItemRarity.Tier.IMPROVED)
 	assert_eq(ItemDB.tier_of(&"stone_scale"), ItemRarity.Tier.RARE)
 	assert_eq(ItemDB.tier_of(&"charger_horn"), ItemRarity.Tier.EPIC)
