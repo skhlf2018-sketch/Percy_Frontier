@@ -287,6 +287,9 @@ func test_submerge_travels_underground_and_bursts_under_player() -> void:
 	if boss._attack:
 		boss._end_attack(false)
 	boss._set_state(Enemy.State.CHASE)
+	# 솟구치기(피해 120)에 맞아도 쓰러지지 않게 체력을 넉넉히 둔다. 레벨 1(체력 100)은 한 방에 쓰러져, 보스가 표적을 잃고 가만히 선
+	# 상태로 돌아가는 바람에(표적 확인 시점이 판마다 달라) 「박혀 있는 동안 턱살이 드러난다」가 가끔 실패했다.
+	p.stats.max_hp = 1000.0
 	p.stats.hp = p.stats.max_hp
 	var hp0 := p.stats.hp
 	boss._force_attack(&"submerge")
