@@ -140,6 +140,28 @@ func test_dropping_the_lure_before_the_ghost_takes_it() -> void:
 	_check_loadout_ok("버린 뒤")
 
 
+## 고~추장의 고추장에 불이 붙은 채(체력이 거의 없다) 무기를 주워도 연출 중에 불에 타 죽지 않는다(연출 중에는 다치지 않는다).
+func test_burning_player_does_not_die_during_the_fall() -> void:
+	await _start()
+	await _pick_up_lure()
+	game.player.stats.hp = 5.0
+	game.player.status.add_buildup(StatusEffects.Type.BURN, 500.0)
+	assert_true(game.player.status.is_active(StatusEffects.Type.BURN), "불이 붙었다")
+	var died := false
+	for i in 60 * 6:
+		await wait_physics_frames(1)
+		if not game.player.alive:
+			died = true
+			break
+		if game.sikdeep != null and not game.is_story_playing():
+			break
+		# 연출 중에는 체력을 되채우지 않는다(불에 닿은 그대로).
+	print("[QA3] 불붙은 채 연출: 죽음 ", died, " HP ", game.player.stats.hp, " 지역 ", game.region.region_id())
+	assert_false(died, "연출 중에는 불·독 같은 지속 피해로도 죽지 않는다")
+	await _finish_story()
+	assert_true(game.player.alive)
+
+
 ## 둥지 앞 거점에서 쉬고 둥지에서 쓰러지면 둥지 앞에서 다시 시작한다(둥지 안이 아니다). 초~고추장은 처음으로 돌아가고 문이 열린다.
 func test_rest_at_den_front_then_die_in_den_respawns_outside() -> void:
 	var doc := preload("res://tests/integration/test_city.gd").doc_with(FIVE.duplicate(), RegionDB.SIK_DEEP, "Supply_deep_landing")

@@ -1251,7 +1251,8 @@ func receive_area_damage(info: DamageInfo) -> void:
 
 
 func _take_raw_damage(amount: float) -> void:
-	if amount <= 0.0:
+	# 이야기 연출 중(story_lock)에는 불·독·출혈 같은 지속 피해로도 다치지 않는다(식시티 유령 연출 중에 불타 죽던 것을 막는다).
+	if amount <= 0.0 or story_lock:
 		return
 	stats.take_damage(amount)
 
