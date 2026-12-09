@@ -370,3 +370,54 @@ func test_warden_fight_flow_rewards_and_escape() -> void:
 	assert_true(game.use_portal(game.player, ar.portal))
 	await wait_physics_frames(10)
 	assert_not_null(game.sikcity, "탈옥해서 식시티로 나왔다")
+
+
+## 수갑 던지기: 겨눈 줄 위에 있으면 맞아 끌려오고, 옆으로 비키면 안 맞는다. 탐조등 빛 안에 머물면 붙잡힌다.
+func test_warden_cuffs_and_searchlight() -> void:
+	await _start(doc_with(SIX, RegionDB.PRISON, "Supply_prison_drain"))
+	var pr := game.prison
+	await _quiet()
+	var ar := pr.arena
+	var boss := ar.active_boss()
+	var rc := PrisonLayout.arena_rect().get_center()
+	_put(game.player, rc + Vector2(0, 7), PI)
+	await wait_physics_frames(6)
+	assert_true(ar.fighting)
+	var cuff: EnemyAttackData = null
+	var light: EnemyAttackData = null
+	for a in boss.data.attacks:
+		if a.id == WardenBoss.CUFF_ID:
+			cuff = a
+		elif a.id == WardenBoss.LIGHT_ID:
+			light = a
+	assert_not_null(cuff)
+	assert_not_null(light)
+	# 대표의 스스로 하는 공격은 멈춰 두고 패턴 함수만 부른다(맞아도 쓰러지지 않게 체력을 넉넉히).
+	boss.process_mode = Node.PROCESS_MODE_DISABLED
+	game.player.stats.max_hp = 100000.0
+	game.player.stats.hp = 100000.0
+	boss.target = game.player
+	_put(boss, rc, PI)
+	boss._attack_dir = Vector3(0, 0, 1)
+	# 옆으로 비킨 자리(줄에서 6m)
+	_put(game.player, rc + Vector2(6, 7), PI)
+	await wait_physics_frames(1)
+	assert_false(boss._throw_cuffs(cuff, false), "옆으로 비키면 수갑이 빗나간다")
+	_put(boss, rc, PI)
+	_put(game.player, rc + Vector2(0, 8), PI)
+	await wait_physics_frames(1)
+	game.player.stats.hp = game.player.stats.max_hp
+	assert_true(boss._throw_cuffs(cuff, false), "겨눈 줄 위에 있으면 맞는다")
+	assert_eq(boss.pulls, 1, "끌려간다")
+	assert_true(game.player.is_in_forced_motion(), "대표 쪽으로 끌려가는 중")
+	# 탐조등: 빛 안에 CAUGHT_TIME 넘게 머물면 붙잡힌다
+	await wait_seconds(1.0)
+	game.player.stats.hp = game.player.stats.max_hp
+	assert_true(game.player.alive)
+	_put(boss, rc, PI)
+	_put(game.player, rc + Vector2(0, 8), PI)
+	await wait_physics_frames(1)
+	boss.light_at = Vector3(game.player.global_position.x, 0.0, game.player.global_position.z)
+	boss._update_light(0.5)
+	boss._update_light(0.5)
+	assert_eq(boss.light_catches, 1, "탐조등에 붙잡혔다")

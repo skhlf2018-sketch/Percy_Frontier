@@ -635,10 +635,11 @@ func test_cho_in_den_feast_rewards_portal_and_weapon() -> void:
 	assert_lt(game.player.global_position.distance_to(altar), 8.0, "고인돌 제단 앞")
 	assert_null(game.sikcity.arena.chief, "고~추장은 다시 나오지 않는다")
 	assert_eq(game.sikcity.boss_marker(), Vector2.INF)
-	# 7지역이 없어 다음 지역 포탈은 없다: 식시티의 보스 포탈은 파레고로 돌아가는 것 하나뿐(꺼진 구멍은 문).
+	# 식시티의 보스 포탈: 파레고로 돌아가는 것과 7지역 「세비」(감옥)로 가는 것(꺼진 구멍은 문). 감옥 포탈은 초~고추장을 깬 캐릭터에게 보인다.
 	var portals := game.sikcity.find_children("*", "RegionPortal", true, false).filter(
 		func(n: Node) -> bool: return not (n is RegionDoor))
-	assert_eq(portals.size(), 1)
+	assert_eq(portals.size(), 2)
+	assert_true(game.sikcity.prison_portal.is_open_for(game.player), "초~고추장을 쓰러뜨리면 세비 포탈이 보인다")
 
 
 ## 되살아난 뒤 쓰러지면 처음으로: 다시 250,000부터, 스포츠카는 사라지고, 되살아나기도 다시 한다(아직 못 깬 캐릭터).
