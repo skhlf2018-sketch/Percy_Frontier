@@ -837,8 +837,32 @@ func remove_from_bag(item: WeaponItem) -> bool:
 	return true
 
 
+## 시작 무기(칸마다). 손에 든 무기를 없앤 칸이 비지 않게 채울 때 쓴다.
+const STARTER_WEAPONS := {
+	WeaponItem.Slot.PRIMARY: &"rifle_bfa3",
+	WeaponItem.Slot.SECONDARY: &"pistol_bf9",
+	WeaponItem.Slot.MELEE: &"sword_survey",
+}
+
+
+## 손에 든 무기가 없어진 칸을 채운다(칸이 비면 무기 관리자가 멈춘다): 그 전에 들던 무기가 가방에 있으면 그것을,
+## 아니면 가방의 같은 칸 무기 하나를, 그것도 없으면 시작 무기를 준다.
+func _refill_slot(slot: int, previous: Dictionary) -> WeaponItem:
+	var before: WeaponItem = previous.get(slot)
+	if before != null and bag.has(before):
+		bag.erase(before)
+		return before
+	for i in bag.size():
+		if bag[i].slot() == slot:
+			var it := bag[i]
+			bag.remove_at(i)
+			return it
+	return WeaponItem.create(STARTER_WEAPONS[slot])
+
+
 ## 이 이름의 무기를 가방·손·창고 어디에 있든 모두 없앤다. 없앤 수를 돌려준다(식시티 유령이 고추장 무기를 가져간다).
-func remove_named_everywhere(item_name: String) -> int:
+## 손에 든 것을 없애면 그 칸은 previous(없앤 일이 있기 전의 손에 든 무기 칸→무기)나 가방·시작 무기로 채운다.
+func remove_named_everywhere(item_name: String, previous: Dictionary = {}) -> int:
 	var n := 0
 	for i in range(bag.size() - 1, -1, -1):
 		if bag[i].custom_name == item_name:
@@ -851,7 +875,7 @@ func remove_named_everywhere(item_name: String) -> int:
 	for slot: Variant in equipped.keys():
 		var it: WeaponItem = equipped[slot]
 		if it and it.custom_name == item_name:
-			equipped.erase(slot)
+			equipped[slot] = _refill_slot(int(slot), previous)
 			n += 1
 	if n > 0:
 		loadout_changed.emit()

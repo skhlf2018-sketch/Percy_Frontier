@@ -30,6 +30,7 @@ var item: WeaponItem
 var t: float = 0.0
 var taken: bool = false
 var moved: bool = false
+var _loadout_before: Dictionary = {}
 var origin := Vector3.ZERO
 
 var _cam: Camera3D
@@ -71,8 +72,9 @@ static func should_fall(it: WeaponItem) -> bool:
 
 
 ## 유령이 고추장 무기를 가져간다: 가방·손·창고 어디에 있든 없애고, 연출을 본 것으로 남긴다.
-static func take_lure() -> int:
-	var n := GameState.remove_named_everywhere(SikDrops.lure_name())
+## previous: 연출이 시작될 때 손에 들던 무기(칸→무기). 그 사이에 가방에서 고추장 무기를 손에 들었다면 그 칸을 원래 무기로 되돌린다.
+static func take_lure(previous: Dictionary = {}) -> int:
+	var n := GameState.remove_named_everywhere(SikDrops.lure_name(), previous)
 	GameState.set_story_flag(FLAG)
 	return n
 
@@ -83,6 +85,8 @@ func start(g: Game, it: WeaponItem) -> void:
 	game = g
 	item = it
 	name = "GochuGhostFall"
+	# 유령이 오기 전에 가방에서 고추장 무기를 손에 들어도 그 칸이 비지 않게, 지금 손에 든 무기를 기억해 둔다.
+	_loadout_before = GameState.equipped.duplicate()
 	var p := game.player
 	origin = p.global_position
 	p.input_enabled = false
@@ -328,7 +332,7 @@ func _update_ghost() -> void:
 ## 유령이 고추장 무기를 낚아챈다: 가방에서 사라지고, 이야기가 진행된 것으로 남긴다.
 func _take() -> void:
 	taken = true
-	var n := take_lure()
+	var n := take_lure(_loadout_before)
 	_gun = _make_gun_visual()
 	game.world.add_child(_gun)
 	Sfx.play_ui(&"pickup")
