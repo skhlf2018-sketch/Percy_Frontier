@@ -131,3 +131,68 @@ func _one_shot_line() -> String:
 			one_strong += 1
 	return "일반 몬스터 한 발에 죽는 수(전설·몸통, 한 발 중간 %d · 가장 셈 %d): 능력치 없음 중간 총 %d/%d종 → 무기 능력치 절반 중간 총 %d/%d종, 한 발이 가장 센 총 %d/%d종" % [
 		int(mid), int(strong), one_before, total, one_mid, total, one_strong, total]
+
+
+## 능력 포인트를 모두 무기 능력치(총은 기교, 근접은 근력)에 쏟은 캐릭터가 얼마나 빨리 잡는지(주임 QA, 숫자 출력용).
+## 포인트 = 3 × (레벨 − 1) 전부. 도전 레벨 캐릭터는 "무기 능력치 절반"의 두 배 쏟은 셈이다.
+func test_qa_all_points_in_weapon_stat() -> void:
+	var leg := _all_dps(ItemRarity.Tier.LEGENDARY)
+	var uni := _all_dps(ItemRarity.Tier.UNIQUE)
+	var leg_mid: float = leg[leg.size() / 2]
+	var uni_mid: float = uni[uni.size() / 2]
+	var lines: Array[String] = []
+	var mults: Dictionary = {}
+	for lv in [20, 40, 50, 80, 109, 140, 150, 190]:
+		var pr := PlayerProgress.new()
+		pr.level = lv
+		pr.unspent_points = PlayerProgress.POINTS_PER_LEVEL * (lv - 1)
+		pr.allocate(PlayerProgress.Stat.DEX, pr.unspent_points)
+		mults[lv] = pr.gun_damage_mult()
+		var half := PlayerProgress.weapon_stat_mult(int(1.5 * float(lv - 1)))
+		var old_melee := 1.0 + 0.015 * 1.5 * float(lv - 1)
+		lines.append("Lv %d: 전부 쏟으면 ×%.2f (절반 ×%.2f, 예전 근력 절반 ×%.2f)" % [lv, mults[lv], half, old_melee])
+	for lv in [150, 190]:
+		lines.append("--- Lv %d 캐릭터가 모든 보스를 잡는 시간(전설 중간 / 유니크 중간, 분) ---" % lv)
+		for spec: Array in BOSSES:
+			var d := GameDB.enemy(spec[0])
+			lines.append("  %s(체력 %d): 전설 %.1f / 유니크 %.1f (한 번 만에 쓰는 힘: 전설 중간 %d DPS × %.2f)" % [d.display_name, int(d.max_hp),
+				d.max_hp / (leg_mid * float(mults[lv])) / 60.0, d.max_hp / (uni_mid * float(mults[lv])) / 60.0, int(leg_mid), float(mults[lv])])
+	# 도전 레벨 캐릭터가 전부 쏟았을 때의 보스 시간
+	lines.append("--- 도전 레벨 캐릭터(전부 쏟음) 보스 시간: 전설 중간 / 유니크 중간(분) vs 절반 쏟음 ---")
+	for spec: Array in BOSSES:
+		var lvl: int = spec[4]
+		var d := GameDB.enemy(spec[0])
+		var pr := PlayerProgress.new()
+		pr.level = lvl
+		pr.unspent_points = PlayerProgress.POINTS_PER_LEVEL * (lvl - 1)
+		pr.allocate(PlayerProgress.Stat.DEX, pr.unspent_points)
+		var all_in := pr.gun_damage_mult()
+		var half := PlayerProgress.weapon_stat_mult(int(1.5 * float(lvl - 1)))
+		lines.append("  %s Lv %d: 전부 ×%.2f → 전설 %.1f / 유니크 %.1f, 절반 ×%.2f → 전설 %.1f / 유니크 %.1f" % [d.display_name, lvl, all_in,
+			d.max_hp / (leg_mid * all_in) / 60.0, d.max_hp / (uni_mid * all_in) / 60.0, half,
+			d.max_hp / (leg_mid * half) / 60.0, d.max_hp / (uni_mid * half) / 60.0])
+	# 일반 몬스터: Lv 150·190 캐릭터(전부 쏟음)가 전설 중간 총 한 발·1초 안에 잡는 수
+	var shots: Array[float] = []
+	for slot in [WeaponData.Slot.PRIMARY, WeaponData.Slot.SECONDARY]:
+		for g in GameDB.weapons_for_slot(slot):
+			shots.append(g.damage * float(maxi(g.pellets, 1)) * ItemRarity.damage_mult(ItemRarity.Tier.LEGENDARY))
+	shots.sort()
+	var shot_mid: float = shots[shots.size() / 2]
+	for lv in [50, 150, 190]:
+		var total := 0
+		var one := 0
+		var sec := 0
+		for d: EnemyData in GameDB.ENEMIES:
+			if d.threat_tier != EnemyData.ThreatTier.NORMAL or not d.in_catalog:
+				continue
+			total += 1
+			var m: float = float(mults.get(lv, 1.0))
+			if lv == 50:
+				m = float(mults[50])
+			if shot_mid * m >= d.max_hp:
+				one += 1
+			if d.max_hp <= leg_mid * m:
+				sec += 1
+		lines.append("일반 몬스터 %d종 중 Lv %d 전부-쏟음 캐릭터가 전설 중간 총 한 발에 잡는 수 %d, 1초 안에 잡는 수 %d" % [total, lv, one, sec])
+	print("[QA-전부쏟음]\n", "\n".join(lines))
+	assert_gt(float(mults[190]), float(mults[150]), "레벨이 높을수록 센 것은 이어진다")
