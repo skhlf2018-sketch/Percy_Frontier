@@ -27,13 +27,13 @@ parryable = false
 min_range = 4.0
 max_range = 14.0
 windup = 1.0
-active_time = 0.9
+active_time = 1.0
 recovery = 0.8
 cooldown = 5.5
 damage = 62
 reach = 1.8
 hit_angle_deg = 60
-move_speed = 11
+move_speed = 12
 knockback = 9
 wall_stun = 2.2
 
