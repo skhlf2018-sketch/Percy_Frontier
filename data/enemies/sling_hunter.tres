@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"sling_stone"
+display_name = "팔매 돌"
+kind = 3
+parryable = false
+min_range = 5.0
+max_range = 26.0
+windup = 0.9
+active_time = 0.1
+recovery = 0.6
+cooldown = 2.6
+damage = 20
+knockback = 2
+token_group = 2
+projectile_speed = 26
+projectile_gravity = 9
+projectile_blast_radius = 0.9
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"club_swing"
+display_name = "몽둥이 휘두르기"
+kind = 0
+max_range = 2.2
+windup = 0.55
+active_time = 0.15
+recovery = 0.65
+cooldown = 2.0
+damage = 22
+reach = 2.1
+hit_angle_deg = 100
+knockback = 4
+
+[resource]
+script = ExtResource("2_data")
+id = &"sling_hunter"
+display_name = "돌팔매꾼"
+family = "원시 부족"
+threat_tier = 0
+combat_role = "사격"
+description = "가죽 끈 팔매를 머리 위로 빙빙 돌리다 주먹만 한 돌을 날리는 부족 사냥꾼(막을 수 없다, 날아오는 돌을 보고 비켜라). 가까이 오면 뒤로 물러나고, 곁에 붙으면 나무 몽둥이를 휘두른다(막을 수 있다). 허리에 찬 불룩한 돌주머니가 약점이다."
+model_id = &"sling_hunter"
+max_hp = 1150
+defense = 0.06
+walk_speed = 2.3
+run_speed = 5.2
+turn_speed_deg = 380
+poise = 30
+stagger_duration = 1.0
+mass_kg = 70
+sight_range = 34
+sight_fov_deg = 150
+proximity_sense = 4.0
+hearing_mult = 1.1
+leash_radius = 45
+pack_alert_radius = 20
+level = 100
+xp_reward = 14000
+resonance_on_kill = 7
+ammo_drop_chance = 0.5
+heal_drop_chance = 0.1
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

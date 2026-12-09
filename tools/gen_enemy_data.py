@@ -835,6 +835,8 @@ SPECIES += __import__("gen_enemy_data_jungle").SPECIES
 SPECIES += __import__("gen_enemy_data_city").SPECIES
 # 5지역 파레고(블록 몬스터): 표는 tools/gen_enemy_data_parego.py에 따로 둔다.
 SPECIES += __import__("gen_enemy_data_parego").SPECIES
+# 6지역 식시티(옛날 세상): 표는 tools/gen_enemy_data_sik.py에 따로 둔다.
+SPECIES += __import__("gen_enemy_data_sik").SPECIES
 
 DATA_FIELDS = [
     "id", "display_name", "family", "threat_tier", "combat_role", "description", "in_catalog", "model_id", "appears",

@@ -20,6 +20,9 @@ const VILLAGES := {
 	# 블록 마을(5지역 파레고): 마당 북쪽 양옆. 가운데에 블록 분수, 그 남쪽에 거점, 남쪽 끝에 돌아가는 포탈(ParegoVillage).
 	RegionDB.PAREGO: {"name": "블록 마을", "center": ParegoLayout.VILLAGE,
 		"npcs": {&"parego_smith": Vector2(11, -7), &"parego_changer": Vector2(-11, -7)}},
+	# 움집 마을(6지역 식시티): 마당 북쪽 양옆. 가운데에 모닥불, 그 남쪽에 거점, 남쪽 입구 밖에 돌아가는 포탈(SikVillage).
+	RegionDB.SIKCITY: {"name": "움집 마을", "center": SikLayout.VILLAGE,
+		"npcs": {&"sik_smith": Vector2(11, -9), &"sik_changer": Vector2(-11, -9)}},
 }
 ## 노점 간판 글자
 const SIGNS := {&"forge": "대장간", &"changer": "금전점"}

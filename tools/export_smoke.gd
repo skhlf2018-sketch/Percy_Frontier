@@ -492,6 +492,90 @@ func _check_parego(game: Node) -> void:
 		_failures.append("싸움이 처음으로 돌아갔는데 블록·꼬마·성문이 되돌아가지 않았습니다")
 	else:
 		print("파레고 점검: 파레고 포탈, 공명 장치 창, 블록 마을, 블록성(성문 잠김), 「거대 렉오」의 블록 떨어짐·꼬마 상한·단계 문턱·되돌리기")
+	await _check_sikcity(game)
+
+
+## 6지역 식시티: 「거대 렉오」를 쓰러뜨린 캐릭터로 블록성 안뜰의 식시티 포탈을 타고 건너가, 공명 장치 창을 거치고
+## 움집 마을(대장간·금전점)을 확인한 뒤 고인돌 제단 싸움터로 들어가, 부하 보스 「추장추장 고~추장」(Lv 140)이 깨어나 문이 잠기는지,
+## 큰 한 방으로 필살기(체력 절반)를 건너뛰지 못하는지, 고추장을 먹으면 공격력 +75%·공격속도 +25%·이동속도와 박치기 +30%가 되는지,
+## 고~추장이 쓰러지면 진짜 보스 「고추장고추장 초~고추장」(Lv 150)이 나오는지, 싸움이 처음으로 돌아가면 고~추장부터인지 본다.
+func _check_sikcity(game: Node) -> void:
+	var game_state: Node = get_node("/root/GameState")
+	game_state.record_boss(&"giant_reko", "defeated")
+	var pg: Node = game.get("parego")
+	var portal: Node = pg.get("sik_portal") if pg else null
+	if portal == null or not game.use_portal(game.player, portal):
+		_failures.append("블록성 안뜰의 식시티 포탈을 탈 수 없습니다")
+		game.change_region(&"sikcity")
+	await _frames(30)
+	var sk: Node = game.get("sikcity")
+	if sk == null:
+		_failures.append("식시티로 옮기지 못했습니다")
+		return
+	var p: Node3D = game.player
+	for tab in 7:
+		game.menus.open_status(tab)
+		await _frames(2)
+	game.menus.close_all()
+	if sk.region_name() != "식시티":
+		_failures.append("6지역 이름이 「식시티」가 아닙니다(%s)" % sk.region_name())
+	var village: Node = sk.get("village")
+	if village == null or village.npc_for(&"forge") == null or village.npc_for(&"changer") == null:
+		_failures.append("움집 마을에 대장간·금전점이 없습니다")
+	var arena: Node = sk.get("arena")
+	if arena == null or arena.chief == null:
+		_failures.append("고인돌 제단에 「추장추장 고~추장」이 없습니다")
+		return
+	if sk.boss_marker() == Vector2.INF:
+		_failures.append("식시티에 보스 해골 표식이 없습니다")
+	var chief: Node = arena.chief
+	p.global_position = arena.center + Vector3(0, 0.3, 20.0)
+	p.reset_physics_interpolation()
+	for i in 120:
+		await _frames(1)
+		p.stats.hp = p.stats.max_hp
+		if arena.fighting:
+			break
+	if not arena.fighting:
+		_failures.append("고인돌 제단에 들어가도 싸움이 시작되지 않았습니다")
+		return
+	if not arena.is_gate_locked():
+		_failures.append("고인돌 제단 문이 잠기지 않았습니다")
+	if int(chief.get("data").level) != 140:
+		_failures.append("「추장추장 고~추장」이 Lv 140이 아닙니다(Lv %d)" % chief.get("data").level)
+	var max_hp := float(chief.get("data").max_hp)
+	chief.call("_apply_damage", max_hp * 50.0, null, 0)
+	if not chief.is_alive() or absf(float(chief.health_ratio()) - 0.5) > 0.01:
+		_failures.append("큰 한 방에 고~추장의 필살기를 건너뛰었습니다(체력 %.2f)" % float(chief.health_ratio()))
+	for i in 600:
+		await _frames(1)
+		p.stats.hp = p.stats.max_hp
+		if p.global_position.distance_to(arena.center) > 26.0:
+			p.global_position = arena.center + Vector3(0, 0.3, 20.0)
+			p.reset_physics_interpolation()
+		if chief.get("enraged"):
+			break
+	if not chief.get("enraged"):
+		_failures.append("고~추장이 고추장을 먹지 않았습니다(필살기)")
+	elif absf(float(chief.attack_mult()) - 1.75) > 0.001 or absf(float(chief.attack_speed_mult()) - 1.25) > 0.001 \
+			or absf(float(chief.move_mult()) - 1.3) > 0.001 or absf(float(chief.headbutt_mult()) - 1.3) > 0.001:
+		_failures.append("고~추장 필살기 수치가 틀립니다")
+	chief.set("feast_started", true)
+	chief.call("_apply_damage", max_hp * 2.0, null, 0)
+	arena.skip_entrance()
+	var boss: Node = arena.boss
+	if boss == null or int(boss.get("data").level) != 150:
+		_failures.append("고~추장이 쓰러진 뒤 「고추장고추장 초~고추장」(Lv 150)이 나오지 않았습니다")
+	if not arena.is_gate_locked():
+		_failures.append("초~고추장과 싸우는데 문이 열렸습니다")
+	p.global_position = arena.gate_center + Vector3(0, 0.3, 20.0)
+	p.reset_physics_interpolation()
+	arena.reset_fight()
+	await _frames(4)
+	if arena.boss != null or arena.chief == null or not arena.chief.is_alive() or arena.is_gate_locked():
+		_failures.append("싸움이 처음으로 돌아갔는데 고~추장부터 다시가 아닙니다")
+	else:
+		print("식시티 점검: 식시티 포탈, 공명 장치 창, 움집 마을, 고인돌 제단(문 잠김), 고~추장 필살기 수치·문턱, 초~고추장 이어짐·되돌리기")
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:

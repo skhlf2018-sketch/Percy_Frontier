@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"claw_swipe"
+display_name = "앞발 할퀴기"
+kind = 0
+max_range = 2.8
+windup = 0.55
+active_time = 0.18
+recovery = 0.6
+cooldown = 1.6
+damage = 30
+reach = 2.7
+hit_angle_deg = 90
+knockback = 4
+bleed_buildup = 20
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"rear_slam"
+display_name = "일어서 내리찍기"
+kind = 0
+parryable = false
+max_range = 3.4
+windup = 1.0
+active_time = 0.2
+recovery = 1.0
+cooldown = 5.0
+damage = 42
+reach = 3.3
+hit_angle_deg = 120
+knockback = 9
+
+[resource]
+script = ExtResource("2_data")
+id = &"cave_bear"
+display_name = "동굴곰"
+family = "옛날 짐승"
+threat_tier = 0
+combat_role = "근접·내리찍기"
+description = "어깨에 큰 혹이 솟은 짙은 갈색 곰(서면 3m). 앞발로 할퀴고(막을 수 있다), 뒷발로 일어서서 두 앞발로 땅을 내리찍는다(막을 수 없다 — 일어서는 것이 보이면 물러나라). 어깨 혹의 빽빽한 털 사이가 약점이다(옆이나 위에서 보인다)."
+model_id = &"cave_bear"
+max_hp = 2200
+defense = 0.12
+walk_speed = 2.0
+run_speed = 5.6
+turn_speed_deg = 260
+poise = 90
+stagger_duration = 1.0
+mass_kg = 600
+sight_range = 26
+sight_fov_deg = 150
+proximity_sense = 5.0
+hearing_mult = 1.0
+leash_radius = 45
+pack_alert_radius = 10
+burn_mult = 1.2
+chill_mult = 0.6
+level = 122
+xp_reward = 26000
+resonance_on_kill = 10
+ammo_drop_chance = 0.4
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"saber_bite"
+display_name = "송곳니 물기"
+kind = 0
+max_range = 2.4
+windup = 0.5
+active_time = 0.15
+recovery = 0.55
+cooldown = 1.4
+damage = 30
+reach = 2.3
+hit_angle_deg = 70
+knockback = 3
+bleed_buildup = 30
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"pounce"
+display_name = "덮치기"
+kind = 1
+parryable = false
+min_range = 3.0
+max_range = 9.0
+windup = 0.85
+active_time = 0.5
+recovery = 0.7
+cooldown = 4.0
+damage = 36
+reach = 1.6
+hit_angle_deg = 60
+move_speed = 14.5
+knockback = 6
+
+[resource]
+script = ExtResource("2_data")
+id = &"sabertooth"
+display_name = "검치호랑이"
+family = "옛날 짐승"
+threat_tier = 0
+combat_role = "빠른 근접"
+description = "윗입술 밖으로 단검 같은 송곳니 두 개가 길게 내려온 황갈색 큰 고양이. 낮게 엎드려 다가오다 덮친다(막을 수 없다). 송곳니 물기는 피를 흘리게 한다(막을 수 있다). 앞에서만 보이는 긴 송곳니가 약점이다 — 덮치기를 비킨 뒤 얼굴을 노려라."
+model_id = &"sabertooth"
+max_hp = 1400
+defense = 0.08
+walk_speed = 2.6
+run_speed = 8.0
+turn_speed_deg = 480
+poise = 34
+stagger_duration = 0.9
+mass_kg = 280
+sight_range = 34
+sight_fov_deg = 170
+proximity_sense = 5.0
+hearing_mult = 1.2
+leash_radius = 50
+pack_alert_radius = 18
+burn_mult = 1.2
+chill_mult = 0.6
+level = 118
+xp_reward = 23000
+resonance_on_kill = 9
+ammo_drop_chance = 0.35
+heal_drop_chance = 0.1
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

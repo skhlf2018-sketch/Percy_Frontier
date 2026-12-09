@@ -18,6 +18,7 @@ const FORMS := {
 	&"rabbit_fur": Form.FUR, &"wolf_pelt": Form.FUR, &"alpha_mane": Form.FUR, &"moss_hide": Form.FUR,
 	&"thorn_bristle": Form.FUR, &"silver_mane": Form.FUR, &"fox_ear_tuft": Form.FUR, &"sphinx_mane": Form.FUR,
 	&"sphinx_whisker": Form.FUR, &"monkey_tuft": Form.FUR, &"jaguar_pelt": Form.FUR, &"chimera_mane": Form.FUR,
+	&"drum_hide": Form.FUR, &"saber_pelt": Form.FUR, &"bear_pelt": Form.FUR, &"mammoth_wool": Form.FUR, &"rhino_wool": Form.FUR,
 	# 비늘·껍질 판(겹쳐 놓인 굽은 판 세 장)
 	&"stone_scale": Form.SCALE, &"maw_scale": Form.SCALE, &"scorpion_carapace": Form.SCALE, &"scarab_shell": Form.SCALE,
 	&"vine_scale": Form.SCALE, &"beak_shell": Form.SCALE, &"beetle_shell": Form.SCALE, &"tortoise_scute": Form.SCALE,
@@ -26,9 +27,12 @@ const FORMS := {
 	&"boar_tusk": Form.BONE, &"mantis_blade": Form.BONE, &"serial_fang": Form.BONE, &"gold_horn": Form.BONE,
 	&"cactus_spine": Form.BONE, &"worm_tooth": Form.BONE, &"crayfish_claw": Form.BONE, &"jaguar_fang": Form.BONE,
 	&"trap_tooth": Form.BONE, &"beetle_horn": Form.BONE, &"goblin_dart": Form.BONE,
+	&"saber_fang": Form.BONE, &"bear_claw": Form.BONE, &"mammoth_tusk": Form.BONE, &"elk_antler": Form.BONE,
+	&"elk_crown": Form.BONE, &"rhino_horn": Form.BONE,
 	# 살·점액·독주머니(젖은 주머니와 웅덩이)
 	&"spore_sac": Form.FLESH, &"toad_gland": Form.FLESH, &"venom_sac": Form.FLESH, &"venom_gland": Form.FLESH,
 	&"mimic_tongue": Form.FLESH, &"frog_slime": Form.FLESH, &"trap_nectar": Form.FLESH,
+	&"chief_gochujang": Form.FLESH, &"vinegar_gochujang": Form.FLESH,
 	# 깃털·날개막(엇갈려 놓인 깃 두 개)
 	&"bat_wing": Form.FEATHER, &"vulture_feather": Form.FEATHER, &"owl_feather": Form.FEATHER,
 	&"beak_feather": Form.FEATHER, &"lizard_frill": Form.FEATHER,
@@ -37,11 +41,12 @@ const FORMS := {
 	&"vine_bulb": Form.PLANT, &"jungle_fruit": Form.PLANT, &"tortoise_moss": Form.PLANT,
 	# 돌·결정(깨진 돌덩이에 박힌 결정)
 	&"guardian_core": Form.STONE, &"guardian_rubble": Form.STONE,
+	&"flint_spearhead": Form.STONE, &"ochre_paint": Form.STONE, &"sling_stone": Form.STONE,
 	# 핵(속에서 빛나며 뛰는 심장 같은 덩어리)
 	&"mother_core": Form.CORE, &"maw_core": Form.CORE, &"sphinx_core": Form.CORE, &"kingdom_core": Form.CORE,
-	&"ruin_core": Form.CORE, &"reko_core": Form.CORE,
+	&"ruin_core": Form.CORE, &"reko_core": Form.CORE, &"cho_core": Form.CORE,
 	# 천·붕대·실(풀려 나온 두루마리)
-	&"old_bandage": Form.CLOTH, &"turban_cloth": Form.CLOTH, &"spider_silk": Form.CLOTH,
+	&"old_bandage": Form.CLOTH, &"turban_cloth": Form.CLOTH, &"spider_silk": Form.CLOTH, &"sling_cord": Form.CLOTH,
 	# 쇠붙이 부품(톱니바퀴와 볼트·너트)
 	&"scrap_parts": Form.GEAR, &"spider_leg_part": Form.GEAR, &"drone_rotor": Form.GEAR, &"cooling_fin": Form.GEAR,
 	&"turret_barrel": Form.GEAR, &"scrap_chunk": Form.GEAR, &"gold_bolt": Form.GEAR, &"ruin_gear": Form.GEAR,
@@ -59,6 +64,7 @@ const FORMS := {
 	&"goblin_trinket": Form.TRINKET, &"hex_bead": Form.TRINKET, &"chief_seal": Form.TRINKET,
 	&"cursed_amulet": Form.TRINKET, &"old_gold_coin": Form.TRINKET, &"priest_mask": Form.TRINKET,
 	&"wood_mask_shard": Form.TRINKET, &"guard_badge": Form.TRINKET, &"golden_parcel": Form.TRINKET,
+	&"bone_mask": Form.TRINKET, &"chief_chili": Form.TRINKET,
 }
 
 ## 형태군마다 이름표 높이(m, 모양 위)

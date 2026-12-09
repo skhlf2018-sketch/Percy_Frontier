@@ -9,6 +9,9 @@ const TITLES := {
 	&"ruin_stopper": "파멸을 멈춘 자",
 	&"reko_breaker": "렉오를 허문 자",
 	&"chapter5_diploma": "챕터 5 수료증",
+	# 6지역 보스 「고추장고추장 초~고추장」(이름은 임시, 사장님이 바꿀 수 있다)
+	&"chapter6_diploma": "챕터 6 수료증",
+	&"cho_emptier": "초고추장을 비운 자",
 }
 
 

@@ -118,6 +118,8 @@ static func template(model_id: StringName) -> RigTemplate:
 				b = CityModels.build(model_id)
 			elif ParegoModels.has_model(model_id):
 				b = ParegoModels.build(model_id)
+			elif SikModels.has_model(model_id):
+				b = SikModels.build(model_id)
 	if b == null:
 		return null
 	var t := b.build()

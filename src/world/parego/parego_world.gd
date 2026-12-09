@@ -8,7 +8,7 @@ extends RegionWorld
 ## 곳곳의 보급 비콘끼리 공명 이동으로 오갈 수 있다.
 ## 보스 「거대 렉오」(사장님이 지은 이름)는 북쪽 「블록성」(ParegoCastle) 안뜰 왕좌에 앉아 있다(GiantRekoArena: 성문 잠김·
 ## 성 밖 공격 무효·보스전 시작 때 안뜰 몬스터 없애기). 아직 쓰러뜨리지 않았으면 나침반에 해골 표식이 보인다.
-## 6지역이 아직 없어 다음 지역 포탈은 없다.
+## 「거대 렉오」를 쓰러뜨린 캐릭터에게는 안뜰 왕좌 옆에 6지역 「식시티」로 가는 포탈이 보인다(SikWorld.place_entry_portal).
 
 const MAP_REVEAL_RADIUS := 56.0
 
@@ -22,6 +22,8 @@ var castle: ParegoCastle
 var arena: GiantRekoArena
 ## 기계성 왕좌의 방으로 돌아가는 포탈(「파멸된 로봇」을 쓰러뜨린 캐릭터에게만 보인다)
 var return_portal: RegionPortal
+## 블록성 안뜰 왕좌 옆의 식시티 포탈(「거대 렉오」를 쓰러뜨린 캐릭터에게만 보인다)
+var sik_portal: RegionPortal
 ## 도착 거점(블록 마을)
 var gate_supply: SupplyPoint
 
@@ -55,6 +57,7 @@ func _ready() -> void:
 	arena.setup(self, castle)
 	add_child(arena)
 	_place_return_portal()
+	sik_portal = SikWorld.place_entry_portal(self)
 	_place_beacons()
 	# 내비게이션은 마을·블록성의 충돌체만 한 번 읽는다(땅은 칸마다, 나무·바위·탑은 칸마다 장애물 상자로 넣는다).
 	for n: Node in [brick_village, castle]:
@@ -150,12 +153,18 @@ func default_respawn() -> Transform3D:
 	return return_portal.exit_transform() if return_portal else Transform3D(Basis(), terrain.point_at(ParegoLayout.VILLAGE))
 
 
-## 기계성에서 오면 블록 마을의 포탈 앞에 선다.
-func arrival_transform(_from_region: StringName) -> Transform3D:
+## 기계성에서 오면 블록 마을의 포탈 앞에, 식시티에서 오면 블록성 안뜰의 식시티 포탈 앞에 선다.
+func arrival_transform(from_region: StringName) -> Transform3D:
+	if from_region == RegionDB.SIKCITY and sik_portal:
+		return sik_portal.exit_transform()
 	return default_respawn()
 
 
-func arrival_point(_from_region: StringName) -> SupplyPoint:
+func arrival_point(from_region: StringName) -> SupplyPoint:
+	if from_region == RegionDB.SIKCITY:
+		var sp := nearest_supply_point(ParegoLayout.CASTLE_FRONT)
+		if sp:
+			return sp
 	return gate_supply
 
 

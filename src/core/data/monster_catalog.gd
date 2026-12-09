@@ -8,13 +8,14 @@ const TARGETS := {&"normal": 250, &"rare": 50, &"boss": 12}
 const NAMES := {&"normal": "일반", &"rare": "희귀", &"boss": "보스"}
 ## 지역별 목표(기획서 §25.3: 한 번에 다 만들지 않고 지역별로 채운다). 문서의 「지역별 배분」 표와 같다.
 ## 지금 만든 지역만 적는다(1지역 퍼시 외곽권, 2지역 세디아 — 대피라미드 안은 세디아에 센다, 3지역 써디 정글,
-## 4지역 포르스 시티 — 기계성 안은 포르스 시티에 센다, 5지역 파레고).
+## 4지역 포르스 시티 — 기계성 안은 포르스 시티에 센다, 5지역 파레고, 6지역 식시티).
 const REGION_TARGETS := {
 	&"percy_outskirts": {&"normal": 20, &"rare": 4, &"boss": 1},
 	&"sedia": {&"normal": 22, &"rare": 4, &"boss": 1},
 	&"jungle": {&"normal": 22, &"rare": 4, &"boss": 1},
 	&"city": {&"normal": 22, &"rare": 5, &"boss": 1},
 	&"parego": {&"normal": 22, &"rare": 5, &"boss": 1},
+	&"sikcity": {&"normal": 22, &"rare": 5, &"boss": 1},
 }
 ## 이 빌드에 있는 종이 사는 지역(도감 지역별 현황). 새 종을 만들면 여기에 적는다(테스트가 빠진 종을 찾는다).
 const SPECIES_REGION := {
@@ -45,11 +46,20 @@ const SPECIES_REGION := {
 	&"brick_soldier": &"parego", &"brick_bit": &"parego", &"brick_titan": &"parego", &"brick_thrower": &"parego",
 	&"brick_hound": &"parego", &"brick_bird": &"parego", &"brick_tower": &"parego", &"rainbow_dragon": &"parego",
 	&"giant_reko": &"parego",
+	# 6지역 식시티(원시 부족과 옛날 짐승. 부하 보스 「추장추장 고~추장」은 진짜 보스가 아니라 일반(정예처럼)으로 센다)
+	&"spear_warrior": &"sikcity", &"sling_hunter": &"sikcity", &"drum_shaman": &"sikcity", &"sabertooth": &"sikcity",
+	&"cave_bear": &"sikcity", &"woolly_rhino": &"sikcity", &"woolly_mammoth": &"sikcity", &"giant_elk": &"sikcity", &"gochu_chief": &"sikcity",
+	&"cho_gochujang": &"sikcity",
 }
+## 보스 등급(패리가 안 통하고 보스 체력바가 뜬다)이지만 지역 보스가 아닌 부하 보스. 카탈로그에서는 일반으로 센다
+## (보스 12종 = 기본 12개 지역마다 1종, 기획서 §16.1).
+const SUB_BOSSES: Array[StringName] = [&"gochu_chief"]
 
 
 ## 위협 등급으로 카탈로그 구분을 정한다(일반·강화·정예는 일반 카탈로그).
 static func category_of(data: EnemyData) -> StringName:
+	if SUB_BOSSES.has(data.id):
+		return &"normal"
 	match data.threat_tier:
 		EnemyData.ThreatTier.RARE:
 			return &"rare"
