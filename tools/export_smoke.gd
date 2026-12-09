@@ -623,7 +623,11 @@ func _check_sikcity(game: Node) -> void:
 	# 처음 잡을 때: 체력을 다 깎으면 유령이 되살린다(체력 300,000 + 스포츠카 3대, 체력 5,000·한 번에 30).
 	cho.set("feast_started", true)
 	var big := float(cho.get("data").max_hp) * 2.0
-	cho.call("_apply_damage", big, DamageInfo.create(big, DamageInfo.Kind.GUN, p), Hurtbox.Zone.NORMAL)
+	var dmg_script: GDScript = load("res://src/core/combat/damage_info.gd")
+	var hb_script: GDScript = load("res://src/core/combat/hurtbox.gd")
+	var gun_kind: int = int((dmg_script.get_script_constant_map()["Kind"] as Dictionary)["GUN"])
+	var normal_zone: int = int((hb_script.get_script_constant_map()["Zone"] as Dictionary)["NORMAL"])
+	cho.call("_apply_damage", big, dmg_script.call("create", big, gun_kind, p), normal_zone)
 	if not cho.is_alive() or not bool(cho.get("reviving")):
 		_failures.append("초~고추장을 처음 쓰러뜨렸는데 되살아나기(유령 연출)가 시작되지 않았습니다")
 	else:
