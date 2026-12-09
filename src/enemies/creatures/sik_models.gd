@@ -742,8 +742,8 @@ static func long_neck() -> RigBuilder:
 	var q := {
 		"scale": 1.0, "height": 3.4, "length": 3.8, "chest": Vector2(1.25, 1.35), "waist": Vector2(1.35, 1.45),
 		"hip": Vector2(1.25, 1.35), "belly": 0.18, "kind": K.HIDE, "fur": 0.0, "top": top, "bottom": bottom,
-		"neck_len": 0.6, "neck_pitch": 40.0, "neck_r": Vector2(0.6, 0.65), "skull_len": 0.4, "skull": Vector2(0.24, 0.26),
-		"snout_len": 0.3, "snout": Vector2(0.14, 0.14), "head_drop": 0.2, "leg_upper": 0.46, "leg_lower": 0.42, "foot": 0.44,
+		"neck_len": 0.6, "neck_pitch": 40.0, "neck_r": Vector2(0.6, 0.65), "skull_len": 0.12, "skull": Vector2(0.1, 0.1),
+		"snout_len": 0.05, "snout": Vector2(0.05, 0.05), "head_drop": 0.2, "leg_upper": 0.46, "leg_lower": 0.42, "foot": 0.44,
 		"hoof": false, "tail_len": 0.3, "tail_r": 0.4, "ear_len": 0.02, "ear_w": 0.02, "eye": Color(0.3, 0.2, 0.1),
 		"eye_scale": 0.6, "pattern": SpeciesModels.mottle(0.1, 0.9),
 	}
@@ -751,7 +751,7 @@ static func long_neck() -> RigBuilder:
 	b.fur = 0.0
 	_dino_tail(b, 5.5, 0.6, top, bottom, 1.4)
 	_dino_paint(b, Color(0.28, 0.26, 0.22), 3.0)
-	# 긴 목: 목 뼈에서 위·앞으로 길게(머리 높이 약 7m), 끝에 작은 머리
+	# 긴 목: 목 뼈에서 위·앞으로 길게(머리 높이 약 7m), 끝에 작은 머리(heavy_quad의 머리는 아주 작게 만들어 목 속에 묻었다)
 	var nb := b.bone_pos(&"neck")
 	var dir := Vector3(0, 0.78, -0.62).normalized()
 	var neck_len := 4.4

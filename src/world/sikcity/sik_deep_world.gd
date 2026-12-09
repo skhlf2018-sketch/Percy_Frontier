@@ -98,7 +98,8 @@ func _build_cliffs() -> void:
 	for wc in SikDeepLayout.wall_cells():
 		var p := SikDeepLayout.cell_center(wc)
 		decor._box(Vector3(p.x, h * 0.5 - 0.5, p.y), Vector3(cell, h + 1.0, cell))
-		core.box(Vector3(p.x, h * 0.5 - 1.0, p.y), Vector3(cell - 2.6, h, cell - 2.6), CLIFF.darkened(rng.randf_range(0.0, 0.15)))
+		# 짙은 돌 덩이는 바위 덩이보다 낮게(하늘에 닿는 윤곽은 바위 덩이가 만든다). 충돌체는 벼랑 높이 그대로.
+		core.box(Vector3(p.x, (h - 5.0) * 0.5 - 1.0, p.y), Vector3(cell - 2.6, h - 5.0, cell - 2.6), CLIFF.darkened(rng.randf_range(0.0, 0.15)))
 		# 바위 덩이: 바닥 칸 쪽 면마다 아래 셋·가운데 둘, 위에 하나
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			if not SikDeepLayout.is_floor(wc + d):
@@ -117,11 +118,12 @@ func _build_cliffs() -> void:
 					Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(at.x, h * 0.32, at.y))
 						.scaled_local(Vector3(rng.randf_range(3.6, 4.4), rng.randf_range(4.0, 5.5), 3.2)), null, 400.0)
 				k += 1
-			var top := p + n * (cell * 0.2)
-			decor._add("rock:%d" % (k % 4), SikKit.rock(k % 4),
-				Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(top.x, h * 0.5, top.y))
-					.scaled_local(Vector3(5.5, rng.randf_range(4.5, 6.5), 5.5)), null, 400.0)
-			k += 1
+			for s: float in [-0.22, 0.22]:
+				var top := p + n * (cell * 0.12) + side * (cell * s)
+				decor._add("rock:%d" % (k % 4), SikKit.rock(k % 4),
+					Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(top.x, h * 0.55, top.y))
+						.scaled_local(Vector3(4.2, rng.randf_range(4.0, 6.0), 4.6)), null, 400.0)
+				k += 1
 	var mi := MeshInstance3D.new()
 	mi.name = "CliffCore"
 	mi.mesh = core.commit()
