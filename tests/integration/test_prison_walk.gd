@@ -49,6 +49,7 @@ func _start() -> void:
 	for sl in game.prison.searchlights:
 		sl.process_mode = Node.PROCESS_MODE_DISABLED
 	game.prison.arena.process_mode = Node.PROCESS_MODE_DISABLED
+	game.prison.chase.enabled = false
 	game.player.story_lock = true
 	await wait_frames(2)
 

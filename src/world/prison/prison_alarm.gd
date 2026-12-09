@@ -35,6 +35,8 @@ var raise_count: int = 0
 var doors: Array[Vector3] = []
 ## 지원 교도관을 붙일 노드(비우면 이 노드의 부모)
 var spawn_parent: Node3D
+## 켜져 있으면 지원 교도관이 들어오지 않는다(모퉁이 추격자가 쫓는 동안: PrisonChase가 켠다)
+var hold_reinforcements: bool = false
 
 var _reinforce_left: float = 0.0
 var _siren_left: float = 0.0
@@ -149,6 +151,14 @@ func calm(quiet: bool = false) -> void:
 	calmed.emit()
 
 
+## 지원 교도관을 모두 치운다(붙잡혀 감방으로 끌려갈 때: 교도관 자리를 처음으로).
+func clear_reinforcements() -> void:
+	for e in reinforcements:
+		if is_instance_valid(e):
+			e.queue_free()
+	reinforcements.clear()
+
+
 ## 살아 있는 지원 교도관 수
 func reinforcements_alive() -> int:
 	_prune()
@@ -167,7 +177,7 @@ func _prune() -> void:
 func reinforce() -> Enemy:
 	if not active or player == null or not is_instance_valid(player) or not is_inside_tree():
 		return null
-	if reinforcements_alive() >= MAX_ALIVE or spawned_this_alarm >= MAX_PER_ALARM:
+	if hold_reinforcements or reinforcements_alive() >= MAX_ALIVE or spawned_this_alarm >= MAX_PER_ALARM:
 		return null
 	var best := Vector3.INF
 	var best_d := INF

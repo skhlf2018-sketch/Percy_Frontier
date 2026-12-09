@@ -9,6 +9,8 @@ extends RegionWorld
 ##  - 마당은 감시탑 탐조등(Searchlight)이 훑는다. 정문 길에 들어서면 경보가 울린 채 정문까지 달려야 한다(마지막 달리기).
 ##  - 정문 앞 광장에서 보스 「교도관 대표」(WardenArena). 이기면 정문이 열리고 식시티로 돌아가는 포탈이 생긴다.
 ##  - 거점 셋: 「깨어난 감방」(처음 부활 지점), 「죄수 은신처」(대장간·금전점, 마을로 친다), 「배수구 그늘」(마당 북서쪽 구석).
+##  - 모퉁이 추격(사장님 결정, PrisonChase): 쫓기는 동안 모퉁이를 지나면 0.5초 뒤 교도관 1명이 튀어나와 끝까지 쫓고,
+##    뒤에서 쫓던 교도관은 넘어진다. 그 추격자에게 붙잡히면 「깨어난 감방」으로 끌려간다(on_player_caught: 죽음이 아니다).
 ##  - 정예 「열쇠 든 간수장」을 쓰러뜨리면 은신처와 작업장 사이의 지름길 철문이 열린다(GameState 이야기 기록).
 ## 설계는 PrisonLayout(6m 칸 격자). 풍경은 모두 상자·원기둥으로 만든 오리지널이다.
 
@@ -29,6 +31,7 @@ const LOCKER := Color(0.24, 0.32, 0.3)
 const WOOD := Color(0.42, 0.3, 0.2)
 
 var alarm: PrisonAlarm
+var chase: PrisonChase
 var arena: WardenArena
 var cell_supply: SupplyPoint
 var hideout_supply: SupplyPoint
@@ -83,6 +86,11 @@ func _ready() -> void:
 	add_child(alarm)
 	alarm.raised.connect(_tint_lamps.bind(true))
 	alarm.calmed.connect(_tint_lamps.bind(false))
+	chase = PrisonChase.new()
+	chase.name = "Chase"
+	chase.alarm = alarm
+	chase.spawn_parent = self
+	add_child(chase)
 	_place_beacons()
 	_build_shortcut()
 	_build_arena_gate_frame()
@@ -638,6 +646,7 @@ func _process(delta: float) -> void:
 	_link_gunners()
 	_tension(delta)
 	_run_intro(delta)
+	_run_caught_fade(delta)
 
 
 ## 깜빡이는 등: 가끔 꺼졌다 켜진다(꺼진 동안 그 밑은 어둡다).
@@ -856,15 +865,74 @@ func arrival_point(_from_region: StringName) -> SupplyPoint:
 
 func reset_all_encounters() -> void:
 	super.reset_all_encounters()
+	if chase:
+		chase.reset()
 	if alarm:
+		alarm.clear_reinforcements()
 		alarm.calm(true)
 	if arena:
 		arena.reset_if_idle()
 
 
 func on_leave() -> void:
+	if chase:
+		chase.reset()
 	if alarm:
 		alarm.calm(true)
+
+
+# --- 모퉁이 추격: 붙잡히면 처음(깨어난 감방)부터 ---
+
+const CAUGHT_FADE := 1.8
+## 붙잡힌 횟수(시험용)
+var caught_count: int = 0
+var _caught_layer: CanvasLayer
+var _caught_t: float = -1.0
+
+
+## 모퉁이 추격자에게 붙잡혔다(PrisonGuard가 부른다). 죽음이 아니라 되돌려 보내기:
+## 가방·경험치·HP는 그대로, 경보와 교도관 자리는 처음으로 돌리고 「깨어난 감방」에서 다시 시작한다(짧은 암전과 알림).
+func on_player_caught(_by: Enemy) -> void:
+	if _player == null or not is_instance_valid(_player) or not _player.alive:
+		return
+	caught_count += 1
+	reset_all_encounters()
+	var t := arrival_transform(RegionDB.PRISON)
+	_player.global_position = t.origin
+	_player.yaw = 0.0
+	_player.pitch = 0.0
+	_player.velocity = Vector3.ZERO
+	_player.reset_physics_interpolation()
+	_was_hidden = false
+	_start_caught_fade()
+	Sfx.play(&"cell_clang", -2.0, 0.6)
+	GameEvents.announce("붙잡혔다", "감방으로 끌려왔다 — 가방과 경험치는 그대로다. 다시 빠져나가라",
+		GameEvents.AnnounceKind.SYSTEM)
+
+
+func _start_caught_fade() -> void:
+	if _caught_layer == null:
+		_caught_layer = CanvasLayer.new()
+		_caught_layer.layer = 50
+		var rect := ColorRect.new()
+		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_caught_layer.add_child(rect)
+		add_child(_caught_layer)
+	(_caught_layer.get_child(0) as ColorRect).color = Color(0, 0, 0, 1)
+	_caught_layer.visible = true
+	_caught_t = 0.0
+
+
+func _run_caught_fade(delta: float) -> void:
+	if _caught_t < 0.0 or _caught_layer == null:
+		return
+	_caught_t += delta
+	var a := clampf(1.0 - (_caught_t - 0.5) / CAUGHT_FADE, 0.0, 1.0)
+	(_caught_layer.get_child(0) as ColorRect).color = Color(0, 0, 0, a)
+	if a <= 0.0:
+		_caught_layer.visible = false
+		_caught_t = -1.0
 
 
 func track_player(player: Player) -> void:
@@ -873,6 +941,7 @@ func track_player(player: Player) -> void:
 	_player = player
 	arena.player = player
 	alarm.player = player
+	chase.player = player
 	for sl in searchlights:
 		sl.player = player
 	if _intro_pending:
