@@ -33,7 +33,6 @@ const STAT_DESCRIPTIONS: Array[String] = [
 	"재료·보급품이 더 잘 떨어지고 스킬 핵을 얻을 확률이 조금 오른다.",
 ]
 const BASE_STAT := 5
-const MAX_STAT := 60
 ## 정수 계산이 넘치지 않게 잡아 둔 상한(경험치 합·다음 레벨 경험치). 64비트 정수 최댓값의 약 1/9.
 const INT_SAFE := 1_000_000_000_000_000_000
 ## 예전(판 2)의 최고 레벨. 지금은 최고 레벨이 없다(저장 옮기기·문서용으로만 남긴다).
@@ -138,7 +137,7 @@ func add_xp(amount: int) -> int:
 
 ## 능력 포인트를 쓴다(여러 개를 한꺼번에 확정할 때는 apply_allocation을 쓴다).
 func allocate(s: int, points: int = 1) -> bool:
-	if points <= 0 or points > unspent_points or stat(s) + points > MAX_STAT:
+	if points <= 0 or points > unspent_points:
 		return false
 	allocated[s] += points
 	unspent_points -= points
@@ -147,7 +146,7 @@ func allocate(s: int, points: int = 1) -> bool:
 
 
 ## 분배 계획(pending: 능력치별로 아직 확정하지 않은 포인트)에 능력치 s를 몇 포인트 더 올릴 수 있는지:
-## 남은 포인트와 능력치 상한(MAX_STAT) 가운데 작은 쪽. 공명 장치 창의 +(Shift+는 10씩, 누르고 있으면 계속)가 쓴다.
+## 남은 포인트만큼(사장님 결정: 능력치 상한은 없다). 공명 장치 창의 +(Shift+는 10씩, 누르고 있으면 계속)가 쓴다.
 func room_for(s: int, pending: Array) -> int:
 	if s < 0 or s >= STAT_COUNT:
 		return 0
@@ -155,7 +154,7 @@ func room_for(s: int, pending: Array) -> int:
 	for i in STAT_COUNT:
 		planned += int(pending[i]) if i < pending.size() else 0
 	var mine := int(pending[s]) if s < pending.size() else 0
-	return maxi(mini(unspent_points - planned, MAX_STAT - stat(s) - mine), 0)
+	return maxi(unspent_points - planned, 0)
 
 
 ## 분배 계획(능력치별 포인트 배열)을 한 번에 확정한다.
@@ -163,7 +162,7 @@ func apply_allocation(plan: Array) -> bool:
 	var total := 0
 	for i in STAT_COUNT:
 		var n := int(plan[i]) if i < plan.size() else 0
-		if n < 0 or stat(i) + n > MAX_STAT:
+		if n < 0:
 			return false
 		total += n
 	if total > unspent_points:

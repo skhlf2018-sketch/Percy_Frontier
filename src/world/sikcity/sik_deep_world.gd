@@ -5,7 +5,7 @@ extends RegionWorld
 ## 높은 바위 벼랑 사이의 골짜기 미로(SikDeepLayout, 12m 칸): 갈림길과 막다른 길을 지나 북쪽 끝 「초~고추장의 둥지」(ChoArena)로 간다.
 ## - 공룡이 산다(전부 Lv 130~135): 세뿔 방패룡(돌진), 곤봉꼬리 갑옷룡(꼬리 곤봉 돌려 치기), 긴목 땅울림룡(땅 구르기).
 ## - 거점 둘: 「떨어진 자리」(부활 지점, 처음 떨어진 곳), 「둥지 앞」. 죽으면 마지막으로 쉰 거점(처음에는 떨어진 자리)에서 다시 시작한다.
-## - 떨어진 자리의 벼랑에 늘어진 덩굴을 타면 식시티 고인돌 제단으로 올라간다(갇히지 않게, 수석 기본값 — 사장님 확인 필요).
+## - 위로 올라가는 덩굴 출구는 없다(사장님 결정). 초~고추장을 이기면 생기는 포탈로 나간다.
 ## - 초~고추장을 쓰러뜨리면 둥지 북쪽에 식시티 고인돌 제단으로 돌아가는 포탈이 생긴다(쓰러뜨린 캐릭터에게만 보인다).
 ## - 나침반 해골은 이곳에서도 초~고추장을 가리킨다(쓰러뜨리기 전).
 ## - 풍경은 식시티 도구(SikKit 바위·고인돌·상아 아치, TreeKit 나무·덤불, SikDayNight 빛)를 그대로 쓴다.
@@ -20,8 +20,6 @@ const CLIFF := Color(0.5, 0.47, 0.42)
 var arena: ChoArena
 var landing_supply: SupplyPoint
 var den_supply: SupplyPoint
-## 떨어진 자리의 덩굴(식시티 고인돌 제단으로 올라간다)
-var vine_exit: RegionDoor
 var groups: Array[EncounterGroup] = []
 var nav_region: NavigationRegion3D
 var decor: SikDecor
@@ -235,36 +233,10 @@ func _build_landing() -> void:
 	den_supply.position = Vector3(d.x + 3.5, 0.0, d.y + 2.0)
 	den_supply.rotation.y = 0.0
 	add_child(den_supply)
-	# 떨어진 자리: 위에서 떨어진 흙더미와 남쪽 벼랑에 늘어진 덩굴(타면 식시티 고인돌 제단으로 올라간다)
+	# 떨어진 자리: 위에서 떨어진 흙더미(올라가는 길은 없다 — 사장님 결정: 초~고추장을 이겨야 포탈로 나간다)
 	for i in 6:
 		var a := TAU * float(i) / 6.0
 		decor.add_child(_rock_at(Vector3(s.x + cos(a) * 2.6, -0.3, s.y + sin(a) * 2.6), i, 0.45))
-	var vine_at := Vector3(s.x - 3.0, 0.0, s.y + SikDeepLayout.CELL * 0.5 - 1.2)
-	var vines := MeshKit.Builder.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 6064
-	for i in 7:
-		var x := vine_at.x - 1.5 + float(i) * 0.5
-		var top := Vector3(x, SikDeepLayout.WALL_H, vine_at.z + 0.6)
-		var bottom := Vector3(x + rng.randf_range(-0.2, 0.2), 0.0, vine_at.z + 0.3)
-		vines.frustum(bottom, top, 0.06, 0.05, 5, Color(0.22, 0.35, 0.12))
-		for k in 6:
-			var leaf := bottom.lerp(top, rng.randf())
-			vines.blob(leaf, 0.25, Color(0.2, 0.42, 0.14), 0.3, rng)
-	var vm := MeshInstance3D.new()
-	vm.name = "Vines"
-	vm.mesh = vines.commit()
-	vm.material_override = MeshKit.solid_material()
-	add_child(vm)
-	vine_exit = RegionDoor.new()
-	vine_exit.name = "VineExit"
-	vine_exit.destination = RegionDB.SIKCITY
-	vine_exit.door_prompt = "덩굴을 타고 올라간다 · 식시티 고인돌 제단"
-	vine_exit.door_label = "덩굴 · 식시티 고인돌 제단"
-	vine_exit.opening = Vector3(3.6, 3.0, 2.4)
-	vine_exit.position = Vector3(vine_at.x, 0.0, vine_at.z - 0.8)
-	vine_exit.rotation.y = PI
-	add_child(vine_exit)
 
 
 func _rock_at(at: Vector3, v: int, s: float) -> MeshInstance3D:

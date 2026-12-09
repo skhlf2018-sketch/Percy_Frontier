@@ -297,7 +297,33 @@ func boss_bar_state() -> Dictionary:
 		"thresholds": [GochujangBoss.FEAST_RATIO] as Array[float], "hint": hint, "hot": hot}
 
 
+## 이 레벨이 안 되면 제단이 잠겨 있다(사장님 결정: 식시티만. Lv 120이 안 되는 사람은 고~추장과 못 싸운다).
+const MIN_LEVEL := 120
+const LEVEL_NOTE_RANGE := 9.0
+var _level_note_cd: float = 0.0
+
+
+## 레벨이 모자라 제단이 잠겨 있는지(고~추장이 아직 기다리고 있을 때만)
+func level_locked() -> bool:
+	if fighting or GameState.progress == null or GameState.progress.level >= MIN_LEVEL:
+		return false
+	var c := active_boss()
+	return c != null and c.is_alive()
+
+
 func _process(delta: float) -> void:
+	_level_note_cd = maxf(_level_note_cd - delta, 0.0)
+	var p_ok := player != null and is_instance_valid(player)
+	if level_locked() and not (p_ok and player_inside(player)):
+		# 레벨이 모자라면 문이 닫혀 있다. 문 앞에 오면 알려 준다.
+		if gate and not gate.is_locked:
+			gate.lock()
+		_sync_room()
+		if p_ok and gate and _level_note_cd <= 0.0 and player.global_position.distance_to(gate.door_center) < LEVEL_NOTE_RANGE:
+			_level_note_cd = 6.0
+			GameEvents.notify("고인돌 제단은 잠겨 있다 — Lv %d부터 들어갈 수 있다(지금 Lv %d)" % [MIN_LEVEL, GameState.progress.level],
+				GameEvents.NoticeKind.WARNING)
+		return
 	if is_gate_locked() and (not fighting or not is_boss_alive()):
 		_open_gate()
 	_sync_room()
@@ -305,7 +331,7 @@ func _process(delta: float) -> void:
 		return
 	if not fighting:
 		var c := active_boss()
-		if c and c.is_alive() and player.alive and c.dormant and player_inside(player):
+		if c and c.is_alive() and player.alive and c.dormant and player_inside(player) and not level_locked():
 			c.awaken(player)
 		return
 	if not player.alive:
