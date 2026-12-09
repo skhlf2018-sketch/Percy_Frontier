@@ -59,6 +59,8 @@ var intro: IntroSequence
 var tutorial: TutorialGuide
 ## 퍼시 주민과 시설(필드일 때만)
 var services: TownServices
+## 공명 장치의 야간투시 화면(밤의 써디 정글·포르스 시티, 필드일 때만). 지역을 옮겨도 그대로 둔다.
+var night_vision: NightVision
 
 var _autosave_pending: float = -1.0
 
@@ -122,6 +124,9 @@ func _ready() -> void:
 	player.quiz_closed.connect(_on_quiz_closed)
 	_bind_region_ui()
 	if region:
+		night_vision = NightVision.new()
+		add_child(night_vision)
+		night_vision.switched.connect(_on_night_vision_switched)
 		services = TownServices.new(self)
 		GameEvents.enemy_killed.connect(_on_enemy_killed)
 		GameEvents.consumable_granted.connect(func(consumable_id: StringName, count: int) -> void:
@@ -138,6 +143,8 @@ func _ready() -> void:
 		_start_intro()
 	elif region:
 		_start_main_quest()
+	if night_vision:
+		night_vision.snap(region)
 	if mode == Mode.TRAINING:
 		hud.notify("훈련장에 들어왔습니다. %s: 메뉴 · 조작 안내는 메뉴에서 볼 수 있습니다." % "Esc",
 			GameEvents.NoticeKind.INFO)
@@ -240,6 +247,8 @@ func change_region(to: StringName) -> void:
 	_build_region(to)
 	_bind_region_ui()
 	region.day_night.advance_to(hour)
+	if night_vision:
+		night_vision.snap(region)
 	var t := region.arrival_transform(from)
 	player.global_position = t.origin
 	player.velocity = Vector3.ZERO
@@ -265,7 +274,7 @@ func change_region(to: StringName) -> void:
 ## 지역에 남은 일시적인 것(떨어진 무기·재료, 투사체, 효과)을 치운다.
 func _clear_transients() -> void:
 	for c in get_children():
-		if c == world or c == player or c == hud or c == menus or c == intro or c == tutorial:
+		if c == world or c == player or c == hud or c == menus or c == intro or c == tutorial or c == night_vision:
 			continue
 		if c is Node3D:
 			c.queue_free()
@@ -407,6 +416,8 @@ func open_pause() -> void:
 
 func _process(delta: float) -> void:
 	world.track_player(player)
+	if night_vision and region:
+		night_vision.update(region, delta)
 	if not get_tree().paused:
 		GameState.play_time += delta
 	if _autosave_pending >= 0.0:
@@ -420,6 +431,15 @@ func _process(delta: float) -> void:
 		_respawn_timer -= delta
 		if _respawn_timer < 0.0:
 			_respawn()
+
+
+# --- 야간투시(사장님 결정: 밤의 정글·도시) ---
+
+func _on_night_vision_switched(on: bool) -> void:
+	if on:
+		hud.notify("공명 장치: 어둠이 짙어 야간투시를 켭니다.", GameEvents.NoticeKind.INFO)
+	else:
+		hud.notify("공명 장치: 야간투시를 끕니다.", GameEvents.NoticeKind.INFO)
 
 
 # --- 사망·부활(기획서 §19.1) ---
