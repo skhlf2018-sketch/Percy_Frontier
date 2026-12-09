@@ -14,7 +14,7 @@ const TITLES := {
 	&"cho_emptier": "초고추장을 비운 자",
 	# 7지역 보스 「교도관 대표」(이름은 임시, 사장님이 바꿀 수 있다)
 	&"chapter7_diploma": "챕터 7 수료증",
-	&"prison_breaker": "잿빛 감옥을 탈출한 자",
+	&"prison_breaker": "세비를 탈출한 자",
 }
 
 

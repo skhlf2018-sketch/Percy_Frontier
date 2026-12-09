@@ -286,7 +286,7 @@ static func ro_particle(word: String) -> String:
 	return "로" if jong == 0 or jong == 8 else "으로"
 
 
-## 목적지별 빛깔: 잿빛 감옥은 차가운 손전등 빛, 세디아(대피라미드)는 모래빛 금색, 써디 정글은 짙은 풀빛, 포르스 시티는 네온 분홍, 파레고는 장난감 파랑, 식시티는 모닥불 주황,
+## 목적지별 빛깔: 세비(감옥)은 차가운 손전등 빛, 세디아(대피라미드)는 모래빛 금색, 써디 정글은 짙은 풀빛, 포르스 시티는 네온 분홍, 파레고는 장난감 파랑, 식시티는 모닥불 주황,
 ## 퍼시 외곽권은 숲빛 청록
 static func portal_color(dest: StringName) -> Color:
 	if dest == RegionDB.PRISON:

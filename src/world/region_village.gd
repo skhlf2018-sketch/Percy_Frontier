@@ -23,7 +23,7 @@ const VILLAGES := {
 	# 움집 마을(6지역 식시티): 마당 북쪽 양옆. 가운데에 모닥불, 그 남쪽에 거점, 남쪽 입구 밖에 돌아가는 포탈(SikVillage).
 	RegionDB.SIKCITY: {"name": "움집 마을", "center": SikLayout.VILLAGE,
 		"npcs": {&"sik_smith": Vector2(11, -9), &"sik_changer": Vector2(-11, -9)}},
-	# 죄수 은신처(7지역 잿빛 감옥): 감옥에는 마을이 없어 환기구 너머 은신처를 마을로 친다(본부장 기본값). 가운데 남쪽에 거점.
+	# 죄수 은신처(7지역 세비(감옥)): 감옥에는 마을이 없어 환기구 너머 은신처를 마을로 친다(본부장 기본값). 가운데 남쪽에 거점.
 	RegionDB.PRISON: {"name": "죄수 은신처", "center": PrisonLayout.HIDEOUT_CENTER,
 		"npcs": {&"prison_smith": Vector2(4, -3), &"prison_changer": Vector2(-4, -3)}},
 }

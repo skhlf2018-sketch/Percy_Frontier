@@ -46,7 +46,7 @@ var parego: ParegoWorld
 var sikcity: SikWorld
 ## 식시티 밑의 공룡 지역(RegionDB.SIK_DEEP, 이름 「식#@싯2347..?티」)
 var sikdeep: SikDeepWorld
-## 7지역 잿빛 감옥(RegionDB.PRISON)
+## 7지역 세비(감옥)(RegionDB.PRISON)
 var prison: PrisonWorld
 ## 식시티 유령 연출(고추장 무기가 가방에 들어오면 바닥이 꺼진다). 없으면 null
 var ghost_fall: GochuGhostFall

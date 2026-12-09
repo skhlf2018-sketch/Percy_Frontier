@@ -22,7 +22,7 @@ var encounters_node: SikEncounters
 var arena: GochujangArena
 ## 블록성 안뜰로 돌아가는 포탈(「거대 렉오」를 쓰러뜨린 캐릭터에게만 보인다)
 var return_portal: RegionPortal
-## 7지역 「잿빛 감옥」으로 가는 포탈(고인돌 제단 앞, 초~고추장을 쓰러뜨린 캐릭터에게만 보인다)
+## 7지역 「세비(감옥)」으로 가는 포탈(고인돌 제단 앞, 초~고추장을 쓰러뜨린 캐릭터에게만 보인다)
 var prison_portal: RegionPortal
 var gate_supply: SupplyPoint
 
@@ -82,7 +82,7 @@ func _place_return_portal() -> void:
 	add_child(return_portal)
 
 
-## 7지역 「잿빛 감옥」으로 가는 포탈: 고인돌 제단 앞 거점 옆. 「초~고추장」을 쓰러뜨린 캐릭터에게만 보이고 그 캐릭터만 탄다.
+## 7지역 「세비(감옥)」으로 가는 포탈: 고인돌 제단 앞 거점 옆. 「초~고추장」을 쓰러뜨린 캐릭터에게만 보이고 그 캐릭터만 탄다.
 ## 앞(+Z)이 거점 쪽을 본다. 감옥에서 탈옥해 돌아오면 이 포탈 앞에 선다.
 func _place_prison_portal() -> void:
 	prison_portal = RegionPortal.new()
@@ -159,7 +159,7 @@ func default_respawn() -> Transform3D:
 
 
 ## 파레고에서 오면 움집 마을의 포탈 앞에, 제단 밑(식#@싯2347..?티)에서 올라오면 고인돌 제단 앞 거점에,
-## 잿빛 감옥에서 탈옥해 오면 제단 앞의 감옥 포탈 앞에 선다.
+## 세비(감옥)에서 탈옥해 오면 제단 앞의 감옥 포탈 앞에 선다.
 func arrival_transform(from_region: StringName) -> Transform3D:
 	if from_region == RegionDB.PRISON and prison_portal:
 		return prison_portal.exit_transform()

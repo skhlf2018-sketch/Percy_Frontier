@@ -25,7 +25,7 @@ const SIKCITY := &"sikcity"
 ## 고~추장을 잡고 고추장 무기를 가방에 넣으면 바닥이 꺼져 떨어진다(GochuGhostFall). 끝의 둥지에서 진짜 보스 「초~고추장」과 싸운다.
 ## 실내 구역처럼 다룬다(바깥 지역 = 식시티): 제단의 꺼진 구멍·덩굴로 드나들고, 지도·거점·저장이 따로 있다.
 const SIK_DEEP := &"sikcity_deep"
-## 7지역 「잿빛 감옥」(이름은 임시, 사장님 말: 감옥 안에서 시작해 탈옥한다). 「초~고추장」을 쓰러뜨린 캐릭터만 식시티 고인돌 제단 앞·
+## 7지역 「세비」(사장님이 지은 이름, 사장님 말: 감옥 안에서 시작해 탈옥한다). 「초~고추장」을 쓰러뜨린 캐릭터만 식시티 고인돌 제단 앞·
 ## 초~고추장의 둥지 포탈로 들어온다(타면 붙잡혀 감방에서 눈을 뜬다). 보스 「교도관 대표」를 쓰러뜨려야 정문이 열리고 밖으로 나간다.
 ## 감옥 안은 실내지만 지역 하나로 다룬다(바깥 지역이 없다 — 들어가면 탈옥하기 전에는 나갈 수 없다).
 const PRISON := &"prison"
@@ -49,7 +49,7 @@ const REGIONS := {
 		"subtitle": "6지역 · 고인돌이 선 아주 먼 옛날의 세상"},
 	SIK_DEEP: {"name": "식#@싯2347..?티", "number": 6, "boss": &"cho_gochujang", "unlock_boss": &"", "parent": SIKCITY,
 		"subtitle": "식시티 · 땅 밑의 더더더 옛날 세상, 공룡이 산다"},
-	PRISON: {"name": "잿빛 감옥", "number": 7, "boss": &"warden_chief", "unlock_boss": &"cho_gochujang",
+	PRISON: {"name": "세비", "number": 7, "boss": &"warden_chief", "unlock_boss": &"cho_gochujang",
 		"subtitle": "7지역 · 감방에서 눈을 떴다 — 손전등을 피해 탈옥하라"},
 }
 ## 지역 순서

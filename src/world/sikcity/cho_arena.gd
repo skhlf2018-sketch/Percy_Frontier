@@ -44,7 +44,7 @@ var cleared_at_start: int = 0
 var cleared_intruders: int = 0
 ## 식시티로 돌아가는 포탈(초~고추장을 쓰러뜨린 캐릭터에게만 보인다)
 var portal: RegionPortal
-## 7지역 「잿빛 감옥」으로 가는 포탈(돌아가는 포탈 옆, 초~고추장을 쓰러뜨린 캐릭터에게만 보인다)
+## 7지역 「세비(감옥)」으로 가는 포탈(돌아가는 포탈 옆, 초~고추장을 쓰러뜨린 캐릭터에게만 보인다)
 var prison_portal: RegionPortal
 
 ## 되살아날 때 나온 스포츠카 / 되살리기 연출 / 되살아난 횟수(테스트용)

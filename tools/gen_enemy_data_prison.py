@@ -1,8 +1,8 @@
-"""7지역 「잿빛 감옥」(이름은 임시)의 교도관 데이터 표. tools/gen_enemy_data.py가 불러 SPECIES에 더한다.
+"""7지역 「세비」(사장님이 지은 이름)의 교도관 데이터 표. tools/gen_enemy_data.py가 불러 SPECIES에 더한다.
 
 사장님 말: "챕터 7은 감옥 안에서 시작하고 탈옥을 하는 건데 교도관들 레벨은 145~180이고 교도관 대표랑 싸워서 나가야 해."
-교도관은 전부 Lv 145~180. 보스 「교도관 대표」(이름은 사장님 말 그대로 임시)는 기본값 Lv 190 · 체력 350,000 ·
-공격력 약한 것 350 ~ 센 것 500(본부장 임시값, 6지역 초~고추장 250,000·230~300 흐름에 맞춤 — 사장님이 숫자를 정하시면 여기 한 곳만 바꾼다).
+교도관은 전부 Lv 145~180. 보스 「교도관 대표」(이름은 사장님 말 그대로 임시)는 체력 500,000(사장님 결정) · 공격력 약한 것 350 ~ 센 것 500(사장님 확인) ·
+Lv 190(임시 — 사장님이 숫자를 정하시면 여기 한 곳만 바꾼다).
 
 교도관은 손전등 불빛(원뿔)으로 본다(PrisonSight). 들키면 경보가 울리고 둘레 교도관이 몰려온다(PrisonAlarm).
 교도관은 세다: 정면으로 다 잡기는 벅차게, 숨어서 지나갈 수도 있게.
@@ -138,7 +138,7 @@ SPECIES: list[dict] = [
         "것이 보이면 옆으로 비켜라). 곧게 돌진하고(막을 수 없다), 호루라기를 불어 교도관을 부르고(남은 교도관이 있는 동안에도 때릴 수 "
         "있다), 어깨의 탐조등으로 광장을 비춘다 — 빛에 걸리면 수갑이 날아온다. 가슴의 금빛 호루라기가 약점이다. 광장에 들어서면 "
         "철문이 잠기고, 광장 밖에서 한 공격은 닿지 않는다.",
-        level=190, max_hp=350000, defense=0.2, walk_speed=2.0, run_speed=5.2, turn_speed_deg=160, poise=900,
+        level=190, max_hp=500000, defense=0.2, walk_speed=2.0, run_speed=5.2, turn_speed_deg=160, poise=900,
         stagger_duration=1.2, mass_kg=400, sight_range=70, sight_fov_deg=360, proximity_sense=12.0, hearing_mult=1.0,
         leash_radius=80, boss_status_rules=True,
         attacks=[
@@ -150,7 +150,7 @@ SPECIES: list[dict] = [
                 active_time=1.0, recovery=0.9, cooldown=5.0, damage=500, reach=2.2, hit_angle_deg=60, move_speed=14,
                 knockback=11, wall_stun=2.0),
             atk("whistle_call", "호루라기", SPECIAL, parryable=False, min_range=0.0, max_range=70.0, windup=1.0,
-                active_time=0.3, recovery=0.6, cooldown=22.0, weight=0.8, token_group=TOKEN_NONE),
+                active_time=0.3, recovery=0.6, cooldown=22.0, damage=0, weight=0.8, token_group=TOKEN_NONE),
             atk("searchlight", "탐조등 비추기", SPECIAL, parryable=False, min_range=0.0, max_range=40.0, windup=0.8,
                 active_time=2.6, recovery=0.6, cooldown=12.0, damage=420, weight=0.8, token_group=TOKEN_NONE),
         ],
