@@ -662,6 +662,114 @@ func _check_sikcity(game: Node) -> void:
 	else:
 		print("식시티 점검: 식시티 포탈, 공명 장치 창, 움집 마을, 고인돌 제단(문 잠김), 고~추장 필살기 수치·문턱, 고추장 무기 → 꺼지는 바닥·유령,",
 			" 제단 밑 공룡 Lv 130~135, 둥지의 초~고추장 싸움(250,000)·유령의 되살리기(300,000·스포츠카 3대)·되돌리기")
+	await _check_prison(game, den)
+
+
+## 7지역 세비(감옥): 「초~고추장」을 쓰러뜨린 캐릭터로 둥지의 감옥 포탈을 타고 건너가, 감방에서 눈을 뜨는지(도입),
+## 교도관이 Lv 145~180인지, 손전등 불빛 안은 보고 등 뒤 어둠은 못 보는지, 경보가 울리고 지원 교도관이 상한까지만 들어오는지,
+## 정문 길에서 경보가 풀리지 않는지, 정문 앞 광장의 「교도관 대표」(Lv 190, 체력 500,000)와 싸움이 시작되고 철문이 잠기며
+## 처음으로 돌아가는지 본다.
+func _check_prison(game: Node, den: Node) -> void:
+	var game_state: Node = get_node("/root/GameState")
+	game_state.record_boss(&"cho_gochujang", "defeated")
+	var portal: Node = den.get("prison_portal") if den else null
+	await _frames(3)
+	if portal == null or not game.use_portal(game.player, portal):
+		_failures.append("둥지의 감옥(세비) 포탈을 탈 수 없습니다")
+		game.change_region(&"prison")
+	await _frames(30)
+	var pr: Node = game.get("prison")
+	if pr == null:
+		_failures.append("세비(감옥)로 옮기지 못했습니다")
+		return
+	var p: Node3D = game.player
+	if pr.region_name() != "세비":
+		_failures.append("7지역 이름이 「세비」가 아닙니다(%s)" % pr.region_name())
+	if not bool(pr.is_intro_playing()):
+		_failures.append("감옥에 처음 들어왔는데 붙잡혀 깨어나는 도입이 없습니다")
+	for tab in 7:
+		game.menus.open_status(tab)
+		await _frames(2)
+	game.menus.close_all()
+	var guards: Array = []
+	for e: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var d: Resource = e.get("data")
+		if d == null or d.id == &"warden_chief":
+			continue
+		guards.append(e)
+		if d.level < 145 or d.level > 180:
+			_failures.append("교도관 %s가 Lv 145~180이 아닙니다(Lv %d)" % [d.id, d.level])
+	if guards.size() < 8:
+		_failures.append("감옥에 교도관이 너무 적습니다(%d)" % guards.size())
+	for e: Node in guards:
+		e.queue_free()
+	await _frames(3)
+	# 손전등: 어두운 작업장에서 앞(불빛 안)은 보고 등 뒤는 못 본다.
+	var g: Node3D = load("res://src/enemies/enemy_body.gd").call("create", &"patrol_guard")
+	pr.add_child(g)
+	g.global_position = Vector3(24.0, 0.1, 25.0)
+	g.rotation.y = 0.0
+	await _frames(3)
+	p.global_position = Vector3(24.0, 0.1, 17.0)
+	p.reset_physics_interpolation()
+	await _frames(2)
+	var seen_front := bool(g.can_see(p))
+	p.global_position = Vector3(24.0, 0.1, 29.0)
+	p.reset_physics_interpolation()
+	await _frames(2)
+	var seen_back := bool(g.can_see(p))
+	if not seen_front or seen_back:
+		_failures.append("손전등 시야가 틀립니다(앞 %s, 등 뒤 %s)" % [seen_front, seen_back])
+	g.queue_free()
+	var alarm: Node = pr.get("alarm")
+	alarm.raise(p.global_position, "점검")
+	var made := 0
+	for i in 12:
+		if alarm.reinforce() != null:
+			made += 1
+	if not alarm.is_active() or made != 3:
+		_failures.append("경보·지원 교도관 상한이 틀립니다(울림 %s, 지원 %d)" % [alarm.is_active(), made])
+	alarm.calm(true)
+	for e: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var d: Resource = e.get("data")
+		if d != null and d.id != &"warden_chief":
+			e.queue_free()
+	await _frames(3)
+	# 정문 길(마지막 달리기)
+	p.global_position = Vector3(-18.0, 0.1, -27.0)
+	p.reset_physics_interpolation()
+	await _frames(4)
+	if not alarm.is_active() or not bool(alarm.get("forced")):
+		_failures.append("정문 길에서 경보가 울리지 않습니다(마지막 달리기)")
+	var arena: Node = pr.get("arena")
+	var boss: Node = arena.get("boss") if arena else null
+	if boss == null or int(boss.get("data").level) != 190 or absf(float(boss.get("data").max_hp) - 500000.0) > 0.5:
+		_failures.append("정문 앞 광장에 「교도관 대표」(Lv 190, 체력 500,000)가 없습니다")
+		return
+	if pr.boss_marker() == Vector2.INF:
+		_failures.append("감옥에서 해골 표식이 교도관 대표를 가리키지 않습니다")
+	p.global_position = arena.center + Vector3(0, 0.3, 6.0)
+	p.reset_physics_interpolation()
+	for i in 120:
+		await _frames(1)
+		p.stats.hp = p.stats.max_hp
+		if arena.fighting:
+			break
+	if not arena.fighting or not arena.is_gate_locked():
+		_failures.append("광장에 들어가도 교도관 대표와의 싸움이 시작되지 않았거나 철문이 잠기지 않았습니다")
+	if alarm.is_active():
+		_failures.append("광장 싸움이 시작됐는데 경보가 그치지 않았습니다")
+	for i in 90:
+		await _frames(1)
+		p.stats.hp = p.stats.max_hp
+	p.global_position = Vector3(0.0, 0.3, -6.0)
+	p.reset_physics_interpolation()
+	arena.reset_fight()
+	await _frames(4)
+	if arena.fighting or arena.is_gate_locked() or not boss.is_alive() or absf(boss.health_ratio() - 1.0) > 0.001:
+		_failures.append("광장 싸움이 처음으로 돌아가지 않았습니다")
+	else:
+		print("세비 점검: 둥지의 감옥 포탈, 감방 도입, 교도관 Lv 145~180, 손전등 시야, 경보·지원 상한, 정문 길 경보, 교도관 대표(500,000) 싸움·되돌리기")
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:

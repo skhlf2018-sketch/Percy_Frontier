@@ -46,10 +46,11 @@ func test_no_unique_monsters_remain() -> void:
 	# + 5지역 파레고 9종(블록 몬스터 8종: 일반 5·강화 1·정예 1·희귀 1, 보스 「거대 렉오」)
 	# + 6지역 식시티 13종(일반 6·강화 매머드·희귀 큰뿔사슴, 부하 보스 「추장추장 고~추장」은 일반으로, 보스 「고추장고추장 초~고추장」,
 	#   제단 밑 「식#@싯2347..?티」의 공룡 셋: 일반 2·강화 1)
-	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 28 + 16 + 10 + 8 + 9 + 13,
-		"1지역 28종 + 2지역 16종 + 3지역 10종 + 4지역 8종 + 5지역 9종 + 6지역 13종")
+	# + 7지역 세비 7종(교도관 일반 5·정예 열쇠 든 간수장, 보스 「교도관 대표」)
+	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 28 + 16 + 10 + 8 + 9 + 13 + 7,
+		"1지역 28종 + 2지역 16종 + 3지역 10종 + 4지역 8종 + 5지역 9종 + 6지역 13종 + 7지역 7종")
 	assert_false(GameDB.enemy(&"beast_kingdom_clone").in_catalog, "왕의 분신은 보스의 일부라 세지 않는다")
-	assert_eq(int(prog[&"boss"].made), 6, "늪턱 구렁, 스핑크스, 동물의 왕-국, 파멸된 로봇, 거대 렉오, 고추장고추장 초~고추장")
+	assert_eq(int(prog[&"boss"].made), 7, "늪턱 구렁, 스핑크스, 동물의 왕-국, 파멸된 로봇, 거대 렉오, 고추장고추장 초~고추장, 교도관 대표")
 
 
 func test_every_catalog_species_has_distinct_identity() -> void:
@@ -98,6 +99,11 @@ func test_every_species_has_region_and_region_counts() -> void:
 	assert_eq(int(sik[&"boss"].made), 1, "고추장고추장 초~고추장(진짜 보스만)")
 	assert_eq(GameDB.enemy(&"gochu_chief").threat_tier, EnemyData.ThreatTier.BOSS, "고~추장도 보스 등급")
 	assert_eq(MonsterCatalog.category_of(GameDB.enemy(&"gochu_chief")), &"normal")
+	# 7지역 세비(감옥): 교도관 일반 5 + 정예 간수장, 보스 교도관 대표
+	var prison := MonsterCatalog.region_progress(RegionDB.PRISON)
+	assert_eq(int(prison[&"normal"].made), 6, "7지역 일반 6(교도관 5·정예 열쇠 든 간수장, 목표 22)")
+	assert_eq(int(prison[&"rare"].made), 0, "7지역 희귀는 아직 없다")
+	assert_eq(int(prison[&"boss"].made), 1, "교도관 대표")
 
 
 ## 새 종은 색·능력치만 바꾼 것이 아니다(§14.1~14.2): 같은 족(family)의 종끼리도 모델·공격 구성이 다르다.
@@ -110,7 +116,9 @@ func test_new_species_differ_from_relatives() -> void:
 		[&"brick_bird", &"cave_bat"], [&"sabertooth", &"shadow_jaguar"], [&"sabertooth", &"ash_wolf"],
 		[&"cave_bear", &"rock_charger"], [&"sling_hunter", &"spear_warrior"], [&"drum_shaman", &"goblin_shaman"],
 		[&"cho_gochujang", &"gochu_chief"], [&"woolly_mammoth", &"rock_charger"], [&"giant_elk", &"woolly_mammoth"],
-		[&"woolly_rhino", &"woolly_mammoth"], [&"woolly_rhino", &"rock_charger"]]
+		[&"woolly_rhino", &"woolly_mammoth"], [&"woolly_rhino", &"rock_charger"],
+		[&"patrol_guard", &"shock_guard"], [&"shield_guard", &"patrol_guard"], [&"guard_dog", &"ash_wolf"],
+		[&"head_jailer", &"patrol_guard"], [&"tower_gunner", &"oneeye_sniper"], [&"warden_chief", &"head_jailer"]]
 	for pair: Array in pairs:
 		var a := GameDB.enemy(pair[0])
 		var b := GameDB.enemy(pair[1])

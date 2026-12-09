@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"shock_jab"
+display_name = "전기봉 찌르기"
+kind = 0
+max_range = 2.6
+windup = 0.55
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.6
+damage = 50
+reach = 2.5
+hit_angle_deg = 60
+knockback = 2
+shock_buildup = 55
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"taser_dart"
+display_name = "전선 침 쏘기"
+kind = 3
+parryable = false
+min_range = 4.0
+max_range = 18.0
+windup = 0.85
+active_time = 0.1
+recovery = 0.7
+cooldown = 4.0
+damage = 45
+knockback = 1
+token_group = 2
+projectile_speed = 32
+projectile_gravity = 2
+projectile_blast_radius = 0.6
+shock_buildup = 45
+
+[resource]
+script = ExtResource("2_data")
+id = &"shock_guard"
+display_name = "전기봉 교도관"
+family = "교도관"
+threat_tier = 0
+combat_role = "감전·기절"
+description = "끝이 푸르게 지지직거리는 전기봉을 든 교도관. 어깨의 작은 등으로 앞을 비춘다. 전기봉으로 찌르면 감전이 쌓이고(막을 수 있다), 멀리서는 전선 달린 침을 쏜다(막을 수 없다, 감전). 감전이 다 차면 잠깐 몸이 굳으니 맞지 마라. 허리의 푸른 배터리 통이 약점이다."
+model_id = &"shock_guard"
+max_hp = 2900
+defense = 0.12
+walk_speed = 1.5
+run_speed = 5.2
+turn_speed_deg = 320
+poise = 70
+stagger_duration = 0.9
+mass_kg = 85
+sight_range = 26
+sight_fov_deg = 120
+proximity_sense = 2.6
+hearing_mult = 1.3
+leash_radius = 60
+level = 158
+xp_reward = 46000
+resonance_on_kill = 13
+ammo_drop_chance = 0.45
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

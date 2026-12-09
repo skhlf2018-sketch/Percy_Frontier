@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"club_slam"
+display_name = "쇠몽둥이 내려찍기"
+kind = 0
+parryable = false
+max_range = 3.4
+windup = 1.0
+active_time = 0.2
+recovery = 1.0
+cooldown = 4.0
+damage = 80
+reach = 3.4
+hit_angle_deg = 140
+knockback = 9
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"keys_swing"
+display_name = "쇠몽둥이 휘두르기"
+kind = 0
+max_range = 3.0
+windup = 0.6
+active_time = 0.18
+recovery = 0.7
+cooldown = 1.8
+damage = 62
+reach = 3.0
+hit_angle_deg = 110
+knockback = 5
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"jailer_rush"
+display_name = "간수장 돌진"
+kind = 2
+parryable = false
+min_range = 4.0
+max_range = 14.0
+windup = 1.0
+active_time = 1.0
+recovery = 0.9
+cooldown = 6.0
+damage = 70
+reach = 2.0
+hit_angle_deg = 60
+move_speed = 12
+knockback = 10
+wall_stun = 2.4
+
+[resource]
+script = ExtResource("2_data")
+id = &"head_jailer"
+display_name = "열쇠 든 간수장"
+family = "교도관"
+threat_tier = 3
+combat_role = "정예·지름길 열쇠"
+description = "긴 외투를 입은 커다란 간수장. 허리에 감옥 문 열쇠를 줄줄이 꿴 열쇠꾸러미를 찼다(약점 — 짤랑거리는 소리로 가까이 온 것을 안다). 쇠몽둥이로 크게 내려찍고(막을 수 없다, 둘레를 친다), 휘두르고(막을 수 있다), 곧게 들이받는다(막을 수 없다). 쓰러뜨리면 열쇠꾸러미가 떨어진다 — 죄수 은신처와 작업장 사이의 잠긴 철문(지름길)이 열린다."
+model_id = &"head_jailer"
+max_hp = 9800
+defense = 0.18
+walk_speed = 1.4
+run_speed = 4.8
+turn_speed_deg = 220
+poise = 300
+stagger_duration = 1.1
+mass_kg = 150
+sight_range = 28
+sight_fov_deg = 120
+proximity_sense = 2.8
+hearing_mult = 1.2
+leash_radius = 60
+level = 180
+xp_reward = 110000
+resonance_on_kill = 30
+ammo_drop_chance = 1.0
+heal_drop_chance = 0.5
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

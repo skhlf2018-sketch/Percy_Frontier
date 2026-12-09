@@ -6,6 +6,7 @@ extends TestCase
 const GAME := preload("res://src/main/game.tscn")
 const TEST_DIR := "user://test_saves_region_hop"
 const FOUR: Array[StringName] = [&"mire_maw", &"sphinx", &"beast_kingdom", &"ruined_robot"]
+const SIX: Array[StringName] = [&"mire_maw", &"sphinx", &"beast_kingdom", &"ruined_robot", &"giant_reko", &"cho_gochujang"]
 
 var game: Game
 var _prev_dir := ""
@@ -61,7 +62,7 @@ func test_hop_through_all_regions_with_saves() -> void:
 	await _start(doc)
 	GameState.progress.level = 60
 	var route: Array[StringName] = [RegionDB.SEDIA, RegionDB.PYRAMID, RegionDB.SEDIA, RegionDB.JUNGLE, RegionDB.CITY,
-		RegionDB.CITADEL, RegionDB.CITY, RegionDB.PAREGO, RegionDB.SIKCITY, RegionDB.PERCY]
+		RegionDB.CITADEL, RegionDB.CITY, RegionDB.PAREGO, RegionDB.SIKCITY, RegionDB.PRISON, RegionDB.SIKCITY, RegionDB.PERCY]
 	for rid in route:
 		game.change_region(rid)
 		await wait_physics_frames(24)
@@ -70,7 +71,7 @@ func test_hop_through_all_regions_with_saves() -> void:
 		assert_eq(GameState.current_region, rid, "저장 상태에도 지금 지역이 남는다")
 		_assert_sane("→ %s" % rid)
 		# 도착 지점에서 깨어난 적이 있으면 정리하고 전투 표시가 풀리길 기다린 뒤 저장한다(전투 중에는 저장할 수 없다).
-		if rid in [RegionDB.PYRAMID, RegionDB.CITADEL, RegionDB.PAREGO, RegionDB.SIKCITY]:
+		if rid in [RegionDB.PYRAMID, RegionDB.CITADEL, RegionDB.PAREGO, RegionDB.SIKCITY, RegionDB.PRISON]:
 			for n in tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
 				if is_instance_valid(n) and not (n is TrainingDummy):
 					(n as Node).queue_free()

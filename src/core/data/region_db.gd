@@ -25,6 +25,10 @@ const SIKCITY := &"sikcity"
 ## 고~추장을 잡고 고추장 무기를 가방에 넣으면 바닥이 꺼져 떨어진다(GochuGhostFall). 끝의 둥지에서 진짜 보스 「초~고추장」과 싸운다.
 ## 실내 구역처럼 다룬다(바깥 지역 = 식시티): 제단의 꺼진 구멍·덩굴로 드나들고, 지도·거점·저장이 따로 있다.
 const SIK_DEEP := &"sikcity_deep"
+## 7지역 「세비」(사장님이 지은 이름, 사장님 말: 감옥 안에서 시작해 탈옥한다). 「초~고추장」을 쓰러뜨린 캐릭터만 식시티 고인돌 제단 앞·
+## 초~고추장의 둥지 포탈로 들어온다(타면 붙잡혀 감방에서 눈을 뜬다). 보스 「교도관 대표」를 쓰러뜨려야 정문이 열리고 밖으로 나간다.
+## 감옥 안은 실내지만 지역 하나로 다룬다(바깥 지역이 없다 — 들어가면 탈옥하기 전에는 나갈 수 없다).
+const PRISON := &"prison"
 
 ## id → {name, number(지역 번호), boss, unlock_boss(이 지역으로 가는 포탈을 여는 보스),
 ##   parent(실내 구역이면 바깥 지역), subtitle(처음 들어갈 때의 알림 아랫줄)}
@@ -45,13 +49,16 @@ const REGIONS := {
 		"subtitle": "6지역 · 고인돌이 선 아주 먼 옛날의 세상"},
 	SIK_DEEP: {"name": "식#@싯2347..?티", "number": 6, "boss": &"cho_gochujang", "unlock_boss": &"", "parent": SIKCITY,
 		"subtitle": "식시티 · 땅 밑의 더더더 옛날 세상, 공룡이 산다"},
+	PRISON: {"name": "세비", "number": 7, "boss": &"warden_chief", "unlock_boss": &"cho_gochujang",
+		"subtitle": "7지역 · 감방에서 눈을 떴다 — 손전등을 피해 탈옥하라"},
 }
 ## 지역 순서
-const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL, PAREGO, SIKCITY, SIK_DEEP]
+const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL, PAREGO, SIKCITY, SIK_DEEP, PRISON]
 ## 지역의 경험치 배수: 지역 레벨을 넓힐 때(사장님 결정, 예전의 약 3배) 그 지역 몬스터 경험치를 예전 값에서 키운 배수.
 ## 몬스터 경험치는 데이터(.tres)에 이미 곱해져 있고, 여기 값은 장소·새 지역 발견 경험치에 곱한다(실내 구역은 바깥 지역 값).
 ## 6지역 식시티는 파레고(62)에서 지역 가운데 레벨이 오른 비율(Lv 86 → 118, ×1.37)만큼 올린 85.
-const XP_SCALE := {PERCY: 5.4, SEDIA: 16.0, JUNGLE: 17.0, CITY: 44.0, PAREGO: 62.0, SIKCITY: 85.0}
+## 7지역 감옥은 식시티(85)에서 지역 가운데 레벨이 오른 비율(Lv 118 → 163, ×1.38)만큼 올린 117.
+const XP_SCALE := {PERCY: 5.4, SEDIA: 16.0, JUNGLE: 17.0, CITY: 44.0, PAREGO: 62.0, SIKCITY: 85.0, PRISON: 117.0}
 ## 지역 배치의 판: 1 = 0.5까지(작은 지도), 2 = 넓이 8배로 넓힌 지도. 저장에 남겨 예전 저장을 옮길 때 쓴다.
 const LAYOUT_VERSION := 2
 
@@ -80,6 +87,9 @@ static func half_extent(id: StringName) -> float:
 		SIK_DEEP:
 			var d := SikDeepLayout.half_extent()
 			return maxf(d.x, d.y)
+		PRISON:
+			var pr := PrisonLayout.half_extent()
+			return maxf(pr.x, pr.y)
 	return 256.0
 
 
@@ -159,6 +169,8 @@ static func areas(id: StringName) -> Dictionary:
 			return SikLayout.AREAS
 		SIK_DEEP:
 			return SikDeepLayout.AREAS
+		PRISON:
+			return PrisonLayout.AREAS
 	return {}
 
 
