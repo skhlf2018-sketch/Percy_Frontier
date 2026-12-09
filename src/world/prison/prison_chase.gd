@@ -79,7 +79,7 @@ func pending_corner() -> int:
 	return _pending_corner
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_tidy()
 	if player == null or not is_instance_valid(player):
 		return
