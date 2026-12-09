@@ -10,6 +10,10 @@ const AUTO := "auto"
 const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
 
 static var directory := DIR
+## 이 게임(캐릭터)이 불러오거나 저장한 칸(세비 「쫓기던 중」 표시를 적을 칸, Game이 시작할 때 다시 정한다)
+static var used_slots: Array[String] = []
+## 세비에서 쫓기는 중인지(켜져 있는 동안 저장하는 칸에도 표시를 남긴다)
+static var pursuit_active: bool = false
 
 
 static func all_slots() -> Array[String]:
@@ -46,7 +50,11 @@ static func write(slot: String, game_data: Dictionary, summary: Dictionary) -> E
 	# 이전 파일은 백업으로 남기고, 새 파일을 제자리에 옮긴다.
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(path, path + ".bak")
-	return DirAccess.rename_absolute(tmp, path)
+	var err := DirAccess.rename_absolute(tmp, path)
+	if not used_slots.has(slot):
+		used_slots.append(slot)
+	_write_pursuit(slot, pursuit_active)
+	return err
 
 
 ## 읽는다. 파일이 없거나 깨졌으면 백업을 시도하고, 그래도 안 되면 빈 사전.
@@ -54,6 +62,10 @@ static func read(slot: String) -> Dictionary:
 	var doc := _read_file(path_for(slot))
 	if doc.is_empty():
 		doc = _read_file(path_for(slot) + ".bak")
+	if not doc.is_empty():
+		doc["slot"] = slot
+		if FileAccess.file_exists(pursuit_path(slot)):
+			doc["pursuit"] = true
 	return doc
 
 
@@ -93,7 +105,7 @@ static func latest_slot() -> String:
 
 
 static func delete(slot: String) -> void:
-	for p in [path_for(slot), path_for(slot) + ".bak"]:
+	for p in [path_for(slot), path_for(slot) + ".bak", pursuit_path(slot)]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 
@@ -126,3 +138,42 @@ static func describe(doc: Dictionary) -> String:
 static func _tz_offset() -> int:
 	var tz := Time.get_time_zone_from_system()
 	return int(tz.get("bias", 0)) * 60
+
+
+# --- 세비(7지역 감옥) 「쫓기던 중에 껐다」 표시 ---
+# 사장님 결정: 들키기 직전·경보 중·쫓기는 중에 게임을 끄면, 불러온 직후 5초 보호 없이 그대로 이어서 쫓긴다.
+# 전투 중에는 저장이 막혀 마지막 저장은 쫓기기 전 것이므로, 저장 파일은 건드리지 않고 옆에 작은 표시 파일(<칸>.pursuit)만
+# 바로 적고 지운다(창 닫기·강제 종료에도 남는다). 표시는 이 캐릭터가 쓴 칸(used_slots)과, 같은 캐릭터의 자동 저장 칸에 적는다.
+
+static func pursuit_path(slot: String) -> String:
+	return directory.path_join("%s.pursuit" % slot)
+
+
+## 쫓기는 중이 되면 표시를 적고, 풀리면 지운다. character: 지금 캐릭터 이름(자동 저장 칸이 같은 캐릭터인지 볼 때)
+static func set_pursuit(on: bool, character: String = "") -> void:
+	pursuit_active = on
+	var slots: Array[String] = used_slots.duplicate()
+	if not slots.has(AUTO) and not slots.is_empty():
+		var auto := _read_file(path_for(AUTO))
+		var auto_name := String((auto.get("summary", {}) as Dictionary).get("name", "")) if not auto.is_empty() else ""
+		if auto_name != "" and auto_name == character:
+			slots.append(AUTO)
+	for slot in slots:
+		if on and not FileAccess.file_exists(path_for(slot)):
+			continue
+		_write_pursuit(slot, on)
+
+
+static func has_pursuit(slot: String) -> bool:
+	return FileAccess.file_exists(pursuit_path(slot))
+
+
+static func _write_pursuit(slot: String, on: bool) -> void:
+	var p := pursuit_path(slot)
+	if on:
+		var f := FileAccess.open(p, FileAccess.WRITE)
+		if f:
+			f.store_string("{\"saved_at\": %d}" % int(Time.get_unix_time_from_system()))
+			f.close()
+	elif FileAccess.file_exists(p):
+		DirAccess.remove_absolute(p)

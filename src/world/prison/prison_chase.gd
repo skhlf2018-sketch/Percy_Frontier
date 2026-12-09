@@ -22,6 +22,9 @@ const HP_MULT := 4.0
 const POISE_MULT := 3.0
 ## 넘어진 앞 추격자를 치우는 거리(이보다 멀어지면 사라진다)
 const SPENT_FREE_DISTANCE := 15.0
+## 쫓기던 중에 껐다 켰을 때 추격자가 나타나는 거리(플레이어 뒤, m)
+const RESUME_MIN := 3.0
+const RESUME_MAX := 6.0
 
 var player: Player
 var alarm: PrisonAlarm
@@ -45,6 +48,8 @@ var _prev_cell := Vector2i(-1, -1)
 var _pending_corner: int = -1
 var _pending_left: float = 0.0
 var _notices: int = 0
+## 껐다 켠 뒤 추격자가 나올 때까지 남은 시간(없으면 음수)
+var _resume_left: float = -1.0
 
 
 func _ready() -> void:
@@ -65,6 +70,7 @@ func reset() -> void:
 		armed.append(true)
 	_pending_corner = -1
 	_pending_left = 0.0
+	_resume_left = -1.0
 	_cur_cell = Vector2i(-1, -1)
 	_prev_cell = Vector2i(-1, -1)
 
@@ -91,6 +97,11 @@ func _physics_process(delta: float) -> void:
 		_vanish_chasers()
 		_pending_corner = -1
 		return
+	# 껐다 켰다: 잠깐 뒤 플레이어 뒤에 추격자가 나타난다(자리가 없으면 조금 뒤 다시 본다).
+	if _resume_left >= 0.0:
+		_resume_left -= delta
+		if _resume_left < 0.0 and spawn_behind() == null:
+			_resume_left = 0.1
 	# 경보가 풀렸으면(새로 쫓기기 시작하면) 모퉁이를 다시 건다.
 	if alarm and not alarm.is_active() and not is_active():
 		for i in armed.size():
@@ -136,6 +147,20 @@ func _burst(i: int) -> PrisonGuard:
 		at = Vector3(pp.x, 0.0, pp.z) + dir * MAX_GAP
 	armed[i] = false
 	_pending_corner = -1
+	var g := _spawn_chaser(at)
+	if g == null:
+		return null
+	if _notices < 3:
+		_notices += 1
+		GameEvents.notify("모퉁이에서 교도관이 튀어나왔다! 멈추면 붙잡힌다 — 달려라(잡히면 감방으로 끌려간다)",
+			GameEvents.NoticeKind.WARNING)
+	chaser_spawned.emit(g, i)
+	return g
+
+
+## 추격자 1명을 at에 내보낸다(뒤에서 쫓던 교도관은 넘어진다). 모퉁이 추격과 「쫓기던 중에 껐다 켰을 때」가 함께 쓴다.
+func _spawn_chaser(at: Vector3) -> PrisonGuard:
+	var pp := player.global_position
 	last_tripped = trip_pursuers()
 	var g := EnemyBody.create(SPECIES) as PrisonGuard
 	if g == null:
@@ -154,12 +179,49 @@ func _burst(i: int) -> PrisonGuard:
 	chaser = g
 	burst_count += 1
 	Sfx.play_at(&"cell_clang", at + Vector3.UP * 1.5, 3.0, 1.1)
-	if _notices < 3:
-		_notices += 1
-		GameEvents.notify("모퉁이에서 교도관이 튀어나왔다! 멈추면 붙잡힌다 — 달려라(잡히면 감방으로 끌려간다)",
-			GameEvents.NoticeKind.WARNING)
-	chaser_spawned.emit(g, i)
 	return g
+
+
+## 쫓기던 중에 껐다 켰다(PrisonWorld.on_loaded): delay초 뒤 플레이어 뒤 RESUME_MIN~RESUME_MAX m에 추격자 1명이 나타난다.
+func resume_behind(delay: float = DELAY) -> void:
+	_resume_left = delay
+
+
+## 플레이어 뒤(벽 속·몸 위가 아닌 바닥, 플레이어와 사이에 벽이 없는 곳)에 추격자를 내보낸다. 자리가 없으면 null.
+func spawn_behind() -> PrisonGuard:
+	if player == null or not is_instance_valid(player) or not is_inside_tree():
+		return null
+	var at := behind_point()
+	if at == Vector3.INF:
+		return null
+	return _spawn_chaser(at)
+
+
+## 플레이어 뒤에서 추격자가 나올 자리(없으면 Vector3.INF). 바로 뒤가 막혔으면 옆으로 돌려 본다.
+func behind_point() -> Vector3:
+	var pp := player.global_position
+	var back := player.look_basis().z
+	back.y = 0.0
+	back = back.normalized() if back.length_squared() > 0.0001 else Vector3.BACK
+	for ang: float in [0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 135.0, -135.0, 180.0]:
+		var dir := back.rotated(Vector3.UP, deg_to_rad(ang))
+		for dist: float in [4.5, 3.5, 5.5, RESUME_MIN]:
+			var at := Vector3(pp.x, 0.0, pp.z) + dir * dist
+			var a2 := Vector2(at.x, at.z)
+			var cc := PrisonLayout.cell_at(a2)
+			if not PrisonLayout.is_floor(cc) or PrisonLayout.in_arena(a2, 1.0):
+				continue
+			var k := PrisonLayout.kind_at(cc)
+			if k == "V" or k == "H":
+				continue
+			# 몸 둘레(0.5m)까지 벽이 없어야 한다(벽 속에 생기지 않게).
+			var ok := _clear_between(Vector3(pp.x, 0.0, pp.z), at + dir * 0.5)
+			for side: float in [-0.5, 0.5]:
+				var s := dir.cross(Vector3.UP) * side
+				ok = ok and _clear_between(Vector3(pp.x, 0.0, pp.z) + s, at + s)
+			if ok:
+				return at
+	return Vector3.INF
 
 
 ## 뒤에서 쫓던 교도관(감시탑 사수·보스·광장 안은 빼고)을 모두 넘어뜨린다. 넘어뜨린 수를 돌려준다.

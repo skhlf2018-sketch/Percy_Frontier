@@ -64,6 +64,8 @@ var _rng := RandomNumberGenerator.new()
 var _was_alive: bool = true
 ## 살아난 직후 들키지 않는 남은 시간
 var respawn_grace_left: float = 0.0
+## 「쫓기는 중」(곧 들킴·경보·추격) 표시를 저장 칸에 적어 둔 상태인지(사장님 결정: 이때 끄면 불러온 직후 이어서 쫓긴다)
+var pursuit_marked: bool = false
 
 
 func _ready() -> void:
@@ -880,6 +882,7 @@ func reset_all_encounters() -> void:
 
 
 func on_leave() -> void:
+	_mark_pursuit(false)
 	respawn_grace_left = 0.0
 	if _player and is_instance_valid(_player) and _player.has_meta(PrisonGuard.RESPAWN_GRACE_META):
 		_player.remove_meta(PrisonGuard.RESPAWN_GRACE_META)
@@ -905,6 +908,7 @@ func on_player_caught(_by: Enemy) -> void:
 		return
 	caught_count += 1
 	reset_all_encounters()
+	_mark_pursuit(false)
 	var t := arrival_transform(RegionDB.PRISON)
 	_player.global_position = t.origin
 	_player.yaw = 0.0
@@ -932,6 +936,52 @@ func _tick_respawn_grace(delta: float) -> void:
 	respawn_grace_left = maxf(0.0, respawn_grace_left - delta)
 	if respawn_grace_left <= 0.0 and _player and is_instance_valid(_player):
 		_player.remove_meta(PrisonGuard.RESPAWN_GRACE_META)
+
+
+# --- 저장을 불러온 직후(사장님 결정) ---
+# 평소에는 5초 동안 들키지 않는다(살아났을 때와 같다). 들키기 직전(교도관의 「?」)·경보 중·쫓기는 중에 게임을 껐다면
+# 보호 없이 경보가 울린 채 시작하고, 0.5초 뒤 플레이어 뒤에 추격자 1명이 나타난다(껐다 켜서 도망치는 꼼수를 막는다).
+
+## 「쫓기는 중」인지: 경보 중, 모퉁이 추격자가 쫓는 중, 교도관에게 어그로가 끌렸거나 교도관이 수상해하는 중(「?」 — 들키기까지 3초 안쪽).
+## 쓰러졌거나 보스방(정문 앞 광장)에 들어갔으면 아니다.
+func is_pursuit_state() -> bool:
+	if _player == null or not is_instance_valid(_player) or not _player.alive:
+		return false
+	if PrisonLayout.in_arena(Vector2(_player.global_position.x, _player.global_position.z), -1.0):
+		return false
+	if (alarm and alarm.is_active()) or (chase and chase.is_active()):
+		return true
+	for e in get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
+		var g := e as PrisonGuard
+		if g == null or not g.is_alive() or g.is_queued_for_deletion() or g.summoned:
+			continue
+		if (g.is_engaged() and g.target == _player) or g.is_suspicious():
+			return true
+	return false
+
+
+## 「쫓기던 중」 표시를 저장 칸에 적거나 지운다(바뀔 때만 파일을 건드린다).
+func _mark_pursuit(on: bool) -> void:
+	if on == pursuit_marked:
+		return
+	pursuit_marked = on
+	SaveSystem.set_pursuit(on, GameState.progress.character_name)
+
+
+## 저장을 불러왔다(Game이 부른다). pursuit: 쫓기던 중에 꺼서 표시가 남아 있던 저장인지
+func on_loaded(player: Player, pursuit: bool) -> void:
+	track_player(player)
+	if not pursuit:
+		_start_respawn_grace()
+		return
+	respawn_grace_left = 0.0
+	if player.has_meta(PrisonGuard.RESPAWN_GRACE_META):
+		player.remove_meta(PrisonGuard.RESPAWN_GRACE_META)
+	alarm.raise(player.global_position, "쫓기던 중에 게임을 꺼서 추격이 그대로 이어진다! 달려라")
+	chase.resume_behind()
+	pursuit_marked = false
+	_mark_pursuit(true)
+	GameEvents.notify("쫓기던 중에 게임을 꺼서, 그대로 이어서 쫓긴다", GameEvents.NoticeKind.WARNING)
 
 
 func _start_caught_fade() -> void:
@@ -976,6 +1026,7 @@ func track_player(player: Player) -> void:
 		_start_respawn_grace()
 	_was_alive = player.alive
 	_tick_respawn_grace(get_process_delta_time())
+	_mark_pursuit(is_pursuit_state())
 	var p := Vector2(player.global_position.x, player.global_position.z)
 	# 마지막 달리기: 정문 길에서는 경보가 울린 채 풀리지 않는다(대표를 쓰러뜨리기 전).
 	var on_road := PrisonLayout.kind_at(PrisonLayout.cell_at(p)) == "R" and player.alive \

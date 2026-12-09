@@ -84,6 +84,11 @@ func _ready() -> void:
 		load_doc = next_load
 	next_new_game = {}
 	next_load = {}
+	# 세비 「쫓기던 중」 표시를 적을 칸: 이 게임이 불러온 칸부터(저장할 때마다 SaveSystem.write가 더한다)
+	SaveSystem.used_slots.clear()
+	SaveSystem.pursuit_active = false
+	if String(load_doc.get("slot", "")) != "":
+		SaveSystem.used_slots.append(String(load_doc.get("slot", "")))
 	if not load_doc.is_empty():
 		mode = Mode.FIELD
 		GameState.from_dict(load_doc.get("game", {}).get("state", {}))
@@ -145,6 +150,10 @@ func _ready() -> void:
 	if not load_doc.is_empty():
 		_apply_loaded(load_doc.get("game", {}))
 		hud.notify("저장한 곳에서 이어서 시작합니다.", GameEvents.NoticeKind.INFO)
+		# 세비: 불러온 직후 5초 보호. 쫓기던 중에 껐으면(표시가 있으면) 보호 없이 그대로 이어서 쫓긴다.
+		# (저장 칸에서 불러온 경우만: 시험이 직접 만든 문서는 slot이 없다)
+		if region is PrisonWorld and load_doc.has("slot"):
+			(region as PrisonWorld).on_loaded(player, bool(load_doc.get("pursuit", false)))
 		_start_main_quest()
 		_maybe_start_tutorial()
 	elif not new_game_config.is_empty():

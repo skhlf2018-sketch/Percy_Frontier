@@ -316,6 +316,13 @@ func _check_catch() -> void:
 		w.call("on_player_caught", self)
 
 
+## 수상해하는 중인지(머리 위 노란 「?」: 알아챔이 쌓이는 중이거나 소리를 듣고 살피러 오는 중). 세비 「곧 들킴」 상태로 친다.
+func is_suspicious() -> bool:
+	if state == State.DEAD or is_tripped() or is_engaged():
+		return false
+	return awareness > 0.15 or state == State.INVESTIGATE
+
+
 func _update_mark() -> void:
 	if _mark == null:
 		return

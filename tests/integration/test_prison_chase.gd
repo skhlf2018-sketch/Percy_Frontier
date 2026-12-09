@@ -332,3 +332,116 @@ func test_respawn_grace_unseen_for_a_few_seconds() -> void:
 	await wait_seconds(PrisonWorld.RESPAWN_GRACE)
 	assert_false(PrisonGuard.in_respawn_grace(game.player), "몇 초 뒤에는 끝난다")
 	assert_true(g.can_see(game.player), "그 뒤로는 다시 들킨다")
+
+
+# --- 저장을 불러온 직후(사장님 결정): 평소 5초 보호, 쫓기던 중(곧 들킴·경보·추격)에 껐으면 그대로 이어서 쫓긴다 ---
+
+## 감방 복도에 서서 자동 저장 칸에 저장한다.
+func _save_in_corridor() -> void:
+	_put(game.player, PrisonLayout.cell_center(Vector2i(4, 17)))
+	await wait_physics_frames(2)
+	assert_true(game.save_to(SaveSystem.AUTO), "세비 복도에서 저장된다")
+
+
+## 게임을 강제로 끄고(on_leave 없이 장면만 없앤다) 그 칸을 불러온다.
+func _kill_and_load(slot: String = SaveSystem.AUTO) -> void:
+	var doc := SaveSystem.read(slot)
+	assert_false(doc.is_empty())
+	# 길찾기 굽기(비동기)가 끝난 뒤에 끈다(굽는 도중에 장면을 없애면 엔진 오류가 남는다 — 이 시험과 상관없는 일).
+	for i in 600:
+		if game.prison.is_baked():
+			break
+		await wait_physics_frames(1)
+	game.free()
+	game = null
+	GameState.reset_session()
+	game = GAME.instantiate()
+	game.mode = Game.Mode.FIELD
+	game.load_doc = doc
+	runner.add_child(game)
+	await wait_physics_frames(2)
+
+
+func test_load_gives_grace() -> void:
+	await _start()
+	await _save_in_corridor()
+	assert_false(SaveSystem.has_pursuit(SaveSystem.AUTO))
+	await _kill_and_load()
+	assert_true(game.prison is PrisonWorld)
+	assert_true(PrisonGuard.in_respawn_grace(game.player), "불러온 직후에는 5초 동안 안 들킨다")
+	assert_false(game.prison.alarm.is_active())
+	await wait_seconds(PrisonWorld.RESPAWN_GRACE + 0.3)
+	assert_false(PrisonGuard.in_respawn_grace(game.player), "5초 뒤에는 끝난다")
+
+
+func _assert_resumed() -> void:
+	var pr := game.prison
+	assert_false(PrisonGuard.in_respawn_grace(game.player), "쫓기던 중에 껐으면 보호가 없다")
+	assert_true(pr.alarm.is_active(), "경보가 울린 채 시작한다")
+	assert_true(SaveSystem.has_pursuit(SaveSystem.AUTO), "이어서 쫓기는 동안 표시는 남는다")
+	assert_false(pr.chase.is_active(), "추격자는 0.5초 뒤에 나온다")
+	await wait_seconds(PrisonChase.DELAY + 0.2)
+	assert_true(pr.chase.is_active(), "플레이어 뒤에 추격자 1명이 나타난다")
+	var c := pr.chase.chaser
+	var pp := game.player.global_position
+	var d := Vector2(c.global_position.x - pp.x, c.global_position.z - pp.z).length()
+	assert_true(d >= PrisonChase.RESUME_MIN - 1.0 and d <= PrisonChase.RESUME_MAX + 0.5, "3~6m 뒤에 생긴다(%.1fm)" % d)
+	assert_true(PrisonLayout.is_floor(PrisonLayout.cell_at(Vector2(c.global_position.x, c.global_position.z))), "벽 속이 아니다")
+
+
+func test_quit_during_alarm_resumes_chase() -> void:
+	await _start()
+	await _save_in_corridor()
+	game.prison.alarm.raise(game.player.global_position, "시험")
+	await wait_physics_frames(2)
+	assert_true(SaveSystem.has_pursuit(SaveSystem.AUTO), "경보가 울리면 저장 칸에 바로 표시를 적는다")
+	await _kill_and_load()
+	await _assert_resumed()
+
+
+func test_quit_while_suspected_resumes_chase() -> void:
+	await _start()
+	await _save_in_corridor()
+	var g := _idle_guard(PrisonLayout.cell_center(Vector2i(7, 17)))
+	g.process_mode = Node.PROCESS_MODE_DISABLED
+	g.awareness = 0.5
+	assert_true(g.is_suspicious(), "교도관이 수상해한다(「?」)")
+	await wait_physics_frames(2)
+	assert_true(SaveSystem.has_pursuit(SaveSystem.AUTO), "곧 들킬 때도 표시를 적는다")
+	await _kill_and_load()
+	await _assert_resumed()
+
+
+func test_quit_after_calm_gives_grace() -> void:
+	await _start()
+	await _save_in_corridor()
+	game.prison.alarm.raise(game.player.global_position, "시험")
+	await wait_physics_frames(2)
+	assert_true(SaveSystem.has_pursuit(SaveSystem.AUTO))
+	game.prison.alarm.calm(true)
+	await wait_physics_frames(2)
+	assert_false(SaveSystem.has_pursuit(SaveSystem.AUTO), "경보가 풀리면 표시를 지운다")
+	var before := FileAccess.get_file_as_string(SaveSystem.path_for(SaveSystem.AUTO))
+	await _kill_and_load()
+	assert_true(PrisonGuard.in_respawn_grace(game.player), "풀린 뒤에 껐으면 보호가 있다")
+	assert_false(game.prison.alarm.is_active())
+	assert_eq(FileAccess.get_file_as_string(SaveSystem.path_for(SaveSystem.AUTO)), before, "저장 파일 내용은 건드리지 않는다")
+
+
+func test_resumed_chase_caught_clears_mark() -> void:
+	await _start()
+	await _save_in_corridor()
+	game.prison.alarm.raise(game.player.global_position, "시험")
+	await wait_physics_frames(2)
+	await _kill_and_load()
+	await wait_seconds(PrisonChase.DELAY + 0.2)
+	var pr := game.prison
+	assert_true(pr.chase.is_active())
+	pr.on_player_caught(pr.chase.chaser)
+	await wait_physics_frames(2)
+	assert_false(SaveSystem.has_pursuit(SaveSystem.AUTO), "붙잡혀 감방으로 끌려가면 표시가 지워진다")
+	assert_true(PrisonGuard.in_respawn_grace(game.player), "감방에서는 5초 보호")
+	# 다시 껐다 켜도 이어서 쫓기지 않는다(무한 반복 없음). 감방에서는 저장 없이 껐으니 마지막 저장(복도)에서 보호를 받고 시작한다.
+	await _kill_and_load()
+	assert_true(PrisonGuard.in_respawn_grace(game.player))
+	assert_false(game.prison.alarm.is_active())
