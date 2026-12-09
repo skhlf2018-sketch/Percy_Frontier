@@ -217,14 +217,14 @@ func test_status_window_adds_many_points_quickly() -> void:
 	assert_ge(held, 5, "누르고 있으면 계속 오른다(%d)" % held)
 	await wait_seconds(0.3)
 	assert_eq(int(win._pending[PlayerProgress.Stat.AGI]), held, "떼면 멈춘다")
-	# 능력치 상한(60)까지만: 기본 5에 55를 더할 수 있다.
+	# 능력치 상한은 없다(사장님 결정): 포인트가 있는 만큼 계속 오른다.
 	pr.unspent_points = 200
 	win._pending = [0, 0, 0, 0, 0, 0, 0]
 	win._update_stat_rows()
 	for i in 8:
 		win.step_stat(PlayerProgress.Stat.DEX, 10)
-	assert_eq(pr.stat(PlayerProgress.Stat.DEX) + int(win._pending[PlayerProgress.Stat.DEX]), PlayerProgress.MAX_STAT, "상한까지만")
-	assert_true(win._plus_buttons[PlayerProgress.Stat.DEX].disabled, "상한이면 +를 누를 수 없다")
+	assert_eq(int(win._pending[PlayerProgress.Stat.DEX]), 80, "60을 넘어도 계속 오른다")
+	assert_false(win._plus_buttons[PlayerProgress.Stat.DEX].disabled, "포인트가 남아 있으면 +를 누를 수 있다")
 	# 안내 글
 	var hint_found := false
 	for l in win._status_box.find_children("*", "Label", true, false):

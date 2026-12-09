@@ -50,6 +50,8 @@ func _start(region: StringName = RegionDB.SIKCITY, checkpoint: String = "Supply_
 	game.mode = Game.Mode.FIELD
 	game.load_doc = doc
 	runner.add_child(game)
+	# 고인돌 제단은 Lv 120부터 열린다(사장님 결정).
+	GameState.progress.level = maxi(GameState.progress.level, GochujangArena.MIN_LEVEL)
 	await wait_physics_frames(6)
 
 
@@ -86,6 +88,22 @@ func _enter() -> GochujangArena:
 	_place(game.player, _spot(arena))
 	await _hold_until(func() -> bool: return arena.fighting, 120, _spot(arena))
 	return arena
+
+
+## Lv 120이 안 되면 고인돌 제단이 잠겨 있고, 고~추장과 싸울 수 없다(사장님 결정: 식시티만).
+func test_altar_is_locked_below_level_120() -> void:
+	await _start()
+	var arena := game.sikcity.arena
+	GameState.progress.level = GochujangArena.MIN_LEVEL - 1
+	await wait_physics_frames(4)
+	assert_true(arena.level_locked())
+	assert_true(arena.is_gate_locked(), "레벨이 모자라면 문이 닫혀 있다")
+	assert_false(arena.fighting)
+	assert_true(arena.active_boss().dormant, "고~추장은 깨어나지 않는다")
+	GameState.progress.level = GochujangArena.MIN_LEVEL
+	await wait_physics_frames(4)
+	assert_false(arena.level_locked())
+	assert_false(arena.is_gate_locked(), "Lv 120이 되면 문이 열린다")
 
 
 func _hit(b: GochujangBoss, amount: float) -> void:
@@ -340,12 +358,9 @@ func test_seen_character_skips_chief_and_jumps_into_hole() -> void:
 	assert_eq(game.region.region_id(), RegionDB.SIK_DEEP, "아래 지역 그대로")
 	var land := game.sikdeep.landing_supply.global_position
 	assert_lt(game.player.global_position.distance_to(land), 6.0, "떨어진 자리에서 다시 시작")
-	# 덩굴을 타면 고인돌 제단 앞으로 올라간다(갇히지 않는다).
-	assert_true(game.use_portal(game.player, game.sikdeep.vine_exit))
-	ok = await _hold_until(func() -> bool: return game.sikcity != null, 30)
-	assert_true(ok, "덩굴로 올라왔다")
-	var altar := game.sikcity.altar_supply().global_position
-	assert_lt(game.player.global_position.distance_to(altar), 8.0, "고인돌 제단 앞")
+	# 위로 올라가는 덩굴 출구는 없다(사장님 결정).
+	assert_null(game.sikdeep.find_child("VineExit", true, false), "덩굴 출구는 없다")
+
 
 
 ## 고추장 무기를 줍지 않고 떠났다 돌아와도(불러와도) 고~추장은 다시 나오지 않고 무기가 제단 앞에 그대로 있다.

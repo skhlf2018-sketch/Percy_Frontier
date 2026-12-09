@@ -503,6 +503,8 @@ func _check_parego(game: Node) -> void:
 func _check_sikcity(game: Node) -> void:
 	var game_state: Node = get_node("/root/GameState")
 	game_state.record_boss(&"giant_reko", "defeated")
+	# 고인돌 제단은 Lv 120부터 열린다.
+	game_state.progress.level = maxi(int(game_state.progress.level), 120)
 	var pg: Node = game.get("parego")
 	var portal: Node = pg.get("sik_portal") if pg else null
 	if portal == null or not game.use_portal(game.player, portal):
