@@ -14,6 +14,17 @@ enum Mat { FUR, HIDE, LEATHER, SCALE, CHITIN, HORN, TEETH, WET, THIN, LEAF, SKIN
 
 ## 이름표가 보이는 거리(m)
 const LABEL_RANGE := 8.0
+## 바닥 전리품 모양의 크기 배율(사장님 결정: 모든 전리품을 더 크게). 은화·재료·탄약·회복약·무기에 같이 쓴다.
+const LOOT_SCALE := 1.6
+
+
+## 모양을 크기 배율만큼 키우는 틀에 담는다(모양의 원점이 바닥이라 커져도 땅에 닿아 있다).
+static func scaled_holder(model_node: Node3D) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "Scale"
+	holder.scale = Vector3.ONE * LOOT_SCALE
+	holder.add_child(model_node)
+	return holder
 
 static var _shapes: Dictionary = {}
 static var _mats: Dictionary = {}
@@ -551,7 +562,7 @@ class View extends Node3D:
 		model = model_node
 		model.name = "Model"
 		model.rotation.y = randf() * TAU
-		add_child(model)
+		add_child(LootMesh.scaled_holder(model))
 		tier = item_tier
 		_color = color
 		_alpha = beam_spec.z

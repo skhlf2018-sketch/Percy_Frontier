@@ -759,7 +759,7 @@ class View extends Node3D:
 		name = "SilverLoot"
 		model = SilverLoot.build_model(n)
 		model.rotation.y = randf() * TAU
-		add_child(model)
+		add_child(LootMesh.scaled_holder(model))
 		var spec: Vector3 = SilverLoot.BEAM[shape]
 		var col := SilverLoot.BEAM_GREY if shape == SilverLoot.Shape.NOTE else SilverLoot.BEAM_SILVER
 		_alpha = spec.z
