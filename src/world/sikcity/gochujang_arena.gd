@@ -2,41 +2,38 @@ class_name GochujangArena
 extends Node3D
 ## 6지역 보스 싸움터 「고인돌 제단」: 식시티 북쪽. 높은 선돌을 빈틈없이 세운 네모 울(64m) 안쪽 바닥에, 북쪽으로 거대한 고인돌 제단이 있다.
 ## 남쪽 문 위에는 선돌 둘에 가로 돌을 얹은 문(세 돌 문)이 있고, 문은 통나무 창살(LogGate)로 잠긴다.
-## 진행(사장님 결정 + 본부장 기본값):
+## 진행(사장님 결정, 2026-12 새 흐름):
 ##  1. 제단 앞에 부하 보스 「추장추장 고~추장」(Lv 140, 진짜 보스 아님)이 항아리를 끌어안고 쭈그려 앉아 있다.
 ##     울 안으로 들어서면(INSIDE_INSET 넘어서면) 깨어나 싸움이 시작되고 문이 통나무 창살로 잠긴다. 안에 있던 몬스터는 곧바로 흩어져 사라지고,
 ##     싸우는 동안 안으로 들어온 몬스터도 사라진다(2~5지역 보스방과 같은 규칙). 울 밖에서 한 공격은 무효다(BossRoom).
-##  2. 고~추장이 쓰러지면 연출 한 박자(ENTRANCE_DELAY) 뒤 같은 싸움터에 진짜 보스 「고추장고추장 초~고추장」(Lv 150)이 고인돌 위에서
-##     뛰어내려 곧바로 싸운다. 문은 그대로 잠겨 있다.
-##  3. 초~고추장을 쓰러뜨리면 문이 열리고, 지역 보스 처치 기록·보상(무기 둘·핵·초고추장·은화·칭호 둘)은 초~고추장 기준이다.
-##  - 상대가 쓰러지거나 울을 떠나 LEAVE_TIME이 지나면 싸움이 처음으로 돌아간다: 초~고추장은 사라지고 고~추장부터 다시
-##    (고~추장만 잡고 나가도 다시 고~추장부터). 처치 기록은 저장되고, 쓰러뜨린 뒤에는 둘 다 다시 나타나지 않는다.
-##  - 7지역이 아직 없어 다음 지역 포탈은 없다.
+##  2. 고~추장이 쓰러지면 문이 열리고 그 자리에 「고추장 항아리 산탄총」(SikDrops.CHIEF_LURE)이 떨어진다. 진짜 보스는 여기 나오지 않는다.
+##     그 무기가 어떤 식으로든 가방에 들어오면 바닥이 꺼져 아래 「식#@싯2347..?티」로 떨어지고, 떨어지는 동안 유령이 무기를 가져간다
+##     (GochuGhostFall). 진짜 보스 「고추장고추장 초~고추장」은 제단 밑 「식#@싯2347..?티」 끝의 둥지(ChoArena)에서 싸운다.
+##  3. 무기를 줍지 않고 떠나도 고~추장은 다시 나오지 않는다: 무기가 제단 앞에 그대로 놓여 있다(경험치 반복 벌이를 막는다).
+##  4. 유령 연출을 본 캐릭터(와 초~고추장을 이미 쓰러뜨린 캐릭터)에게는 고~추장 대신 제단 앞에 꺼진 구멍이 있다
+##     (뛰어내리면 제단 밑 「식#@싯2347..?티」 들머리로 간다).
+##     초~고추장을 이미 쓰러뜨린 캐릭터에게는 고추장 무기가 떨어지지 않는다(사장님 확인 필요: 본부장 해석).
+##  - 상대가 쓰러지거나 울을 떠나 LEAVE_TIME이 지나면 고~추장은 체력을 다 채우고 제단 앞으로 돌아간다.
 
 signal fight_started
 signal fight_reset
 signal chief_defeated
-signal boss_arrived
-signal boss_defeated(first: bool)
 
 const CHIEF_ID := &"gochu_chief"
 const BOSS_ID := &"cho_gochujang"
 const INSIDE_INSET := 1.2
 const LEAVE_MARGIN := 4.0
 const LEAVE_TIME := 6.0
-## 고~추장이 쓰러지고 초~고추장이 나타나기까지(초)
-const ENTRANCE_DELAY := 3.0
-## 첫 처치 은화(거대 렉오 5,500보다 높게)
-const FIRST_KILL_SILVER := 7000
-const TITLE := &"cho_emptier"
-const TITLE_DIPLOMA := &"chapter6_diploma"
-## 싸움 단계: 고~추장 · 초~고추장을 기다림 · 초~고추장
-enum Stage { CHIEF, ENTRANCE, BOSS }
+## 싸움 단계: 고~추장 · 고~추장을 쓰러뜨렸다(무기가 떨어졌다)
+enum Stage { CHIEF, DOWN }
 
 var world: RegionWorld
 var player: Player
 var chief: GochujangBoss
-var boss: GochujangBoss
+## 제단 앞의 꺼진 구멍(유령 연출을 본 캐릭터·초~고추장을 쓰러뜨린 캐릭터): 뛰어내리면 제단 밑 지역으로 간다
+var fall_hole: RegionDoor = null
+## 고~추장이 떨어뜨린 고추장 무기(줍기 전)
+var lure: WeaponPickup = null
 var rect := Rect2()
 var center := Vector3.ZERO
 var altar_at := Vector3.ZERO
@@ -49,7 +46,6 @@ var cleared_intruders: int = 0
 
 var _leave_timer: float = 0.0
 var _sweep: float = 0.0
-var _entrance: float = 0.0
 
 
 func setup(w: SikWorld) -> void:
@@ -69,10 +65,74 @@ func _ready() -> void:
 		add_child(gate)
 	if world == null:
 		return
-	if not GameState.boss_defeated(BOSS_ID):
+	# 구멍: 연출을 본 캐릭터, 또는 예전 흐름에서 초~고추장을 이미 쓰러뜨린 캐릭터(공룡 골짜기에 다시 갈 수 있게)
+	if GochuGhostFall.seen() or GameState.boss_defeated(BOSS_ID):
+		build_fall_hole()
+	if GameState.boss_defeated(BOSS_ID) or GochuGhostFall.seen():
+		return
+	if GameState.boss_loot_pending(CHIEF_ID):
+		var at := chief_seat()
+		_place_lure.call_deferred(Vector2(at.x, at.z))
+	else:
 		spawn_chief()
-	elif GameState.boss_loot_pending(BOSS_ID):
-		_place_loot.call_deferred(Vector2(center.x, center.z))
+
+
+## 고~추장이 앉는 자리(제단 앞)
+func chief_seat() -> Vector3:
+	return altar_at + Vector3(0, 0.1, SikKit.dolmen_half(3).y + 4.0)
+
+
+## 제단 앞의 꺼진 구멍: 깜깜한 구멍과 둘레의 부서진 흙·바위, 뛰어내리는 문(RegionDoor → 제단 밑 지역 들머리).
+func build_fall_hole() -> RegionDoor:
+	if fall_hole and is_instance_valid(fall_hole):
+		return fall_hole
+	var at := chief_seat()
+	var hole := MeshInstance3D.new()
+	hole.name = "FallHole"
+	var cm := CylinderMesh.new()
+	cm.top_radius = 2.6
+	cm.bottom_radius = 2.2
+	cm.height = 0.1
+	cm.radial_segments = 28
+	hole.mesh = cm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.015, 0.012, 0.01)
+	m.roughness = 1.0
+	hole.material_override = m
+	hole.position = Vector3(at.x, at.y - 0.05, at.z)
+	add_child(hole)
+	var rim := MeshInstance3D.new()
+	rim.name = "FallHoleRim"
+	var tm := TorusMesh.new()
+	tm.inner_radius = 2.4
+	tm.outer_radius = 3.4
+	tm.rings = 28
+	tm.ring_segments = 8
+	rim.mesh = tm
+	var rm := StandardMaterial3D.new()
+	rm.albedo_color = Color(0.3, 0.24, 0.17)
+	rm.roughness = 1.0
+	rim.material_override = rm
+	rim.position = Vector3(at.x, at.y - 0.12, at.z)
+	rim.scale = Vector3(1.0, 0.35, 1.0)
+	add_child(rim)
+	for i in 7:
+		var a := TAU * float(i) / 7.0 + 0.4
+		var r := MeshInstance3D.new()
+		r.mesh = SikKit.rock(i % 4)
+		r.position = Vector3(at.x + cos(a) * 3.3, at.y - 0.25, at.z + sin(a) * 3.3)
+		r.rotation.y = a
+		r.scale = Vector3.ONE * (0.5 + 0.12 * float(i % 3))
+		add_child(r)
+	fall_hole = RegionDoor.new()
+	fall_hole.name = "FallHoleDoor"
+	fall_hole.destination = RegionDB.SIK_DEEP
+	fall_hole.door_prompt = "꺼진 구멍으로 뛰어내린다 · %s" % RegionDB.region_name(RegionDB.SIK_DEEP)
+	fall_hole.door_label = "꺼진 구멍 · %s" % RegionDB.region_name(RegionDB.SIK_DEEP)
+	fall_hole.opening = Vector3(4.6, 2.4, 4.6)
+	fall_hole.position = at
+	add_child(fall_hole)
+	return fall_hole
 
 
 # --- 싸움터 모습: 선돌 울, 세 돌 문, 거대 고인돌 제단, 네 귀퉁이 화톳불 ---
@@ -176,51 +236,19 @@ func spawn_chief() -> void:
 	stage = Stage.CHIEF
 
 
-## 진짜 보스가 고인돌 위에서 뛰어내려 곧바로 싸운다.
-func spawn_boss() -> void:
-	if boss and is_instance_valid(boss) and boss.is_alive():
-		return
-	boss = _make(BOSS_ID)
-	if boss == null:
-		return
-	add_child(boss)
-	boss.global_position = altar_at + Vector3(0, 0.1, SikKit.dolmen_half(3).y + 3.0)
-	boss.rotation.y = 0.0
-	boss.home_position = boss.global_position
-	boss.home_yaw = boss.rotation.y
-	boss.reset_physics_interpolation()
-	boss.died.connect(_on_boss_died)
-	boss.drop_in(SikKit.dolmen_top(3) + 0.5)
-	stage = Stage.BOSS
-	GameState.record_boss(BOSS_ID, "attempts")
-	var first_sight := GameState.record_boss(BOSS_ID, "seen")
-	var sub := "고~추장이 쓰러지자 고인돌 위에서 뛰어내렸다 · 체력 절반에 초고추장을 들이켠다" if first_sight \
-		else "%s 보스 · Lv %d" % [RegionDB.region_name(RegionDB.SIKCITY), boss.data.level]
-	GameEvents.announce("보스 · %s" % boss.data.display_name, sub, GameEvents.AnnounceKind.SYSTEM)
-	Sfx.play_ui(&"boss_sting")
-	if player and is_instance_valid(player) and player.alive:
-		boss.awaken(player)
-	_sync_room()
-	boss_arrived.emit()
-
-
-## 지금 싸우는(또는 기다리는) 보스: 고~추장 또는 초~고추장
+## 지금 싸우는(또는 기다리는) 보스: 고~추장
 func active_boss() -> GochujangBoss:
-	if stage == Stage.BOSS:
-		return boss if boss and is_instance_valid(boss) else null
 	return chief if chief and is_instance_valid(chief) else null
 
 
 func is_boss_alive() -> bool:
-	if stage == Stage.ENTRANCE:
-		return true
 	var b := active_boss()
 	return b != null and b.is_alive()
 
 
 func shows_boss_bar() -> bool:
 	var b := active_boss()
-	return fighting and stage != Stage.ENTRANCE and b != null and b.is_alive()
+	return fighting and b != null and b.is_alive()
 
 
 func contains(p: Vector3, inset: float = 0.0) -> bool:
@@ -245,11 +273,8 @@ func sealed_area() -> Array[Rect2]:
 
 
 func _sync_room() -> void:
-	# 쓰러져 사라진 추장이 남아 있을 수 있으니 형을 정하지 않은 배열로 돌며 살아 있는지 먼저 본다.
-	var list: Array = [chief, boss]
-	for n: Variant in list:
-		if n != null and is_instance_valid(n) and (n as GochujangBoss).is_alive():
-			(n as GochujangBoss).room_sealed = is_gate_locked() or (gate == null and fighting)
+	if chief and is_instance_valid(chief) and chief.is_alive():
+		chief.room_sealed = is_gate_locked() or (gate == null and fighting)
 
 
 func boss_bar_state() -> Dictionary:
@@ -267,8 +292,7 @@ func boss_bar_state() -> Dictionary:
 		hint = "고추장을 먹는 중 — 지금이 빈틈이다!"
 		hot = true
 	else:
-		hint = "박치기(돌진)는 막을 수 없다 — 옆으로 비켜라 · 체력 절반에 %s" % (
-			"항아리의 고추장을 먹는다" if b.data.id == CHIEF_ID else "초고추장을 들이켠다")
+		hint = "박치기(돌진)는 막을 수 없다 — 옆으로 비켜라 · 체력 절반에 항아리의 고추장을 먹는다"
 	return {"name": b.data.display_name, "ratio": b.health_ratio(), "phase": 2 if b.enraged else 1,
 		"thresholds": [GochujangBoss.FEAST_RATIO] as Array[float], "hint": hint, "hot": hot}
 
@@ -287,10 +311,6 @@ func _process(delta: float) -> void:
 	if not player.alive:
 		reset_fight()
 		return
-	if stage == Stage.ENTRANCE:
-		_entrance -= delta
-		if _entrance <= 0.0:
-			spawn_boss()
 	if not is_gate_locked() and player_inside(player):
 		_close_gate()
 	_sweep -= delta
@@ -300,7 +320,7 @@ func _process(delta: float) -> void:
 	if not contains(player.global_position, -LEAVE_MARGIN):
 		_leave_timer += delta
 		if _leave_timer > LEAVE_TIME:
-			GameEvents.notify("추장들이 고인돌 제단으로 돌아갔다 — 다시 「추장추장 고~추장」부터다", GameEvents.NoticeKind.INFO)
+			GameEvents.notify("「추장추장 고~추장」이 고인돌 제단 앞으로 돌아갔다", GameEvents.NoticeKind.INFO)
 			reset_fight()
 	else:
 		_leave_timer = 0.0
@@ -311,6 +331,7 @@ func _on_awakened() -> void:
 		return
 	fighting = true
 	_leave_timer = 0.0
+	GameState.record_boss(CHIEF_ID, "attempts")
 	var first_sight := GameState.record_boss(CHIEF_ID, "seen")
 	cleared_at_start = clear_room_monsters()
 	if cleared_at_start > 0:
@@ -325,14 +346,14 @@ func _on_awakened() -> void:
 	fight_started.emit()
 
 
-## 울 안의 몬스터를 없앤다(두 추장은 빼고). 드랍·경험치 없이 흩어져 사라진다. 없앤 수를 돌려준다.
+## 울 안의 몬스터를 없앤다(고~추장은 빼고). 드랍·경험치 없이 흩어져 사라진다. 없앤 수를 돌려준다.
 func clear_room_monsters() -> int:
 	if not is_inside_tree():
 		return 0
 	var n := 0
 	for e in get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
 		var en := e as Enemy
-		if en == null or en == chief or en == boss or en.is_queued_for_deletion() or not en.is_alive():
+		if en == null or en == chief or en.is_queued_for_deletion() or not en.is_alive():
 			continue
 		if not contains(en.global_position, -0.5):
 			continue
@@ -344,7 +365,7 @@ func clear_room_monsters() -> int:
 
 func _close_gate() -> void:
 	if gate and gate.lock():
-		GameEvents.notify("문에 통나무 창살이 솟았다! 밖의 몬스터는 들어오지 못한다 — 추장들을 쓰러뜨려야 나갈 수 있다(쓰러지면 열린다)",
+		GameEvents.notify("문에 통나무 창살이 솟았다! 밖의 몬스터는 들어오지 못한다 — 고~추장을 쓰러뜨려야 나갈 수 있다(쓰러지면 열린다)",
 			GameEvents.NoticeKind.WARNING)
 	_sync_room()
 
@@ -355,19 +376,11 @@ func _open_gate() -> void:
 	_sync_room()
 
 
-## 싸움을 처음으로: 초~고추장은 사라지고, 고~추장이 다시(쓰러졌으면 새로) 제단 앞에 앉는다.
+## 싸움을 처음으로: 고~추장이 체력을 다 채우고 제단 앞으로 돌아간다(쓰러진 뒤에는 다시 나오지 않는다).
 func reset_fight() -> void:
 	_leave_timer = 0.0
-	if boss and is_instance_valid(boss):
-		if boss.is_alive():
-			boss.queue_free()
-		boss = null
 	if chief and is_instance_valid(chief) and chief.is_alive():
 		chief.reset_fight()
-	elif not GameState.boss_defeated(BOSS_ID):
-		chief = null
-		spawn_chief()
-	stage = Stage.CHIEF
 	if fighting:
 		fighting = false
 		fight_reset.emit()
@@ -379,62 +392,36 @@ func reset_if_idle() -> void:
 		chief.reset_fight()
 
 
+## 고~추장이 쓰러졌다: 문이 열리고 그 자리에 고추장 무기가 떨어진다(초~고추장을 이미 쓰러뜨린 캐릭터에게는 떨어지지 않는다).
 func _on_chief_died(_e: Enemy) -> void:
-	if not fighting:
+	fighting = false
+	stage = Stage.DOWN
+	_open_gate()
+	if not is_inside_tree():
 		return
-	stage = Stage.ENTRANCE
-	_entrance = ENTRANCE_DELAY
-	GameEvents.announce("「%s」이(가) 쓰러졌다" % GameDB.enemy(CHIEF_ID).display_name, "고인돌 위에서 커다란 그림자가 일어선다…",
-		GameEvents.AnnounceKind.SYSTEM)
+	var at := chief.global_position if chief and is_instance_valid(chief) else chief_seat()
+	if GochuGhostFall.lure_allowed():
+		GameState.set_boss_loot(CHIEF_ID, true)
+		_place_lure(Vector2(at.x, at.z))
+		GameEvents.announce("「%s」이(가) 쓰러졌다" % GameDB.enemy(CHIEF_ID).display_name,
+			"항아리가 깨진 자리에 무기 하나가 떨어졌다…", GameEvents.AnnounceKind.SYSTEM)
+	else:
+		GameEvents.announce("「%s」이(가) 쓰러졌다" % GameDB.enemy(CHIEF_ID).display_name, "", GameEvents.AnnounceKind.SYSTEM)
 	if player and is_instance_valid(player) and player.global_position.distance_to(center) < 60.0:
 		player.camera_rig.add_trauma(0.2)
 	chief_defeated.emit()
 
 
-## 초~고추장이 나타날 때까지 기다리지 않고 바로 부른다(테스트용).
-func skip_entrance() -> void:
-	if stage == Stage.ENTRANCE:
-		_entrance = 0.0
-		spawn_boss()
-
-
-func _on_boss_died(_e: Enemy) -> void:
-	fighting = false
-	stage = Stage.BOSS
-	_open_gate()
-	var first := GameState.record_boss(BOSS_ID, "defeated")
-	if first:
-		_grant_first_kill()
-		var at := boss.global_position + Vector3(0, 0, 6.0) if is_instance_valid(boss) else center
-		GameState.set_boss_loot(BOSS_ID, true)
-		_place_loot(Vector2(at.x, at.z))
-	boss_defeated.emit(first)
-
-
-func _place_loot(at: Vector2) -> WeaponPickup:
-	var item := SikDrops.boss_first_kill(BOSS_ID)
-	if item == null or world == null or not is_inside_tree():
+## 고추장 무기를 놓는다(주우면 GameState.set_boss_loot(CHIEF_ID, false)).
+func _place_lure(at: Vector2) -> WeaponPickup:
+	if not GochuGhostFall.lure_allowed() or world == null or not is_inside_tree():
 		return null
-	var p := WeaponPickup.drop(self, item, world.ground_point(at) + Vector3.UP * 0.05)
-	if p:
-		p.boss_loot = BOSS_ID
-		GameEvents.notify("%s이(가) %s [%s]을(를) 떨어뜨렸다" % [GameDB.enemy(BOSS_ID).display_name, item.display_name(),
+	var item := GochuGhostFall.make_lure()
+	if item == null:
+		return null
+	lure = WeaponPickup.drop(self, item, world.ground_point(at) + Vector3.UP * 0.05)
+	if lure:
+		lure.boss_loot = CHIEF_ID
+		GameEvents.notify("%s이(가) %s [%s]을(를) 떨어뜨렸다" % [GameDB.enemy(CHIEF_ID).display_name, item.display_name(),
 			item.rarity_name()], GameEvents.NoticeKind.PICKUP)
-	return p
-
-
-## 최초 처치 확정 보상: 고추 대검(창고), 초~고추장의 핵, 초고추장 세 병, 은화, 칭호 둘
-func _grant_first_kill() -> void:
-	var stored := SikDrops.boss_stored(BOSS_ID)
-	if stored:
-		GameState.store_reward(stored)
-	GameState.add_item(&"cho_core", 1)
-	GameState.add_item(&"vinegar_gochujang", 3)
-	GameState.add_silver(FIRST_KILL_SILVER)
-	GameState.grant_title(TITLE_DIPLOMA)
-	GameState.grant_title(TITLE)
-	var stored_text := "%s 「%s」(무기 공방 창고)" % [stored.rarity_name(), stored.display_name()] if stored else ""
-	GameEvents.announce("보스 처치 · %s" % GameDB.enemy(BOSS_ID).display_name,
-		"%s · 초~고추장의 핵 · 초고추장 3 · %s · 칭호 「%s」·「%s」" % [stored_text, Money.text(FIRST_KILL_SILVER),
-			TitleDB.title_name(TITLE_DIPLOMA), TitleDB.title_name(TITLE)], GameEvents.AnnounceKind.DISCOVERY)
-	Sfx.play_ui(&"unlock")
+	return lure

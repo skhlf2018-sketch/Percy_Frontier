@@ -5,8 +5,10 @@ extends RegionWorld
 ## 볕에 마른 풀이 덮인 완만한 구릉(SikTerrain, 둘레의 풀숲 SikGrass), 고인돌·선돌·바늘잎 숲·바위·부족 야영지·옛 사당·동굴 벼랑(SikDecor),
 ## 움집 마을(도착 지점·거점·대장간·금전점, SikVillage). 적은 원시 부족 전사들과 옛날 짐승이다(SikSpecies, Lv 100~136).
 ## 넓은 지역이라 무리·내비게이션은 플레이어 둘레만 만든다(SikEncounters). 곳곳의 보급 비콘끼리 공명 이동으로 오갈 수 있다.
-## 보스: 북쪽 「고인돌 제단」(GochujangArena). 부하 보스 「추장추장 고~추장」을 쓰러뜨리면 진짜 보스 「고추장고추장 초~고추장」이
-## 나온다. 아직 초~고추장을 쓰러뜨리지 않았으면 나침반에 해골 표식이 보인다(진짜 보스 기준). 7지역이 아직 없어 다음 지역 포탈은 없다.
+## 보스: 북쪽 「고인돌 제단」(GochujangArena)의 부하 보스 「추장추장 고~추장」을 쓰러뜨리면 고추장 무기가 떨어지고, 그것을 가방에
+## 넣으면 바닥이 꺼져 제단 밑 더 옛날 세상 「식#@싯2347..?티」(SikDeepWorld)로 떨어진다(GochuGhostFall). 진짜 보스
+## 「고추장고추장 초~고추장」은 그 끝의 둥지에 있다. 아직 초~고추장을 쓰러뜨리지 않았으면 나침반 해골 표식이 제단을 가리킨다.
+## 7지역이 아직 없어 다음 지역 포탈은 없다.
 
 const MAP_REVEAL_RADIUS := 56.0
 
@@ -119,7 +121,8 @@ func is_spawnable(p: Vector2) -> bool:
 	return layout.is_open_ground(p, 2.0)
 
 
-## 나침반 해골: 아직 진짜 보스 「고추장고추장 초~고추장」을 쓰러뜨리지 않았으면 고인돌 제단(또는 싸우는 추장)을 가리킨다.
+## 나침반 해골: 아직 진짜 보스 「고추장고추장 초~고추장」을 쓰러뜨리지 않았으면 고인돌 제단(또는 싸우는 고~추장)을 가리킨다.
+## 진짜 보스는 제단 밑(꺼진 구멍 아래)에 있으므로 위에서는 제단을 가리킨다.
 func boss_marker() -> Vector2:
 	if arena == null or GameState.boss_defeated(RegionDB.boss_of(RegionDB.SIKCITY)):
 		return Vector2.INF
@@ -137,13 +140,24 @@ func default_respawn() -> Transform3D:
 	return return_portal.exit_transform() if return_portal else Transform3D(Basis(), terrain.point_at(SikLayout.VILLAGE))
 
 
-## 파레고에서 오면 움집 마을의 포탈 앞에 선다.
-func arrival_transform(_from_region: StringName) -> Transform3D:
+## 파레고에서 오면 움집 마을의 포탈 앞에, 제단 밑(식#@싯2347..?티)에서 올라오면 고인돌 제단 앞 거점에 선다.
+func arrival_transform(from_region: StringName) -> Transform3D:
+	if from_region == RegionDB.SIK_DEEP:
+		var sp := altar_supply()
+		if sp:
+			return sp.respawn_transform()
 	return default_respawn()
 
 
-func arrival_point(_from_region: StringName) -> SupplyPoint:
+func arrival_point(from_region: StringName) -> SupplyPoint:
+	if from_region == RegionDB.SIK_DEEP and altar_supply():
+		return altar_supply()
 	return gate_supply
+
+
+## 고인돌 제단 앞 거점
+func altar_supply() -> SupplyPoint:
+	return supply_point_by_name("Supply_altar_front")
 
 
 func reset_all_encounters() -> void:

@@ -8,6 +8,10 @@
 경험치: 파레고(×62)에서 지역 레벨이 오른 만큼(가운데 Lv 86 → 118, ×1.37) 올려 지역 배수 ×85(RegionDB.XP_SCALE)에 맞췄다.
 체력: 지역 사이 비율(포르스 시티 → 파레고 일반 평균 ×1.35)대로 일반 평균 약 1,300. 강화·희귀는 그 몇 배.
 진짜 보스는 「거대 렉오」(38,000)보다 높게 52,000, 부하 보스는 그보다 낮게 30,000(본부장 기본값).
+
+공룡 셋(사장님 결정: 고추장 무기를 가방에 넣으면 떨어지는 더 옛날 세상 「식#@싯2347..?티」, 전부 Lv 130~135):
+세뿔 방패룡(돌진·프릴 방패, 약점 꼬리 뿌리) · 곤봉꼬리 갑옷룡(꼬리 곤봉 돌려 치기·등 골판, 약점 목 밑) ·
+긴목 땅울림룡(강화, 땅 구르기·긴 목 휘두르기, 약점 높이 달린 작은 머리). 경험치는 식시티 짐승과 같은 비율로 레벨에 맞췄다.
 """
 from __future__ import annotations
 
@@ -172,7 +176,60 @@ SPECIES: list[dict] = [
         **FUR, xp_reward=72000, resonance_on_kill=28, ammo_drop_chance=1.0, heal_drop_chance=0.5,
         model_id="giant_elk", appears="night",
     ),
-    # --- 보스 둘(고인돌 제단 싸움터, GochujangArena) ---
+    # --- 공룡(식#@싯2347..?티, SikDeepWorld) ---
+    dict(
+        id="tri_horn", display_name="세뿔 방패룡", family="공룡", threat_tier=NORMAL, combat_role="돌진·방패",
+        description="머리 뒤로 커다란 뼈 프릴을 방패처럼 펼친 네발 공룡(등높이 2.4m). 이마의 긴 뿔 둘과 콧등의 짧은 뿔 하나를 "
+        "낮추고 곧게 돌진한다(막을 수 없다 — 벼랑에 부딪히면 한참 어지러워한다). 가까우면 프릴로 후려친다(막을 수 있다). "
+        "앞에서 쏘면 두꺼운 프릴이 피해를 크게 줄인다. 꼬리 뿌리가 약점이다 — 돌진을 비킨 뒤 뒤로 돌아가라. 둘이 함께 다닌다.",
+        level=131, max_hp=2900, defense=0.18, walk_speed=1.9, run_speed=5.6, turn_speed_deg=170, poise=200,
+        stagger_duration=1.0, mass_kg=6000, sight_range=30, sight_fov_deg=140, proximity_sense=5.0, hearing_mult=1.0,
+        leash_radius=45, pack_alert_radius=16,
+        attacks=[
+            atk("horn_charge", "세뿔 돌진", CHARGE, parryable=False, min_range=4.0, max_range=16.0, windup=1.0,
+                active_time=1.0, recovery=0.8, cooldown=5.5, damage=40, reach=2.4, hit_angle_deg=60, move_speed=15,
+                knockback=10, wall_stun=2.6),
+            atk("frill_bash", "프릴 후려치기", STRIKE, max_range=3.2, windup=0.6, active_time=0.2, recovery=0.7,
+                cooldown=2.0, damage=32, reach=3.2, hit_angle_deg=90, knockback=7),
+        ],
+        xp_reward=31000, resonance_on_kill=11, ammo_drop_chance=0.45, heal_drop_chance=0.15,
+        model_id="tri_horn",
+    ),
+    dict(
+        id="club_tail", display_name="곤봉꼬리 갑옷룡", family="공룡", threat_tier=NORMAL, combat_role="꼬리 돌려 치기",
+        description="등이 뼈 골판과 가시로 덮인 낮고 넓적한 공룡. 꼬리 끝의 무거운 뼈 곤봉을 몸째 한 바퀴 돌려 둘레를 다 친다"
+        "(막을 수 없다 — 몸을 낮추고 꼬리를 드는 것이 보이면 멀리 물러나라, 뒤에 있어도 맞는다). 앞에서는 부리로 문다(막을 수 있다). "
+        "등 골판은 단단해 피해가 크게 준다. 목 밑의 부드러운 살이 약점이다(앞에서 낮게 노려라). 느리다.",
+        level=133, max_hp=3300, defense=0.26, walk_speed=1.5, run_speed=3.9, turn_speed_deg=150, poise=260,
+        stagger_duration=1.0, mass_kg=5000, sight_range=24, sight_fov_deg=150, proximity_sense=6.0, hearing_mult=1.0,
+        leash_radius=40, pack_alert_radius=12,
+        attacks=[
+            atk("club_spin", "꼬리 곤봉 돌려 치기", STRIKE, parryable=False, max_range=5.2, windup=0.95, active_time=0.3,
+                recovery=0.9, cooldown=3.6, damage=46, reach=5.4, hit_angle_deg=360, knockback=11),
+            atk("beak_bite", "부리 물기", STRIKE, max_range=2.6, windup=0.5, active_time=0.15, recovery=0.6,
+                cooldown=1.6, damage=30, reach=2.6, hit_angle_deg=70, knockback=4, bleed_buildup=15),
+        ],
+        xp_reward=34000, resonance_on_kill=12, ammo_drop_chance=0.45, heal_drop_chance=0.15,
+        model_id="club_tail",
+    ),
+    dict(
+        id="long_neck", display_name="긴목 땅울림룡", family="공룡", threat_tier=ENHANCED, combat_role="땅 구르기·목 휘두르기",
+        description="목과 꼬리가 아주 긴 거대한 네발 공룡(머리 높이 7m). 앞발을 높이 들었다 내리찍어 땅을 울린다(막을 수 없다 — "
+        "둘레가 다 맞는다, 앞발이 들리면 멀리 달아나라). 긴 목을 옆으로 크게 휘둘러 앞쪽을 쓸어 낸다(막을 수 없다, 뛰어넘거나 "
+        "물러나라). 높이 달린 작은 머리가 약점이다(총으로 노려라). 몸이 커서 좁은 골짜기를 막아선다.",
+        level=135, max_hp=7400, defense=0.15, walk_speed=1.4, run_speed=3.6, turn_speed_deg=90, poise=400,
+        stagger_duration=1.2, mass_kg=30000, sight_range=34, sight_fov_deg=180, proximity_sense=8.0, hearing_mult=0.9,
+        leash_radius=45, pack_alert_radius=20,
+        attacks=[
+            atk("quake_stomp", "땅울림 구르기", STRIKE, parryable=False, max_range=6.8, windup=1.35, active_time=0.3,
+                recovery=1.1, cooldown=5.0, damage=48, reach=7.0, hit_angle_deg=360, knockback=12),
+            atk("neck_sweep", "긴 목 휘두르기", STRIKE, parryable=False, max_range=8.0, windup=1.0, active_time=0.3,
+                recovery=0.9, cooldown=3.4, damage=40, reach=8.0, hit_angle_deg=140, knockback=9),
+        ],
+        xp_reward=64000, resonance_on_kill=20, ammo_drop_chance=0.8, heal_drop_chance=0.3,
+        model_id="long_neck",
+    ),
+    # --- 보스 둘(고인돌 제단 싸움터 GochujangArena · 둥지 ChoArena) ---
     # 부하 보스: 진짜 보스가 아니라 카탈로그에서는 일반(정예처럼)으로 센다(MonsterCatalog.SUB_BOSSES). 패리는 통하지 않는다(보스 등급).
     dict(
         id="gochu_chief", display_name="추장추장 고~추장", family="원시 부족", threat_tier=BOSS, combat_role="부하 보스·박치기",
@@ -180,7 +237,7 @@ SPECIES: list[dict] = [
         "(막을 수 있다), 고개를 숙이고 머리로 들이받는 「박치기」로 달려들고(막을 수 없다), 항아리의 고추장을 퍼서 뿌린다(화상). "
         "체력이 절반쯤 되면 필살기 — 항아리의 고추장을 퍼먹고 얼굴이 새빨개진다: 공격력 +75% · 공격속도 +25% · 이동속도와 박치기 +30% "
         "(끝까지 간다). 먹는 동안(약 2초)은 빈틈이다. 머리 위의 붉은 고추 장식이 약점이다. 진짜 보스는 아니다 — 쓰러뜨리면 "
-        "「고추장고추장 초~고추장」이 나타난다.",
+        "항아리가 깨진 자리에 무기 하나가 떨어진다.",
         level=140, max_hp=30000, defense=0.15, walk_speed=2.0, run_speed=4.8, turn_speed_deg=150, poise=700,
         stagger_duration=1.2, mass_kg=400, sight_range=70, sight_fov_deg=360, proximity_sense=12.0, hearing_mult=1.0,
         leash_radius=80, boss_status_rules=True,
@@ -202,11 +259,11 @@ SPECIES: list[dict] = [
     dict(
         id="cho_gochujang", display_name="고추장고추장 초~고추장", family="원시 부족", threat_tier=BOSS,
         combat_role="보스·박치기",
-        description="「추장추장 고~추장」이 쓰러지면 고인돌 위에서 뛰어내려 오는 큰 추장(키 3m). 새콤한 냄새가 나는 주홍빛 "
+        description="고인돌 제단 밑 더 옛날 세상의 끝, 공룡 뼈로 둘러친 둥지에 사는 큰 추장(키 3m). 새콤한 냄새가 나는 주홍빛 "
         "초고추장 병을 들고 있다. 병을 내려치고(막을 수 있다), 머리로 들이받는 「박치기」로 달려들고(막을 수 없다), 초고추장을 다섯 갈래로 "
         "뿜고(화상), 쿵 발을 굴러 둘레의 땅을 친다(뛰어오르면 피한다). 체력이 절반쯤 되면 필살기 — 초고추장을 들이켜고 얼굴이 "
         "새빨개진다: 공격력 +125% · 공격속도 +50% · 이동속도와 박치기 +50%(끝까지 간다). 먹는 동안(약 2초)은 빈틈이다. 머리 위의 "
-        "붉은 고추 장식이 약점이다. 싸움터에 들어서면 들어온 문이 통나무 창살로 잠기고, 싸움터 밖에서 한 공격은 닿지 않는다.",
+        "붉은 고추 장식이 약점이다. 둥지에 들어서면 들어온 문이 통나무 창살로 잠기고, 둥지 밖에서 한 공격은 닿지 않는다.",
         level=150, max_hp=52000, defense=0.18, walk_speed=2.1, run_speed=5.0, turn_speed_deg=140, poise=900,
         stagger_duration=1.3, mass_kg=600, sight_range=70, sight_fov_deg=360, proximity_sense=12.0, hearing_mult=1.0,
         leash_radius=80, boss_status_rules=True,

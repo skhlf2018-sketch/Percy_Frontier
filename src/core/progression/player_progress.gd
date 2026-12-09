@@ -4,8 +4,10 @@ extends RefCounted
 ## 레벨업은 HP·스태미나와 능력 포인트를 준다. 공격력은 레벨만으로 크게 늘지 않고(무기·빌드·약점 활용이 중심),
 ## 능력치 효과도 작게 잡아 플레이 방식을 조금씩 바꾸는 정도로 둔다.
 ## 지역 레벨(사장님 결정: 1지역 몬스터 Lv 1~14·보스 20 … 5지역 Lv 75~98·보스 109)은 예전의 약 3배로 넓다.
-## 그래서 최고 레벨을 120으로 올렸다. 레벨업 보상은 예전 그대로 한 번에 능력 포인트 3·최대 HP +6·스태미나 +3이다
+## 최고 레벨은 없다(사장님 결정: "플레이어 레벨은 무한정으로 올라갈 수 있어", 예전 최고 Lv 120을 없앴다).
+## 경험치 곡선(xp_to_next)은 같은 식으로 끝없이 이어지고, 레벨업 보상은 예전 그대로 한 번에 능력 포인트 3·최대 HP +6·스태미나 +3이다
 ## (사장님 결정: 한때 1/3로 줄였던 것을 되돌렸다. 레벨이 많아진 만큼 캐릭터가 훨씬 세진다).
+## 정수가 넘치지 않게: 경험치 합은 INT_SAFE에서 멈추고(그 너머는 Lv 수백만이라 실제로는 닿지 않는다), 다음 레벨 경험치도 그 안에 둔다.
 ## 능력 포인트는 공명 장치 창에서 나눈다(+ 한 번에 1, Shift를 누른 채 +는 10씩, 누르고 있으면 계속 오른다: room_for).
 ## 레벨업 경험치 곡선(xp_to_next)은 예전 식 그대로다. 몬스터 경험치를 지역마다 키워 보스 앞에서 보스 레벨 조금 아래에 닿게 했다
 ## (docs/design/몬스터_카탈로그.md 「레벨과 경험치」).
@@ -32,7 +34,10 @@ const STAT_DESCRIPTIONS: Array[String] = [
 ]
 const BASE_STAT := 5
 const MAX_STAT := 60
-const MAX_LEVEL := 120
+## 정수 계산이 넘치지 않게 잡아 둔 상한(경험치 합·다음 레벨 경험치). 64비트 정수 최댓값의 약 1/9.
+const INT_SAFE := 1_000_000_000_000_000_000
+## 예전(판 2)의 최고 레벨. 지금은 최고 레벨이 없다(저장 옮기기·문서용으로만 남긴다).
+const OLD_MAX_LEVEL := 120
 const POINTS_PER_LEVEL := 3
 const BASE_HP := 100.0
 const BASE_STAMINA := 100.0
@@ -40,8 +45,11 @@ const BASE_RESONANCE := 100.0
 const HP_PER_LEVEL := 6.0
 const STAMINA_PER_LEVEL := 3.0
 
-## 레벨 곡선 판: 1 = 최고 Lv 30·레벨마다 포인트 3(지역 레벨이 Lv 2~33이던 때), 2 = 지금(최고 Lv 120). 저장에 남긴다.
-const CURVE_VERSION := 2
+## 레벨 곡선 판: 1 = 최고 Lv 30·레벨마다 포인트 3(지역 레벨이 Lv 2~33이던 때), 2 = 최고 Lv 120, 3 = 지금(최고 레벨 없음).
+## 판 2와 3은 곡선이 같아 옮길 것이 없다(판 2의 Lv 120 저장은 그대로 Lv 120에서 계속 오른다). 저장에 남긴다.
+const CURVE_VERSION := 3
+## 판 1(예전 곡선)의 저장만 옮긴다
+const LEGACY_CURVE := 1
 ## 판 1의 최고 레벨
 const LEGACY_MAX_LEVEL := 30
 ## 판 1의 저장을 옮길 때 쓰는 레벨 짝 [예전 레벨, 지금 레벨]: 지역 보스 레벨끼리 맞춘다
@@ -73,8 +81,19 @@ var unspent_points: int = 0
 var allocated: Array[int] = [0, 0, 0, 0, 0, 0, 0]
 
 
+## 다음 레벨까지 모을 경험치. 레벨이 아무리 커도 같은 식으로 이어진다(정수가 넘치지 않게 INT_SAFE에서 멈춘다).
 static func xp_to_next(for_level: int) -> int:
-	return int(round(45.0 * pow(float(for_level), 1.55))) + 35
+	var v := 45.0 * pow(float(maxi(for_level, 1)), 1.55)
+	if v >= float(INT_SAFE):
+		return INT_SAFE
+	return int(round(v)) + 35
+
+
+## 넘치지 않는 더하기(둘 다 0 이상일 때, 합은 INT_SAFE에서 멈춘다)
+static func safe_add(a: int, b: int) -> int:
+	if b > INT_SAFE - a:
+		return INT_SAFE
+	return a + b
 
 
 func set_origin(id: StringName) -> void:
@@ -98,20 +117,19 @@ func _above_base(s: int) -> int:
 
 
 ## 경험치를 더한다. 오른 레벨 수를 돌려준다.
+## 최고 레벨은 없다. 아주 큰 경험치도 넘치지 않는다(합은 INT_SAFE에서 멈춘다).
 func add_xp(amount: int) -> int:
-	if amount <= 0 or level >= MAX_LEVEL:
+	if amount <= 0:
 		return 0
-	xp += amount
-	total_xp += amount
+	xp = safe_add(xp, amount)
+	total_xp = safe_add(total_xp, amount)
 	var gained := 0
-	while level < MAX_LEVEL and xp >= xp_to_next(level):
+	while xp >= xp_to_next(level) and xp_to_next(level) < INT_SAFE:
 		xp -= xp_to_next(level)
 		level += 1
-		unspent_points += POINTS_PER_LEVEL
+		unspent_points = safe_add(unspent_points, POINTS_PER_LEVEL)
 		gained += 1
 		leveled_up.emit(level, POINTS_PER_LEVEL)
-	if level >= MAX_LEVEL:
-		xp = 0
 	xp_changed.emit()
 	if gained > 0:
 		stats_changed.emit()
@@ -262,7 +280,7 @@ func from_dict(d: Dictionary) -> void:
 	origin = StringName(d.get("origin", String(origin)))
 	if not ORIGINS.has(origin):
 		origin = &""
-	level = clampi(int(d.get("level", 1)), 1, MAX_LEVEL)
+	level = maxi(int(d.get("level", 1)), 1)
 	xp = maxi(int(d.get("xp", 0)), 0)
 	total_xp = maxi(int(d.get("total_xp", 0)), 0)
 	unspent_points = maxi(int(d.get("unspent", 0)), 0)
@@ -279,7 +297,7 @@ func from_dict(d: Dictionary) -> void:
 
 ## 예전 곡선의 저장인지(레벨이 적혀 있는데 곡선 판이 없거나 낮다)
 static func is_legacy(d: Dictionary) -> bool:
-	return d.has("level") and int(d.get("curve", 1)) < CURVE_VERSION
+	return d.has("level") and int(d.get("curve", 1)) <= LEGACY_CURVE
 
 
 ## 예전 레벨(소수: 다음 레벨까지 모은 비율을 더한 값)을 지금 레벨(소수)로 옮긴다(LEGACY_LEVEL_MAP 사이를 곧게 잇는다).
@@ -300,19 +318,21 @@ static func legacy_to_level(old_level: float) -> float:
 static func legacy_progress_level(old_level: int, old_xp: int) -> float:
 	var old := clampi(old_level, 1, LEGACY_MAX_LEVEL)
 	var frac := 0.0 if old >= LEGACY_MAX_LEVEL else clampf(float(maxi(old_xp, 0)) / float(xp_to_next(old)), 0.0, 0.999)
-	return clampf(legacy_to_level(float(old) + frac), 1.0, float(MAX_LEVEL))
+	return maxf(legacy_to_level(float(old) + frac), 1.0)
 
 
 ## 예전 곡선의 저장 문서(progress)를 옮긴 지금 레벨(저장 목록에 보인다)
 static func migrated_level_of(d: Dictionary) -> int:
-	return clampi(int(floor(legacy_progress_level(int(d.get("level", 1)), int(d.get("xp", 0))) + 0.0001)), 1, MAX_LEVEL)
+	return maxi(int(floor(legacy_progress_level(int(d.get("level", 1)), int(d.get("xp", 0))) + 0.0001)), 1)
 
 
-## 레벨 1에서 그 레벨까지 모아야 하는 경험치 합
+## 레벨 1에서 그 레벨까지 모아야 하는 경험치 합(INT_SAFE에서 멈춘다)
 static func total_xp_to(for_level: int) -> int:
 	var sum := 0
-	for l in range(1, clampi(for_level, 1, MAX_LEVEL)):
-		sum += xp_to_next(l)
+	for l in range(1, maxi(for_level, 1)):
+		sum = safe_add(sum, xp_to_next(l))
+		if sum >= INT_SAFE:
+			break
 	return sum
 
 
@@ -321,8 +341,8 @@ static func total_xp_to(for_level: int) -> int:
 ## 이미 나눈 것이 더 많으면 남은 포인트 0).
 func _migrate_legacy(old_level: int, old_xp: int) -> void:
 	var lv := legacy_progress_level(old_level, old_xp)
-	level = clampi(int(floor(lv + 0.0001)), 1, MAX_LEVEL)
-	xp = 0 if level >= MAX_LEVEL else int(floor(clampf(lv - float(level), 0.0, 0.999) * float(xp_to_next(level))))
+	level = maxi(int(floor(lv + 0.0001)), 1)
+	xp = int(floor(clampf(lv - float(level), 0.0, 0.999) * float(xp_to_next(level))))
 	total_xp = total_xp_to(level) + xp
 	var spent := 0
 	for v in allocated:

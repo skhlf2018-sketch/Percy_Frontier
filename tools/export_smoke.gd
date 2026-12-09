@@ -498,7 +498,8 @@ func _check_parego(game: Node) -> void:
 ## 6지역 식시티: 「거대 렉오」를 쓰러뜨린 캐릭터로 블록성 안뜰의 식시티 포탈을 타고 건너가, 공명 장치 창을 거치고
 ## 움집 마을(대장간·금전점)을 확인한 뒤 고인돌 제단 싸움터로 들어가, 부하 보스 「추장추장 고~추장」(Lv 140)이 깨어나 문이 잠기는지,
 ## 큰 한 방으로 필살기(체력 절반)를 건너뛰지 못하는지, 고추장을 먹으면 공격력 +75%·공격속도 +25%·이동속도와 박치기 +30%가 되는지,
-## 고~추장이 쓰러지면 진짜 보스 「고추장고추장 초~고추장」(Lv 150)이 나오는지, 싸움이 처음으로 돌아가면 고~추장부터인지 본다.
+## 고~추장이 쓰러지면 고추장 무기가 떨어지고 그것을 가방에 넣으면 바닥이 꺼져(유령 연출) 제단 밑 「식#@싯2347..?티」로 떨어지는지,
+## 공룡이 Lv 130~135인지, 둥지의 진짜 보스 「고추장고추장 초~고추장」(Lv 150)과 싸움이 시작되고 처음으로 돌아가는지 본다.
 func _check_sikcity(game: Node) -> void:
 	var game_state: Node = get_node("/root/GameState")
 	game_state.record_boss(&"giant_reko", "defeated")
@@ -562,20 +563,70 @@ func _check_sikcity(game: Node) -> void:
 		_failures.append("고~추장 필살기 수치가 틀립니다")
 	chief.set("feast_started", true)
 	chief.call("_apply_damage", max_hp * 2.0, null, 0)
-	arena.skip_entrance()
-	var boss: Node = arena.boss
-	if boss == null or int(boss.get("data").level) != 150:
-		_failures.append("고~추장이 쓰러진 뒤 「고추장고추장 초~고추장」(Lv 150)이 나오지 않았습니다")
-	if not arena.is_gate_locked():
-		_failures.append("초~고추장과 싸우는데 문이 열렸습니다")
-	p.global_position = arena.gate_center + Vector3(0, 0.3, 20.0)
+	await _frames(3)
+	for e: Node in get_tree().get_nodes_in_group(&"enemies"):
+		if e.get("data") != null and e.get("data").id == &"cho_gochujang":
+			_failures.append("고~추장이 쓰러진 뒤 초~고추장이 고인돌 위에 나왔습니다(새 흐름에서는 제단 밑에 있다)")
+	var lure: Node = arena.get("lure")
+	if lure == null or lure.get("item") == null or lure.get("item").custom_name != "고추장 항아리 산탄총":
+		_failures.append("고~추장이 쓰러진 자리에 「고추장 항아리 산탄총」이 없습니다")
+		return
+	if arena.is_gate_locked():
+		_failures.append("고~추장이 쓰러졌는데 문이 잠겨 있습니다")
+	# 고추장 무기를 가방에 넣으면 바닥이 꺼지고(유령 연출) 제단 밑 「식#@싯2347..?티」로 떨어진다.
+	lure.interact(p)
+	if not game.is_story_playing():
+		_failures.append("고추장 무기를 가방에 넣었는데 바닥이 꺼지지 않았습니다")
+		return
+	var deep: Node = null
+	for i in 600:
+		await _frames(1)
+		deep = game.get("sikdeep")
+		if deep != null and not game.is_story_playing():
+			break
+	if deep == null:
+		_failures.append("유령 연출 뒤 제단 밑 지역으로 떨어지지 않았습니다")
+		return
+	if game_state.owns_named("고추장 항아리 산탄총"):
+		_failures.append("유령이 고추장 무기를 가져가지 않았습니다")
+	if not game_state.story_flag(&"gochu_ghost_seen"):
+		_failures.append("유령 연출을 본 것이 남지 않았습니다")
+	if deep.region_name() != "식#@싯2347..?티":
+		_failures.append("제단 밑 지역 이름이 사장님이 지은 이름이 아닙니다(%s)" % deep.region_name())
+	if not p.input_enabled:
+		_failures.append("연출이 끝났는데 조작이 막혀 있습니다")
+	await _frames(20)
+	for e: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var d: Resource = e.get("data")
+		if d == null or d.id == &"cho_gochujang":
+			continue
+		if d.level < 130 or d.level > 135:
+			_failures.append("제단 밑 공룡 %s가 Lv 130~135가 아닙니다(Lv %d)" % [d.id, d.level])
+	var den: Node = deep.get("arena")
+	var cho: Node = den.get("boss") if den else null
+	if cho == null or int(cho.get("data").level) != 150 or absf(float(cho.get("data").max_hp) - 52000.0) > 0.5:
+		_failures.append("제단 밑 둥지에 「고추장고추장 초~고추장」(Lv 150, 체력 52,000)이 없습니다")
+		return
+	if deep.boss_marker() == Vector2.INF:
+		_failures.append("제단 밑에서 해골 표식이 초~고추장을 가리키지 않습니다")
+	p.global_position = den.center + Vector3(0, 0.3, 12.0)
 	p.reset_physics_interpolation()
-	arena.reset_fight()
+	for i in 120:
+		await _frames(1)
+		p.stats.hp = p.stats.max_hp
+		if den.fighting:
+			break
+	if not den.fighting or not den.is_gate_locked():
+		_failures.append("둥지에 들어가도 초~고추장과의 싸움이 시작되지 않았거나 문이 잠기지 않았습니다")
+	p.global_position = den.gate_center + Vector3(0, 0.3, 20.0)
+	p.reset_physics_interpolation()
+	den.reset_fight()
 	await _frames(4)
-	if arena.boss != null or arena.chief == null or not arena.chief.is_alive() or arena.is_gate_locked():
-		_failures.append("싸움이 처음으로 돌아갔는데 고~추장부터 다시가 아닙니다")
+	if den.fighting or den.is_gate_locked() or not cho.is_alive():
+		_failures.append("둥지 싸움이 처음으로 돌아가지 않았습니다")
 	else:
-		print("식시티 점검: 식시티 포탈, 공명 장치 창, 움집 마을, 고인돌 제단(문 잠김), 고~추장 필살기 수치·문턱, 초~고추장 이어짐·되돌리기")
+		print("식시티 점검: 식시티 포탈, 공명 장치 창, 움집 마을, 고인돌 제단(문 잠김), 고~추장 필살기 수치·문턱, 고추장 무기 → 꺼지는 바닥·유령,",
+			" 제단 밑 공룡 Lv 130~135, 둥지의 초~고추장 싸움·되돌리기")
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:

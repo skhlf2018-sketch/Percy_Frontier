@@ -18,7 +18,7 @@ extends RefCounted
 
 const K := CreatureMaterials.Kind
 const IDS: Array[StringName] = [&"spear_warrior", &"sling_hunter", &"drum_shaman", &"sabertooth", &"cave_bear",
-	&"woolly_rhino", &"woolly_mammoth", &"giant_elk", &"gochu_chief", &"cho_gochujang"]
+	&"woolly_rhino", &"woolly_mammoth", &"giant_elk", &"gochu_chief", &"cho_gochujang", &"tri_horn", &"club_tail", &"long_neck"]
 ## 두 추장의 키 배율
 const CHIEF_SCALE := 1.5
 const CHO_SCALE := 1.75
@@ -64,6 +64,12 @@ static func build(id: StringName) -> RigBuilder:
 			return gochu_chief()
 		&"cho_gochujang":
 			return cho_gochujang()
+		&"tri_horn":
+			return tri_horn()
+		&"club_tail":
+			return club_tail()
+		&"long_neck":
+			return long_neck()
 	return null
 
 
@@ -615,4 +621,151 @@ static func giant_elk() -> RigBuilder:
 				Color(0.92, 0.88, 0.78))
 		# 이마 쪽 작은 가지
 		b.cone(base + Vector3(side * 0.1, 0.03, -0.02), base + Vector3(side * 0.18, 0.12, -0.3), 0.03, &"head", K.HORN, antler)
+	return b
+
+
+# --- 공룡(식#@싯2347..?티): 털 없는 두꺼운 가죽(HIDE), 길게 뻗은 꼬리. 모두 코드로 만든 오리지널 모양 ---
+
+## 긴 공룡 꼬리: 엉덩이에서 뒤로 뻗어 끝이 조금 처진다. 끝점을 돌려준다.
+static func _dino_tail(b: RigBuilder, length: float, r: float, top: Color, bottom: Color, droop: float) -> Vector3:
+	var base := b.bone_pos(&"tail1") + Vector3(0, 0.05, -0.1)
+	var bones: Array[StringName] = [&"tail1", &"tail2", &"tail3", &"tail3", &"tail3"]
+	var pts: Array[RigBuilder.P] = []
+	for i in 5:
+		var t := float(i) / 4.0
+		var rr := r * (1.0 - 0.82 * t) + 0.015
+		pts.append(RigBuilder.pt(base + Vector3(0, -droop * t * t, length * t), rr, rr * 0.9, bones[i]))
+	b.loft(pts, K.HIDE, top, bottom, 14, 3)
+	return base + Vector3(0, -droop, length)
+
+
+## 공룡 가죽 무늬: 등의 짙은 가로 띠와 얼룩
+static func _dino_paint(b: RigBuilder, band: Color, freq: float) -> void:
+	JungleModels.repaint(b, [K.HIDE], func(v: Vector3, n: Vector3, c: Color) -> Color:
+		var stripe := smoothstep(0.55, 0.85, sin(v.z * freq + SpeciesModels.noise3(v * 1.5) * 2.5)) * smoothstep(0.0, 0.6, n.y)
+		return Color(c.lerp(band, stripe * 0.55), c.a))
+
+
+## 세뿔 방패룡: 머리 뒤의 커다란 뼈 프릴(앞에서 쏘면 피해가 크게 준다), 이마의 긴 뿔 둘과 콧등의 짧은 뿔. 약점은 꼬리 뿌리.
+static func tri_horn() -> RigBuilder:
+	var top := Color(0.36, 0.4, 0.26)
+	var bottom := Color(0.62, 0.58, 0.42)
+	var q := {
+		"scale": 1.0, "height": 2.0, "length": 2.5, "chest": Vector2(0.78, 0.82), "waist": Vector2(0.85, 0.88),
+		"hip": Vector2(0.78, 0.84), "belly": 0.12, "kind": K.HIDE, "fur": 0.0, "top": top, "bottom": bottom,
+		"neck_len": 0.3, "neck_pitch": -12.0, "neck_r": Vector2(0.5, 0.55), "skull_len": 0.8, "skull": Vector2(0.4, 0.42),
+		"snout_len": 0.5, "snout": Vector2(0.2, 0.24), "head_drop": 0.35, "leg_upper": 0.27, "leg_lower": 0.23, "foot": 0.24,
+		"hoof": false, "tail_len": 0.25, "tail_r": 0.25, "ear_len": 0.02, "ear_w": 0.02, "eye": Color(0.85, 0.55, 0.1),
+		"eye_scale": 0.7, "pattern": SpeciesModels.mottle(0.14, 1.4),
+	}
+	var b := BeastModels.heavy_quad(q)
+	b.fur = 0.0
+	_dino_tail(b, 2.2, 0.38, top, bottom, 0.5)
+	_dino_paint(b, Color(0.2, 0.24, 0.14), 5.0)
+	var hb := b.bone_pos(&"head")
+	# 프릴: 머리 뒤로 세운 넓은 뼈 판과 가장자리의 뾰족한 돌기
+	var frill := hb + Vector3(0, 0.55, 0.3)
+	b.ellipsoid(frill, Vector3(1.1, 0.9, 0.12), &"head", K.HORN, Color(0.62, 0.36, 0.2), Color(0.8, 0.6, 0.34))
+	for i in 9:
+		var a := PI * (0.05 + 0.9 * float(i) / 8.0)
+		var rim := frill + Vector3(cos(a) * 1.05, sin(a) * 0.85, 0.0)
+		b.cone(rim, rim + Vector3(cos(a) * 0.28, sin(a) * 0.28, 0.05), 0.07, &"head", K.HORN, Color(0.85, 0.78, 0.6),
+			Vector3.ZERO, 6, Color(0.95, 0.9, 0.75))
+	b.socket(&"frill", &"head", Transform3D(Basis(), frill - hb))
+	# 이마의 긴 뿔 둘(앞·위로), 콧등의 짧은 뿔
+	var m := _socket_pos(b, &"mouth")
+	var face := _socket_pos(b, &"face")
+	for side: float in [-1.0, 1.0]:
+		var base := face + Vector3(side * 0.24, 0.32, 0.05)
+		b.cone(base, base + Vector3(side * 0.12, 0.55, -1.05), 0.11, &"head", K.HORN, Color(0.86, 0.8, 0.66),
+			Vector3(0, 0.15, 0.0), 10, Color(0.95, 0.92, 0.82))
+	b.cone(m + Vector3(0, 0.25, 0.15), m + Vector3(0, 0.6, -0.1), 0.09, &"head", K.HORN, Color(0.8, 0.74, 0.6), Vector3.ZERO, 8,
+		Color(0.92, 0.88, 0.76))
+	# 앵무새 같은 부리
+	b.cone(m + Vector3(0, 0.0, 0.08), m + Vector3(0, -0.2, -0.18), 0.12, &"head", K.HORN, Color(0.2, 0.18, 0.16), Vector3.ZERO, 8)
+	# 꼬리 뿌리(약점)
+	var tail := b.bone_pos(&"tail1")
+	b.socket(&"tail_root", &"pelvis", Transform3D(Basis(), tail + Vector3(0, 0.1, 0.1) - b.bone_pos(&"pelvis")))
+	return b
+
+
+## 곤봉꼬리 갑옷룡: 낮고 넓적한 몸, 등을 덮은 뼈 골판과 옆구리 가시, 꼬리 끝의 무거운 뼈 곤봉. 약점은 목 밑의 부드러운 살.
+static func club_tail() -> RigBuilder:
+	var top := Color(0.42, 0.34, 0.24)
+	var bottom := Color(0.66, 0.56, 0.42)
+	var q := {
+		"scale": 1.0, "height": 1.45, "length": 2.4, "chest": Vector2(0.95, 0.6), "waist": Vector2(1.05, 0.62),
+		"hip": Vector2(0.98, 0.6), "belly": 0.08, "kind": K.HIDE, "fur": 0.0, "top": top, "bottom": bottom,
+		"neck_len": 0.22, "neck_pitch": -8.0, "neck_r": Vector2(0.45, 0.36), "skull_len": 0.45, "skull": Vector2(0.38, 0.3),
+		"snout_len": 0.22, "snout": Vector2(0.2, 0.16), "head_drop": 0.3, "leg_upper": 0.22, "leg_lower": 0.19, "foot": 0.21,
+		"hoof": false, "tail_len": 0.25, "tail_r": 0.25, "ear_len": 0.02, "ear_w": 0.02, "eye": Color(0.6, 0.35, 0.1),
+		"eye_scale": 0.6, "pattern": SpeciesModels.mottle(0.12, 1.6),
+	}
+	var b := BeastModels.heavy_quad(q)
+	b.fur = 0.0
+	var tip := _dino_tail(b, 2.6, 0.34, top, bottom, 0.2)
+	_dino_paint(b, Color(0.25, 0.2, 0.13), 7.0)
+	# 꼬리 끝의 뼈 곤봉(양쪽으로 불룩한 혹 둘)
+	b.ellipsoid(tip + Vector3(0, 0.0, -0.1), Vector3(0.5, 0.3, 0.42), &"tail3", K.HORN, Color(0.55, 0.47, 0.36), Color(0.7, 0.62, 0.48))
+	for side: float in [-1.0, 1.0]:
+		b.ellipsoid(tip + Vector3(side * 0.38, 0.0, 0.0), Vector3(0.26, 0.24, 0.3), &"tail3", K.HORN, Color(0.6, 0.52, 0.4))
+	b.socket(&"club", &"tail3", Transform3D(Basis(), tip - b.bone_pos(&"tail3")))
+	# 등 골판: 세 줄로 늘어선 뼈 판과 옆구리의 긴 가시
+	var spine := b.bone_pos(&"spine")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7313
+	for row in 3:
+		var x := (float(row) - 1.0) * 0.48
+		for k in 6:
+			var z := -1.0 + float(k) * 0.42
+			var at := spine + Vector3(x, 0.55 - absf(x) * 0.35, z)
+			var bone: StringName = &"chest" if z < -0.3 else (&"spine" if z < 0.5 else &"pelvis")
+			b.cone(at, at + Vector3(x * 0.15, 0.22 + rng.randf() * 0.08, 0.05), 0.13, bone, K.HORN, Color(0.5, 0.42, 0.32), Vector3.ZERO, 6,
+				Color(0.72, 0.64, 0.5))
+	for side: float in [-1.0, 1.0]:
+		for k in 4:
+			var at := spine + Vector3(side * 0.98, 0.1, -0.8 + float(k) * 0.55)
+			b.cone(at, at + Vector3(side * 0.55, 0.05, 0.1), 0.08, &"spine", K.HORN, Color(0.62, 0.55, 0.42), Vector3.ZERO, 6,
+				Color(0.85, 0.8, 0.68))
+	b.socket(&"plates", &"spine", Transform3D(Basis(), Vector3(0, 0.62, 0)))
+	# 목 밑의 부드러운 살(약점): 옅은 살빛
+	var neck := b.bone_pos(&"neck")
+	b.ellipsoid(neck + Vector3(0, -0.3, -0.12), Vector3(0.28, 0.16, 0.3), &"neck", K.SKIN, Color(0.85, 0.62, 0.5))
+	b.socket(&"throat", &"neck", Transform3D(Basis(), Vector3(0, -0.32, -0.12)))
+	return b
+
+
+## 긴목 땅울림룡: 아주 긴 목과 꼬리, 기둥 같은 네 다리. 머리는 몸에 비해 아주 작고 높이 달렸다(약점).
+static func long_neck() -> RigBuilder:
+	var top := Color(0.4, 0.38, 0.34)
+	var bottom := Color(0.6, 0.56, 0.48)
+	var q := {
+		"scale": 1.0, "height": 3.4, "length": 3.8, "chest": Vector2(1.25, 1.35), "waist": Vector2(1.35, 1.45),
+		"hip": Vector2(1.25, 1.35), "belly": 0.18, "kind": K.HIDE, "fur": 0.0, "top": top, "bottom": bottom,
+		"neck_len": 0.6, "neck_pitch": 40.0, "neck_r": Vector2(0.6, 0.65), "skull_len": 0.12, "skull": Vector2(0.1, 0.1),
+		"snout_len": 0.05, "snout": Vector2(0.05, 0.05), "head_drop": 0.2, "leg_upper": 0.46, "leg_lower": 0.42, "foot": 0.44,
+		"hoof": false, "tail_len": 0.3, "tail_r": 0.4, "ear_len": 0.02, "ear_w": 0.02, "eye": Color(0.3, 0.2, 0.1),
+		"eye_scale": 0.6, "pattern": SpeciesModels.mottle(0.1, 0.9),
+	}
+	var b := BeastModels.heavy_quad(q)
+	b.fur = 0.0
+	_dino_tail(b, 5.5, 0.6, top, bottom, 1.4)
+	_dino_paint(b, Color(0.28, 0.26, 0.22), 3.0)
+	# 긴 목: 목 뼈에서 위·앞으로 길게(머리 높이 약 7m), 끝에 작은 머리(heavy_quad의 머리는 아주 작게 만들어 목 속에 묻었다)
+	var nb := b.bone_pos(&"neck")
+	var dir := Vector3(0, 0.78, -0.62).normalized()
+	var neck_len := 4.4
+	var head_at := nb + dir * neck_len
+	var pts: Array[RigBuilder.P] = []
+	for i in 5:
+		var t := float(i) / 4.0
+		var rr := lerpf(0.62, 0.22, t)
+		pts.append(RigBuilder.pt(nb + dir * neck_len * t + Vector3(0, -0.25 * sin(t * PI), 0), rr, rr * 1.05, &"neck"))
+	b.loft(pts, K.HIDE, top, bottom, 16, 3)
+	b.ellipsoid(head_at + Vector3(0, 0.05, -0.12), Vector3(0.24, 0.24, 0.42), &"neck", K.HIDE, top, bottom)
+	b.ellipsoid(head_at + Vector3(0, -0.05, -0.5), Vector3(0.16, 0.14, 0.22), &"neck", K.HIDE, top, bottom)
+	for side: float in [-1.0, 1.0]:
+		b.eye(head_at + Vector3(side * 0.2, 0.1, -0.2), 0.05, &"neck", Vector3(side * 0.8, 0.1, -0.5), Color(0.3, 0.2, 0.1))
+	b.socket(&"small_head", &"neck", Transform3D(Basis(), head_at - nb))
+	b.socket(&"neck_mid", &"neck", Transform3D(Basis(), dir * neck_len * 0.45))
 	return b

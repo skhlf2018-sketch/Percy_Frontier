@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"quake_stomp"
+display_name = "땅울림 구르기"
+kind = 0
+parryable = false
+max_range = 6.8
+windup = 1.35
+active_time = 0.3
+recovery = 1.1
+cooldown = 5.0
+damage = 48
+reach = 7.0
+hit_angle_deg = 360
+knockback = 12
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"neck_sweep"
+display_name = "긴 목 휘두르기"
+kind = 0
+parryable = false
+max_range = 8.0
+windup = 1.0
+active_time = 0.3
+recovery = 0.9
+cooldown = 3.4
+damage = 40
+reach = 8.0
+hit_angle_deg = 140
+knockback = 9
+
+[resource]
+script = ExtResource("2_data")
+id = &"long_neck"
+display_name = "긴목 땅울림룡"
+family = "공룡"
+threat_tier = 1
+combat_role = "땅 구르기·목 휘두르기"
+description = "목과 꼬리가 아주 긴 거대한 네발 공룡(머리 높이 7m). 앞발을 높이 들었다 내리찍어 땅을 울린다(막을 수 없다 — 둘레가 다 맞는다, 앞발이 들리면 멀리 달아나라). 긴 목을 옆으로 크게 휘둘러 앞쪽을 쓸어 낸다(막을 수 없다, 뛰어넘거나 물러나라). 높이 달린 작은 머리가 약점이다(총으로 노려라). 몸이 커서 좁은 골짜기를 막아선다."
+model_id = &"long_neck"
+max_hp = 7400
+defense = 0.15
+walk_speed = 1.4
+run_speed = 3.6
+turn_speed_deg = 90
+poise = 400
+stagger_duration = 1.2
+mass_kg = 30000
+sight_range = 34
+sight_fov_deg = 180
+proximity_sense = 8.0
+hearing_mult = 0.9
+leash_radius = 45
+pack_alert_radius = 20
+level = 135
+xp_reward = 64000
+resonance_on_kill = 20
+ammo_drop_chance = 0.8
+heal_drop_chance = 0.3
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

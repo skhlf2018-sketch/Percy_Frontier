@@ -54,6 +54,15 @@ const ITEMS := {
 	# 보스 「고추장고추장 초~고추장」
 	&"vinegar_gochujang": {"name": "초고추장 한 병", "value": 2000, "color": Color(0.95, 0.3, 0.12),
 		"desc": "초~고추장이 들고 다니던 새콤매콤한 초고추장. 무기 공방에서 상위 강화에 쓴다(먹지는 말 것)."},
+	# 공룡(고인돌 제단 밑 「식#@싯2347..?티」)
+	&"dino_scale": {"name": "공룡 비늘 가죽", "value": 380, "color": Color(0.38, 0.4, 0.28),
+		"desc": "올록볼록한 비늘이 촘촘한 두꺼운 공룡 가죽 한 장. 칼끝이 잘 들어가지 않는다."},
+	&"frill_shard": {"name": "프릴 뼈 조각", "value": 760, "color": Color(0.72, 0.5, 0.3),
+		"desc": "세뿔 방패룡의 프릴 가장자리에서 떨어진 뼈 조각. 방패를 만들어도 될 만큼 단단하다."},
+	&"club_knob": {"name": "꼬리 곤봉 혹", "value": 820, "color": Color(0.6, 0.52, 0.4),
+		"desc": "곤봉꼬리 갑옷룡의 꼬리 끝에서 떨어진 묵직한 뼈 혹. 망치 머리로 쓰기 좋다."},
+	&"long_neck_bone": {"name": "긴목 목뼈", "value": 1700, "color": Color(0.9, 0.86, 0.74),
+		"desc": "긴목 땅울림룡의 목뼈 한 마디. 어른 몸통만 하다. 대장간이 귀하게 쓴다."},
 	&"cho_core": {"name": "초~고추장의 핵", "value": 8200, "color": Color(1.0, 0.4, 0.2), "trophy": true, "core": true,
 		"desc": "「고추장고추장 초~고추장」의 가슴에서 화끈하게 뛰던 붉은 핵. 손에 쥐면 땀이 난다. 보스를 쓰러뜨린 증표다."},
 }
@@ -70,6 +79,9 @@ const DROPS := {
 	&"giant_elk": [[&"elk_crown", 1.0, 1, 1], [&"elk_antler", 1.0, 2, 3]],
 	&"gochu_chief": [[&"chief_gochujang", 1.0, 1, 2], [&"chief_chili", 0.5, 1, 1]],
 	&"cho_gochujang": [[&"vinegar_gochujang", 1.0, 2, 3]],
+	&"tri_horn": [[&"dino_scale", 0.8, 1, 2], [&"frill_shard", 0.35, 1, 1]],
+	&"club_tail": [[&"dino_scale", 0.8, 1, 2], [&"club_knob", 0.35, 1, 1]],
+	&"long_neck": [[&"dino_scale", 1.0, 2, 3], [&"long_neck_bone", 0.5, 1, 1]],
 }
 
 ## 몬스터별 은화 범위
@@ -84,4 +96,7 @@ const SILVER := {
 	&"giant_elk": [2400, 3400],
 	&"gochu_chief": [1500, 2000],
 	&"cho_gochujang": [3600, 4400],
+	&"tri_horn": [130, 185],
+	&"club_tail": [135, 190],
+	&"long_neck": [320, 450],
 }

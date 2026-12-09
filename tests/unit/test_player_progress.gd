@@ -135,19 +135,71 @@ func test_discovery_xp_follows_region_scale() -> void:
 	GameState.reset_session()
 
 
-## 지역 레벨을 넓힌 뒤(사장님 결정, 5지역 보스 Lv 109): 최고 레벨은 109보다 높고, 레벨 하나가 주는 HP·포인트는 예전 그대로다(사장님 결정: 포인트 3, HP +6).
-func test_level_cap_covers_region_levels() -> void:
-	assert_gt(PlayerProgress.MAX_LEVEL, 109, "5지역 보스(Lv 109)보다 높이 오를 수 있다")
-	assert_eq(PlayerProgress.MAX_LEVEL, 120)
+## 최고 레벨은 없다(사장님 결정: "플레이어 레벨은 무한정으로 올라갈 수 있어"). 레벨 하나가 주는 HP·포인트는 예전 그대로다
+## (사장님 결정: 포인트 3, HP +6). Lv 120을 넘어도 경험치 곡선이 같은 식으로 이어진다.
+func test_level_has_no_cap() -> void:
 	assert_eq(PlayerProgress.POINTS_PER_LEVEL, 3)
 	assert_near(PlayerProgress.HP_PER_LEVEL, 6.0)
 	var p := PlayerProgress.new()
 	assert_eq(p.add_xp(PlayerProgress.total_xp_to(110)), 109, "Lv 110까지 오른다")
 	assert_eq(p.level, 110)
 	assert_near(p.max_hp(), PlayerProgress.BASE_HP + 109 * PlayerProgress.HP_PER_LEVEL)
-	p.add_xp(PlayerProgress.total_xp_to(PlayerProgress.MAX_LEVEL) * 2)
-	assert_eq(p.level, PlayerProgress.MAX_LEVEL, "최고 레벨에서 멈춘다")
-	assert_eq(p.xp, 0)
+	# 예전 최고 레벨(120)을 넘어 계속 오른다.
+	var gained := p.add_xp(PlayerProgress.total_xp_to(160) - PlayerProgress.total_xp_to(110))
+	assert_eq(gained, 50)
+	assert_eq(p.level, 160, "Lv 120을 넘는다")
+	assert_eq(p.unspent_points, 159 * 3, "레벨마다 포인트 3")
+	assert_near(p.max_hp(), PlayerProgress.BASE_HP + 159 * PlayerProgress.HP_PER_LEVEL, 0.001, "레벨마다 HP +6")
+	# 곡선은 자연스럽게 이어진다: 다음 레벨 경험치가 늘 늘고, 늘어나는 비율이 갑자기 튀지 않는다.
+	for l in range(100, 400):
+		var a := PlayerProgress.xp_to_next(l)
+		var b := PlayerProgress.xp_to_next(l + 1)
+		assert_gt(b, a, "Lv %d → %d 경험치가 는다" % [l, l + 1])
+		assert_lt(float(b) / float(a), 1.03, "Lv %d 곡선이 튀지 않는다" % l)
+	# 경험치를 더 받아도 멈추지 않는다(예전에는 Lv 120에서 경험치를 버렸다).
+	var lv := p.level
+	p.add_xp(PlayerProgress.xp_to_next(lv))
+	assert_eq(p.level, lv + 1)
+
+
+## 숫자가 아주 커져도 정수가 넘치지 않는다: 경험치 합과 다음 레벨 경험치는 INT_SAFE 안에 머문다.
+func test_huge_xp_does_not_overflow() -> void:
+	var p := PlayerProgress.new()
+	p.level = 5_000_000
+	assert_gt(PlayerProgress.xp_to_next(p.level), 0, "Lv 500만에서도 다음 레벨 경험치가 양수")
+	assert_lt(PlayerProgress.xp_to_next(2_000_000_000), PlayerProgress.INT_SAFE + 1, "Lv 20억도 넘치지 않는다")
+	assert_gt(PlayerProgress.xp_to_next(2_000_000_000), 0)
+	p.total_xp = PlayerProgress.INT_SAFE - 5
+	p.xp = 0
+	var need := PlayerProgress.xp_to_next(p.level)
+	assert_ge(p.add_xp(need * 3), 2, "Lv 500만에서도 오른다")
+	assert_eq(p.total_xp, PlayerProgress.INT_SAFE, "누적은 상한에서 멈춘다")
+	assert_gt(p.total_xp, 0, "음수로 넘어가지 않는다")
+	assert_ge(p.xp, 0)
+	var q := PlayerProgress.new()
+	q.level = 2_000_000_000
+	assert_gt(q.add_xp(9_000_000_000_000_000_000), 0, "아주 큰 경험치 한 번도 받아 레벨이 오른다")
+	assert_ge(q.xp, 0, "넘쳐서 음수가 되지 않는다")
+	assert_gt(q.level, 2_000_000_000)
+	assert_eq(q.total_xp, PlayerProgress.INT_SAFE)
+	# 저장·불러오기: 큰 레벨이 그대로 남는다.
+	var r := PlayerProgress.new()
+	r.from_dict(p.to_dict())
+	assert_eq(r.level, p.level)
+	assert_eq(r.total_xp, p.total_xp)
+
+
+## 판 2(최고 Lv 120이던 때)의 저장: 곡선이 같아 옮기지 않는다. Lv 120 저장은 Lv 120에서 계속 오른다.
+func test_curve2_save_loads_unchanged_and_keeps_rising() -> void:
+	var r := PlayerProgress.new()
+	r.from_dict({"level": 120, "xp": 0, "total_xp": PlayerProgress.total_xp_to(120), "unspent": 12,
+		"allocated": [10, 0, 0, 0, 0, 0, 0], "curve": 2})
+	assert_eq(r.level, 120, "옮기지 않는다")
+	assert_eq(r.unspent_points, 12)
+	assert_eq(r.allocated[0], 10)
+	r.add_xp(PlayerProgress.xp_to_next(120))
+	assert_eq(r.level, 121, "예전 최고 레벨을 넘어 오른다")
+	assert_eq(int(r.to_dict().curve), PlayerProgress.CURVE_VERSION)
 
 
 ## 지역마다 보통으로 돌면(야외 몬스터를 인구 비율대로 잡으면) 보스 앞에서 보스 레벨 조금 아래에 닿는다.

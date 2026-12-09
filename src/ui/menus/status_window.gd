@@ -210,13 +210,12 @@ func _build_status() -> void:
 	var origin_name := pr.origin_name()
 	_text(left, "Lv %d%s" % [pr.level, "  ·  " + origin_name if origin_name != "" else ""], 22, MUTED)
 	var need := PlayerProgress.xp_to_next(pr.level)
-	var top := pr.level >= PlayerProgress.MAX_LEVEL
 	var xp := ProgressBar.new()
 	xp.custom_minimum_size = Vector2(0, 14)
 	xp.show_percentage = false
 	xp.max_value = need
-	# 최고 레벨이면 더 오를 레벨이 없으므로 막대를 가득 채운다(HUD와 같다).
-	xp.value = need if top else pr.xp
+	# 최고 레벨은 없다(사장님 결정): 늘 다음 레벨까지 모은 만큼 채운다(HUD와 같다).
+	xp.value = mini(pr.xp, need)
 	left.add_child(xp)
 	_text(left, xp_line(pr), 18, MUTED)
 	_section(left, "자원")
@@ -291,10 +290,10 @@ func _build_status() -> void:
 	_update_stat_rows()
 
 
-## 경험치 한 줄. 최고 레벨이면 더 모을 경험치가 없으므로 "최고 레벨"(HUD와 같다).
+## 경험치 한 줄. 최고 레벨은 없으므로(사장님 결정) 늘 다음 레벨까지의 경험치를 적는다. 누적이 크면 자릿수를 끊어 적는다.
 static func xp_line(pr: PlayerProgress) -> String:
-	if pr.level >= PlayerProgress.MAX_LEVEL:
-		return "경험치 최고 레벨 (Lv %d)   (누적 %s)" % [PlayerProgress.MAX_LEVEL, Money.grouped(pr.total_xp)]
+	if pr.total_xp >= 1_000_000:
+		return "경험치 %d / %d   (누적 %s)" % [pr.xp, PlayerProgress.xp_to_next(pr.level), Money.grouped(pr.total_xp)]
 	return "경험치 %d / %d   (누적 %d)" % [pr.xp, PlayerProgress.xp_to_next(pr.level), pr.total_xp]
 
 

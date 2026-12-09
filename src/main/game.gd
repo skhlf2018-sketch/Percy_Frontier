@@ -44,6 +44,10 @@ var citadel: CitadelWorld
 ## 5지역 파레고에 있을 때만 있다.
 var parego: ParegoWorld
 var sikcity: SikWorld
+## 식시티 밑의 공룡 지역(RegionDB.SIK_DEEP, 이름 「식#@싯2347..?티」)
+var sikdeep: SikDeepWorld
+## 식시티 유령 연출(고추장 무기가 가방에 들어오면 바닥이 꺼진다). 없으면 null
+var ghost_fall: GochuGhostFall
 var player: Player
 var hud: Hud
 var menus: MenuLayer
@@ -133,6 +137,7 @@ func _ready() -> void:
 		GameEvents.consumable_granted.connect(func(consumable_id: StringName, count: int) -> void:
 			player.add_consumable(consumable_id, count))
 		GameState.quests.completed.connect(_on_quest_completed)
+		GameState.weapon_bagged.connect(_on_weapon_bagged)
 		GameState.discover_region(region.region_id())
 	_capture_mouse()
 	if not load_doc.is_empty():
@@ -163,6 +168,7 @@ func _build_region(id: StringName) -> void:
 	citadel = null
 	parego = null
 	sikcity = null
+	sikdeep = null
 	match id:
 		RegionDB.SEDIA:
 			desert = DesertWorld.new()
@@ -192,6 +198,10 @@ func _build_region(id: StringName) -> void:
 			sikcity = SikWorld.new()
 			sikcity.name = "SikCity"
 			region = sikcity
+		RegionDB.SIK_DEEP:
+			sikdeep = SikDeepWorld.new()
+			sikdeep.name = "SikDeep"
+			region = sikdeep
 		_:
 			field = FieldWorld.new()
 			field.name = "Field"
@@ -448,6 +458,29 @@ func _on_night_vision_switched(on: bool) -> void:
 		hud.notify("공명 장치: 야간투시를 끕니다.", GameEvents.NoticeKind.INFO)
 
 
+# --- 식시티 유령 연출(사장님 결정: 고추장 무기가 가방에 들어오면 바닥이 꺼진다) ---
+
+## 무기가 가방에 들어왔다(GameState.weapon_bagged). 고추장 무기면: 초~고추장을 아직 쓰러뜨리지 않았으면 바닥이 꺼지는 연출,
+## 이미 쓰러뜨렸으면 유령이 곧바로 가져간다(고추장 무기는 끝내 가질 수 없다).
+func _on_weapon_bagged(item: WeaponItem) -> void:
+	if not GochuGhostFall.is_lure(item) or region == null:
+		return
+	if GochuGhostFall.should_fall(item) and not is_story_playing() and player.alive:
+		ghost_fall = GochuGhostFall.new()
+		add_child(ghost_fall)
+		ghost_fall.start(self, item)
+		ghost_fall.finished.connect(func() -> void:
+			ghost_fall = null
+			request_autosave())
+	elif not is_story_playing():
+		GochuGhostFall.take_lure()
+		GameEvents.notify("어디선가 유령이 나타나 「%s」을(를) 낚아채 사라졌다" % SikDrops.lure_name(), GameEvents.NoticeKind.WARNING)
+
+
+func is_story_playing() -> bool:
+	return ghost_fall != null and is_instance_valid(ghost_fall)
+
+
 # --- 사망·부활(기획서 §19.1) ---
 
 func _on_player_died() -> void:
@@ -678,6 +711,8 @@ func save_block_reason() -> String:
 		return "전투 중에는 저장할 수 없습니다."
 	if is_intro_playing():
 		return "도입부가 끝난 뒤 저장할 수 있습니다."
+	if is_story_playing():
+		return "연출이 끝난 뒤 저장할 수 있습니다."
 	return ""
 
 

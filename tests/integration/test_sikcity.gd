@@ -267,13 +267,28 @@ func test_drops_and_rewards_tables() -> void:
 		assert_true(ItemDB.DROPS.has(id), "%s 재료 드롭" % id)
 		assert_true(ItemDB.SILVER.has(id), "%s 은화" % id)
 	assert_true(ItemDB.is_core(&"cho_core"), "보스 핵")
-	for id: StringName in [&"gochu_jar_shotgun", &"cho_chili_greatblade"]:
-		assert_true(WeaponDrops.BOSS_REWARDS.has(id), "%s는 보스 보상 무기" % id)
-		for i in 30:
-			var it := WeaponDrops.named_item(id)
-			assert_not_null(it)
-			assert_true(it.rarity >= ItemRarity.Tier.LEGENDARY and it.rarity <= ItemRarity.Tier.UNIQUE, "%s 전설~유니크" % id)
-	assert_not_null(WeaponDrops.boss_first_kill(&"cho_gochujang"), "처음 쓰러뜨리면 떨어뜨리는 무기")
+	# 초~고추장을 잡고 나온 무기(초고추장 무기)만 얻을 수 있다(사장님 결정). 고추장 무기는 보상·드롭 표·대장간 어디에도 없다.
+	var id := &"cho_chili_greatblade"
+	assert_true(WeaponDrops.BOSS_REWARDS.has(id), "%s는 보스 보상 무기" % id)
+	for i in 30:
+		var it := WeaponDrops.named_item(id)
+		assert_not_null(it)
+		assert_true(it.rarity >= ItemRarity.Tier.LEGENDARY and it.rarity <= ItemRarity.Tier.UNIQUE, "%s 전설~유니크" % id)
+	assert_eq(WeaponDrops.boss_first_kill(&"cho_gochujang").custom_name, "초~고추장의 고추 대검", "처음 쓰러뜨리면 그 자리에 초고추장 무기")
+	assert_null(SikDrops.boss_stored(&"cho_gochujang"), "공방 창고로 가는 무기는 없다")
+	var lure := SikDrops.CHIEF_LURE
+	assert_false(WeaponDrops.BOSS_REWARDS.has(lure), "고추장 무기는 보스 보상이 아니다")
+	for table: Dictionary in [WeaponDrops.BOSS_FIRST_KILL, WeaponDrops.BOSS_STORED, SikDrops.BOSS_FIRST_KILL, SikDrops.BOSS_STORED]:
+		for boss_id: StringName in table:
+			assert_ne(table[boss_id], lure, "보스 %s 보상이 고추장 무기가 아니다" % boss_id)
+	for enemy_id: StringName in SikDrops.TABLE:
+		for entry: Dictionary in SikDrops.TABLE[enemy_id]:
+			assert_ne(entry.get("named", &""), lure, "%s 드롭 표에 고추장 무기가 없다" % enemy_id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in 200:
+		var made := Forge.make(RegionDB.SIKCITY, {&"cho_core": 1, &"mammoth_tusk": 3}, rng)
+		assert_true(made == null or made.custom_name != SikDrops.lure_name(), "대장간이 고추장 무기를 만들지 않는다")
 	assert_eq(TitleDB.title_name(&"chapter6_diploma"), "챕터 6 수료증")
 	assert_eq(TitleDB.title_name(&"cho_emptier"), "초고추장을 비운 자")
 	var elk := WeaponDrops.roll(&"giant_elk", 1.0, true, RandomNumberGenerator.new())

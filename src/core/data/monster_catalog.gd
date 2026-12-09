@@ -50,6 +50,8 @@ const SPECIES_REGION := {
 	&"spear_warrior": &"sikcity", &"sling_hunter": &"sikcity", &"drum_shaman": &"sikcity", &"sabertooth": &"sikcity",
 	&"cave_bear": &"sikcity", &"woolly_rhino": &"sikcity", &"woolly_mammoth": &"sikcity", &"giant_elk": &"sikcity", &"gochu_chief": &"sikcity",
 	&"cho_gochujang": &"sikcity",
+	# 식시티 고인돌 제단 밑 「식#@싯2347..?티」의 공룡(식시티에 센다)
+	&"tri_horn": &"sikcity", &"club_tail": &"sikcity", &"long_neck": &"sikcity",
 }
 ## 보스 등급(패리가 안 통하고 보스 체력바가 뜬다)이지만 지역 보스가 아닌 부하 보스. 카탈로그에서는 일반으로 센다
 ## (보스 12종 = 기본 12개 지역마다 1종, 기획서 §16.1).

@@ -11,6 +11,9 @@ signal quests_changed
 signal map_revealed
 ## 칭호·보스 기록이 바뀌었다
 signal exploration_changed
+## 무기가 가방에 들어왔다(줍기·창고에서 꺼내기 등 어느 길이든 _bag_in 한 곳에서 낸다).
+## 식시티의 고추장 무기가 들어오면 바닥이 꺼진다(Game → GochuGhostFall).
+signal weapon_bagged(item: WeaponItem)
 
 ## 게임 이름(사장님 결정: 「Percy Frontier」에서 바꿈)과 영어 철자. project.godot의 config/name도 같은 이름이다.
 ## 저장 위치(user://)는 예전 이름의 폴더 그대로다(project.godot의 custom_user_dir_name: 예전 저장이 그대로 보이게).
@@ -87,6 +90,8 @@ var wiped_groups: Dictionary = {}
 var tutorial: StringName = TutorialFlow.DONE
 ## 튜토리얼 도중에 저장했으면 이어 할 단계
 var tutorial_step: int = 0
+## 이야기 진행 표시(본 연출 등): id → true. 저장에 남는다(예: 식시티 유령 연출 GochuGhostFall.FLAG).
+var story_flags: Dictionary = {}
 
 ## 지도 칸: 8m 칸 180×180(1,440m). 가장 넓은 지역(퍼시 외곽권)을 덮고, 작은 지역은 가운데만 쓴다.
 const MAP_CELLS := 180
@@ -158,6 +163,7 @@ func reset_session() -> void:
 	wiped_groups = {}
 	tutorial = TutorialFlow.DONE
 	tutorial_step = 0
+	story_flags = {}
 	quests.boss_counter = func(boss_id: StringName) -> int: return 1 if boss_defeated(boss_id) else 0
 	skills_changed.emit()
 	loadout_changed.emit()
@@ -222,6 +228,7 @@ func to_dict() -> Dictionary:
 		"wiped_groups": _wiped_dict(),
 		"tutorial": String(tutorial),
 		"tutorial_step": tutorial_step,
+		"story": story_flags.keys().map(func(x: Variant) -> String: return String(x)),
 	}
 
 
@@ -333,6 +340,11 @@ func from_dict(d: Dictionary) -> void:
 	var tut := StringName(String(d.get("tutorial", String(TutorialFlow.DONE))))
 	tutorial = tut if tut in [TutorialFlow.PENDING, TutorialFlow.DONE, TutorialFlow.SKIPPED] else TutorialFlow.DONE
 	tutorial_step = clampi(int(d.get("tutorial_step", 0)), 0, TutorialFlow.step_count() - 1)
+	var st: Variant = d.get("story", [])
+	if st is Array:
+		for k: Variant in st:
+			if String(k) != "":
+				story_flags[StringName(String(k))] = true
 	var wg: Variant = d.get("wiped_groups", {})
 	if wg is Dictionary:
 		for k in wg:
@@ -548,6 +560,18 @@ func set_boss_loot(boss_id: StringName, pending: bool) -> void:
 	bosses[boss_id] = rec
 
 
+# --- 이야기 진행 ---
+
+func story_flag(id: StringName) -> bool:
+	return bool(story_flags.get(id, false))
+
+
+func set_story_flag(id: StringName) -> void:
+	if not story_flag(id):
+		story_flags[id] = true
+		exploration_changed.emit()
+
+
 ## 이 이름(고유 이름)의 무기를 들고 있거나 가방에 넣었거나 창고에 맡겼는지
 func owns_named(item_name: String) -> bool:
 	for s in equipped:
@@ -714,9 +738,8 @@ func forge(region_id: StringName, materials: Dictionary, rng: RandomNumberGenera
 			inventory[id] = item_count(id) - n
 			if int(inventory[id]) <= 0:
 				inventory.erase(id)
-	bag.append(item)
 	inventory_changed.emit()
-	loadout_changed.emit()
+	_bag_in(item)
 	return item
 
 
@@ -791,12 +814,48 @@ func take_from_warehouse(index: int) -> bool:
 	warehouse.remove_at(index)
 	if merge_blood_dagger(it):
 		return true
-	bag.append(it)
-	loadout_changed.emit()
+	_bag_in(it)
 	return true
 
 
 # --- 가방(인벤토리) ---
+
+## 무기가 가방에 들어오는 한 곳: 넣고, 알리고(weapon_bagged), 장비가 바뀌었다고 알린다.
+func _bag_in(item: WeaponItem) -> void:
+	bag.append(item)
+	loadout_changed.emit()
+	weapon_bagged.emit(item)
+
+
+## 가방에서 이 무기를 없앤다(유령이 가져간다 등). 있었으면 true.
+func remove_from_bag(item: WeaponItem) -> bool:
+	var i := bag.find(item)
+	if i < 0:
+		return false
+	bag.remove_at(i)
+	loadout_changed.emit()
+	return true
+
+
+## 이 이름의 무기를 가방·손·창고 어디에 있든 모두 없앤다. 없앤 수를 돌려준다(식시티 유령이 고추장 무기를 가져간다).
+func remove_named_everywhere(item_name: String) -> int:
+	var n := 0
+	for i in range(bag.size() - 1, -1, -1):
+		if bag[i].custom_name == item_name:
+			bag.remove_at(i)
+			n += 1
+	for i in range(warehouse.size() - 1, -1, -1):
+		if warehouse[i].custom_name == item_name:
+			warehouse.remove_at(i)
+			n += 1
+	for slot: Variant in equipped.keys():
+		var it: WeaponItem = equipped[slot]
+		if it and it.custom_name == item_name:
+			equipped.erase(slot)
+			n += 1
+	if n > 0:
+		loadout_changed.emit()
+	return n
 
 func bag_full() -> bool:
 	return bag.size() >= BAG_SIZE
@@ -806,8 +865,7 @@ func bag_full() -> bool:
 func add_to_bag(item: WeaponItem) -> bool:
 	if item == null or not item.is_valid() or bag_full() or bag.has(item):
 		return false
-	bag.append(item)
-	loadout_changed.emit()
+	_bag_in(item)
 	return true
 
 
@@ -916,7 +974,7 @@ func merge_blood_dagger(picked: WeaponItem) -> WeaponItem:
 				warehouse.insert(i, twin)
 				where = "퍼시 공방 창고에 있다(가방이 가득 찼다)"
 			else:
-				bag.append(twin)
+				_bag_in(twin)
 				where = "가방에 들어 있다"
 	loadout_changed.emit()
 	GameEvents.announce("무기 합성 · %s" % twin.display_name(),

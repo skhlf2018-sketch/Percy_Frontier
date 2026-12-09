@@ -115,6 +115,8 @@ var pitch: float = 0.0
 var alive: bool = true
 ## 메뉴가 열려 있거나 연출 중이면 false
 var input_enabled: bool = true
+## 이야기 연출(식시티 유령 연출 등) 동안 조작을 막고 다치지 않게 한다(GochuGhostFall).
+var story_lock: bool = false
 var crouching: bool = false
 var sprinting: bool = false
 var interaction_target: Interactable = null
@@ -316,7 +318,7 @@ func can_act() -> bool:
 
 
 func is_invulnerable() -> bool:
-	return _iframes > 0.0
+	return _iframes > 0.0 or story_lock
 
 
 func is_busy_with_consumable() -> bool:
