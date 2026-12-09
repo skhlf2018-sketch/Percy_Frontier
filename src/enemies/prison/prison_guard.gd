@@ -239,6 +239,11 @@ func is_tripped() -> bool:
 	return trip_left > 0.0 or daze_left > 0.0
 
 
+## 넘어진 교도관은 쫓는 중이 아니다(어그로가 풀렸다).
+func is_engaged() -> bool:
+	return super.is_engaged() and not is_tripped()
+
+
 ## 넘어진다(모퉁이 추격: 새 추격자가 튀어나오면 뒤에서 쫓던 교도관이 걸려 넘어진다).
 ## 한동안(TRIP_DOWN초) 못 일어나고 어그로가 풀린다. 일어난 뒤에도 TRIP_DAZE초는 보지도 듣지도 않고 돌아간다.
 func trip() -> void:
@@ -371,6 +376,8 @@ func _process_trip(delta: float) -> void:
 		trip_left = maxf(0.0, trip_left - delta)
 		if trip_left <= 0.0:
 			collision_layer = CombatLayers.ENEMY
+			if state == State.STUNNED:
+				_state_timer = 0.0
 	elif daze_left > 0.0:
 		daze_left = maxf(0.0, daze_left - delta)
 	var want := 1.0 if trip_left > 0.4 else 0.0
