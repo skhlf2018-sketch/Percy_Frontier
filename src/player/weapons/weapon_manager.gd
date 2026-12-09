@@ -511,6 +511,8 @@ func _muzzle_position(aim: Transform3D) -> Vector3:
 func _gun_damage(data: WeaponData, distance: float, position: Vector3, dir: Vector3) -> DamageInfo:
 	var mult := DamageMath.falloff(distance, data.falloff_start, data.falloff_end, data.falloff_min_mult)
 	var item := item_for_gun(data)
+	# 기교(능력치)가 총 피해를 올린다(근접의 근력과 같은 곡선, PlayerProgress.weapon_stat_mult).
+	mult *= GameState.progress.gun_damage_mult()
 	if item:
 		mult *= item.damage_mult()
 		var st: GunState = _states.get(data.id)

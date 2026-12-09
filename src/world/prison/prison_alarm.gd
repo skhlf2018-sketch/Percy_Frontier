@@ -2,6 +2,8 @@ class_name PrisonAlarm
 extends Node3D
 ## 감옥(7지역)의 경보. 본부장 기본값(사장님 확인 필요):
 ##  - 교도관에게 들키면(손전등·밝은 곳·탐조등) 경보가 울린다: 사이렌, 붉은 경광등, 둘레 CALL_RADIUS m의 교도관이 몰려온다.
+##    경보는 들킨 곳 둘레의 교도관만 부른다(사장님 결정): 불려 온 교도관·지원 교도관이 알아챌 때는 경보를 다시 울려
+##    그 둘레를 또 부르지 않는다(예전에는 이렇게 번져 13명 전원이 쫓았다). 스스로 플레이어를 본 교도관은 그 자리에서 다시 울린다.
 ##  - 경보 중에는 지원 교도관이 문(PrisonLayout.REINFORCE_DOORS)으로 들어온다. 끝없이 나오지 않는다:
 ##    한 번에 살아 있는 지원은 MAX_ALIVE까지, 한 번 울린 경보에서 모두 MAX_PER_ALARM까지.
 ##  - 아무 교도관에게도 보이지 않은 채 CALM_TIME초가 지나면 경보가 풀린다(싸우지 않는 지원 교도관은 돌아가 사라진다).
@@ -35,6 +37,8 @@ var raise_count: int = 0
 var doors: Array[Vector3] = []
 ## 지원 교도관을 붙일 노드(비우면 이 노드의 부모)
 var spawn_parent: Node3D
+## 켜져 있으면 지원 교도관이 들어오지 않는다(모퉁이 추격자가 쫓는 동안: PrisonChase가 켠다)
+var hold_reinforcements: bool = false
 
 var _reinforce_left: float = 0.0
 var _siren_left: float = 0.0
@@ -43,6 +47,8 @@ var _lights: Array[OmniLight3D] = []
 var _beacons: Array[MeshInstance3D] = []
 var _beacon_mat: StandardMaterial3D
 var _t: float = 0.0
+## 교도관을 부르는 중인지(부르는 동안 불려 온 교도관이 울리는 경보는 둘레를 또 부르지 않는다)
+var _calling: bool = false
 
 
 func _ready() -> void:
@@ -101,6 +107,9 @@ func raise(at: Vector3, why: String = "") -> void:
 		GameEvents.announce("경보!", why if why != "" else "들켰다 — 교도관들이 몰려온다! 숨거나 멀리 달아나라",
 			GameEvents.AnnounceKind.SYSTEM)
 		raised.emit()
+	# 불려 오는 교도관이 알아채며 울린 경보: 시간만 다시 채우고 둘레를 또 부르지 않는다(경보가 번지지 않게).
+	if _calling:
+		return
 	call_guards(at)
 
 
@@ -109,13 +118,18 @@ func call_guards(at: Vector3) -> int:
 	if player == null or not is_instance_valid(player) or not player.alive or not is_inside_tree():
 		return 0
 	var n := 0
+	var called: Array[PrisonGuard] = []
 	for e in get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
 		var g := e as PrisonGuard
 		if g == null or not g.is_alive() or g.is_engaged():
 			continue
 		if g.global_position.distance_to(at) <= CALL_RADIUS:
-			g.alert(player)
-			n += 1
+			called.append(g)
+	_calling = true
+	for g in called:
+		g.alert(player)
+		n += 1
+	_calling = false
 	return n
 
 
@@ -149,6 +163,14 @@ func calm(quiet: bool = false) -> void:
 	calmed.emit()
 
 
+## 지원 교도관을 모두 치운다(붙잡혀 감방으로 끌려갈 때: 교도관 자리를 처음으로).
+func clear_reinforcements() -> void:
+	for e in reinforcements:
+		if is_instance_valid(e):
+			e.queue_free()
+	reinforcements.clear()
+
+
 ## 살아 있는 지원 교도관 수
 func reinforcements_alive() -> int:
 	_prune()
@@ -167,7 +189,7 @@ func _prune() -> void:
 func reinforce() -> Enemy:
 	if not active or player == null or not is_instance_valid(player) or not is_inside_tree():
 		return null
-	if reinforcements_alive() >= MAX_ALIVE or spawned_this_alarm >= MAX_PER_ALARM:
+	if hold_reinforcements or reinforcements_alive() >= MAX_ALIVE or spawned_this_alarm >= MAX_PER_ALARM:
 		return null
 	var best := Vector3.INF
 	var best_d := INF
@@ -193,7 +215,10 @@ func reinforce() -> Enemy:
 	e._spawn_grace = maxf(e._spawn_grace, 1.0)
 	if e is PrisonGuard:
 		(e as PrisonGuard).is_reinforcement = true
+	# 지원 교도관이 알아채며 울리는 경보도 둘레를 또 부르지 않는다.
+	_calling = true
 	e.alert(player)
+	_calling = false
 	reinforcements.append(e)
 	spawned_this_alarm += 1
 	Sfx.play_at(&"cell_clang", best + Vector3.UP * 1.5, 2.0, 0.8)

@@ -5,8 +5,10 @@ extends RefCounted
 ## 능력치 효과도 작게 잡아 플레이 방식을 조금씩 바꾸는 정도로 둔다.
 ## 지역 레벨(사장님 결정: 1지역 몬스터 Lv 1~14·보스 20 … 5지역 Lv 75~98·보스 109)은 예전의 약 3배로 넓다.
 ## 최고 레벨은 없다(사장님 결정: "플레이어 레벨은 무한정으로 올라갈 수 있어", 예전 최고 Lv 120을 없앴다).
-## 경험치 곡선(xp_to_next)은 같은 식으로 끝없이 이어지고, 레벨업 보상은 예전 그대로 한 번에 능력 포인트 3·최대 HP +6·스태미나 +3이다
+## 경험치 곡선(xp_to_next)은 같은 식으로 끝없이 이어지고, 레벨업 보상은 한 번에 능력 포인트 3·최대 HP +6·최대 스태미나 +1이다
 ## (사장님 결정: 한때 1/3로 줄였던 것을 되돌렸다. 레벨이 많아진 만큼 캐릭터가 훨씬 세진다).
+## 최대 스태미나는 레벨이 오를 때만 1씩 오른다(사장님 결정: "스테미나는 레벨 업되면 1씩 오르고 레벨업으로는 못올리게").
+## 능력 포인트(지구력)로는 최대 스태미나를 못 올린다. 지구력은 스태미나 회복 속도만 늘린다.
 ## 정수가 넘치지 않게: 경험치 합은 INT_SAFE에서 멈추고(그 너머는 Lv 수백만이라 실제로는 닿지 않는다), 다음 레벨 경험치도 그 안에 둔다.
 ## 능력 포인트는 공명 장치 창에서 나눈다(+ 한 번에 1, Shift를 누른 채 +는 10씩, 누르고 있으면 계속 오른다: room_for).
 ## 레벨업 경험치 곡선(xp_to_next)은 예전 식 그대로다. 몬스터 경험치를 지역마다 키워 보스 앞에서 보스 레벨 조금 아래에 닿게 했다
@@ -25,10 +27,10 @@ const STAT_NAMES: Array[String] = ["체력", "지구력", "근력", "민첩", "�
 const STAT_KEYS: Array[String] = ["VIT", "END", "STR", "AGI", "DEX", "RES", "LUC"]
 const STAT_DESCRIPTIONS: Array[String] = [
 	"최대 HP가 늘어난다.",
-	"최대 스태미나와 회복 속도가 늘어난다.",
-	"근접 피해가 늘고, 방어할 때 스태미나를 덜 쓴다.",
+	"스태미나 회복 속도가 빨라진다(최대 스태미나는 레벨이 오를 때만 1씩 는다).",
+	"근접 피해가 늘고, 방어할 때 스태미나를 덜 쓴다(포인트가 쌓일수록 크게 는다).",
 	"이동이 빨라지고 회피 거리가 늘어난다.",
-	"반동이 줄고 재장전이 빨라진다.",
+	"총 피해가 늘고(포인트가 쌓일수록 크게 는다), 반동이 줄고 재장전이 빨라진다.",
 	"최대 공명과 몬스터 스킬 위력, 공명 획득량이 늘어난다.",
 	"재료·보급품이 더 잘 떨어지고 스킬 핵을 얻을 확률이 조금 오른다.",
 ]
@@ -42,7 +44,14 @@ const BASE_HP := 100.0
 const BASE_STAMINA := 100.0
 const BASE_RESONANCE := 100.0
 const HP_PER_LEVEL := 6.0
-const STAMINA_PER_LEVEL := 3.0
+## 무기 능력치 곡선(사장님 결정 "밸런스 맞춰"): 근접은 근력, 총은 기교가 같은 곡선으로 피해를 올린다(예전에는 근력만 근접 피해를 올렸다).
+## 배수 = 1 + (포인트 / WEAPON_STAT_SCALE)^1.5 — 처음에는 천천히, 보스 레벨에서 크게 오른다. 그 지역 도전 레벨에서 포인트 절반을
+## 쏟으면 Lv 20 ×1.2 · Lv 50 ×1.6 · Lv 109 ×2.9 · Lv 150 ×4.2 · Lv 190 ×5.5(예전 근력 1.5%/포인트: Lv 150 ×4.4).
+## 능력치 상한이 없으니 WEAPON_STAT_KNEE 포인트를 넘으면 느는 폭이 점점 준다(제곱근 곡선, 기울기는 이어진다).
+const WEAPON_STAT_SCALE := 104.0
+const WEAPON_STAT_KNEE := 300.0
+## 레벨마다 최대 스태미나 +1(사장님 결정, 예전 +3). 지구력은 최대 스태미나를 올리지 않는다.
+const STAMINA_PER_LEVEL := 1.0
 
 ## 레벨 곡선 판: 1 = 최고 Lv 30·레벨마다 포인트 3(지역 레벨이 Lv 2~33이던 때), 2 = 최고 Lv 120, 3 = 지금(최고 레벨 없음).
 ## 판 2와 3은 곡선이 같아 옮길 것이 없다(판 2의 Lv 120 저장은 그대로 Lv 120에서 계속 오른다). 저장에 남긴다.
@@ -65,7 +74,7 @@ const ORIGINS := {
 	&"resonant": {"name": "공명 탐사자", "bonus": {Stat.RES: 2, Stat.LUC: 1},
 		"desc": "공명 장치와 잘 맞는다. 몬스터 스킬을 자주, 세게 쓴다."},
 	&"survivor": {"name": "생존 탐사자", "bonus": {Stat.VIT: 2, Stat.END: 1},
-		"desc": "쉽게 쓰러지지 않는다. HP와 스태미나가 넉넉하다."},
+		"desc": "쉽게 쓰러지지 않는다. HP가 넉넉하고 스태미나가 빨리 찬다."},
 }
 
 var character_name: String = "탐사자"
@@ -192,15 +201,30 @@ func max_hp() -> float:
 
 
 func max_stamina() -> float:
-	return BASE_STAMINA + (level - 1) * STAMINA_PER_LEVEL + _above_base(Stat.END) * 3.0
+	return BASE_STAMINA + (level - 1) * STAMINA_PER_LEVEL
 
 
 func stamina_regen_mult() -> float:
 	return 1.0 + _above_base(Stat.END) * 0.02
 
 
+## 무기 능력치 포인트(기본값 위)에 따른 피해 배수. 근접(근력)과 총(기교)이 같은 곡선을 쓴다.
+static func weapon_stat_mult(points: int) -> float:
+	var n := maxf(float(points), 0.0)
+	if n <= WEAPON_STAT_KNEE:
+		return 1.0 + pow(n / WEAPON_STAT_SCALE, 1.5)
+	var at_knee := pow(WEAPON_STAT_KNEE / WEAPON_STAT_SCALE, 1.5)
+	var slope := 1.5 * sqrt(WEAPON_STAT_KNEE / WEAPON_STAT_SCALE) / WEAPON_STAT_SCALE
+	return 1.0 + at_knee + slope * 2.0 * sqrt(WEAPON_STAT_KNEE) * (sqrt(n) - sqrt(WEAPON_STAT_KNEE))
+
+
 func melee_damage_mult() -> float:
-	return 1.0 + _above_base(Stat.STR) * 0.015
+	return weapon_stat_mult(_above_base(Stat.STR))
+
+
+## 총 피해 배수(기교). 근접의 근력과 같은 곡선(사장님 결정: 총도 능력치로 세진다).
+func gun_damage_mult() -> float:
+	return weapon_stat_mult(_above_base(Stat.DEX))
 
 
 func guard_cost_mult() -> float:
@@ -250,13 +274,14 @@ func stat_effect_text(s: int) -> String:
 		Stat.VIT:
 			return "최대 HP +%d" % int(n * 4)
 		Stat.END:
-			return "최대 스태미나 +%d · 회복 +%d%%" % [int(n * 3), int(n * 2)]
+			return "스태미나 회복 +%d%%" % int(n * 2)
 		Stat.STR:
-			return "근접 피해 +%.1f%% · 방어 소모 -%d%%" % [n * 1.5, int(round((1.0 - guard_cost_mult()) * 100.0))]
+			return "근접 피해 +%.1f%% · 방어 소모 -%d%%" % [(melee_damage_mult() - 1.0) * 100.0, int(round((1.0 - guard_cost_mult()) * 100.0))]
 		Stat.AGI:
 			return "이동 +%.1f%% · 회피 거리 +%d%%" % [(move_speed_mult() - 1.0) * 100.0, int(round((dodge_distance_mult() - 1.0) * 100.0))]
 		Stat.DEX:
-			return "반동 -%d%% · 재장전 +%d%%" % [int(round((1.0 - recoil_mult()) * 100.0)), int(round((reload_speed_mult() - 1.0) * 100.0))]
+			return "총 피해 +%.1f%% · 반동 -%d%% · 재장전 +%d%%" % [(gun_damage_mult() - 1.0) * 100.0,
+				int(round((1.0 - recoil_mult()) * 100.0)), int(round((reload_speed_mult() - 1.0) * 100.0))]
 		Stat.RES:
 			return "최대 공명 +%d · 스킬 위력 +%.1f%%" % [int(n * 3), n * 1.5]
 		Stat.LUC:

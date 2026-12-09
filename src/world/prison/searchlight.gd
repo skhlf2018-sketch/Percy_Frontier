@@ -107,7 +107,7 @@ func _ready() -> void:
 func covers(p: Player) -> bool:
 	if p == null or not is_instance_valid(p) or not p.alive:
 		return false
-	if PrisonGuard.player_hidden(p):
+	if PrisonGuard.player_hidden(p) or PrisonGuard.in_respawn_grace(p):
 		return false
 	var d := Vector2(p.global_position.x - beam_at.x, p.global_position.z - beam_at.z).length()
 	return d <= BEAM_RADIUS

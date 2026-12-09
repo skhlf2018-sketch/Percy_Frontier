@@ -127,6 +127,22 @@ const TOWERS := [
 ]
 ## 경보가 울리면 지원 교도관이 들어오는 문(칸): 문 칸에서 생겨 플레이어 쪽으로 온다.
 const REINFORCE_DOORS: Array[Vector2i] = [Vector2i(3, 16), Vector2i(3, 12), Vector2i(11, 12), Vector2i(6, 14), Vector2i(1, 7)]
+## 모퉁이 추격(사장님 결정, PrisonChase): [이름, 모퉁이 칸, 모퉁이를 지나 들어서는 칸, 교도관이 튀어나오는 자리(모퉁이 칸 가운데에서 x, z m)].
+## 쫓기는 동안(경보 중) 모퉁이 칸에서 들어서는 칸으로 넘어가면 0.5초 뒤 그 모퉁이에서 교도관 1명이 튀어나온다.
+## 큰길(감방 복도 → 식당 문, 식당 → 마당 문), 돌아가는 길(작업장 → 마당 문), 정문 길 굽이(마지막 달리기).
+const CHASE_CORNERS := [
+	["감방 복도 → 식당 문", Vector2i(3, 17), Vector2i(3, 16), Vector2(1.2, 2.2)],
+	["식당 → 마당 문", Vector2i(3, 12), Vector2i(3, 11), Vector2(4.2, -3.8)],
+	["작업장 → 마당 문", Vector2i(11, 12), Vector2i(11, 11), Vector2(-4.2, -3.8)],
+	["정문 길 굽이", Vector2i(1, 6), Vector2i(2, 6), Vector2(-1.6, -1.6)],
+]
+
+
+## 모퉁이 추격 i에서 교도관이 튀어나오는 자리(월드 좌표, 바닥 높이 0)
+static func chase_point(i: int) -> Vector3:
+	var spec: Array = CHASE_CORNERS[i]
+	var at: Vector2 = cell_center(spec[1]) + (spec[3] as Vector2)
+	return Vector3(at.x, 0.0, at.y)
 
 
 static func kind_at(c: Vector2i) -> String:

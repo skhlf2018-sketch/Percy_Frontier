@@ -8,6 +8,10 @@ extends Enemy
 ## - 어그로 규칙은 그대로다(끝까지 쫓고 30걸음 넘게 떨어지면 풀린다). 다만 숨을 곳에 숨은 뒤 한참(HIDE_GIVE_UP초) 찾지 못하면
 ##   두리번거리다 돌아간다(본부장 기본값 — 숨는 길이 막히지 않게).
 ## - 공격은 상대를 앞에 둘 때만 한다(방패 교도관은 등 뒤로 돌아가면 돌아설 때까지 틈이 있다).
+## - 모퉁이 추격(사장님 결정, PrisonChase): 모퉁이에서 튀어나온 교도관(corner_chaser)은 끝까지 쫓는다.
+##   30걸음 규칙으로 풀리지 않고, 사물함·그늘에 숨어도 포기하지 않는다(숨는 것을 봤다). 공격하지 않고 붙잡는다(닿으면 감방으로).
+##   플레이어 달리기보다 아주 조금 느리다(CHASE_SPEED_RATIO). 환기구·은신처(교도관이 못 들어가는 곳)에 VENT_GIVE_UP초 있으면 놓친다.
+##   새 추격자가 튀어나오면 뒤에서 쫓던 교도관(앞의 추격자 포함)은 넘어진다(trip): 한동안 못 일어나고 어그로가 풀린다.
 
 const HIDE_GIVE_UP := 6.0
 const PATROL_WAIT := 1.6
@@ -15,6 +19,17 @@ const STEP_GAP := 0.55
 ## 손전등 빛줄기를 눈에 보이게 그리는 길이(m)와 반각(시야 원뿔보다 조금 좁게: 어둠 속의 빛줄기로 보이게)
 const BEAM_VISIBLE := 8.0
 const BEAM_HALF_ANGLE := 15.0
+## 모퉁이 추격자: 플레이어 달리기 속도(민첩·무기 무게까지 같이 센다)에 곱하는 값(아주 조금 느리다)
+const CHASE_SPEED_RATIO := 0.96
+## 모퉁이 추격자가 붙잡는 거리(땅 위, m)
+const CATCH_RANGE := 1.3
+## 모퉁이 추격자가 환기구·은신처 앞에서 포기할 때까지(초)
+const VENT_GIVE_UP := 2.5
+## 세비에서 살아난(붙잡혀 감방으로 끌려온) 직후 들키지 않는 동안 플레이어에 붙는 표시(PrisonWorld가 붙이고 뗀다)
+const RESPAWN_GRACE_META := &"prison_respawn_grace"
+## 넘어져 누워 있는 시간과 일어난 뒤 멍한 시간(이동안 보지도 듣지도 않는다)
+const TRIP_DOWN := 3.5
+const TRIP_DAZE := 5.0
 
 ## 순찰 길(월드 좌표). 비어 있으면 제자리를 지킨다.
 var patrol: Array[Vector3] = []
@@ -22,6 +37,11 @@ var patrol: Array[Vector3] = []
 var is_reinforcement: bool = false
 ## 감시탑 사수의 탐조등
 var searchlight: Node3D = null
+## 모퉁이에서 튀어나와 끝까지 쫓는 교도관인지(PrisonChase가 켠다)
+var corner_chaser: bool = false
+## 넘어져 누워 있는 남은 시간 / 일어난 뒤 멍한 남은 시간
+var trip_left: float = 0.0
+var daze_left: float = 0.0
 
 var _patrol_i: int = 0
 var _patrol_dir: int = 1
@@ -32,6 +52,8 @@ var _beam: MeshInstance3D
 var _mark: Label3D
 var _was_suspicious: bool = false
 var _world: Node = null
+var _vent_time: float = 0.0
+var _fall: float = 0.0
 
 
 func _on_ready() -> void:
@@ -141,8 +163,13 @@ static func player_hidden(p: Player) -> bool:
 	return k == 1 or (k == 2 and p.crouching)
 
 
+## 살아난 직후 몇 초인지(사장님 결정: 이동안은 교도관·탐조등에 들키지 않는다)
+static func in_respawn_grace(p: Player) -> bool:
+	return p != null and is_instance_valid(p) and p.has_meta(RESPAWN_GRACE_META)
+
+
 func can_see(p: Player) -> bool:
-	if p == null or not p.alive or p.is_concealed():
+	if p == null or not p.alive or p.is_concealed() or in_respawn_grace(p):
 		return false
 	var eye := global_position + Vector3.UP * eye_height
 	var point := p.get_chest_position()
@@ -166,27 +193,138 @@ func can_see(p: Player) -> bool:
 
 
 func _perceive() -> void:
+	# 넘어졌거나 멍한 동안은 보지 않는다(어그로가 풀린 채 일어나 돌아간다).
+	if is_tripped():
+		_update_mark()
+		return
 	super._perceive()
 	var p := _find_player()
 	if p == null:
 		return
-	# 숨은 뒤 한참 찾지 못하면 돌아간다(감시견은 냄새로 찾으니 예외).
-	if is_engaged() and target == p and not _sees_target and not is_sniffer() and player_hidden(p) \
+	if corner_chaser:
+		_perceive_chaser(p)
+	# 숨은 뒤 한참 찾지 못하면 돌아간다(감시견은 냄새로 찾으니 예외, 모퉁이 추격자는 포기하지 않는다).
+	elif is_engaged() and target == p and not _sees_target and not is_sniffer() and player_hidden(p) \
 			and _lost_sight_time >= HIDE_GIVE_UP:
 		_lose_target()
 		CombatFx.float_text(self, global_position + Vector3.UP * (eye_height + 0.5), "…어디 갔지?", Color(0.85, 0.85, 0.8))
 	_update_mark()
 
 
+## 모퉁이 추격자: 환기구·은신처(교도관이 못 들어가는 곳)에 한참 있으면 놓친다(진행이 막히지 않게).
+func _perceive_chaser(p: Player) -> void:
+	var k := PrisonLayout.kind_at(PrisonLayout.cell_at(Vector2(p.global_position.x, p.global_position.z)))
+	if k == "V" or k == "H":
+		_vent_time += PERCEPTION_INTERVAL
+	else:
+		_vent_time = 0.0
+	if _vent_time >= VENT_GIVE_UP:
+		_vent_time = 0.0
+		corner_chaser = false
+		_lose_target()
+		CombatFx.float_text(self, global_position + Vector3.UP * (eye_height + 0.5), "…환기구로 빠졌군", Color(0.85, 0.85, 0.8))
+
+
+## 모퉁이에서 튀어나온다: 곧바로 플레이어를 쫓아 달린다(멈칫하는 틈 없이).
+func burst_out(p: Player) -> void:
+	corner_chaser = true
+	_spawn_grace = 0.35
+	alert(p)
+	_set_state(State.CHASE)
+
+
+## 모퉁이 추격자의 달리기 속도: 플레이어 달리기(민첩·무기 무게 포함)보다 아주 조금 느리다.
+func chase_speed() -> float:
+	var mult := GameState.progress.move_speed_mult()
+	if target and is_instance_valid(target) and target.weapons:
+		mult *= target.weapons.move_speed_multiplier()
+	return Player.SPRINT_SPEED * mult * CHASE_SPEED_RATIO
+
+
+## 넘어져 있거나 일어나서 멍한지
+func is_tripped() -> bool:
+	return trip_left > 0.0 or daze_left > 0.0
+
+
+## 넘어진 교도관은 쫓는 중이 아니다(어그로가 풀렸다).
+func is_engaged() -> bool:
+	return super.is_engaged() and not is_tripped()
+
+
+## 넘어진다(모퉁이 추격: 새 추격자가 튀어나오면 뒤에서 쫓던 교도관이 걸려 넘어진다).
+## 한동안(TRIP_DOWN초) 못 일어나고 어그로가 풀린다. 일어난 뒤에도 TRIP_DAZE초는 보지도 듣지도 않고 돌아간다.
+func trip() -> void:
+	if state == State.DEAD:
+		return
+	if _attack:
+		_end_attack(false)
+	_release_token()
+	corner_chaser = false
+	target = null
+	_sees_target = false
+	_aggro_limit = INF
+	awareness = 0.0
+	trip_left = TRIP_DOWN
+	daze_left = TRIP_DAZE
+	_state_timer = TRIP_DOWN
+	_set_state(State.STUNNED)
+	# 누운 동안은 몸이 길을 막지 않는다(피격 부위는 그대로 맞는다).
+	collision_layer = 0
+	Sfx.play_at(&"wall_crash", global_position + Vector3.UP * 0.5, -2.0, 0.8)
+	Sfx.play_at(&"goblin_shout", global_position + Vector3.UP * 1.4, -6.0, 0.7)
+	CombatFx.float_text(self, global_position + Vector3.UP * (eye_height + 0.5), "으악! 넘어졌다", Color(1.0, 0.75, 0.4))
+
+
+func alert(p: Player) -> void:
+	if is_tripped():
+		return
+	super.alert(p)
+
+
+func hear_noise(position: Vector3, radius: float, source: Node, kind: int) -> void:
+	if is_tripped():
+		return
+	super.hear_noise(position, radius, source, kind)
+
+
+func releases_aggro_by_distance() -> bool:
+	return super.releases_aggro_by_distance() and not corner_chaser
+
+
+func display_label() -> String:
+	return super.display_label() + (" · 추격자" if corner_chaser else "")
+
+
+func _try_start_attack() -> bool:
+	# 모퉁이 추격자는 때리지 않고 붙잡는다(_check_catch).
+	if corner_chaser:
+		return false
+	return super._try_start_attack()
+
+
+## 모퉁이 추격자가 플레이어에게 닿았는지 본다. 구르는 중(무적)이면 빠져나간다. 환기구·은신처 안은 손이 닿지 않는다.
+func _check_catch() -> void:
+	if target == null or not target.alive or _spawn_grace > 0.0 or target.is_invulnerable():
+		return
+	if flat_distance_to(target.global_position) > CATCH_RANGE or absf(target.global_position.y - global_position.y) > 1.6:
+		return
+	var k := PrisonLayout.kind_at(PrisonLayout.cell_at(Vector2(target.global_position.x, target.global_position.z)))
+	if k == "V" or k == "H":
+		return
+	var w := _prison_world()
+	if w and w.has_method("on_player_caught"):
+		w.call("on_player_caught", self)
+
+
 func _update_mark() -> void:
 	if _mark == null:
 		return
-	if state == State.DEAD:
+	if state == State.DEAD or is_tripped():
 		_mark.visible = false
 		return
 	if is_engaged():
 		_mark.visible = true
-		_mark.text = "!"
+		_mark.text = "!!" if corner_chaser else "!"
 		_mark.modulate = Color(1.0, 0.2, 0.15)
 	elif awareness > 0.15 or state == State.INVESTIGATE:
 		_mark.visible = true
@@ -203,6 +341,10 @@ func _update_mark() -> void:
 ## 들켰다: 호루라기(감시견은 짖기)로 경보를 울린다.
 func _on_alerted() -> void:
 	var al := _alarm()
+	# 모퉁이 추격자: 호루라기만 분다(둘레 교도관을 더 부르지 않는다 — 이 교도관만 끝까지 쫓는다).
+	if corner_chaser:
+		Sfx.play_at(&"goblin_whistle", global_position + Vector3.UP * eye_height, 4.0, 1.4)
+		return
 	if not (al and al.is_active()) or is_sniffer():
 		if is_sniffer():
 			Sfx.play_at(&"dog_bark", global_position + Vector3.UP * eye_height, 4.0, 1.0)
@@ -219,6 +361,7 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if state == State.DEAD:
 		return
+	_process_trip(delta)
 	# 발소리: 어둠 속에서 다가오는 소리가 들린다(감시견은 빠르고 가볍게)
 	var v := Vector2(velocity.x, velocity.z).length()
 	if v > 0.6:
@@ -232,6 +375,22 @@ func _process(delta: float) -> void:
 		_lamp.rotation = Vector3(-0.12 + 0.03 * sin(t * 1.7), 0.05 * sin(t * 1.1), 0)
 		if _beam:
 			_beam.visible = state != State.DEAD
+
+
+## 넘어짐: 앞으로 고꾸라져 누웠다가(TRIP_DOWN) 일어난다. 일어나면 몸 충돌을 되돌린다.
+func _process_trip(delta: float) -> void:
+	if trip_left > 0.0:
+		trip_left = maxf(0.0, trip_left - delta)
+		if trip_left <= 0.0:
+			collision_layer = CombatLayers.ENEMY
+			if state == State.STUNNED:
+				_state_timer = 0.0
+	elif daze_left > 0.0:
+		daze_left = maxf(0.0, daze_left - delta)
+	var want := 1.0 if trip_left > 0.4 else 0.0
+	_fall = move_toward(_fall, want, delta * (5.0 if want > 0.5 else 2.2))
+	if _visual and (_fall > 0.0 or want > 0.0):
+		_visual.rotation.x = -1.42 * _fall
 
 
 # --- 순찰 ---
@@ -278,6 +437,15 @@ func _process_return(delta: float) -> void:
 
 
 func _process_chase(delta: float) -> void:
+	if corner_chaser:
+		if target == null or not is_instance_valid(target) or not target.alive:
+			_lose_target()
+			return
+		# 어디로 갔는지 늘 안다(끝까지 쫓는다).
+		last_known_position = target.global_position
+		_move_toward(target.global_position, chase_speed(), delta)
+		_check_catch()
+		return
 	if is_tower():
 		if target == null or not target.alive:
 			_lose_target()
