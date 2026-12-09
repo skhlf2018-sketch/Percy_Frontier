@@ -91,6 +91,8 @@ func _build_display() -> void:
 	_toggle(t, &"damage_numbers", "피해 수치 표시")
 	_toggle(t, &"telegraph_boost", "공격 전조 강화")
 	_note(t, "공격 전조 강화: 적 머리 위 전조 표시를 크게 하고, 화면 밖에서 공격을 준비하는 적을 화면 가장자리에 화살표로 알립니다.")
+	_toggle(t, &"night_vision_auto", "야간투시 자동")
+	_note(t, "야간투시 자동: 밤의 써디 정글과 포르스 시티 거리에서 공명 장치가 어둠을 초록빛으로 밝혀 줍니다. 날이 밝으면 저절로 꺼집니다. 이름표·빛기둥·전조 표시와 화면 정보의 색은 바뀌지 않습니다.")
 
 
 func _build_gameplay() -> void:

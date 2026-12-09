@@ -71,6 +71,8 @@ const DEFAULTS := {
 	&"head_bob": true,
 	&"damage_numbers": true,
 	&"telegraph_boost": false,
+	## 밤의 써디 정글·포르스 시티에서 야간투시를 저절로 켠다(NightVisionRule).
+	&"night_vision_auto": true,
 	# 게임플레이
 	&"difficulty": Difficulty.STANDARD,
 	# 소리
