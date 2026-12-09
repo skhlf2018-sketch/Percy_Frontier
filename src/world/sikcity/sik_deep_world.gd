@@ -13,9 +13,9 @@ extends RegionWorld
 const MAP_REVEAL_RADIUS := 20.0
 const MAP_PX := 1.0
 const RESPAWN_DISTANCE := 30.0
-const GROUND := Color(0.42, 0.33, 0.22)
+const GROUND := Color(0.52, 0.42, 0.29)
 const GROUND_DARK := Color(0.3, 0.24, 0.16)
-const CLIFF := Color(0.34, 0.3, 0.26)
+const CLIFF := Color(0.5, 0.47, 0.42)
 
 var arena: ChoArena
 var landing_supply: SupplyPoint
@@ -98,18 +98,24 @@ func _build_cliffs() -> void:
 	for wc in SikDeepLayout.wall_cells():
 		var p := SikDeepLayout.cell_center(wc)
 		decor._box(Vector3(p.x, h * 0.5 - 0.5, p.y), Vector3(cell, h + 1.0, cell))
-		core.box(Vector3(p.x, h * 0.5 - 1.0, p.y), Vector3(cell - 1.6, h, cell - 1.6), CLIFF.darkened(rng.randf_range(0.0, 0.25)))
-		# 바위 덩이: 바닥 칸 쪽 면마다 둘씩, 위에 하나
+		core.box(Vector3(p.x, h * 0.5 - 1.0, p.y), Vector3(cell - 2.6, h, cell - 2.6), CLIFF.darkened(rng.randf_range(0.0, 0.15)))
+		# 바위 덩이: 바닥 칸 쪽 면마다 아래 셋·가운데 둘, 위에 하나
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			if not SikDeepLayout.is_floor(wc + d):
 				continue
 			var n := Vector2(d.x, d.y)
 			var side := Vector2(-n.y, n.x)
-			for s: float in [-0.25, 0.25]:
-				var at := p + n * (cell * 0.32) + side * (cell * s)
-				var sc := Vector3(rng.randf_range(3.6, 4.6), rng.randf_range(5.0, 7.5), rng.randf_range(3.0, 3.8))
+			for s: float in [-0.34, 0.0, 0.34]:
+				var at := p + n * (cell * 0.3) + side * (cell * s)
+				var sc := Vector3(rng.randf_range(3.0, 3.8), rng.randf_range(4.5, 7.0), rng.randf_range(2.6, 3.2))
 				decor._add("rock:%d" % (k % 4), SikKit.rock(k % 4),
 					Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(at.x, -0.6, at.y)).scaled_local(sc), null, 400.0)
+				k += 1
+			for s: float in [-0.2, 0.2]:
+				var at := p + n * (cell * 0.22) + side * (cell * s)
+				decor._add("rock:%d" % (k % 4), SikKit.rock(k % 4),
+					Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(at.x, h * 0.32, at.y))
+						.scaled_local(Vector3(rng.randf_range(3.6, 4.4), rng.randf_range(4.0, 5.5), 3.2)), null, 400.0)
 				k += 1
 			var top := p + n * (cell * 0.2)
 			decor._add("rock:%d" % (k % 4), SikKit.rock(k % 4),

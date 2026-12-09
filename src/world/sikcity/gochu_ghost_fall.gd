@@ -42,6 +42,7 @@ var _overlay: ColorRect
 var _layer: CanvasLayer
 var _debris: Array[Node3D] = []
 var _after: float = 0.0
+var _hud_was_visible: bool = true
 
 
 # --- 규칙(화면 없이 쓴다) ---
@@ -89,6 +90,9 @@ func start(g: Game, it: WeaponItem) -> void:
 	if game.menus:
 		game.menus.close_all()
 	p.camera_rig.add_trauma(0.5)
+	_hud_was_visible = game.hud.visible if game.hud else false
+	if game.hud:
+		game.hud.visible = false
 	Sfx.play_ui(&"boss_sting")
 	GameEvents.notify("발밑의 땅이 우르르 울린다…!", GameEvents.NoticeKind.WARNING)
 	_layer = CanvasLayer.new()
@@ -181,12 +185,14 @@ func _begin_fall() -> void:
 	cm.flip_faces = true
 	shaft.mesh = cm
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.36, 0.3, 0.24)
+	m.albedo_color = Color(0.4, 0.33, 0.26)
 	m.roughness = 1.0
 	m.normal_enabled = true
-	m.normal_texture = CreatureMaterials.normal_texture(&"panel")
+	m.normal_texture = CreatureMaterials.normal_texture(&"stone")
+	m.normal_scale = 1.4
 	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(0.35, 0.35, 0.35)
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(0.6, 0.6, 0.6)
 	shaft.material_override = m
 	shaft.position = origin + Vector3(0, -SHAFT_DEPTH * 0.5 - 0.05, 0)
 	w.add_child(shaft)
@@ -233,6 +239,7 @@ func _build_ghost() -> void:
 	_ghost = Node3D.new()
 	_ghost.name = "Ghost"
 	game.world.add_child(_ghost)
+	_ghost.scale = Vector3.ONE * 0.75
 	var cloth := Color(0.78, 0.9, 1.0)
 	var head := _ghost_part(SphereMesh.new(), cloth, 0.55)
 	(head.mesh as SphereMesh).radius = 0.42
@@ -302,19 +309,19 @@ func _update_ghost() -> void:
 	if t < TAKE_AT:
 		# 아래에서 솟아올라 눈앞으로 다가온다.
 		var k := clampf((t - GHOST_AT) / (TAKE_AT - GHOST_AT), 0.0, 1.0)
-		rise = lerpf(-4.0, -0.9, k)
-		_ghost.global_position = cam.origin + fwd * lerpf(3.2, 1.7, k) + right * sin(t * 3.0) * 0.2 + Vector3.UP * rise
+		rise = lerpf(-4.0, -0.6, k)
+		_ghost.global_position = cam.origin + fwd * lerpf(4.6, 3.0, k) + right * sin(t * 3.0) * 0.3 + Vector3.UP * rise
 	else:
 		# 무기를 낚아채고 위로 날아가며 사라진다.
 		var k := clampf((t - TAKE_AT) / (DARK_AT - TAKE_AT + 0.4), 0.0, 1.0)
-		rise = -0.9 + k * k * 14.0
+		rise = -0.6 + k * k * 14.0
 		fade = 1.0 - k
-		_ghost.global_position = cam.origin + fwd * (1.7 + k * 1.5) + Vector3.UP * rise
+		_ghost.global_position = cam.origin + fwd * (3.0 + k * 1.5) + Vector3.UP * rise
 	_ghost.look_at(cam.origin, Vector3.UP, true)
 	for i in _ghost_mats.size():
 		_ghost_mats[i].albedo_color.a = _ghost_alpha[i] * fade
 	if _gun and is_instance_valid(_gun):
-		_gun.global_position = _ghost.global_position + Vector3(0, 0.1, 0) + fwd * -0.4
+		_gun.global_position = _ghost.global_position + Vector3(0, 0.05, 0) + fwd * -0.45
 		_gun.rotation.z = t * 5.0
 
 
@@ -375,5 +382,7 @@ func _finish() -> void:
 		p.input_enabled = true
 		p.story_lock = false
 		p.camera.make_current()
+	if game.hud and _hud_was_visible:
+		game.hud.visible = true
 	finished.emit()
 	queue_free()

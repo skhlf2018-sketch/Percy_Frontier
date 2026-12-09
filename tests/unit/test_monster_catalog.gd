@@ -44,9 +44,10 @@ func test_no_unique_monsters_remain() -> void:
 	#   왕의 분신은 카탈로그에 세지 않는다)
 	# + 4지역 포르스 시티 8종(로봇 7종: 일반 4·강화 1·정예 1·희귀 1, 보스 「파멸된 로봇」)
 	# + 5지역 파레고 9종(블록 몬스터 8종: 일반 5·강화 1·정예 1·희귀 1, 보스 「거대 렉오」)
-	# + 6지역 식시티 10종(일반 6·강화 매머드·희귀 큰뿔사슴, 부하 보스 「추장추장 고~추장」은 일반으로, 보스 「고추장고추장 초~고추장」)
-	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 28 + 16 + 10 + 8 + 9 + 10,
-		"1지역 28종 + 2지역 16종 + 3지역 10종 + 4지역 8종 + 5지역 9종 + 6지역 10종")
+	# + 6지역 식시티 13종(일반 6·강화 매머드·희귀 큰뿔사슴, 부하 보스 「추장추장 고~추장」은 일반으로, 보스 「고추장고추장 초~고추장」,
+	#   제단 밑 「식#@싯2347..?티」의 공룡 셋: 일반 2·강화 1)
+	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 28 + 16 + 10 + 8 + 9 + 13,
+		"1지역 28종 + 2지역 16종 + 3지역 10종 + 4지역 8종 + 5지역 9종 + 6지역 13종")
 	assert_false(GameDB.enemy(&"beast_kingdom_clone").in_catalog, "왕의 분신은 보스의 일부라 세지 않는다")
 	assert_eq(int(prog[&"boss"].made), 6, "늪턱 구렁, 스핑크스, 동물의 왕-국, 파멸된 로봇, 거대 렉오, 고추장고추장 초~고추장")
 
@@ -92,7 +93,7 @@ func test_every_species_has_region_and_region_counts() -> void:
 	assert_eq(int(parego[&"boss"].made), 1, "거대 렉오")
 	# 6지역: 부하 보스 「추장추장 고~추장」은 보스 등급(패리 안 통함)이지만 지역 보스가 아니라 일반으로 센다(보스 12종 = 12지역).
 	var sik := MonsterCatalog.region_progress(RegionDB.SIKCITY)
-	assert_eq(int(sik[&"normal"].made), 8, "6지역 일반 8(일반 6·강화 털북숭이 매머드·부하 보스 고~추장, 목표 22)")
+	assert_eq(int(sik[&"normal"].made), 11, "6지역 일반 11(일반 6·강화 털북숭이 매머드·부하 보스 고~추장·공룡 셋, 목표 22)")
 	assert_eq(int(sik[&"rare"].made), 1, "6지역 희귀 1(큰뿔사슴)")
 	assert_eq(int(sik[&"boss"].made), 1, "고추장고추장 초~고추장(진짜 보스만)")
 	assert_eq(GameDB.enemy(&"gochu_chief").threat_tier, EnemyData.ThreatTier.BOSS, "고~추장도 보스 등급")
