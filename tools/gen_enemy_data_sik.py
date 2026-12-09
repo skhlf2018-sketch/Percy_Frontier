@@ -307,7 +307,7 @@ SPECIES: list[dict] = [
             atk("car_ram", "들이받기", CHARGE, parryable=False, min_range=4.0, max_range=22.0, windup=0.9, active_time=1.0,
                 recovery=0.8, cooldown=3.0, damage=30, reach=2.2, hit_angle_deg=70, move_speed=20, knockback=9,
                 wall_stun=1.5),
-            atk("bumper_bump", "앞범퍼 받기", STRIKE, parryable=False, max_range=3.0, windup=0.5, active_time=0.15,
+            atk("bumper_bump", "앞범퍼 받기", STRIKE, parryable=False, max_range=3.0, windup=0.8, active_time=0.15,
                 recovery=0.6, cooldown=1.6, damage=30, reach=3.0, hit_angle_deg=80, knockback=6),
         ],
         burn_mult=0.6, chill_mult=0.8, shock_mult=1.3, bleed_mult=0.0, poison_mult=0.0, xp_reward=8000,

@@ -254,6 +254,8 @@ func test_walk_the_maze_from_landing_to_den_gate() -> void:
 	var g := SikDeepLayout.gate_point()
 	var inside := SikDeepLayout.arena_rect().get_center()
 	var door: Array[Vector3] = [Vector3(g.x, 0.3, g.y + 2.0), Vector3(g.x, 0.3, g.y - 3.0), Vector3(inside.x, 0.3, inside.y + 6.0)]
+	# 초~고추장의 한 방이 230~300이라(사장님 결정) 시험 캐릭터가 한 방에 쓰러지지 않게 체력을 넉넉히 둔다.
+	game.player.stats.max_hp = 5000.0
 	res = await _walk_to(door)
 	print("[QA] 둥지 문 통과 결과: '", res, "'")
 	assert_eq(res, "", "둥지 문을 걸어 지난다 %s" % res)
