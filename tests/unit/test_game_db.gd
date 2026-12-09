@@ -69,11 +69,28 @@ func test_attack_windups_are_readable() -> void:
 
 ## 보스 체력 3배(사장님 결정 2026-12): 늪턱 구렁·스핑크스·동물의 왕-국·파멸된 로봇. 「거대 렉오」는 그대로.
 ## 보스가 부르는 것(분신·정예·소환수 종)의 체력은 바꾸지 않았다.
-func test_boss_hp_tripled_except_reko() -> void:
-	var before := {&"mire_maw": 2600, &"sphinx": 3600, &"beast_kingdom": 5200, &"ruined_robot": 9000}
-	for id: StringName in before:
-		assert_eq(GameDB.enemy(id).max_hp, float(int(before[id]) * 3), "%s 체력 3배" % id)
-	assert_eq(GameDB.enemy(&"giant_reko").max_hp, 38000.0, "사장님 결정: 거대 렉오 38,000")
+func test_boss_hp_and_attacks_set_by_owner() -> void:
+	# 사장님이 보스마다 직접 정한 체력과 공격력(2026-12). 식시티 두 보스는 test_sikcity_boss가 본다.
+	var hp := {&"mire_maw": 18000, &"sphinx": 30000, &"beast_kingdom": 53000, &"ruined_robot": 82000, &"giant_reko": 100500}
+	for id: StringName in hp:
+		assert_eq(GameDB.enemy(id).max_hp, float(int(hp[id])), "%s 체력" % id)
+	# [가장 약한 공격, 가장 센 공격](포효처럼 피해가 없는 것은 뺀다)
+	var dmg := {&"sphinx": [50, 100], &"beast_kingdom": [100, 150], &"giant_reko": [200, 350]}
+	for id: StringName in dmg:
+		var lo := INF
+		var hi := 0.0
+		for a in GameDB.enemy(id).attacks:
+			if a.weight <= 0.0:
+				continue
+			lo = minf(lo, a.damage)
+			hi = maxf(hi, a.damage)
+		assert_eq(lo, float(int(dmg[id][0])), "%s 약한 공격" % id)
+		assert_eq(hi, float(int(dmg[id][1])), "%s 센 공격" % id)
+	var submerge := 0.0
+	for a in GameDB.enemy(&"mire_maw").attacks:
+		if a.id == &"submerge":
+			submerge = a.damage
+	assert_eq(submerge, 120.0, "늪턱 구렁의 가장 센 공격 「진흙 속으로」")
 	# 보스가 부르는 것: 미라·사막 고블린(스핑크스), 분신·정글 고블린(동물의 왕-국), 오류 로봇·로봇 거미·고철 거인(파멸된 로봇)
 	var summons := {&"bandage_mummy": 150, &"desert_goblin": 120, &"beast_kingdom_clone": 650, &"jungle_goblin": 170,
 		&"glitch_robot": 850, &"robot_spider": 600, &"scrap_golem": 4200}

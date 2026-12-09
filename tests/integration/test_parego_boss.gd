@@ -110,7 +110,7 @@ func test_boss_registered_and_stronger_than_region_four() -> void:
 		assert_gt(d.level, GameDB.enemy(id).level, "이 지역 몬스터(%s)보다 높다" % id)
 	# 사장님 결정(2026-12): 「거대 렉오」 체력은 38,000(4지역 보스 27,000보다 세다).
 	# 그래서 지금은 4지역 보스(9,000 × 3 = 27,000)보다 체력이 적다(사장님께 여쭐 일로 보고했다).
-	assert_eq(d.max_hp, 38000.0, "사장님 결정: 거대 렉오 체력 38,000")
+	assert_eq(d.max_hp, 100500.0, "사장님 결정: 거대 렉오 체력 100,500")
 	assert_gt(d.max_hp, GameDB.enemy(&"ruined_robot").max_hp / 3.0, "3배로 올리기 전의 4지역 보스(9,000)보다는 질기다")
 	assert_eq(ParegoModels.REKO_ARMOR.size(), 24, "갑옷 블록 24개")
 	# 상표 이름을 쓰지 않는다.
@@ -421,6 +421,9 @@ func test_boss_attacks_and_brick_rain() -> void:
 	assert_true(await _hold_until(func() -> bool: return boss._rise >= 1.0, 240), "왕좌에서 일어선다")
 	# 곁에 서 있으면 공격한다(주먹·발 구르기·팔 휩쓸기).
 	var p := game.player
+	# 렉오의 한 방이 200~350이라(사장님 결정) 시험 캐릭터의 체력을 넉넉히 둔다.
+	p.stats.max_hp = 5000.0
+	p.stats.hp = 5000.0
 	var hurt := false
 	_place(p, boss.global_position + boss.global_basis.z * -5.0 + Vector3.UP * 0.3, boss.global_position)
 	for i in 900:

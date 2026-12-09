@@ -412,7 +412,7 @@ SPECIES += [
         # 전조·쉬는 틈(회복·재사용)을 줄이고 피해를 올렸다. 패링할 수 없는 공격의 전조는 0.8초까지만 줄였다
         # (기획서 §8.7 "강한 공격은 충분한 전조", tests/unit/test_game_db.gd). 단계가 오르면 실제 전조는 더 짧아진다.
         # 가장 센 공격(솟구치기 90)이 도전 레벨 Lv 18 체력 202의 약 45%. 예전 값은 몬스터_카탈로그.md 「늪턱 구렁」 절의 표. 체력 2,600 × 3(보스 체력 3배).
-        level=20, max_hp=2600 * BOSS_HP_MULT, defense=0.15, walk_speed=2.8, run_speed=6.5, turn_speed_deg=110, poise=320,
+        level=20, max_hp=18000, defense=0.15, walk_speed=2.8, run_speed=6.5, turn_speed_deg=110, poise=320,
         stagger_duration=1.6, mass_kg=2500, sight_range=40, sight_fov_deg=200, proximity_sense=6.0, hearing_mult=1.0,
         leash_radius=34, boss_status_rules=True,
         attacks=[
@@ -427,7 +427,7 @@ SPECIES += [
                 active_time=0.1, recovery=0.35, cooldown=3.0, damage=30, projectile_speed=19, projectile_gravity=9,
                 projectile_blast_radius=3.5, chill_buildup=50, token_group=TOKEN_RANGED),
             atk("submerge", "진흙 속으로", SPECIAL, parryable=False, min_range=0.0, max_range=40.0, windup=0.8,
-                active_time=2.4, recovery=0.1, cooldown=8.0, damage=90, knockback=10, weight=1.2,
+                active_time=2.4, recovery=0.1, cooldown=8.0, damage=120, knockback=10, weight=1.2,
                 token_group=TOKEN_NONE),
             atk("roar", "포효", SPECIAL, parryable=False, min_range=0.0, max_range=60.0, windup=0.9, active_time=0.8,
                 recovery=0.5, cooldown=99.0, weight=0.0, token_group=TOKEN_NONE),
@@ -602,24 +602,24 @@ SPECIES += [
         "맞히면 크게 흔들리며 이마의 보석이 드러나고, 틀리면 모래 번개를 내린다. 덮치다 돌기둥에 부딪히면 정신을 잃는다. "
         "다치면 날갯바람과 모래 구슬을, 크게 다치면 이마의 보석에서 햇빛 광선을 쏜다.",
         # 체력 3,600 × 3(보스 체력 3배, 사장님 결정 2026-12). 단계 문턱(%)·소환수 체력은 그대로다.
-        level=40, max_hp=3600 * BOSS_HP_MULT, defense=0.18, walk_speed=2.6, run_speed=6.5, turn_speed_deg=120, poise=380,
+        level=40, max_hp=30000, defense=0.18, walk_speed=2.6, run_speed=6.5, turn_speed_deg=120, poise=380,
         stagger_duration=1.6, mass_kg=2800, sight_range=50, sight_fov_deg=220, proximity_sense=8.0, hearing_mult=1.0,
         leash_radius=40, boss_status_rules=True,
         attacks=[
             atk("claw_swipe", "앞발 할퀴기", STRIKE, max_range=4.6, windup=0.75, active_time=0.2, recovery=0.9,
-                cooldown=2.2, damage=28, reach=4.6, hit_angle_deg=100, knockback=6),
+                cooldown=2.2, damage=60, reach=4.6, hit_angle_deg=100, knockback=6),
             atk("pounce", "덮치기", CHARGE, parryable=False, min_range=6.0, max_range=18.0, windup=1.1, active_time=0.8,
-                recovery=1.3, cooldown=5.5, damage=40, reach=3.6, hit_angle_deg=60, move_speed=18, knockback=11,
+                recovery=1.3, cooldown=5.5, damage=100, reach=3.6, hit_angle_deg=60, move_speed=18, knockback=11,
                 wall_stun=3.4),
             atk("tail_whip", "꼬리 채찍", STRIKE, parryable=False, max_range=7.0, windup=0.9, active_time=0.3,
-                recovery=1.0, cooldown=4.0, damage=22, reach=7.0, hit_angle_deg=360, knockback=9, weight=1.2),
+                recovery=1.0, cooldown=4.0, damage=55, reach=7.0, hit_angle_deg=360, knockback=9, weight=1.2),
             atk("sand_orbs", "모래 구슬", PROJECTILE, parryable=False, min_range=6.0, max_range=34.0, windup=1.0,
-                active_time=0.1, recovery=0.8, cooldown=5.0, damage=16, projectile_speed=17, projectile_gravity=7,
+                active_time=0.1, recovery=0.8, cooldown=5.0, damage=50, projectile_speed=17, projectile_gravity=7,
                 projectile_blast_radius=3.0, token_group=TOKEN_RANGED),
             atk("wing_gust", "날갯바람", SPECIAL, parryable=False, min_range=0.0, max_range=14.0, windup=1.1,
-                active_time=0.6, recovery=0.8, cooldown=9.0, damage=12, knockback=14, token_group=TOKEN_NONE),
+                active_time=0.6, recovery=0.8, cooldown=9.0, damage=50, knockback=14, token_group=TOKEN_NONE),
             atk("sun_beam", "햇빛 광선", SHOT, parryable=False, min_range=6.0, max_range=40.0, windup=1.6,
-                active_time=0.1, recovery=1.0, cooldown=6.0, damage=30, knockback=5, token_group=TOKEN_RANGED),
+                active_time=0.1, recovery=1.0, cooldown=6.0, damage=80, knockback=5, token_group=TOKEN_RANGED),
             atk("roar", "포효", SPECIAL, parryable=False, min_range=0.0, max_range=60.0, windup=1.2, active_time=0.8,
                 recovery=0.5, cooldown=99.0, weight=0.0, token_group=TOKEN_NONE),
             atk("quiz_time", "퀴즈타임", SPECIAL, parryable=False, min_range=0.0, max_range=80.0, windup=1.4,

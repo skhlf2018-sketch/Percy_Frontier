@@ -238,13 +238,12 @@ func test_sphinx_room_rules_hold_under_real_gunfire() -> void:
 	_place(p, boss.global_position + Vector3(0, 0.1, 2.5), boss.global_position)
 	boss.state = Enemy.State.IDLE
 	await _hold(p, 3)
+	# 사장님 결정: 오답 벌은 돌진(100)의 2배 = 200. 벌을 맞고도 살아 있게 체력을 넉넉히 둔다.
+	p.stats.max_hp = 2000.0
+	p.stats.hp = 2000.0
 	var before := p.stats.hp
 	boss._riddle_penalty()
-	var claw := 0.0
-	for a in boss.data.attacks:
-		if a.id == &"claw_swipe":
-			claw = a.damage
-	assert_near(before - p.stats.hp, claw * 2.0 * float(Settings.difficulty_params().damage_taken), 0.5, "벌 피해는 일반 공격의 2배")
+	assert_near(before - p.stats.hp, 200.0 * float(Settings.difficulty_params().damage_taken), 0.5, "벌 피해는 돌진의 2배(200)")
 	_place(p, boss.global_position + Vector3(0, 0.1, 9.0), boss.global_position + Vector3.UP * 1.8)
 	await _hold(p, 10)
 	var h1 := boss.hp

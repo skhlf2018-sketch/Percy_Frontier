@@ -15,7 +15,7 @@ extends Enemy
 ##    (날아오던 것도 느려진다), 플레이어는 움직이고 피할 수 있지만 무기·스킬은 쓰지 않는다.
 ##  - 맞히면: 스핑크스가 크게 흔들려 6초 동안 정신을 잃고 이마의 보석(약점, 배율 2.8)이 드러난다. 공명 +30.
 ##    공격할 수 있는 시간도 8초 늘어난다.
-##  - 틀리거나 시간이 다 되면: 「수수께끼의 벌」 모래 번개(피할 수 없는 피해: 일반 공격 「앞발 할퀴기」의 2배)와 3초 둔화.
+##  - 틀리거나 시간이 다 되면: 「수수께끼의 벌」 모래 번개(피할 수 없는 피해: 돌진 「덮치기」의 2배 = 200)와 3초 둔화.
 ##  - 문제는 단계마다 늘어난다: 1단계 두 자리 덧셈·뺄셈 → 2단계 구구단 곱셈 → 3단계 나눗셈.
 ## 퀴즈 말고도 세 단계 패턴이 있다:
 ##  - 1단계: 앞발 할퀴기(정면·막기로 잘 막힘), 덮치기(강한 공격, 오벨리스크에 부딪히면 기절), 꼬리 채찍(옆·뒤에 있을 때만)
@@ -45,6 +45,9 @@ const QUIZ_RESONANCE := 30.0
 ## 틀렸을 때의 벌은 일반 공격(앞발 할퀴기) 피해의 이 배수다(사장님 결정: 2배).
 const PENALTY_NORMAL_MULT := 2.0
 const NORMAL_ATTACK := &"claw_swipe"
+## 벌 피해의 기준이 되는 공격(돌진)과, 돌진에 맞았을 때의 기절 시간(초)
+const PENALTY_ATTACK := &"pounce"
+const POUNCE_STUN := 1.0
 const PENALTY_SNARE := 3.0
 const TAIL_SAFE_FRONT_DEG := 50.0
 const GUST_ANGLE_DEG := 70.0
@@ -603,12 +606,12 @@ func _riddle_penalty() -> void:
 	GameEvents.notify("틀렸다! 수수께끼의 벌 — 모래 번개가 내리친다", GameEvents.NoticeKind.WARNING)
 
 
-## 수수께끼의 벌 피해: 일반 공격의 2배
+## 수수께끼의 벌 피해: 돌진(덮치기)의 2배(사장님 결정: 돌진 100, 퀴즈를 틀리면 200)
 func penalty_damage() -> float:
 	for a in data.attacks:
-		if a.id == NORMAL_ATTACK:
+		if a.id == PENALTY_ATTACK:
 			return a.damage * PENALTY_NORMAL_MULT
-	return 56.0
+	return 200.0
 
 
 func _cancel_quiz() -> void:
@@ -729,6 +732,14 @@ func _gust(a: EnemyAttackData) -> void:
 
 ## 꼬리 채찍: 둘레를 쓸지만 머리 쪽 앞은 비워 둔다. 나머지 공격은 기본 판정.
 func _try_hit_target(a: EnemyAttackData) -> bool:
+	if a.id == PENALTY_ATTACK:
+		# 돌진(덮치기)에 맞으면 1초 기절한다(사장님 결정). 굴러서 피했거나 막아 피해가 없으면 기절하지 않는다.
+		var before := target.stats.hp if target else 0.0
+		var hit := super._try_hit_target(a)
+		if hit and target and target.alive and target.stats.hp < before:
+			target.status.apply_snare(POUNCE_STUN, 0.0)
+			GameEvents.notify("스핑크스의 돌진에 맞아 기절했다!", GameEvents.NoticeKind.WARNING)
+		return hit
 	if a.id != &"tail_whip":
 		return super._try_hit_target(a)
 	if target == null or not target.alive or _attack_hit_done:
