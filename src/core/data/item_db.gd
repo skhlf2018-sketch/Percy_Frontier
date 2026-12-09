@@ -266,13 +266,30 @@ static func tier_of(id: StringName) -> int:
 	return ItemRarity.material_tier(value_of(id))
 
 
+## 전리품(재료) 등급 이름(사장님 결정: 전리품은 무기와 달리 7단계). 유니크 값어치부터는 모두 「레인보우」다.
+## 대장간 계산은 예전처럼 tier_of(값으로 정한 속 등급)를 그대로 쓴다. 이 7단계는 보이는 이름·색이다.
+const LOOT_GRADE_NAMES: Array[String] = ["일반", "초일반", "레어", "에픽", "레전더리", "신화", "레인보우"]
+const LOOT_GRADE_TOP := 6
+
+
+## 전리품 등급(0 일반 ~ 6 레인보우)
+static func loot_grade_of(id: StringName) -> int:
+	return mini(tier_of(id), LOOT_GRADE_TOP)
+
+
+## 전리품 등급의 색·효과를 빌려 올 무기 등급(레인보우는 무지개 효과가 있는 meme의 것을 쓴다)
+static func display_tier_of(id: StringName) -> int:
+	var grade := loot_grade_of(id)
+	return ItemRarity.Tier.MEME if grade >= LOOT_GRADE_TOP else grade
+
+
 static func tier_name_of(id: StringName) -> String:
-	return ItemRarity.tier_name(tier_of(id))
+	return LOOT_GRADE_NAMES[loot_grade_of(id)]
 
 
 ## 등급 색(목록 글자). 재료 자체의 색은 color_of.
 static func tier_color_of(id: StringName) -> Color:
-	return ItemRarity.tier_color(tier_of(id))
+	return ItemRarity.tier_color(display_tier_of(id))
 
 
 ## 희귀 전리품(희귀 몬스터를 쓰러뜨린 증표)
