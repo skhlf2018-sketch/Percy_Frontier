@@ -240,16 +240,23 @@ func _update_fall() -> void:
 
 ## 유령: 반투명한 푸르스름한 천(머리와 길게 끌리는 옷자락), 까만 눈 둘, 가는 팔 둘. 코드로 만든 오리지널 모양.
 func _build_ghost() -> void:
-	_ghost = Node3D.new()
-	_ghost.name = "Ghost"
+	_ghost = make_ghost(_ghost_mats, _ghost_alpha)
 	game.world.add_child(_ghost)
 	_ghost.scale = Vector3.ONE * 0.75
+	GameEvents.notify("…누군가 함께 떨어지고 있다?!", GameEvents.NoticeKind.WARNING)
+
+
+## 유령 모양을 만든다(초~고추장을 되살리는 연출 ChoRevive도 같은 유령을 쓴다). 재질과 원래 투명도를 mats·alphas에 모아 준다
+## (서서히 사라지게 할 때 쓴다). 크기는 부르는 쪽이 정한다.
+static func make_ghost(mats: Array[StandardMaterial3D], alphas: Array[float]) -> Node3D:
+	var g := Node3D.new()
+	g.name = "Ghost"
 	var cloth := Color(0.78, 0.9, 1.0)
-	var head := _ghost_part(SphereMesh.new(), cloth, 0.55)
+	var head := _ghost_part(g, mats, alphas, SphereMesh.new(), cloth, 0.55)
 	(head.mesh as SphereMesh).radius = 0.42
 	(head.mesh as SphereMesh).height = 0.84
 	head.position = Vector3(0, 0.55, 0)
-	var robe := _ghost_part(CylinderMesh.new(), cloth, 0.4)
+	var robe := _ghost_part(g, mats, alphas, CylinderMesh.new(), cloth, 0.4)
 	var rc := robe.mesh as CylinderMesh
 	rc.top_radius = 0.4
 	rc.bottom_radius = 0.75
@@ -265,25 +272,27 @@ func _build_ghost() -> void:
 		mat.albedo_color = Color(0.02, 0.02, 0.05)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		eye.material_override = mat
-		_ghost_mats.append(mat)
-		_ghost_alpha.append(1.0)
+		mats.append(mat)
+		alphas.append(1.0)
 		eye.position = Vector3(s * 0.14, 0.62, 0.36)
 		eye.scale = Vector3(1.0, 1.4, 0.6)
-		_ghost.add_child(eye)
-		var arm := _ghost_part(CapsuleMesh.new(), cloth, 0.45)
+		g.add_child(eye)
+		var arm := _ghost_part(g, mats, alphas, CapsuleMesh.new(), cloth, 0.45)
 		(arm.mesh as CapsuleMesh).radius = 0.07
 		(arm.mesh as CapsuleMesh).height = 0.8
 		arm.position = Vector3(s * 0.45, 0.15, 0.25)
 		arm.rotation = Vector3(-1.1, 0, s * 0.5)
 	var light := OmniLight3D.new()
+	light.name = "GhostLight"
 	light.light_color = Color(0.6, 0.85, 1.0)
 	light.light_energy = 1.4
 	light.omni_range = 6.0
-	_ghost.add_child(light)
-	GameEvents.notify("…누군가 함께 떨어지고 있다?!", GameEvents.NoticeKind.WARNING)
+	g.add_child(light)
+	return g
 
 
-func _ghost_part(mesh: PrimitiveMesh, col: Color, alpha: float) -> MeshInstance3D:
+static func _ghost_part(g: Node3D, mats: Array[StandardMaterial3D], alphas: Array[float], mesh: PrimitiveMesh, col: Color,
+		alpha: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	var m := StandardMaterial3D.new()
@@ -296,9 +305,9 @@ func _ghost_part(mesh: PrimitiveMesh, col: Color, alpha: float) -> MeshInstance3
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ghost_mats.append(m)
-	_ghost_alpha.append(alpha)
-	_ghost.add_child(mi)
+	mats.append(m)
+	alphas.append(alpha)
+	g.add_child(mi)
 	return mi
 
 

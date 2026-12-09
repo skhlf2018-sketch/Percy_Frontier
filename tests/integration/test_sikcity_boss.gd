@@ -4,7 +4,7 @@ extends TestCase
 ##   쓰러지면 그 자리에 고추장 무기(「고추장 항아리 산탄총」)가 떨어진다. 초~고추장은 이제 고인돌 위에서 뛰어내리지 않는다.
 ## - 그 무기가 가방에 들어오면 바닥이 꺼져 떨어지고, 떨어지는 동안 유령이 무기를 가져간다(연출을 본 것이 저장에 남는다).
 ##   떨어진 곳은 제단 밑 더 옛날 세상 「식#@싯2347..?티」(공룡 Lv 130~135, 골짜기 미로).
-## - 그 끝 둥지에서 진짜 보스 「고추장고추장 초~고추장」 Lv 150(체력 52,000)과 싸운다. 이기면 포탈(고인돌 제단으로)과 초고추장 무기.
+## - 그 끝 둥지에서 진짜 보스 「고추장고추장 초~고추장」 Lv 150(체력 250,000)과 싸운다. 처음 잡을 때 유령이 되살린다(300,000 + 스포츠카 3대). 이기면 포탈(고인돌 제단으로)과 초고추장 무기.
 ## - 초~고추장을 쓰러뜨린 캐릭터는 떨어지지 않고, 고추장 무기는 누구도 끝내 가질 수 없다.
 ## - 필살기(체력 절반쯤에 한 번, 먹는 동안이 빈틈, 큰 한 방으로 건너뛰지 못한다): 고~추장 +75%·+25%·+30%, 초~고추장 +125%·+50%·+50%.
 
@@ -122,9 +122,30 @@ func test_bosses_registered_levels_and_buffs() -> void:
 	assert_eq(chief.threat_tier, EnemyData.ThreatTier.BOSS, "부하 보스도 보스 등급(패리가 안 통한다)")
 	assert_eq(cho.threat_tier, EnemyData.ThreatTier.BOSS)
 	assert_gt(cho.max_hp, GameDB.enemy(&"giant_reko").max_hp, "진짜 보스는 거대 렉오(38,000)보다 높다")
-	assert_lt(chief.max_hp, cho.max_hp, "부하 보스는 그보다 낮다")
-	assert_eq(cho.max_hp, 52000.0)
-	assert_eq(chief.max_hp, 30000.0)
+	# 사장님 결정(2026-12): 두 추장 모두 체력 250,000. 공격력: 고~추장 박치기 150 · 휘두르기 200, 초~고추장 박치기 230 · 내려치기 300.
+	assert_eq(cho.max_hp, 250000.0)
+	assert_eq(chief.max_hp, 250000.0)
+	var dmg := func(d: EnemyData, id: StringName) -> float:
+		for a in d.attacks:
+			if a.id == id:
+				return a.damage
+		return -1.0
+	assert_eq(dmg.call(chief, &"headbutt"), 150.0, "고~추장 박치기(약한 공격)")
+	assert_eq(dmg.call(chief, &"jar_swing"), 200.0, "고~추장 일반 공격(항아리 휘두르기, 센 공격)")
+	var splash: float = dmg.call(chief, &"paste_splash")
+	assert_true(splash >= 150.0 and splash <= 200.0, "고추장 뿌리기는 150~200 사이: %s" % splash)
+	assert_eq(dmg.call(cho, &"headbutt"), 230.0, "초~고추장 박치기")
+	assert_eq(dmg.call(cho, &"bottle_smash"), 300.0, "초~고추장 일반 공격(병 내려치기)")
+	for id: StringName in [&"sour_spray", &"ground_stomp"]:
+		var v: float = dmg.call(cho, id)
+		assert_true(v >= 230.0 and v <= 300.0, "%s는 230~300 사이: %s" % [id, v])
+	# 스포츠카(초~고추장이 되살아날 때): 체력 5,000, 공격은 한 번에 30
+	var car := GameDB.enemy(&"sports_car")
+	assert_not_null(car)
+	assert_eq(car.max_hp, 5000.0)
+	assert_false(car.in_catalog, "보스 소환수는 카탈로그 종이 아니다")
+	for a in car.attacks:
+		assert_eq(a.damage, 30.0, "스포츠카 %s 한 번에 30" % a.id)
 	# 필살기 수치(사장님 결정, 글자 그대로)
 	var b1: Dictionary = GochujangBoss.BUFFS[&"gochu_chief"]
 	assert_near(float(b1.attack), 0.75, 0.0001, "고~추장 공격력 +75%")
@@ -249,6 +270,12 @@ func test_chief_feast_cannot_be_skipped_opens_window_and_buffs() -> void:
 	assert_near(chief.headbutt_mult(), 1.30, 0.0001)
 	assert_near(chief.damage_mult, base_mult * 1.75, 0.0001, "공격력 버프가 피해 배율에 든다")
 	assert_near(chief.headbutt_damage(), base_head * 1.75 * 1.30, 0.01, "박치기 = 기본 × 공격력 × 박치기")
+	# 필살기 뒤 숫자(사장님 결정 고정): 박치기 150 × 1.75 × 1.3 ≈ 341, 항아리 휘두르기 200 × 1.75 = 350
+	assert_near(base_mult, 1.0, 0.0001)
+	assert_near(chief.headbutt_damage(), 341.25, 0.01, "필살기 뒤 고~추장 박치기 약 341")
+	for a in chief.data.attacks:
+		if a.id == &"jar_swing":
+			assert_near(a.damage * chief.damage_mult, 350.0, 0.01, "필살기 뒤 고~추장 휘두르기 350")
 	# 얼굴이 빨개진다(얼굴 덮개가 보이고 붉은 빛).
 	await _hold(90, _spot(arena))
 	assert_gt(chief.red_amount(), 0.95, "얼굴이 새빨개졌다")
@@ -468,7 +495,7 @@ func test_deep_valley_is_a_maze_with_dinosaurs_130_to_135() -> void:
 	var cho := deep.arena.boss
 	assert_not_null(cho, "둥지에 초~고추장")
 	assert_eq(cho.data.level, 150)
-	assert_eq(cho.data.max_hp, 52000.0)
+	assert_eq(cho.data.max_hp, 250000.0)
 	assert_true(cho.dormant)
 	assert_not_null(deep.map_texture())
 	assert_eq(deep.area_at(SikDeepLayout.arena_rect().get_center()), &"cho_den")
@@ -524,10 +551,60 @@ func test_cho_in_den_feast_rewards_portal_and_weapon() -> void:
 	assert_near(cho.attack_speed_mult(), 1.5, 0.0001, "공격속도 +50%")
 	assert_near(cho.move_mult(), 1.5, 0.0001, "이동속도 +50%")
 	assert_near(cho.headbutt_mult(), 1.5, 0.0001, "박치기 +50%")
+	# 필살기 뒤 숫자(사장님 결정 고정): 박치기 230 × 2.25 × 1.5 ≈ 776, 병 내려치기 300 × 2.25 = 675
+	assert_near(cho.headbutt_damage(), 776.25, 0.01, "필살기 뒤 초~고추장 박치기 약 776")
+	for a in cho.data.attacks:
+		if a.id == &"bottle_smash":
+			assert_near(a.damage * cho.damage_mult, 675.0, 0.01, "필살기 뒤 초~고추장 내려치기 675")
 	var silver0 := GameState.wallet.total()
+	# 처음 잡을 때: 체력을 다 깎아도 죽지 않고 유령이 되살린다(조작 막고 무적).
+	assert_true(cho.revive_armed, "아직 못 깬 캐릭터: 되살아나기가 켜져 있다")
 	_hit(cho, cho.data.max_hp * 2.0)
-	assert_false(cho.is_alive())
+	assert_true(cho.is_alive(), "처음에는 죽지 않는다")
+	assert_true(cho.reviving, "쓰러져 되살아나기를 기다린다")
+	assert_false(GameState.boss_defeated(&"cho_gochujang"), "아직 처치 기록이 없다")
+	await wait_physics_frames(2)
+	assert_true(arena.is_reviving(), "유령 연출")
+	assert_true(game.player.story_lock, "연출 동안 조작을 막고 무적")
+	assert_false(game.player.input_enabled)
+	assert_not_null(arena.revive_scene._ghost, "고추장 무기를 훔쳐 간 유령이 나타난다")
+	var hp_down := cho.hp
+	_hit(cho, 1000.0)
+	assert_eq(cho.hp, hp_down, "쓰러져 있는 동안은 맞지 않는다")
+	assert_eq(int(deep.boss_bar_state().get("phase", 0)), 2)
+	ok = await _hold_until(func() -> bool: return cho.revived, 260, spot)
+	assert_true(ok, "유령의 마법으로 되살아났다")
+	assert_eq(cho.data.max_hp, 300000.0, "되살아난 체력 300,000")
+	assert_eq(cho.hp, 300000.0)
+	assert_near(cho.health_ratio(), 1.0, 0.0001, "체력바가 300,000 기준으로 다시 찬다")
+	assert_true(cho.enraged, "필살기를 먹은 상태 그대로")
+	assert_near(cho.headbutt_damage(), 776.25, 0.01)
+	assert_eq(arena.cars.size(), ChoArena.CAR_COUNT, "스포츠카 3대")
+	assert_eq(arena.cars_alive(), 3)
+	for c in arena.cars:
+		assert_eq(c.data.id, &"sports_car")
+		assert_eq(c.data.max_hp, 5000.0, "스포츠카 체력 5,000")
+		assert_eq(c.hp, 5000.0)
+		assert_eq(c.data.level, 150)
+		assert_true(arena.contains(c.global_position), "둥지 안")
+		for a in c.data.attacks:
+			assert_near(a.damage * c.damage_mult, 30.0, 0.001, "스포츠카 공격 한 번에 30")
+	assert_eq(int(deep.boss_bar_state().get("phase", 0)), 3)
+	ok = await _hold_until(func() -> bool: return not game.player.story_lock, 120, spot)
+	assert_true(ok, "연출이 끝나면 다시 움직인다")
+	assert_true(game.player.input_enabled)
+	assert_false(arena.is_reviving())
+	assert_eq(arena.cars_alive(), 3, "둥지 청소가 스포츠카를 없애지 않는다")
+	assert_false(GameState.boss_defeated(&"cho_gochujang"), "되살아난 뒤 쓰러뜨려야 처치 기록")
+	# 스포츠카가 남아 있어도 초~고추장을 때릴 수 있다(방벽 없음).
+	var hp_rev := cho.hp
+	_hit(cho, 1000.0)
+	assert_lt(cho.hp, hp_rev, "스포츠카가 있어도 맞는다")
+	_hit(cho, cho.data.max_hp * 2.0)
+	assert_false(cho.is_alive(), "되살아난 뒤에는 쓰러진다")
+	assert_eq(arena.revive_count, 1, "되살아나기는 한 번뿐")
 	await wait_physics_frames(3)
+	assert_eq(arena.cars_alive(), 0, "초~고추장이 쓰러지면 남은 스포츠카는 사라진다")
 	assert_true(GameState.boss_defeated(&"cho_gochujang"), "처치 기록")
 	assert_eq(deep.boss_marker(), Vector2.INF, "해골이 사라진다")
 	assert_false(arena.is_gate_locked(), "문이 열린다")
@@ -562,6 +639,33 @@ func test_cho_in_den_feast_rewards_portal_and_weapon() -> void:
 	var portals := game.sikcity.find_children("*", "RegionPortal", true, false).filter(
 		func(n: Node) -> bool: return not (n is RegionDoor))
 	assert_eq(portals.size(), 1)
+
+
+## 되살아난 뒤 쓰러지면 처음으로: 다시 250,000부터, 스포츠카는 사라지고, 되살아나기도 다시 한다(아직 못 깬 캐릭터).
+func test_cho_revive_resets_when_player_dies() -> void:
+	await _start(RegionDB.SIK_DEEP, "Supply_deep_den", ["gochu_ghost_seen"])
+	var arena := await _enter_den()
+	var spot := _den_spot(arena)
+	var cho := arena.boss
+	cho.feast_started = true
+	_hit(cho, cho.data.max_hp * 2.0)
+	assert_true(cho.reviving)
+	var ok := await _hold_until(func() -> bool: return cho.revived and not game.player.story_lock, 400, spot)
+	assert_true(ok, "되살아났다")
+	assert_eq(arena.cars_alive(), 3)
+	game.player.stats.take_damage(99999.0)
+	await wait_physics_frames(4)
+	assert_false(arena.fighting, "싸움이 처음으로 돌아갔다")
+	assert_true(cho.is_alive())
+	assert_false(cho.revived)
+	assert_eq(cho.data.max_hp, 250000.0, "다시 250,000부터")
+	assert_near(cho.health_ratio(), 1.0, 0.0001)
+	assert_true(cho.revive_armed, "되살아나기도 다시 한다")
+	await wait_physics_frames(2)
+	assert_eq(arena.cars_alive(), 0, "스포츠카는 사라진다")
+	assert_false(GameState.boss_defeated(&"cho_gochujang"))
+	await wait_seconds(Game.RESPAWN_DELAY + 0.5)
+	assert_true(game.player.alive)
 
 
 ## 둥지에서 쓰러지면 처음으로: 초~고추장은 체력을 다 채우고 둥지 가운데로 돌아가고, 문이 열린다.

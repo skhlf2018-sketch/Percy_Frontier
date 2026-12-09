@@ -82,6 +82,8 @@ const DROPS := {
 	&"tri_horn": [[&"dino_scale", 0.8, 1, 2], [&"frill_shard", 0.35, 1, 1]],
 	&"club_tail": [[&"dino_scale", 0.8, 1, 2], [&"club_knob", 0.35, 1, 1]],
 	&"long_neck": [[&"dino_scale", 1.0, 2, 3], [&"long_neck_bone", 0.5, 1, 1]],
+	# 초~고추장이 되살아날 때 나오는 스포츠카: 재료는 없고 은화만
+	&"sports_car": [],
 }
 
 ## 몬스터별 은화 범위
@@ -99,4 +101,5 @@ const SILVER := {
 	&"tri_horn": [130, 185],
 	&"club_tail": [135, 190],
 	&"long_neck": [320, 450],
+	&"sports_car": [250, 350],
 }

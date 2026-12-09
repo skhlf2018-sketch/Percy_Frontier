@@ -18,7 +18,8 @@ extends RefCounted
 
 const K := CreatureMaterials.Kind
 const IDS: Array[StringName] = [&"spear_warrior", &"sling_hunter", &"drum_shaman", &"sabertooth", &"cave_bear",
-	&"woolly_rhino", &"woolly_mammoth", &"giant_elk", &"gochu_chief", &"cho_gochujang", &"tri_horn", &"club_tail", &"long_neck"]
+	&"woolly_rhino", &"woolly_mammoth", &"giant_elk", &"gochu_chief", &"cho_gochujang", &"tri_horn", &"club_tail", &"long_neck",
+	&"sports_car"]
 ## 두 추장의 키 배율
 const CHIEF_SCALE := 1.5
 const CHO_SCALE := 1.75
@@ -70,6 +71,8 @@ static func build(id: StringName) -> RigBuilder:
 			return club_tail()
 		&"long_neck":
 			return long_neck()
+		&"sports_car":
+			return sports_car()
 	return null
 
 
@@ -768,4 +771,63 @@ static func long_neck() -> RigBuilder:
 		b.eye(head_at + Vector3(side * 0.2, 0.1, -0.2), 0.05, &"neck", Vector3(side * 0.8, 0.1, -0.5), Color(0.3, 0.2, 0.1))
 	b.socket(&"small_head", &"neck", Transform3D(Basis(), head_at - nb))
 	b.socket(&"neck_mid", &"neck", Transform3D(Basis(), dir * neck_len * 0.45))
+	return b
+
+
+# --- 스포츠카(초~고추장이 되살아날 때 나온다) ---
+
+## 낮고 납작한 빨간 스포츠카(길이 4.3m, 폭 1.95m, 높이 1.15m). 코드로 만든 오리지널 모양 — 실제 상표·차 이름·엠블럼은 없다.
+## 쐐기 모양 앞코, 검은 유리 지붕, 뒤의 작은 날개(스포일러), 큰 바퀴 넷(검은 고무와 은빛 휠), 노란 앞등과 붉은 뒷등,
+## 뒤범퍼 밑의 굵은 배기구 둘(약점, 주황으로 달아 있다). 앞 = -Z.
+static func sports_car() -> RigBuilder:
+	var b := RigBuilder.new()
+	b.fur = 0.0
+	var red := Color(0.82, 0.06, 0.05)
+	var dark := Color(0.06, 0.06, 0.07)
+	var glass := Color(0.08, 0.1, 0.13)
+	var silver := Color(0.78, 0.79, 0.82)
+	b.bone(&"root", &"", Vector3(0, 0.0, 0))
+	b.bone(&"chassis", &"root", Vector3(0, 0.55, 0))
+	b.bone(&"cabin", &"chassis", Vector3(0, 1.0, 0.2))
+	b.bone(&"exhaust", &"chassis", Vector3(0, 0.32, 2.12))
+	for k in 4:
+		var x := -0.86 if k % 2 == 0 else 0.86
+		var z := -1.35 if k < 2 else 1.3
+		b.bone(StringName("wheel%d" % k), &"root", Vector3(x, 0.36, z))
+	# 차체: 아래 몸통, 낮은 앞코(쐐기), 높은 뒤 덮개, 옆 문턱
+	CityModels.box(b, Vector3(0, 0.55, 0.05), Vector3(1.9, 0.42, 4.1), &"chassis", K.ALLOY, red)
+	CityModels.box(b, Vector3(0, 0.74, -1.45), Vector3(1.84, 0.12, 1.3), &"chassis", K.ALLOY, red.lightened(0.06),
+		Basis(Vector3.RIGHT, -0.12))
+	CityModels.box(b, Vector3(0, 0.8, 1.45), Vector3(1.86, 0.18, 1.2), &"chassis", K.ALLOY, red)
+	CityModels.box(b, Vector3(0, 0.36, 0.0), Vector3(1.96, 0.1, 3.3), &"chassis", K.LEATHER, dark)
+	# 앞뒤 범퍼(검은 띠)와 앞 흡기구
+	CityModels.box(b, Vector3(0, 0.42, -2.08), Vector3(1.86, 0.16, 0.08), &"chassis", K.LEATHER, dark)
+	CityModels.box(b, Vector3(0, 0.45, 2.12), Vector3(1.86, 0.2, 0.08), &"chassis", K.LEATHER, dark)
+	# 유리 지붕(검은 유리)과 빨간 지붕 판
+	CityModels.box(b, Vector3(0, 1.0, 0.2), Vector3(1.4, 0.34, 1.7), &"cabin", K.METAL, glass)
+	CityModels.box(b, Vector3(0, 1.18, 0.3), Vector3(1.3, 0.05, 1.1), &"cabin", K.ALLOY, red)
+	CityModels.box(b, Vector3(0, 0.95, -0.72), Vector3(1.36, 0.06, 0.5), &"cabin", K.METAL, glass, Basis(Vector3.RIGHT, -0.75))
+	# 뒤의 작은 날개(스포일러)
+	for side: float in [-1.0, 1.0]:
+		CityModels.box(b, Vector3(side * 0.62, 1.0, 1.85), Vector3(0.06, 0.24, 0.12), &"chassis", K.METAL, dark)
+	CityModels.box(b, Vector3(0, 1.13, 1.88), Vector3(1.7, 0.05, 0.32), &"chassis", K.ALLOY, dark)
+	# 앞등(노랑)과 뒷등(빨강)
+	for side: float in [-1.0, 1.0]:
+		CityModels.light(b, Vector3(side * 0.7, 0.68, -2.05), 0.09, &"chassis", Color(1.0, 0.92, 0.6))
+		CityModels.box(b, Vector3(side * 0.66, 0.78, 2.07), Vector3(0.42, 0.07, 0.04), &"chassis", K.GLOW, Color(1.0, 0.12, 0.08))
+	# 배기구 둘(약점): 은빛 관 끝이 주황으로 달아 있다.
+	for side: float in [-1.0, 1.0]:
+		var at := Vector3(side * 0.32, 0.32, 2.05)
+		CityModels.tube(b, at, at + Vector3(0, 0, 0.22), 0.07, 0.08, &"exhaust", K.METAL, silver, 10)
+		CityModels.light(b, at + Vector3(0, 0, 0.23), 0.055, &"exhaust", Color(1.0, 0.45, 0.1))
+	# 바퀴: 검은 고무와 은빛 휠
+	for k in 4:
+		var wb := StringName("wheel%d" % k)
+		var c := b.bone_pos(wb)
+		var sx := -1.0 if k % 2 == 0 else 1.0
+		CityModels.tube(b, c - Vector3(0.13 * sx, 0, 0), c + Vector3(0.13 * sx, 0, 0), 0.36, 0.36, wb, K.LEATHER, dark, 18)
+		b.ellipsoid(c + Vector3(0.13 * sx, 0, 0), Vector3(0.03, 0.24, 0.24), wb, K.METAL, silver, silver, 14)
+	b.socket(&"chassis", &"chassis", Transform3D(Basis(), Vector3(0, 0.0, 0)))
+	b.socket(&"cabin", &"cabin", Transform3D(Basis(), Vector3(0, 0.0, 0)))
+	b.socket(&"exhaust", &"exhaust", Transform3D(Basis(), Vector3(0, 0.0, 0.1)))
 	return b

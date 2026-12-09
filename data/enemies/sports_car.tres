@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"car_ram"
+display_name = "들이받기"
+kind = 2
+parryable = false
+min_range = 4.0
+max_range = 22.0
+windup = 0.9
+active_time = 1.0
+recovery = 0.8
+cooldown = 3.0
+damage = 30
+reach = 2.2
+hit_angle_deg = 70
+move_speed = 20
+knockback = 9
+wall_stun = 1.5
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"bumper_bump"
+display_name = "앞범퍼 받기"
+kind = 0
+parryable = false
+max_range = 3.0
+windup = 0.5
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.6
+damage = 30
+reach = 3.0
+hit_angle_deg = 80
+knockback = 6
+
+[resource]
+script = ExtResource("2_data")
+id = &"sports_car"
+display_name = "스포츠카"
+family = "수수께끼"
+threat_tier = 3
+combat_role = "보스 소환·들이받기"
+description = "초~고추장이 되살아날 때 어디선가 굉음을 내며 달려온 빨간 스포츠카. 옛날 세상에 왜 있는지 아무도 모른다. 낮고 납작한 몸으로 빙 돌다 곧게 들이받는다(막을 수 없다 — 옆으로 비켜라). 가까우면 앞범퍼로 받는다. 뒤의 뜨거운 배기구가 약점이다."
+in_catalog = false
+model_id = &"sports_car"
+max_hp = 5000
+defense = 0.1
+walk_speed = 4.0
+run_speed = 9.0
+turn_speed_deg = 220
+poise = 400
+stagger_duration = 0.6
+mass_kg = 1300
+sight_range = 70
+sight_fov_deg = 360
+proximity_sense = 12.0
+hearing_mult = 1.0
+leash_radius = 80
+burn_mult = 0.6
+chill_mult = 0.8
+shock_mult = 1.3
+bleed_mult = 0.0
+poison_mult = 0.0
+level = 150
+xp_reward = 8000
+resonance_on_kill = 10
+ammo_drop_chance = 0.6
+heal_drop_chance = 0.3
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

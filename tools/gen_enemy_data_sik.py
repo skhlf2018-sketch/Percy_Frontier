@@ -7,7 +7,13 @@
 
 경험치: 파레고(×62)에서 지역 레벨이 오른 만큼(가운데 Lv 86 → 118, ×1.37) 올려 지역 배수 ×85(RegionDB.XP_SCALE)에 맞췄다.
 체력: 지역 사이 비율(포르스 시티 → 파레고 일반 평균 ×1.35)대로 일반 평균 약 1,300. 강화·희귀는 그 몇 배.
-진짜 보스는 「거대 렉오」(38,000)보다 높게 52,000, 부하 보스는 그보다 낮게 30,000(본부장 기본값).
+체력과 공격력은 사장님 결정(2026-12): 두 추장 모두 체력 250,000. 「보스 체력 3배」 공용 규칙(BOSS_HP_MULT)은 쓰지 않고 여기서 숫자를 정한다.
+  고~추장: 박치기 150(약한 공격) · 항아리 휘두르기 200(센 공격) · 고추장 뿌리기 170(수석이 150~200 사이로).
+  초~고추장: 박치기 230 · 병 내려치기 300 · 초고추장 뿜기 250 · 쿵 발 구르기 270(수석이 230~300 사이로).
+  필살기는 곱으로 겹친다(GochujangBoss): 필살기 뒤 고~추장 박치기 150×1.75×1.3 ≈ 341 · 휘두르기 350,
+  초~고추장 박치기 230×2.25×1.5 ≈ 776 · 내려치기 675.
+초~고추장을 처음 잡을 때 한 번 되살아난다(체력 300,000, ChoArena). 그때 「스포츠카」 3대(체력 5,000, 들이받기 한 번에 30)가 같이 나온다.
+경험치는 체력이 늘어난 만큼 올리지 않고 레벨 곡선(최고 Lv 120)에 맞춘 예전 값을 그대로 둔다.
 
 공룡 셋(사장님 결정: 고추장 무기를 가방에 넣으면 떨어지는 더 옛날 세상 「식#@싯2347..?티」, 전부 Lv 130~135):
 세뿔 방패룡(돌진·프릴 방패, 약점 꼬리 뿌리) · 곤봉꼬리 갑옷룡(꼬리 곤봉 돌려 치기·등 골판, 약점 목 밑) ·
@@ -238,17 +244,17 @@ SPECIES: list[dict] = [
         "체력이 절반쯤 되면 필살기 — 항아리의 고추장을 퍼먹고 얼굴이 새빨개진다: 공격력 +75% · 공격속도 +25% · 이동속도와 박치기 +30% "
         "(끝까지 간다). 먹는 동안(약 2초)은 빈틈이다. 머리 위의 붉은 고추 장식이 약점이다. 진짜 보스는 아니다 — 쓰러뜨리면 "
         "항아리가 깨진 자리에 무기 하나가 떨어진다.",
-        level=140, max_hp=30000, defense=0.15, walk_speed=2.0, run_speed=4.8, turn_speed_deg=150, poise=700,
+        level=140, max_hp=250000, defense=0.15, walk_speed=2.0, run_speed=4.8, turn_speed_deg=150, poise=700,
         stagger_duration=1.2, mass_kg=400, sight_range=70, sight_fov_deg=360, proximity_sense=12.0, hearing_mult=1.0,
         leash_radius=80, boss_status_rules=True,
         attacks=[
             atk("jar_swing", "항아리 휘두르기", STRIKE, max_range=3.6, windup=0.75, active_time=0.2, recovery=0.8,
-                cooldown=2.0, damage=40, reach=3.5, hit_angle_deg=110, knockback=6),
+                cooldown=2.0, damage=200, reach=3.5, hit_angle_deg=110, knockback=6),
             atk("headbutt", "박치기", CHARGE, parryable=False, min_range=3.0, max_range=14.0, windup=1.0, active_time=0.9,
-                recovery=0.9, cooldown=4.5, damage=48, reach=1.8, hit_angle_deg=60, move_speed=14, knockback=10,
+                recovery=0.9, cooldown=4.5, damage=150, reach=1.8, hit_angle_deg=60, move_speed=14, knockback=10,
                 wall_stun=2.0),
             atk("paste_splash", "고추장 뿌리기", PROJECTILE, parryable=False, min_range=5.0, max_range=26.0, windup=0.95,
-                active_time=0.1, recovery=0.8, cooldown=5.0, damage=26, projectile_speed=18, projectile_gravity=10,
+                active_time=0.1, recovery=0.8, cooldown=5.0, damage=170, projectile_speed=18, projectile_gravity=10,
                 projectile_blast_radius=2.0, knockback=3, burn_buildup=35, token_group=TOKEN_RANGED),
             atk("feast", "고추장 먹기", SPECIAL, parryable=False, min_range=0.0, max_range=80.0, windup=1.2,
                 active_time=0.4, recovery=0.4, cooldown=99.0, weight=0.0, token_group=TOKEN_NONE),
@@ -263,25 +269,48 @@ SPECIES: list[dict] = [
         "초고추장 병을 들고 있다. 병을 내려치고(막을 수 있다), 머리로 들이받는 「박치기」로 달려들고(막을 수 없다), 초고추장을 다섯 갈래로 "
         "뿜고(화상), 쿵 발을 굴러 둘레의 땅을 친다(뛰어오르면 피한다). 체력이 절반쯤 되면 필살기 — 초고추장을 들이켜고 얼굴이 "
         "새빨개진다: 공격력 +125% · 공격속도 +50% · 이동속도와 박치기 +50%(끝까지 간다). 먹는 동안(약 2초)은 빈틈이다. 머리 위의 "
-        "붉은 고추 장식이 약점이다. 둥지에 들어서면 들어온 문이 통나무 창살로 잠기고, 둥지 밖에서 한 공격은 닿지 않는다.",
-        level=150, max_hp=52000, defense=0.18, walk_speed=2.1, run_speed=5.0, turn_speed_deg=140, poise=900,
+        "붉은 고추 장식이 약점이다. 둥지에 들어서면 들어온 문이 통나무 창살로 잠기고, 둥지 밖에서 한 공격은 닿지 않는다. "
+        "처음 쓰러뜨리면 고추장 무기를 훔쳐 갔던 유령이 나타나 마법으로 되살린다 — 체력 300,000으로 다시 일어나고 스포츠카 3대가 달려온다.",
+        level=150, max_hp=250000, defense=0.18, walk_speed=2.1, run_speed=5.0, turn_speed_deg=140, poise=900,
         stagger_duration=1.3, mass_kg=600, sight_range=70, sight_fov_deg=360, proximity_sense=12.0, hearing_mult=1.0,
         leash_radius=80, boss_status_rules=True,
         attacks=[
             atk("bottle_smash", "초고추장 병 내려치기", STRIKE, max_range=4.0, windup=0.8, active_time=0.2, recovery=0.9,
-                cooldown=2.2, damage=46, reach=3.9, hit_angle_deg=90, knockback=7),
+                cooldown=2.2, damage=300, reach=3.9, hit_angle_deg=90, knockback=7),
             atk("headbutt", "박치기", CHARGE, parryable=False, min_range=3.0, max_range=16.0, windup=1.0, active_time=1.0,
-                recovery=0.9, cooldown=4.0, damage=52, reach=2.0, hit_angle_deg=60, move_speed=15, knockback=11,
+                recovery=0.9, cooldown=4.0, damage=230, reach=2.0, hit_angle_deg=60, move_speed=15, knockback=11,
                 wall_stun=2.0),
             atk("sour_spray", "초고추장 뿜기", PROJECTILE, parryable=False, min_range=5.0, max_range=30.0, windup=1.0,
-                active_time=0.1, recovery=0.8, cooldown=5.0, damage=28, projectile_speed=20, projectile_gravity=8,
+                active_time=0.1, recovery=0.8, cooldown=5.0, damage=250, projectile_speed=20, projectile_gravity=8,
                 projectile_blast_radius=2.0, knockback=3, burn_buildup=40, token_group=TOKEN_RANGED),
             atk("ground_stomp", "쿵 발 구르기", SPECIAL, parryable=False, min_range=0.0, max_range=7.0, windup=1.1,
-                active_time=0.3, recovery=1.0, cooldown=7.0, damage=40, knockback=9, token_group=TOKEN_NONE),
+                active_time=0.3, recovery=1.0, cooldown=7.0, damage=270, knockback=9, token_group=TOKEN_NONE),
             atk("feast", "초고추장 들이켜기", SPECIAL, parryable=False, min_range=0.0, max_range=80.0, windup=1.2,
                 active_time=0.4, recovery=0.4, cooldown=99.0, weight=0.0, token_group=TOKEN_NONE),
         ],
         burn_mult=0.5, chill_mult=0.8, xp_reward=290000, resonance_on_kill=80, ammo_drop_chance=1.0,
         heal_drop_chance=1.0, model_id="cho_gochujang",
+    ),
+    # 초~고추장이 되살아날 때 같이 나오는 스포츠카(사장님 결정: 옛날 세상에 뜬금없이 나온다). 코드로 만든 오리지널 모양,
+    # 실제 상표·차 이름은 쓰지 않는다. 체력 5,000, 들이받기 한 번에 30(사장님 결정). 레벨은 보스와 같은 150(본부장 제안).
+    # 보스가 부르는 소환수라 카탈로그 종으로 세지 않는다.
+    dict(
+        id="sports_car", display_name="스포츠카", family="수수께끼", threat_tier=ELITE, combat_role="보스 소환·들이받기",
+        in_catalog=False,
+        description="초~고추장이 되살아날 때 어디선가 굉음을 내며 달려온 빨간 스포츠카. 옛날 세상에 왜 있는지 아무도 모른다. "
+        "낮고 납작한 몸으로 빙 돌다 곧게 들이받는다(막을 수 없다 — 옆으로 비켜라). 가까우면 앞범퍼로 받는다. "
+        "뒤의 뜨거운 배기구가 약점이다.",
+        level=150, max_hp=5000, defense=0.1, walk_speed=4.0, run_speed=9.0, turn_speed_deg=220, poise=400,
+        stagger_duration=0.6, mass_kg=1300, sight_range=70, sight_fov_deg=360, proximity_sense=12.0, hearing_mult=1.0,
+        leash_radius=80,
+        attacks=[
+            atk("car_ram", "들이받기", CHARGE, parryable=False, min_range=4.0, max_range=22.0, windup=0.9, active_time=1.0,
+                recovery=0.8, cooldown=3.0, damage=30, reach=2.2, hit_angle_deg=70, move_speed=20, knockback=9,
+                wall_stun=1.5),
+            atk("bumper_bump", "앞범퍼 받기", STRIKE, parryable=False, max_range=3.0, windup=0.5, active_time=0.15,
+                recovery=0.6, cooldown=1.6, damage=30, reach=3.0, hit_angle_deg=80, knockback=6),
+        ],
+        burn_mult=0.6, chill_mult=0.8, shock_mult=1.3, bleed_mult=0.0, poison_mult=0.0, xp_reward=8000,
+        resonance_on_kill=10, ammo_drop_chance=0.6, heal_drop_chance=0.3, model_id="sports_car",
     ),
 ]
