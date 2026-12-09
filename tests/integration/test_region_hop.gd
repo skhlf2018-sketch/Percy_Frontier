@@ -1,6 +1,6 @@
 extends TestCase
 ## 지역 이동·저장·불러오기를 여러 곳에 걸쳐 이어서 해 봐도 멈추거나 이상한 자리에 서지 않는다(주임 검사 0.10.0).
-## 일곱 지역(퍼시 외곽권·세디아·대피라미드·써디 정글·포르스 시티·기계성·파레고)을 차례로 오가며
+## 여덟 지역(퍼시 외곽권·세디아·대피라미드·써디 정글·포르스 시티·기계성·파레고·식시티)을 차례로 오가며
 ## 매번 살아 있고, 좌표가 이상하지 않고, 땅 밑이나 지역 밖에 서 있지 않은지 본다. 중간에 저장하고 불러와도 같은 지역·같은 레벨이다.
 
 const GAME := preload("res://src/main/game.tscn")
@@ -61,7 +61,7 @@ func test_hop_through_all_regions_with_saves() -> void:
 	await _start(doc)
 	GameState.progress.level = 60
 	var route: Array[StringName] = [RegionDB.SEDIA, RegionDB.PYRAMID, RegionDB.SEDIA, RegionDB.JUNGLE, RegionDB.CITY,
-		RegionDB.CITADEL, RegionDB.CITY, RegionDB.PAREGO, RegionDB.PERCY]
+		RegionDB.CITADEL, RegionDB.CITY, RegionDB.PAREGO, RegionDB.SIKCITY, RegionDB.PERCY]
 	for rid in route:
 		game.change_region(rid)
 		await wait_physics_frames(24)
@@ -70,7 +70,7 @@ func test_hop_through_all_regions_with_saves() -> void:
 		assert_eq(GameState.current_region, rid, "저장 상태에도 지금 지역이 남는다")
 		_assert_sane("→ %s" % rid)
 		# 도착 지점에서 깨어난 적이 있으면 정리하고 전투 표시가 풀리길 기다린 뒤 저장한다(전투 중에는 저장할 수 없다).
-		if rid in [RegionDB.PYRAMID, RegionDB.CITADEL, RegionDB.PAREGO]:
+		if rid in [RegionDB.PYRAMID, RegionDB.CITADEL, RegionDB.PAREGO, RegionDB.SIKCITY]:
 			for n in tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
 				if is_instance_valid(n) and not (n is TrainingDummy):
 					(n as Node).queue_free()
