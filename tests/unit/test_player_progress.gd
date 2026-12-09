@@ -38,6 +38,38 @@ func test_level_raises_hp_and_stamina() -> void:
 	assert_near(p.max_stamina(), st1 + PlayerProgress.STAMINA_PER_LEVEL)
 
 
+## 사장님 결정: 최대 스태미나는 레벨이 오를 때마다 1씩만 오른다(기본 100은 그대로).
+func test_stamina_rises_one_per_level() -> void:
+	assert_near(PlayerProgress.STAMINA_PER_LEVEL, 1.0)
+	var p := PlayerProgress.new()
+	assert_near(p.max_stamina(), 100.0)
+	p.level = 130
+	assert_near(p.max_stamina(), 229.0)
+
+
+## 능력 포인트(지구력)로는 최대 스태미나를 못 올린다. 회복 속도만 늘고, 설명 글에도 최대 스태미나가 없다.
+func test_endurance_does_not_raise_max_stamina() -> void:
+	var p := PlayerProgress.new()
+	p.set_origin(&"survivor")
+	var before := p.max_stamina()
+	assert_near(before, 100.0, 0.001, "성향 보너스(지구력)도 최대 스태미나를 올리지 않는다")
+	p.unspent_points = 30
+	assert_true(p.allocate(PlayerProgress.Stat.END, 30))
+	assert_near(p.max_stamina(), before)
+	assert_true(p.stamina_regen_mult() > 1.5, "지구력은 회복 속도는 그대로 올린다")
+	assert_false(p.stat_effect_text(PlayerProgress.Stat.END).contains("최대"))
+	assert_false(PlayerProgress.STAT_DESCRIPTIONS[PlayerProgress.Stat.END].begins_with("최대 스태미나"))
+
+
+## 예전 저장(지구력에 포인트를 넣은 Lv 50)을 불러와도 새 규칙으로 계산한다.
+func test_old_save_uses_new_stamina_rule() -> void:
+	var p := PlayerProgress.new()
+	p.from_dict({"name": "옛 캐릭터", "origin": "survivor", "level": 50, "xp": 0, "total_xp": 0,
+		"unspent": 0, "allocated": [0, 40, 0, 0, 0, 0, 0], "curve": PlayerProgress.CURVE_VERSION})
+	assert_eq(p.level, 50)
+	assert_near(p.max_stamina(), 149.0)
+
+
 func test_allocation_spends_points_and_applies_effects() -> void:
 	var p := PlayerProgress.new()
 	p.unspent_points = 5
