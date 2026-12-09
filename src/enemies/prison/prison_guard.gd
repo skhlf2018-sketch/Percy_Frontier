@@ -12,8 +12,9 @@ extends Enemy
 const HIDE_GIVE_UP := 6.0
 const PATROL_WAIT := 1.6
 const STEP_GAP := 0.55
-## 손전등 원뿔을 눈에 보이게 그리는 길이(m)
-const BEAM_VISIBLE := 11.0
+## 손전등 빛줄기를 눈에 보이게 그리는 길이(m)와 반각(시야 원뿔보다 조금 좁게: 어둠 속의 빛줄기로 보이게)
+const BEAM_VISIBLE := 8.0
+const BEAM_HALF_ANGLE := 15.0
 
 ## 순찰 길(월드 좌표). 비어 있으면 제자리를 지킨다.
 var patrol: Array[Vector3] = []
@@ -80,7 +81,7 @@ func _build_flashlight() -> void:
 	_beam = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.05
-	cm.bottom_radius = BEAM_VISIBLE * tan(deg_to_rad(PrisonSight.FLASH_HALF_ANGLE))
+	cm.bottom_radius = BEAM_VISIBLE * tan(deg_to_rad(BEAM_HALF_ANGLE))
 	cm.height = BEAM_VISIBLE
 	cm.radial_segments = 16
 	cm.rings = 1
@@ -91,11 +92,14 @@ func _build_flashlight() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = Color(1.0, 0.93, 0.7, 0.05)
+	# 바깥면만 그린다: 빛줄기 안에 서 있으면(불빛에 걸리면) 화면이 뿌옇게 덮이지 않는다.
+	m.cull_mode = BaseMaterial3D.CULL_BACK
+	m.albedo_color = Color(1.0, 0.93, 0.7, 0.03)
 	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	m.distance_fade_min_distance = 0.5
 	m.distance_fade_max_distance = 3.0
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 1.5
 	_beam.material_override = m
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 원기둥은 Y축으로 서 있다: 눕혀서 가는 쪽(+Y)이 손전등(뒤), 넓은 쪽이 앞(-Z)

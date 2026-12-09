@@ -94,8 +94,8 @@ func _ready() -> void:
 	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	bmat.albedo_color = Color(0.8, 0.88, 1.0, 0.045)
+	bmat.cull_mode = BaseMaterial3D.CULL_BACK
+	bmat.albedo_color = Color(0.8, 0.88, 1.0, 0.03)
 	_beam.material_override = bmat
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beam.top_level = true

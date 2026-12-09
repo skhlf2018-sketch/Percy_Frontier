@@ -75,7 +75,7 @@ func add_beacon(at: Vector3) -> void:
 	var l := OmniLight3D.new()
 	l.light_color = RED
 	l.light_energy = 0.0
-	l.omni_range = 11.0
+	l.omni_range = 14.0
 	l.shadow_enabled = false
 	l.position = at + Vector3.DOWN * 0.4
 	l.visible = false
@@ -241,6 +241,6 @@ func _process(delta: float) -> void:
 	# 경광등: 빙글 도는 빛처럼 세게 약하게
 	var pulse := 0.5 + 0.5 * sin(_t * 7.0)
 	for i in _lights.size():
-		_lights[i].light_energy = 0.6 + 2.6 * pow(0.5 + 0.5 * sin(_t * 7.0 + float(i) * 1.3), 2.0)
+		_lights[i].light_energy = 1.0 + 4.0 * pow(0.5 + 0.5 * sin(_t * 7.0 + float(i) * 1.3), 2.0)
 	if _beacon_mat:
 		_beacon_mat.emission_energy_multiplier = 1.0 + 5.0 * pulse

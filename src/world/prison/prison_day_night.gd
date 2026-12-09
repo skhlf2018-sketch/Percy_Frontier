@@ -5,7 +5,7 @@ extends DayNight
 ## 야간투시 없음 — 어둠이 무서움을 만든다). 그래도 아무것도 안 보일 만큼 어둡지는 않게 차가운 주변광을 둔다.
 
 const AMBIENT := Color(0.42, 0.47, 0.6)
-const AMBIENT_ENERGY := 0.42
+const AMBIENT_ENERGY := 0.5
 const FOG := Color(0.04, 0.045, 0.06)
 const MOON := Color(0.55, 0.62, 0.85)
 
@@ -27,8 +27,10 @@ func _apply() -> void:
 	sun.visible = false
 	sun.shadow_enabled = false
 	moon.visible = true
+	# 실내(천장 밑)에 달빛이 새지 않게 그림자를 늘 켠다.
+	moon.shadow_enabled = true
 	moon.light_color = MOON
-	moon.light_energy = 0.32
+	moon.light_energy = 0.55
 	moon.rotation = Vector3(deg_to_rad(-52.0), deg_to_rad(28.0), 0.0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = AMBIENT

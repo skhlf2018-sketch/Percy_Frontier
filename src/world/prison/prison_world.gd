@@ -81,6 +81,8 @@ func _ready() -> void:
 	alarm.name = "Alarm"
 	alarm.spawn_parent = self
 	add_child(alarm)
+	alarm.raised.connect(_tint_lamps.bind(true))
+	alarm.calmed.connect(_tint_lamps.bind(false))
 	_place_beacons()
 	_build_shortcut()
 	_build_arena_gate_frame()
@@ -423,6 +425,18 @@ func _build_lamps() -> void:
 			l.position = Vector3(p.x, PrisonLayout.INDOOR_H - 0.5, p.y)
 			add_child(l)
 			fixtures.box(Vector3(p.x, PrisonLayout.INDOOR_H - 0.3, p.y), Vector3(1.6, 0.08, 0.3), Color(0.95, 0.98, 1.0))
+	# 정문 앞 광장: 기둥 위 투광등(보스전은 너무 어둡지 않게)
+	var ar := PrisonLayout.arena_rect()
+	for q: Vector2 in [Vector2(0.25, 0.35), Vector2(0.75, 0.35), Vector2(0.25, 0.75), Vector2(0.75, 0.75)]:
+		var at := ar.position + ar.size * q
+		var fl := OmniLight3D.new()
+		fl.light_color = Color(0.85, 0.9, 1.0)
+		fl.light_energy = 2.4
+		fl.omni_range = 20.0
+		fl.shadow_enabled = false
+		fl.position = Vector3(at.x, 6.6, at.y)
+		add_child(fl)
+		fixtures.box(Vector3(at.x, 6.35, at.y), Vector3(0.7, 0.3, 0.7), Color(0.95, 0.97, 1.0))
 	# 은신처: 따뜻한 촛불빛
 	var hc := PrisonLayout.HIDEOUT_CENTER
 	var warm := OmniLight3D.new()
@@ -452,6 +466,21 @@ func _place_beacons() -> void:
 		var p := PrisonLayout.cell_center(c)
 		var y := PrisonLayout.INDOOR_H - 0.4 if not PrisonLayout.is_outdoor(c) else 6.0
 		alarm.add_beacon(Vector3(p.x, y, p.y))
+
+
+## 경보 중에는 천장 등이 붉게 어두워진다(경광등이 더 잘 보이게). 경보가 풀리면 되돌린다.
+func _tint_lamps(on: bool) -> void:
+	for n in get_children():
+		var l := n as OmniLight3D
+		if l == null or l.get_parent() != self:
+			continue
+		if not l.has_meta(&"base_color"):
+			l.set_meta(&"base_color", l.light_color)
+			l.set_meta(&"base_energy", l.light_energy)
+		var base: Color = l.get_meta(&"base_color")
+		var energy: float = l.get_meta(&"base_energy")
+		l.light_color = base.lerp(Color(1.0, 0.25, 0.18), 0.65) if on else base
+		l.light_energy = energy * (0.45 if on else 1.0)
 
 
 ## 밝은 곳인지(식당, 켜져 있는 천장 등 밑)
