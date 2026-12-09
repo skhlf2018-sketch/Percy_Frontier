@@ -86,7 +86,7 @@ func _on_body_built(rig_node: CreatureRig) -> void:
 	_face_light.name = "RedFaceLight"
 	_face_light.light_color = Color(1.0, 0.2, 0.1)
 	_face_light.light_energy = 0.0
-	_face_light.omni_range = 2.4 * s
+	_face_light.omni_range = 0.9 * s
 	_face_light.shadow_enabled = false
 	rig_node.attach_socket(&"face", _face_light, Transform3D(Basis(), Vector3(0, 0, -0.35 * s)))
 	_steam = CPUParticles3D.new()
@@ -322,7 +322,7 @@ func _physics_process(delta: float) -> void:
 		_red = move_toward(_red, want, delta * 1.5)
 		_apply_red(_red)
 	elif enraged and _face_light:
-		_face_light.light_energy = 1.1 + 0.3 * sin(_clock * 6.0)
+		_face_light.light_energy = 0.5 + 0.15 * sin(_clock * 6.0)
 
 
 func _apply_red(t: float) -> void:
@@ -332,7 +332,7 @@ func _apply_red(t: float) -> void:
 	if _face:
 		_face.visible = t > 0.001
 	if _face_light:
-		_face_light.light_energy = 1.2 * t
+		_face_light.light_energy = 0.55 * t
 	if _steam:
 		_steam.emitting = t > 0.5
 
