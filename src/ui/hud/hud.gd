@@ -428,8 +428,8 @@ func _update_vitals(delta: float) -> void:
 	_resonance.set_state(s.resonance / s.max_resonance, "%d / %d" % [int(s.resonance), int(s.max_resonance)])
 	var pr := GameState.progress
 	var need := PlayerProgress.xp_to_next(pr.level)
-	_xp_bar.set_state(float(pr.xp) / float(need) if pr.level < PlayerProgress.MAX_LEVEL else 1.0,
-		"%d / %d" % [pr.xp, need] if pr.level < PlayerProgress.MAX_LEVEL else "최고 레벨")
+	# 최고 레벨은 없다(사장님 결정): 늘 다음 레벨까지의 경험치를 보인다.
+	_xp_bar.set_state(clampf(float(pr.xp) / float(need), 0.0, 1.0), "%d / %d" % [pr.xp, need])
 	var level_text := "Lv %d  %s" % [pr.level, pr.character_name]
 	if pr.unspent_points > 0:
 		level_text += "   · 능력 포인트 %d (Tab)" % pr.unspent_points

@@ -235,26 +235,21 @@ func test_status_window_adds_many_points_quickly() -> void:
 	game.menus.close_all()
 
 
-## 최고 레벨(Lv 120)이면 "경험치 0 / 75188"이 아니라 HUD처럼 "최고 레벨"로 보인다(주임 검사).
-func test_status_window_shows_max_level() -> void:
+## 최고 레벨은 없다(사장님 결정): Lv 120을 넘어도 "최고 레벨"이 아니라 다음 레벨까지의 경험치가 보인다.
+func test_status_window_shows_next_level_past_120() -> void:
 	var pr := GameState.progress
-	pr.add_xp(PlayerProgress.total_xp_to(PlayerProgress.MAX_LEVEL) + 10)
-	assert_eq(pr.level, PlayerProgress.MAX_LEVEL)
-	assert_true(StatusWindow.xp_line(pr).contains("최고 레벨"))
-	assert_false(StatusWindow.xp_line(pr).contains("/ %d" % PlayerProgress.xp_to_next(pr.level)), "다음 레벨까지의 경험치를 적지 않는다")
+	pr.add_xp(PlayerProgress.total_xp_to(125) + 10)
+	assert_eq(pr.level, 125, "Lv 120을 넘는다")
+	assert_false(StatusWindow.xp_line(pr).contains("최고 레벨"))
+	assert_true(StatusWindow.xp_line(pr).contains("/ %d" % PlayerProgress.xp_to_next(pr.level)), "다음 레벨까지의 경험치")
 	game.menus.open_status(StatusWindow.TAB_STATUS)
 	await wait_frames(3)
-	var found := false
 	for l in game.menus.status_window._status_box.find_children("*", "Label", true, false):
-		var t := (l as Label).text
-		assert_false(t.begins_with("경험치 0 /"), "경험치 0 / … 이 보이지 않는다")
-		if t.contains("최고 레벨"):
-			found = true
-	assert_true(found, "상태창에 최고 레벨")
+		assert_false((l as Label).text.contains("최고 레벨"), "상태창에 최고 레벨이 없다")
 	var bar: ProgressBar = game.menus.status_window._status_box.find_children("*", "ProgressBar", true, false)[0]
-	assert_near(bar.value, bar.max_value, 0.01, "경험치 막대가 가득 찬다")
+	assert_near(bar.max_value, float(PlayerProgress.xp_to_next(125)), 0.5, "막대는 다음 레벨까지")
+	assert_near(bar.value, 10.0, 0.5)
 	game.menus.close_all()
-	# 최고 레벨이 아니면 예전처럼
 	var low := PlayerProgress.new()
 	assert_eq(StatusWindow.xp_line(low), "경험치 0 / %d   (누적 0)" % PlayerProgress.xp_to_next(1))
 
