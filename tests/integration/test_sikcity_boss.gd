@@ -377,6 +377,7 @@ func test_cho_defeated_character_does_not_fall_and_cannot_keep_lure() -> void:
 	await _start(RegionDB.SIKCITY, "Supply_altar_front", [], cho)
 	var arena := game.sikcity.arena
 	assert_null(arena.chief)
+	assert_not_null(arena.fall_hole, "초~고추장을 쓰러뜨린 캐릭터도 꺼진 구멍으로 공룡 골짜기에 다시 간다")
 	assert_false(GochuGhostFall.lure_allowed(), "고추장 무기가 떨어지지 않는다")
 	assert_null(arena._place_lure(Vector2(0, -290)))
 	assert_eq(game.sikcity.boss_marker(), Vector2.INF, "해골 표식 없음")

@@ -7,10 +7,11 @@ extends Node3D
 ##     울 안으로 들어서면(INSIDE_INSET 넘어서면) 깨어나 싸움이 시작되고 문이 통나무 창살로 잠긴다. 안에 있던 몬스터는 곧바로 흩어져 사라지고,
 ##     싸우는 동안 안으로 들어온 몬스터도 사라진다(2~5지역 보스방과 같은 규칙). 울 밖에서 한 공격은 무효다(BossRoom).
 ##  2. 고~추장이 쓰러지면 문이 열리고 그 자리에 「고추장 항아리 산탄총」(SikDrops.CHIEF_LURE)이 떨어진다. 진짜 보스는 여기 나오지 않는다.
-##     그 무기가 어떤 식으로든 가방에 들어오면 바닥이 꺼져 아래 「태고 골짜기」로 떨어지고, 떨어지는 동안 유령이 무기를 가져간다
-##     (GochuGhostFall). 진짜 보스 「고추장고추장 초~고추장」은 태고 골짜기 끝의 둥지(ChoArena)에서 싸운다.
+##     그 무기가 어떤 식으로든 가방에 들어오면 바닥이 꺼져 아래 「식#@싯2347..?티」로 떨어지고, 떨어지는 동안 유령이 무기를 가져간다
+##     (GochuGhostFall). 진짜 보스 「고추장고추장 초~고추장」은 제단 밑 「식#@싯2347..?티」 끝의 둥지(ChoArena)에서 싸운다.
 ##  3. 무기를 줍지 않고 떠나도 고~추장은 다시 나오지 않는다: 무기가 제단 앞에 그대로 놓여 있다(경험치 반복 벌이를 막는다).
-##  4. 유령 연출을 본 캐릭터에게는 고~추장 대신 제단 앞에 꺼진 구멍이 있다(뛰어내리면 태고 골짜기 들머리로 간다).
+##  4. 유령 연출을 본 캐릭터(와 초~고추장을 이미 쓰러뜨린 캐릭터)에게는 고~추장 대신 제단 앞에 꺼진 구멍이 있다
+##     (뛰어내리면 제단 밑 「식#@싯2347..?티」 들머리로 간다).
 ##     초~고추장을 이미 쓰러뜨린 캐릭터에게는 고추장 무기가 떨어지지 않는다(사장님 확인 필요: 본부장 해석).
 ##  - 상대가 쓰러지거나 울을 떠나 LEAVE_TIME이 지나면 고~추장은 체력을 다 채우고 제단 앞으로 돌아간다.
 
@@ -29,7 +30,7 @@ enum Stage { CHIEF, DOWN }
 var world: RegionWorld
 var player: Player
 var chief: GochujangBoss
-## 제단 앞의 꺼진 구멍(유령 연출을 본 캐릭터에게만 생긴다): 뛰어내리면 태고 골짜기로 간다
+## 제단 앞의 꺼진 구멍(유령 연출을 본 캐릭터·초~고추장을 쓰러뜨린 캐릭터): 뛰어내리면 제단 밑 지역으로 간다
 var fall_hole: RegionDoor = null
 ## 고~추장이 떨어뜨린 고추장 무기(줍기 전)
 var lure: WeaponPickup = null
@@ -64,7 +65,8 @@ func _ready() -> void:
 		add_child(gate)
 	if world == null:
 		return
-	if GochuGhostFall.seen():
+	# 구멍: 연출을 본 캐릭터, 또는 예전 흐름에서 초~고추장을 이미 쓰러뜨린 캐릭터(공룡 골짜기에 다시 갈 수 있게)
+	if GochuGhostFall.seen() or GameState.boss_defeated(BOSS_ID):
 		build_fall_hole()
 	if GameState.boss_defeated(BOSS_ID) or GochuGhostFall.seen():
 		return
@@ -80,7 +82,7 @@ func chief_seat() -> Vector3:
 	return altar_at + Vector3(0, 0.1, SikKit.dolmen_half(3).y + 4.0)
 
 
-## 제단 앞의 꺼진 구멍: 깜깜한 구멍과 둘레의 부서진 흙·바위, 뛰어내리는 문(RegionDoor → 태고 골짜기 들머리).
+## 제단 앞의 꺼진 구멍: 깜깜한 구멍과 둘레의 부서진 흙·바위, 뛰어내리는 문(RegionDoor → 제단 밑 지역 들머리).
 func build_fall_hole() -> RegionDoor:
 	if fall_hole and is_instance_valid(fall_hole):
 		return fall_hole
