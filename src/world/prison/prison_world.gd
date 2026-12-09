@@ -83,6 +83,7 @@ func _ready() -> void:
 	add_child(alarm)
 	_place_beacons()
 	_build_shortcut()
+	_build_arena_gate_frame()
 	arena = WardenArena.new()
 	var g := PrisonLayout.gate_point()
 	arena.setup(self, PrisonLayout.arena_rect(), Vector3(g.x, 0.0, g.y))
@@ -371,6 +372,26 @@ func _build_main_gate() -> void:
 
 
 var arena_doors: Node3D
+
+
+## 광장 철문 둘레: 정문 길 끝(6m 칸)을 철창 너비(PyramidLayout.DOOR_W)로 좁히는 두 기둥 벽과 문 위 담.
+func _build_arena_gate_frame() -> void:
+	var g := PrisonLayout.gate_point()
+	var cell := PrisonLayout.CELL
+	var hw := PyramidLayout.DOOR_W * 0.5
+	var side := cell * 0.5 - hw
+	var h := PrisonLayout.OUTDOOR_H
+	var b := MeshKit.Builder.new()
+	for s: float in [-1.0, 1.0]:
+		var cx := g.x + s * (hw + side * 0.5)
+		b.box(Vector3(cx, h * 0.5, g.y + 0.5), Vector3(side, h, 1.0), OUTER_WALL.darkened(0.1))
+		_shape(_body, Vector3(cx, h * 0.5, g.y + 0.5), Vector3(side, h, 1.0))
+	var top := PyramidLayout.DOOR_H
+	b.box(Vector3(g.x, top + (h - top) * 0.5, g.y + 0.5), Vector3(hw * 2.0, h - top, 1.0), OUTER_WALL.darkened(0.1))
+	_shape(_body, Vector3(g.x, top + (h - top) * 0.5, g.y + 0.5), Vector3(hw * 2.0, h - top, 1.0))
+	# 문 위 붉은 표지등
+	b.box(Vector3(g.x, top + 0.5, g.y + 1.02), Vector3(1.2, 0.3, 0.05), Color(0.8, 0.15, 0.1))
+	_mesh(b, "ArenaGateFrame")
 
 
 # --- 등·경광등 ---
