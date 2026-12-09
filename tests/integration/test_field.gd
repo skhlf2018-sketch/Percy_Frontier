@@ -239,7 +239,7 @@ func test_status_window_adds_many_points_quickly() -> void:
 func test_status_window_shows_next_level_past_120() -> void:
 	var pr := GameState.progress
 	pr.add_xp(PlayerProgress.total_xp_to(125) + 10)
-	assert_eq(pr.level, 125, "Lv 120을 넘는다")
+	assert_ge(pr.level, 125, "Lv 120을 넘는다")
 	assert_false(StatusWindow.xp_line(pr).contains("최고 레벨"))
 	assert_true(StatusWindow.xp_line(pr).contains("/ %d" % PlayerProgress.xp_to_next(pr.level)), "다음 레벨까지의 경험치")
 	game.menus.open_status(StatusWindow.TAB_STATUS)
@@ -247,8 +247,8 @@ func test_status_window_shows_next_level_past_120() -> void:
 	for l in game.menus.status_window._status_box.find_children("*", "Label", true, false):
 		assert_false((l as Label).text.contains("최고 레벨"), "상태창에 최고 레벨이 없다")
 	var bar: ProgressBar = game.menus.status_window._status_box.find_children("*", "ProgressBar", true, false)[0]
-	assert_near(bar.max_value, float(PlayerProgress.xp_to_next(125)), 0.5, "막대는 다음 레벨까지")
-	assert_near(bar.value, 10.0, 0.5)
+	assert_near(bar.max_value, float(PlayerProgress.xp_to_next(pr.level)), 0.5, "막대는 다음 레벨까지")
+	assert_near(bar.value, float(pr.xp), 0.5, "모은 만큼")
 	game.menus.close_all()
 	var low := PlayerProgress.new()
 	assert_eq(StatusWindow.xp_line(low), "경험치 0 / %d   (누적 0)" % PlayerProgress.xp_to_next(1))

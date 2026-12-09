@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"horn_charge"
+display_name = "세뿔 돌진"
+kind = 2
+parryable = false
+min_range = 4.0
+max_range = 16.0
+windup = 1.0
+active_time = 1.0
+recovery = 0.8
+cooldown = 5.5
+damage = 40
+reach = 2.4
+hit_angle_deg = 60
+move_speed = 15
+knockback = 10
+wall_stun = 2.6
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"frill_bash"
+display_name = "프릴 후려치기"
+kind = 0
+max_range = 3.2
+windup = 0.6
+active_time = 0.2
+recovery = 0.7
+cooldown = 2.0
+damage = 32
+reach = 3.2
+hit_angle_deg = 90
+knockback = 7
+
+[resource]
+script = ExtResource("2_data")
+id = &"tri_horn"
+display_name = "세뿔 방패룡"
+family = "공룡"
+threat_tier = 0
+combat_role = "돌진·방패"
+description = "머리 뒤로 커다란 뼈 프릴을 방패처럼 펼친 네발 공룡(등높이 2.4m). 이마의 긴 뿔 둘과 콧등의 짧은 뿔 하나를 낮추고 곧게 돌진한다(막을 수 없다 — 벼랑에 부딪히면 한참 어지러워한다). 가까우면 프릴로 후려친다(막을 수 있다). 앞에서 쏘면 두꺼운 프릴이 피해를 크게 줄인다. 꼬리 뿌리가 약점이다 — 돌진을 비킨 뒤 뒤로 돌아가라. 둘이 함께 다닌다."
+model_id = &"tri_horn"
+max_hp = 2900
+defense = 0.18
+walk_speed = 1.9
+run_speed = 5.6
+turn_speed_deg = 170
+poise = 200
+stagger_duration = 1.0
+mass_kg = 6000
+sight_range = 30
+sight_fov_deg = 140
+proximity_sense = 5.0
+hearing_mult = 1.0
+leash_radius = 45
+pack_alert_radius = 16
+level = 131
+xp_reward = 31000
+resonance_on_kill = 11
+ammo_drop_chance = 0.45
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

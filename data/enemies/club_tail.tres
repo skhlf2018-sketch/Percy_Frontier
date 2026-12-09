@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"club_spin"
+display_name = "꼬리 곤봉 돌려 치기"
+kind = 0
+parryable = false
+max_range = 5.2
+windup = 0.95
+active_time = 0.3
+recovery = 0.9
+cooldown = 3.6
+damage = 46
+reach = 5.4
+hit_angle_deg = 360
+knockback = 11
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"beak_bite"
+display_name = "부리 물기"
+kind = 0
+max_range = 2.6
+windup = 0.5
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.6
+damage = 30
+reach = 2.6
+hit_angle_deg = 70
+knockback = 4
+bleed_buildup = 15
+
+[resource]
+script = ExtResource("2_data")
+id = &"club_tail"
+display_name = "곤봉꼬리 갑옷룡"
+family = "공룡"
+threat_tier = 0
+combat_role = "꼬리 돌려 치기"
+description = "등이 뼈 골판과 가시로 덮인 낮고 넓적한 공룡. 꼬리 끝의 무거운 뼈 곤봉을 몸째 한 바퀴 돌려 둘레를 다 친다(막을 수 없다 — 몸을 낮추고 꼬리를 드는 것이 보이면 멀리 물러나라, 뒤에 있어도 맞는다). 앞에서는 부리로 문다(막을 수 있다). 등 골판은 단단해 피해가 크게 준다. 목 밑의 부드러운 살이 약점이다(앞에서 낮게 노려라). 느리다."
+model_id = &"club_tail"
+max_hp = 3300
+defense = 0.26
+walk_speed = 1.5
+run_speed = 3.9
+turn_speed_deg = 150
+poise = 260
+stagger_duration = 1.0
+mass_kg = 5000
+sight_range = 24
+sight_fov_deg = 150
+proximity_sense = 6.0
+hearing_mult = 1.0
+leash_radius = 40
+pack_alert_radius = 12
+level = 133
+xp_reward = 34000
+resonance_on_kill = 12
+ammo_drop_chance = 0.45
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

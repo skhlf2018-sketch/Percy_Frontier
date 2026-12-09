@@ -21,6 +21,10 @@ const PAREGO := &"parego"
 ## 고인돌 제단 싸움터에서 부하 보스 「추장추장 고~추장」을 쓰러뜨리면 진짜 보스 「고추장고추장 초~고추장」이 나온다.
 ## 지역 보스(처치 기록·보상·칭호·해골 표식)는 진짜 보스다.
 const SIKCITY := &"sikcity"
+## 식시티 고인돌 제단 밑의 더 옛날 세상(공룡이 산다, 지역 이름은 사장님이 지은 그대로 깨진 글자 「식#@싯2347..?티」).
+## 고~추장을 잡고 고추장 무기를 가방에 넣으면 바닥이 꺼져 떨어진다(GochuGhostFall). 끝의 둥지에서 진짜 보스 「초~고추장」과 싸운다.
+## 실내 구역처럼 다룬다(바깥 지역 = 식시티): 제단의 꺼진 구멍·덩굴로 드나들고, 지도·거점·저장이 따로 있다.
+const SIK_DEEP := &"sikcity_deep"
 
 ## id → {name, number(지역 번호), boss, unlock_boss(이 지역으로 가는 포탈을 여는 보스),
 ##   parent(실내 구역이면 바깥 지역), subtitle(처음 들어갈 때의 알림 아랫줄)}
@@ -39,9 +43,11 @@ const REGIONS := {
 		"subtitle": "5지역 · 알록달록 블록으로 지은 세상"},
 	SIKCITY: {"name": "식시티", "number": 6, "boss": &"cho_gochujang", "unlock_boss": &"giant_reko",
 		"subtitle": "6지역 · 고인돌이 선 아주 먼 옛날의 세상"},
+	SIK_DEEP: {"name": "식#@싯2347..?티", "number": 6, "boss": &"cho_gochujang", "unlock_boss": &"", "parent": SIKCITY,
+		"subtitle": "식시티 · 땅 밑의 더더더 옛날 세상, 공룡이 산다"},
 }
 ## 지역 순서
-const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL, PAREGO, SIKCITY]
+const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL, PAREGO, SIKCITY, SIK_DEEP]
 ## 지역의 경험치 배수: 지역 레벨을 넓힐 때(사장님 결정, 예전의 약 3배) 그 지역 몬스터 경험치를 예전 값에서 키운 배수.
 ## 몬스터 경험치는 데이터(.tres)에 이미 곱해져 있고, 여기 값은 장소·새 지역 발견 경험치에 곱한다(실내 구역은 바깥 지역 값).
 ## 6지역 식시티는 파레고(62)에서 지역 가운데 레벨이 오른 비율(Lv 86 → 118, ×1.37)만큼 올린 85.
@@ -71,6 +77,9 @@ static func half_extent(id: StringName) -> float:
 			return ParegoLayout.HALF_SIZE
 		SIKCITY:
 			return SikLayout.HALF_SIZE
+		SIK_DEEP:
+			var d := SikDeepLayout.half_extent()
+			return maxf(d.x, d.y)
 	return 256.0
 
 
@@ -148,6 +157,8 @@ static func areas(id: StringName) -> Dictionary:
 			return ParegoLayout.AREAS
 		SIKCITY:
 			return SikLayout.AREAS
+		SIK_DEEP:
+			return SikDeepLayout.AREAS
 	return {}
 
 
