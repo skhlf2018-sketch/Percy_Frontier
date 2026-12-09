@@ -2,7 +2,7 @@ class_name SikWorld
 extends RegionWorld
 ## 6지역 「식시티」(한 변 896m, 과거·옛날 형식의 세상 — 지역 이름은 사장님이 지었다).
 ## 5지역 보스 「거대 렉오」를 쓰러뜨린 캐릭터만 블록성 안뜰 포탈로 들어온다(RegionPortal.is_open_for).
-## 볕에 마른 풀이 덮인 완만한 구릉(SikTerrain), 고인돌·선돌·바늘잎 숲·바위·부족 야영지·옛 사당·동굴 벼랑(SikDecor),
+## 볕에 마른 풀이 덮인 완만한 구릉(SikTerrain, 둘레의 풀숲 SikGrass), 고인돌·선돌·바늘잎 숲·바위·부족 야영지·옛 사당·동굴 벼랑(SikDecor),
 ## 움집 마을(도착 지점·거점·대장간·금전점, SikVillage). 적은 원시 부족 전사들과 옛날 짐승이다(SikSpecies, Lv 100~136).
 ## 넓은 지역이라 무리·내비게이션은 플레이어 둘레만 만든다(SikEncounters). 곳곳의 보급 비콘끼리 공명 이동으로 오갈 수 있다.
 ## 보스: 북쪽 「고인돌 제단」(GochujangArena). 부하 보스 「추장추장 고~추장」을 쓰러뜨리면 진짜 보스 「고추장고추장 초~고추장」이
@@ -13,6 +13,8 @@ const MAP_REVEAL_RADIUS := 56.0
 var layout: SikLayout
 var terrain: SikTerrain
 var decor: SikDecor
+## 플레이어 둘레의 마른 풀숲
+var grass: SikGrass
 var hut_village: SikVillage
 var encounters_node: SikEncounters
 var arena: GochujangArena
@@ -39,6 +41,10 @@ func _ready() -> void:
 	decor.name = "Decor"
 	add_child(decor)
 	decor.build(terrain, layout)
+	grass = SikGrass.new()
+	grass.name = "Grass"
+	add_child(grass)
+	grass.setup(terrain, layout)
 	hut_village = SikVillage.new()
 	add_child(hut_village)
 	hut_village.build(self)
@@ -152,6 +158,7 @@ func track_player(player: Player) -> void:
 	if player == null:
 		return
 	encounters_node.focus = player
+	grass.focus = player
 	arena.player = player
 	var dt := get_process_delta_time()
 	_night_timer -= dt
@@ -223,6 +230,7 @@ func map_texture() -> ImageTexture:
 
 
 func fill_surroundings() -> void:
+	grass.fill_now()
 	encounters_node.fill_now()
 
 

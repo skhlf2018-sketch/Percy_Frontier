@@ -271,9 +271,12 @@ func _flatten(p: Vector2) -> float:
 func height(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	var h := (_n_low.get_noise_2d(x, z) * 0.5 + 0.5) * 7.0 + _n_hill.get_noise_2d(x, z) * 1.2
+	# 동굴 벼랑: 층층이 깎인 바위 단(평평한 단과 가파른 벼랑 면이 번갈아 온다 — 가파른 면은 땅 셰이더가 바위로 칠한다)
 	var cliff := _inside(CLIFFS.grow(30.0), p, 40.0)
 	if cliff > 0.0:
-		h += cliff * (8.0 + absf(_n_hill.get_noise_2d(x * 1.7, z * 1.7)) * 9.0)
+		var t := absf(_n_hill.get_noise_2d(x * 1.7, z * 1.7)) * 5.0
+		var terr := (floorf(t) + smoothstep(0.72, 1.0, t - floorf(t))) / 5.0
+		h += cliff * (6.0 + terr * 20.0)
 	var steppe := _inside(STEPPE.grow(10.0), p, 50.0)
 	h = lerpf(h, h * 0.45 + 1.0, steppe)
 	var e := maxf(absf(x), absf(z))
