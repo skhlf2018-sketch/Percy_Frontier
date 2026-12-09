@@ -228,6 +228,7 @@ func _build_status() -> void:
 		["반동", "×%.2f" % pr.recoil_mult()],
 		["재장전 속도", "×%.2f" % pr.reload_speed_mult()],
 		["근접 피해", "×%.3f" % pr.melee_damage_mult()],
+		["총 피해", "×%.3f" % pr.gun_damage_mult()],
 		["스킬 위력", "×%.3f" % pr.skill_power_mult()],
 		["드롭 확률", "×%.2f" % pr.drop_chance_mult()],
 	]

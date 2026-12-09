@@ -28,9 +28,9 @@ const STAT_KEYS: Array[String] = ["VIT", "END", "STR", "AGI", "DEX", "RES", "LUC
 const STAT_DESCRIPTIONS: Array[String] = [
 	"최대 HP가 늘어난다.",
 	"스태미나 회복 속도가 빨라진다(최대 스태미나는 레벨이 오를 때만 1씩 는다).",
-	"근접 피해가 늘고, 방어할 때 스태미나를 덜 쓴다.",
+	"근접 피해가 늘고, 방어할 때 스태미나를 덜 쓴다(포인트가 쌓일수록 크게 는다).",
 	"이동이 빨라지고 회피 거리가 늘어난다.",
-	"반동이 줄고 재장전이 빨라진다.",
+	"총 피해가 늘고(포인트가 쌓일수록 크게 는다), 반동이 줄고 재장전이 빨라진다.",
 	"최대 공명과 몬스터 스킬 위력, 공명 획득량이 늘어난다.",
 	"재료·보급품이 더 잘 떨어지고 스킬 핵을 얻을 확률이 조금 오른다.",
 ]
@@ -44,6 +44,12 @@ const BASE_HP := 100.0
 const BASE_STAMINA := 100.0
 const BASE_RESONANCE := 100.0
 const HP_PER_LEVEL := 6.0
+## 무기 능력치 곡선(사장님 결정 "밸런스 맞춰"): 근접은 근력, 총은 기교가 같은 곡선으로 피해를 올린다(예전에는 근력만 근접 피해를 올렸다).
+## 배수 = 1 + (포인트 / WEAPON_STAT_SCALE)^1.5 — 처음에는 천천히, 보스 레벨에서 크게 오른다. 그 지역 도전 레벨에서 포인트 절반을
+## 쏟으면 Lv 20 ×1.2 · Lv 50 ×1.6 · Lv 109 ×2.9 · Lv 150 ×4.2 · Lv 190 ×5.5(예전 근력 1.5%/포인트: Lv 150 ×4.4).
+## 능력치 상한이 없으니 WEAPON_STAT_KNEE 포인트를 넘으면 느는 폭이 점점 준다(제곱근 곡선, 기울기는 이어진다).
+const WEAPON_STAT_SCALE := 104.0
+const WEAPON_STAT_KNEE := 300.0
 ## 레벨마다 최대 스태미나 +1(사장님 결정, 예전 +3). 지구력은 최대 스태미나를 올리지 않는다.
 const STAMINA_PER_LEVEL := 1.0
 
@@ -202,8 +208,23 @@ func stamina_regen_mult() -> float:
 	return 1.0 + _above_base(Stat.END) * 0.02
 
 
+## 무기 능력치 포인트(기본값 위)에 따른 피해 배수. 근접(근력)과 총(기교)이 같은 곡선을 쓴다.
+static func weapon_stat_mult(points: int) -> float:
+	var n := maxf(float(points), 0.0)
+	if n <= WEAPON_STAT_KNEE:
+		return 1.0 + pow(n / WEAPON_STAT_SCALE, 1.5)
+	var at_knee := pow(WEAPON_STAT_KNEE / WEAPON_STAT_SCALE, 1.5)
+	var slope := 1.5 * sqrt(WEAPON_STAT_KNEE / WEAPON_STAT_SCALE) / WEAPON_STAT_SCALE
+	return 1.0 + at_knee + slope * 2.0 * sqrt(WEAPON_STAT_KNEE) * (sqrt(n) - sqrt(WEAPON_STAT_KNEE))
+
+
 func melee_damage_mult() -> float:
-	return 1.0 + _above_base(Stat.STR) * 0.015
+	return weapon_stat_mult(_above_base(Stat.STR))
+
+
+## 총 피해 배수(기교). 근접의 근력과 같은 곡선(사장님 결정: 총도 능력치로 세진다).
+func gun_damage_mult() -> float:
+	return weapon_stat_mult(_above_base(Stat.DEX))
 
 
 func guard_cost_mult() -> float:
@@ -255,11 +276,12 @@ func stat_effect_text(s: int) -> String:
 		Stat.END:
 			return "스태미나 회복 +%d%%" % int(n * 2)
 		Stat.STR:
-			return "근접 피해 +%.1f%% · 방어 소모 -%d%%" % [n * 1.5, int(round((1.0 - guard_cost_mult()) * 100.0))]
+			return "근접 피해 +%.1f%% · 방어 소모 -%d%%" % [(melee_damage_mult() - 1.0) * 100.0, int(round((1.0 - guard_cost_mult()) * 100.0))]
 		Stat.AGI:
 			return "이동 +%.1f%% · 회피 거리 +%d%%" % [(move_speed_mult() - 1.0) * 100.0, int(round((dodge_distance_mult() - 1.0) * 100.0))]
 		Stat.DEX:
-			return "반동 -%d%% · 재장전 +%d%%" % [int(round((1.0 - recoil_mult()) * 100.0)), int(round((reload_speed_mult() - 1.0) * 100.0))]
+			return "총 피해 +%.1f%% · 반동 -%d%% · 재장전 +%d%%" % [(gun_damage_mult() - 1.0) * 100.0,
+				int(round((1.0 - recoil_mult()) * 100.0)), int(round((reload_speed_mult() - 1.0) * 100.0))]
 		Stat.RES:
 			return "최대 공명 +%d · 스킬 위력 +%.1f%%" % [int(n * 3), n * 1.5]
 		Stat.LUC:

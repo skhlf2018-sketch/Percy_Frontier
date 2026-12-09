@@ -361,3 +361,31 @@ func test_game_name_and_save_folder() -> void:
 	assert_true(GameState.window_title().contains("퍼스트 라이팅") and GameState.window_title().contains("First Lighting"))
 	assert_true(bool(ProjectSettings.get_setting("application/config/use_custom_user_dir")))
 	assert_true(OS.get_user_data_dir().replace("\\", "/").ends_with("app_userdata/Percy Frontier"), OS.get_user_data_dir())
+
+
+## 사장님 결정("밸런스 맞춰"): 총도 능력치(기교)로 세지고, 근접(근력)과 같은 곡선을 쓴다.
+## 처음에는 천천히, 보스 레벨에서 크게 오르고, 아주 많이 쌓으면 느는 폭이 준다(능력치 상한이 없으니).
+func test_weapon_stat_curve_is_shared_and_bounded() -> void:
+	var p := PlayerProgress.new()
+	p.unspent_points = 600
+	assert_near(p.gun_damage_mult(), 1.0, 0.001, "기교를 안 올리면 총 피해는 그대로")
+	p.allocate(PlayerProgress.Stat.DEX, 100)
+	p.allocate(PlayerProgress.Stat.STR, 100)
+	assert_near(p.gun_damage_mult(), p.melee_damage_mult(), 0.0001, "총(기교)과 근접(근력)이 같은 곡선")
+	assert_gt(p.gun_damage_mult(), 1.8)
+	assert_true(p.stat_effect_text(PlayerProgress.Stat.DEX).begins_with("총 피해 +"), "기교 설명에 총 피해")
+	assert_true(PlayerProgress.STAT_DESCRIPTIONS[PlayerProgress.Stat.DEX].begins_with("총 피해"))
+	# 그 지역 도전 레벨에 포인트 절반: Lv 150 ×4 안팎, Lv 190 ×5.5 안팎
+	var lv150 := PlayerProgress.weapon_stat_mult(int(1.5 * 149))
+	var lv190 := PlayerProgress.weapon_stat_mult(int(1.5 * 189))
+	assert_true(lv150 >= 3.8 and lv150 <= 4.5, "Lv 150 절반 ×%.2f" % lv150)
+	assert_true(lv190 >= 5.0 and lv190 <= 6.0, "Lv 190 절반 ×%.2f" % lv190)
+	# 오르기만 하고(줄지 않는다), 꺾이는 곳에서 이어지며, 아주 많이 쌓아도 터무니없이 크지 않다.
+	var prev := 0.0
+	for n in [0, 10, 50, 100, 200, 299, 300, 301, 400, 1000, 3000, 30000]:
+		var m := PlayerProgress.weapon_stat_mult(n)
+		assert_gt(m, prev, "포인트 %d" % n)
+		prev = m
+	assert_near(PlayerProgress.weapon_stat_mult(301), PlayerProgress.weapon_stat_mult(300), 0.05, "꺾이는 곳에서 이어진다")
+	assert_lt(PlayerProgress.weapon_stat_mult(3000), 40.0, "포인트 3000(Lv 1000 전부)도 ×40 아래")
+	assert_lt(PlayerProgress.weapon_stat_mult(3000), 1.0 + 3000 * 0.015, "예전 근력 직선(1.5%/포인트)보다 작다")
