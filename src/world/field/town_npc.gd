@@ -45,6 +45,11 @@ const VILLAGE_NPCS := {
 		"look": {"build": 2, "skin": 0, "hair_style": 4, "hair_color": 4, "outfit": 4, "accent": 2, "gear": 1}},
 	&"parego_changer": {"region": RegionDB.PAREGO, "service": &"changer", "name": "알록", "role": "금전점 · 돈 바꾸기",
 		"look": {"build": 0, "skin": 3, "hair_style": 2, "hair_color": 1, "outfit": 3, "accent": 0, "gear": 0}},
+	# 6지역 식시티의 움집 마을: 짐승 가죽을 걸친 마을 사람(가상의 선사 마을).
+	&"sik_smith": {"region": RegionDB.SIKCITY, "service": &"forge", "name": "돌쇠", "role": "대장장이 · 움집 대장간",
+		"look": {"build": 2, "skin": 3, "hair_style": 3, "hair_color": 0, "outfit": 4, "accent": 0, "gear": 1}},
+	&"sik_changer": {"region": RegionDB.SIKCITY, "service": &"changer", "name": "조개", "role": "금전점 · 돈 바꾸기",
+		"look": {"build": 1, "skin": 2, "hair_style": 1, "hair_color": 0, "outfit": 7, "accent": 4, "gear": 0}},
 }
 
 var npc_id: StringName

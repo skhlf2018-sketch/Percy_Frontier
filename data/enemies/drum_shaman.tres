@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"war_drum"
+display_name = "전쟁 북"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 30.0
+windup = 1.0
+active_time = 0.3
+recovery = 0.8
+cooldown = 9.0
+weight = 1.4
+token_group = 0
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"drum_boom"
+display_name = "북소리 충격파"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 5.0
+windup = 1.0
+active_time = 0.2
+recovery = 0.9
+cooldown = 5.0
+damage = 24
+knockback = 8
+token_group = 0
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"staff_poke"
+display_name = "뼈 지팡이 찌르기"
+kind = 0
+max_range = 2.0
+windup = 0.5
+active_time = 0.15
+recovery = 0.6
+cooldown = 1.8
+damage = 18
+reach = 1.9
+hit_angle_deg = 70
+knockback = 3
+
+[resource]
+script = ExtResource("2_data")
+id = &"drum_shaman"
+display_name = "북 치는 주술사"
+family = "원시 부족"
+threat_tier = 0
+combat_role = "지원·충격파"
+description = "짐승 뼈 가면을 쓰고 가슴에 큰 가죽 북을 멘 부족 주술사. 둥둥 「전쟁 북」을 울리면 둘레 18m의 몬스터가 10초 동안 붉게 달아올라 더 세게 친다(공격력 +30%). 곁에 오면 북을 세게 쳐서 둘레를 밀어내는 충격파를 내고(막을 수 없다), 뼈 지팡이로 찌른다(막을 수 있다). 가슴의 가죽 북이 약점이다 — 주술사부터 쓰러뜨려라."
+model_id = &"drum_shaman"
+max_hp = 1300
+defense = 0.06
+walk_speed = 2.0
+run_speed = 4.6
+turn_speed_deg = 340
+poise = 35
+stagger_duration = 1.0
+mass_kg = 75
+sight_range = 32
+sight_fov_deg = 160
+proximity_sense = 5.0
+hearing_mult = 1.2
+leash_radius = 45
+pack_alert_radius = 22
+level = 112
+xp_reward = 21000
+resonance_on_kill = 9
+ammo_drop_chance = 0.45
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

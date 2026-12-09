@@ -65,7 +65,7 @@ static func weapons_for(region_id: StringName) -> Array[StringName]:
 		var cached: Array[StringName] = _pool_cache[rid]
 		return cached.duplicate()
 	var out: Array[StringName] = []
-	for drops: Dictionary in [WeaponDrops.TABLE, JungleDrops.TABLE, CityDrops.TABLE, ParegoDrops.TABLE]:
+	for drops: Dictionary in [WeaponDrops.TABLE, JungleDrops.TABLE, CityDrops.TABLE, ParegoDrops.TABLE, SikDrops.TABLE]:
 		for enemy_id: StringName in drops:
 			if MonsterCatalog.SPECIES_REGION.get(enemy_id, &"") != rid:
 				continue

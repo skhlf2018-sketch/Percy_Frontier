@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"antler_charge"
+display_name = "큰뿔 돌진"
+kind = 2
+parryable = false
+min_range = 5.0
+max_range = 16.0
+windup = 1.1
+active_time = 1.1
+recovery = 0.9
+cooldown = 5.0
+damage = 40
+reach = 2.8
+hit_angle_deg = 70
+move_speed = 13
+knockback = 9
+wall_stun = 2.4
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"hoof_stamp"
+display_name = "앞발 내려찍기"
+kind = 0
+parryable = false
+max_range = 3.0
+windup = 0.9
+active_time = 0.2
+recovery = 0.8
+cooldown = 3.0
+damage = 34
+reach = 3.0
+hit_angle_deg = 90
+knockback = 6
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"antler_toss"
+display_name = "뿔 걷어올리기"
+kind = 0
+max_range = 3.4
+windup = 0.6
+active_time = 0.2
+recovery = 0.7
+cooldown = 2.0
+damage = 28
+reach = 3.3
+hit_angle_deg = 100
+knockback = 7
+
+[resource]
+script = ExtResource("2_data")
+id = &"giant_elk"
+display_name = "큰뿔사슴"
+family = "옛날 짐승"
+threat_tier = 2
+combat_role = "돌진·내리찍기"
+description = "양쪽으로 3m 넘게 펼친 손바닥 모양 큰 뿔을 인 옛날 사슴. 밤에만 고인돌 들판에 나타난다. 큰 뿔을 낮추고 돌진하고(막을 수 없다 — 바위에 부딪히면 뿔이 걸려 어지러워한다), 앞발로 일어서 내리찍고(막을 수 없다), 뿔로 걷어올린다(막을 수 있다). 두 뿔 사이의 하얀 이마가 약점이다. 처음 쓰러뜨리면 「큰뿔 손도끼」를 반드시 떨어뜨린다."
+model_id = &"giant_elk"
+appears = "night"
+max_hp = 7600
+defense = 0.15
+walk_speed = 2.4
+run_speed = 7.0
+turn_speed_deg = 200
+poise = 220
+stagger_duration = 1.1
+mass_kg = 700
+sight_range = 40
+sight_fov_deg = 200
+proximity_sense = 6.0
+hearing_mult = 1.2
+leash_radius = 60
+burn_mult = 1.2
+chill_mult = 0.6
+level = 136
+xp_reward = 72000
+resonance_on_kill = 28
+ammo_drop_chance = 1.0
+heal_drop_chance = 0.5
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

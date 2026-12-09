@@ -1,0 +1,105 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"jar_swing"
+display_name = "항아리 휘두르기"
+kind = 0
+max_range = 3.6
+windup = 0.75
+active_time = 0.2
+recovery = 0.8
+cooldown = 2.0
+damage = 40
+reach = 3.5
+hit_angle_deg = 110
+knockback = 6
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"headbutt"
+display_name = "박치기"
+kind = 2
+parryable = false
+min_range = 3.0
+max_range = 14.0
+windup = 1.0
+active_time = 0.9
+recovery = 0.9
+cooldown = 4.5
+damage = 48
+reach = 1.8
+hit_angle_deg = 60
+move_speed = 14
+knockback = 10
+wall_stun = 2.0
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"paste_splash"
+display_name = "고추장 뿌리기"
+kind = 3
+parryable = false
+min_range = 5.0
+max_range = 26.0
+windup = 0.95
+active_time = 0.1
+recovery = 0.8
+cooldown = 5.0
+damage = 26
+knockback = 3
+token_group = 2
+projectile_speed = 18
+projectile_gravity = 10
+projectile_blast_radius = 2.0
+burn_buildup = 35
+
+[sub_resource type="Resource" id="Atk_3"]
+script = ExtResource("1_atk")
+id = &"feast"
+display_name = "고추장 먹기"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 80.0
+windup = 1.2
+active_time = 0.4
+recovery = 0.4
+cooldown = 99.0
+weight = 0.0
+token_group = 0
+
+[resource]
+script = ExtResource("2_data")
+id = &"gochu_chief"
+display_name = "추장추장 고~추장"
+family = "원시 부족"
+threat_tier = 4
+combat_role = "부하 보스·박치기"
+description = "고인돌 제단을 지키는 부족 추장(키 2.6m). 커다란 붉은 고추장 항아리를 끌어안고 다닌다. 항아리를 휘두르고(막을 수 있다), 고개를 숙이고 머리로 들이받는 「박치기」로 달려들고(막을 수 없다), 항아리의 고추장을 퍼서 뿌린다(화상). 체력이 절반쯤 되면 필살기 — 항아리의 고추장을 퍼먹고 얼굴이 새빨개진다: 공격력 +75% · 공격속도 +25% · 이동속도와 박치기 +30% (끝까지 간다). 먹는 동안(약 2초)은 빈틈이다. 머리 위의 붉은 고추 장식이 약점이다. 진짜 보스는 아니다 — 쓰러뜨리면 「고추장고추장 초~고추장」이 나타난다."
+model_id = &"gochu_chief"
+max_hp = 30000
+defense = 0.15
+walk_speed = 2.0
+run_speed = 4.8
+turn_speed_deg = 150
+poise = 700
+stagger_duration = 1.2
+mass_kg = 400
+sight_range = 70
+sight_fov_deg = 360
+proximity_sense = 12.0
+hearing_mult = 1.0
+leash_radius = 80
+burn_mult = 0.5
+chill_mult = 0.8
+boss_status_rules = true
+level = 140
+xp_reward = 90000
+resonance_on_kill = 40
+ammo_drop_chance = 1.0
+heal_drop_chance = 1.0
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2"), SubResource("Atk_3")])

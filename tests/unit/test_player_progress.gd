@@ -127,6 +127,9 @@ func test_discovery_xp_follows_region_scale() -> void:
 	before = GameState.progress.total_xp
 	assert_true(GameState.discover_region(RegionDB.PAREGO))
 	assert_eq(GameState.progress.total_xp - before, roundi(GameState.REGION_XP * RegionDB.xp_scale(RegionDB.PAREGO)))
+	before = GameState.progress.total_xp
+	assert_true(GameState.discover_region(RegionDB.SIKCITY))
+	assert_eq(GameState.progress.total_xp - before, roundi(GameState.REGION_XP * RegionDB.xp_scale(RegionDB.SIKCITY)))
 	assert_eq(RegionDB.xp_scale(RegionDB.CITADEL), RegionDB.xp_scale(RegionDB.CITY), "실내 구역은 바깥 지역 값")
 	assert_lt(RegionDB.xp_scale(RegionDB.PERCY), RegionDB.xp_scale(RegionDB.SEDIA))
 	GameState.reset_session()

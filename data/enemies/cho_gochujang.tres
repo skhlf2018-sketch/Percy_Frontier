@@ -1,0 +1,121 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"bottle_smash"
+display_name = "초고추장 병 내려치기"
+kind = 0
+max_range = 4.0
+windup = 0.8
+active_time = 0.2
+recovery = 0.9
+cooldown = 2.2
+damage = 46
+reach = 3.9
+hit_angle_deg = 90
+knockback = 7
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"headbutt"
+display_name = "박치기"
+kind = 2
+parryable = false
+min_range = 3.0
+max_range = 16.0
+windup = 1.0
+active_time = 1.0
+recovery = 0.9
+cooldown = 4.0
+damage = 52
+reach = 2.0
+hit_angle_deg = 60
+move_speed = 15
+knockback = 11
+wall_stun = 2.0
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"sour_spray"
+display_name = "초고추장 뿜기"
+kind = 3
+parryable = false
+min_range = 5.0
+max_range = 30.0
+windup = 1.0
+active_time = 0.1
+recovery = 0.8
+cooldown = 5.0
+damage = 28
+knockback = 3
+token_group = 2
+projectile_speed = 20
+projectile_gravity = 8
+projectile_blast_radius = 2.0
+burn_buildup = 40
+
+[sub_resource type="Resource" id="Atk_3"]
+script = ExtResource("1_atk")
+id = &"ground_stomp"
+display_name = "쿵 발 구르기"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 7.0
+windup = 1.1
+active_time = 0.3
+recovery = 1.0
+cooldown = 7.0
+damage = 40
+knockback = 9
+token_group = 0
+
+[sub_resource type="Resource" id="Atk_4"]
+script = ExtResource("1_atk")
+id = &"feast"
+display_name = "초고추장 들이켜기"
+kind = 5
+parryable = false
+min_range = 0.0
+max_range = 80.0
+windup = 1.2
+active_time = 0.4
+recovery = 0.4
+cooldown = 99.0
+weight = 0.0
+token_group = 0
+
+[resource]
+script = ExtResource("2_data")
+id = &"cho_gochujang"
+display_name = "고추장고추장 초~고추장"
+family = "원시 부족"
+threat_tier = 4
+combat_role = "보스·박치기"
+description = "「추장추장 고~추장」이 쓰러지면 고인돌 위에서 뛰어내려 오는 큰 추장(키 3m). 새콤한 냄새가 나는 주홍빛 초고추장 병을 들고 있다. 병을 내려치고(막을 수 있다), 머리로 들이받는 「박치기」로 달려들고(막을 수 없다), 초고추장을 다섯 갈래로 뿜고(화상), 쿵 발을 굴러 둘레의 땅을 친다(뛰어오르면 피한다). 체력이 절반쯤 되면 필살기 — 초고추장을 들이켜고 얼굴이 새빨개진다: 공격력 +125% · 공격속도 +50% · 이동속도와 박치기 +50%(끝까지 간다). 먹는 동안(약 2초)은 빈틈이다. 머리 위의 붉은 고추 장식이 약점이다. 싸움터에 들어서면 들어온 문이 통나무 창살로 잠기고, 싸움터 밖에서 한 공격은 닿지 않는다."
+model_id = &"cho_gochujang"
+max_hp = 52000
+defense = 0.18
+walk_speed = 2.1
+run_speed = 5.0
+turn_speed_deg = 140
+poise = 900
+stagger_duration = 1.3
+mass_kg = 600
+sight_range = 70
+sight_fov_deg = 360
+proximity_sense = 12.0
+hearing_mult = 1.0
+leash_radius = 80
+burn_mult = 0.5
+chill_mult = 0.8
+boss_status_rules = true
+level = 150
+xp_reward = 290000
+resonance_on_kill = 80
+ammo_drop_chance = 1.0
+heal_drop_chance = 1.0
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2"), SubResource("Atk_3"), SubResource("Atk_4")])

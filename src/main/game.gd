@@ -43,6 +43,7 @@ var city: CityWorld
 var citadel: CitadelWorld
 ## 5지역 파레고에 있을 때만 있다.
 var parego: ParegoWorld
+var sikcity: SikWorld
 var player: Player
 var hud: Hud
 var menus: MenuLayer
@@ -161,6 +162,7 @@ func _build_region(id: StringName) -> void:
 	city = null
 	citadel = null
 	parego = null
+	sikcity = null
 	match id:
 		RegionDB.SEDIA:
 			desert = DesertWorld.new()
@@ -186,6 +188,10 @@ func _build_region(id: StringName) -> void:
 			parego = ParegoWorld.new()
 			parego.name = "Parego"
 			region = parego
+		RegionDB.SIKCITY:
+			sikcity = SikWorld.new()
+			sikcity.name = "SikCity"
+			region = sikcity
 		_:
 			field = FieldWorld.new()
 			field.name = "Field"

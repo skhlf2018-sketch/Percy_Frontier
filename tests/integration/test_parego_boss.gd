@@ -1,6 +1,7 @@
 extends TestCase
 ## 5지역 파레고 보스 「거대 렉오」(사장님이 지은 이름)와 블록성:
-## - 보스는 성 안(블록성 안뜰)에 있고 레벨은 4지역 보스(Lv 80)보다 높은 Lv 109다. 나침반 해골 표식이 있고, 6지역이 없어 다음 지역 포탈은 없다.
+## - 보스는 성 안(블록성 안뜰)에 있고 레벨은 4지역 보스(Lv 80)보다 높은 Lv 109다. 나침반 해골 표식이 있고, 다음 지역(6지역 식시티)
+##   포탈은 안뜰 왕좌 옆에 있지만 보스를 쓰러뜨린 캐릭터에게만 보인다.
 ## - 안뜰에 들어서면 성문이 블록 창살로 잠기고, 안뜰의 몬스터는 보스전이 시작되자마자 사라지며, 성 밖에서 쏜 공격은 무효다.
 ## - 때리면 몸의 갑옷 블록이 떨어져(체력이 깎일수록 눈에 띄게 줄어든다) 꼬마 블록이로 깨어난다(한꺼번에 6마리까지, 넘으면 부서진다).
 ## - 한 방에 다음 단계를 건너뛰지 못한다(65%·30% 문턱). 2단계에 가슴 블록이 떨어져 핵 블록(약점)이 드러난다.
@@ -182,10 +183,16 @@ func test_castle_skull_marker_and_no_next_portal() -> void:
 		if m.get("kind", &"") == &"boss":
 			skulls += 1
 	assert_eq(skulls, 1, "나침반에 해골 표식")
-	# 다음 지역 포탈은 없다(6지역이 아직 없다): 파레고의 포탈은 기계성으로 돌아가는 것 하나뿐.
+	# 포탈은 기계성으로 돌아가는 것과 6지역 식시티로 가는 것(안뜰 왕좌 옆, 「거대 렉오」를 쓰러뜨린 캐릭터에게만 보인다) 둘.
 	var portals := pg.find_children("*", "RegionPortal", true, false)
-	assert_eq(portals.size(), 1, "포탈은 돌아가는 것 하나")
-	assert_eq((portals[0] as RegionPortal).destination, RegionDB.CITADEL)
+	assert_eq(portals.size(), 2, "돌아가는 포탈과 식시티 포탈")
+	var dests: Array[StringName] = []
+	for pt: Node in portals:
+		dests.append((pt as RegionPortal).destination)
+	assert_true(dests.has(RegionDB.CITADEL) and dests.has(RegionDB.SIKCITY))
+	assert_false(pg.sik_portal.is_open_for(game.player), "렉오를 쓰러뜨리기 전에는 식시티 포탈이 닫혀 있다")
+	assert_true(ParegoLayout.in_courtyard(Vector2(pg.sik_portal.global_position.x, pg.sik_portal.global_position.z), 1.0),
+		"식시티 포탈은 안뜰 안에 있다")
 	# 보스를 쓰러뜨린 기록이 있으면 해골이 사라진다.
 	GameState.record_boss(&"giant_reko", "defeated")
 	assert_eq(pg.boss_marker(), Vector2.INF, "쓰러뜨리면 해골이 사라진다")

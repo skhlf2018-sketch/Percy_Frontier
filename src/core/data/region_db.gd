@@ -15,8 +15,12 @@ const CITY := &"city"
 ## 포르스 시티의 기계성 안(꺼지는 바닥·화살 함정, 보스 「파멸된 로봇」). 도시 북쪽 성문으로 드나든다.
 const CITADEL := &"city_citadel"
 ## 5지역 파레고(블록 장난감 세상). 「파멸된 로봇」을 쓰러뜨린 캐릭터만 기계성 왕좌의 방 포탈로 들어온다.
-## 보스 「거대 렉오」(사장님이 지은 이름)는 북쪽 블록성 안뜰에 있다. 6지역이 아직 없어 이 보스는 다음 지역 포탈을 열지 않는다.
+## 보스 「거대 렉오」(사장님이 지은 이름)는 북쪽 블록성 안뜰에 있다. 쓰러뜨린 캐릭터에게 안뜰의 식시티 포탈이 열린다.
 const PAREGO := &"parego"
+## 6지역 식시티(과거·옛날 형식의 세상, 사장님이 지은 이름). 「거대 렉오」를 쓰러뜨린 캐릭터만 블록성 안뜰 포탈로 들어온다.
+## 고인돌 제단 싸움터에서 부하 보스 「추장추장 고~추장」을 쓰러뜨리면 진짜 보스 「고추장고추장 초~고추장」이 나온다.
+## 지역 보스(처치 기록·보상·칭호·해골 표식)는 진짜 보스다.
+const SIKCITY := &"sikcity"
 
 ## id → {name, number(지역 번호), boss, unlock_boss(이 지역으로 가는 포탈을 여는 보스),
 ##   parent(실내 구역이면 바깥 지역), subtitle(처음 들어갈 때의 알림 아랫줄)}
@@ -33,12 +37,15 @@ const REGIONS := {
 		"subtitle": "포르스 시티 · 파멸된 로봇이 잠든 성"},
 	PAREGO: {"name": "파레고", "number": 5, "boss": &"giant_reko", "unlock_boss": &"ruined_robot",
 		"subtitle": "5지역 · 알록달록 블록으로 지은 세상"},
+	SIKCITY: {"name": "식시티", "number": 6, "boss": &"cho_gochujang", "unlock_boss": &"giant_reko",
+		"subtitle": "6지역 · 고인돌이 선 아주 먼 옛날의 세상"},
 }
 ## 지역 순서
-const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL, PAREGO]
+const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL, PAREGO, SIKCITY]
 ## 지역의 경험치 배수: 지역 레벨을 넓힐 때(사장님 결정, 예전의 약 3배) 그 지역 몬스터 경험치를 예전 값에서 키운 배수.
 ## 몬스터 경험치는 데이터(.tres)에 이미 곱해져 있고, 여기 값은 장소·새 지역 발견 경험치에 곱한다(실내 구역은 바깥 지역 값).
-const XP_SCALE := {PERCY: 5.4, SEDIA: 16.0, JUNGLE: 17.0, CITY: 44.0, PAREGO: 62.0}
+## 6지역 식시티는 파레고(62)에서 지역 가운데 레벨이 오른 비율(Lv 86 → 118, ×1.37)만큼 올린 85.
+const XP_SCALE := {PERCY: 5.4, SEDIA: 16.0, JUNGLE: 17.0, CITY: 44.0, PAREGO: 62.0, SIKCITY: 85.0}
 ## 지역 배치의 판: 1 = 0.5까지(작은 지도), 2 = 넓이 8배로 넓힌 지도. 저장에 남겨 예전 저장을 옮길 때 쓴다.
 const LAYOUT_VERSION := 2
 
@@ -62,6 +69,8 @@ static func half_extent(id: StringName) -> float:
 			return maxf(c.x, c.y)
 		PAREGO:
 			return ParegoLayout.HALF_SIZE
+		SIKCITY:
+			return SikLayout.HALF_SIZE
 	return 256.0
 
 
@@ -137,6 +146,8 @@ static func areas(id: StringName) -> Dictionary:
 			return CitadelLayout.AREAS
 		PAREGO:
 			return ParegoLayout.AREAS
+		SIKCITY:
+			return SikLayout.AREAS
 	return {}
 
 

@@ -218,11 +218,14 @@ const BASE_SILVER := {
 	&"snap_vine": [20, 35],
 }
 
-## 지역별 파일의 재료·드롭·은화를 합친 표(3지역 정글은 JungleItems, 4지역 포르스 시티는 CityItems, 5지역 파레고는 ParegoItems).
+## 지역별 파일의 재료·드롭·은화를 합친 표(3지역 정글은 JungleItems, 4지역 포르스 시티는 CityItems, 5지역 파레고는 ParegoItems, 6지역 식시티는 SikItems).
 ## 다른 곳은 늘 이 세 표를 본다.
-static var ITEMS: Dictionary = BASE_ITEMS.merged(JungleItems.ITEMS).merged(CityItems.ITEMS).merged(ParegoItems.ITEMS)
-static var DROPS: Dictionary = BASE_DROPS.merged(JungleItems.DROPS).merged(CityItems.DROPS).merged(ParegoItems.DROPS)
-static var SILVER: Dictionary = BASE_SILVER.merged(JungleItems.SILVER).merged(CityItems.SILVER).merged(ParegoItems.SILVER)
+static var ITEMS: Dictionary = BASE_ITEMS.merged(JungleItems.ITEMS).merged(CityItems.ITEMS).merged(ParegoItems.ITEMS)\
+	.merged(SikItems.ITEMS)
+static var DROPS: Dictionary = BASE_DROPS.merged(JungleItems.DROPS).merged(CityItems.DROPS).merged(ParegoItems.DROPS)\
+	.merged(SikItems.DROPS)
+static var SILVER: Dictionary = BASE_SILVER.merged(JungleItems.SILVER).merged(CityItems.SILVER).merged(ParegoItems.SILVER)\
+	.merged(SikItems.SILVER)
 
 
 static func has_item(id: StringName) -> bool:
