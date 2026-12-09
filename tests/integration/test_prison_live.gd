@@ -220,3 +220,43 @@ func test_rest_at_each_supply_point_resupplies() -> void:
 		npcs += 1
 	print("[은신처] 마을 사람 수 %d" % npcs)
 	assert_ge(float(npcs), 2.0, "은신처에 대장장이와 환전상이 있다")
+
+
+## 감시탑 사수: 탑 위에서 마당의 플레이어를 쏜다. 경보 중이거나 탐조등에 걸렸을 때만 본다. 담 가까이(탑 바로 밑)는 못 맞힌다(사각지대)는 것도 숫자로 본다.
+func test_tower_gunner_shoots_from_the_wall_when_alarm_is_on() -> void:
+	await _start("Supply_prison_drain")
+	var pr := game.prison
+	_tough()
+	for g in _guards():
+		if not g.is_tower():
+			g.queue_free()
+	await wait_frames(2)
+	var tower: PrisonGuard = null
+	for g in _guards():
+		if g.is_tower() and g.global_position.x < 0.0:
+			tower = g
+	assert_not_null(tower, "서쪽 탑 사수")
+	if tower == null:
+		return
+	var results := {}
+	for dist: float in [6.0, 12.0, 20.0, 30.0]:
+		# 사수 쪽 탐조등을 멈춰 두고(빛 대신 경보로 보게 한다), 마당에서 사수까지 dist m 떨어진 곳에 선다.
+		var at := Vector2(tower.global_position.x + dist, tower.global_position.z)
+		_put(game.player, at)
+		await wait_physics_frames(3)
+		pr.alarm.raise(game.player.global_position, "시험")
+		tower.alert(game.player)
+		var hp0 := game.player.stats.hp
+		var shot := false
+		for i in 60 * 7:
+			await wait_physics_frames(1)
+			pr.alarm.calm_left = PrisonAlarm.CALM_TIME
+			if game.player.stats.hp < hp0 - 1.0:
+				shot = true
+				break
+		results[dist] = shot
+		pr.alarm.calm(true)
+		tower.reset_physics_interpolation()
+		await wait_physics_frames(5)
+	print("[사수] 거리별로 7초 안에 맞았나: %s" % [results])
+	assert_true(bool(results[20.0]) or bool(results[30.0]), "마당 한가운데(20~30m)에서는 탑 사수가 맞힌다")
