@@ -168,7 +168,8 @@ func test_live_alarm_cycle_then_hide_in_vent() -> void:
 
 
 ## 계속 죽어도(경보 중이든 정문 길이든 광장이든) 거점에서 다시 살아나 다시 시작할 수 있다.
-func test_dying_repeatedly_respawns_at_checkpoint_and_alarm_clears() -> void:
+## 배수구 그늘에서 살아난 직후 서 있으면 순찰 교도관 손전등에 곧바로 걸릴 수 있으므로(경보가 감옥 전체로 번진다), 웅크려 숨는다.
+func test_dying_repeatedly_respawns_at_checkpoint_and_can_hide() -> void:
 	await _start("Supply_prison_drain")
 	var pr := game.prison
 	var spots := [PrisonLayout.cell_center(Vector2i(4, 6)), PrisonLayout.arena_rect().get_center() + Vector2(0, 6),
@@ -177,21 +178,25 @@ func test_dying_repeatedly_respawns_at_checkpoint_and_alarm_clears() -> void:
 		_put(game.player, spots[round % spots.size()], PI)
 		await wait_physics_frames(30)
 		game.player.stats.take_damage(99999999.0)
-		await wait_seconds(Game.RESPAWN_DELAY + 1.0)
-		assert_true(game.player.alive, "%d번째 죽음 뒤 다시 살아난다" % (round + 1))
-		assert_eq(game.region.region_id(), RegionDB.PRISON)
+		await wait_seconds(0.5)
 		assert_false(pr.alarm.is_active(), "죽으면 경보는 그친다(%d번째)" % (round + 1))
 		assert_false(pr.arena.is_gate_locked(), "죽으면 광장 철문이 열린다(%d번째)" % (round + 1))
+		await wait_seconds(Game.RESPAWN_DELAY)
+		assert_true(game.player.alive, "%d번째 죽음 뒤 다시 살아난다" % (round + 1))
+		assert_eq(game.region.region_id(), RegionDB.PRISON)
 		var at := Vector2(game.player.global_position.x, game.player.global_position.z)
 		assert_true(PrisonLayout.is_floor(PrisonLayout.cell_at(at)), "감옥 바닥 위에서 살아난다")
 		assert_eq(game.checkpoint_point, pr.drain_supply)
-		var step := false
+		# 살아나자마자 웅크리면 그늘에 숨어 들키지 않는다(서 있으면 순찰 교도관에게 곧바로 걸릴 수 있다).
+		Input.action_press(&"crouch")
+		await wait_seconds(8.0)
+		Input.action_release(&"crouch")
+		assert_false(pr.alarm.is_active(), "그늘에서 웅크리면 경보가 다시 울리지 않는다(%d번째)" % (round + 1))
 		var p0 := game.player.global_position
 		Input.action_press(&"move_forward")
 		await wait_seconds(0.5)
 		Input.action_release(&"move_forward")
-		step = game.player.global_position.distance_to(p0) > 0.5
-		assert_true(step, "살아난 뒤 곧바로 움직일 수 있다")
+		assert_true(game.player.global_position.distance_to(p0) > 0.5, "살아난 뒤 곧바로 움직일 수 있다")
 
 
 ## 거점(깨어난 감방·죄수 은신처·배수구 그늘)에서 쉬면 체력·탄약이 찬다 — 감옥 밖으로 못 나가도 보급이 된다.
