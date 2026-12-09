@@ -146,7 +146,7 @@ SPECIES: list[dict] = [
                 cooldown=2.0, damage=350, reach=4.4, hit_angle_deg=120, knockback=6),
             atk("cuff_throw", "수갑 던져 끌어당기기", SPECIAL, parryable=False, min_range=5.0, max_range=24.0, windup=0.9,
                 active_time=0.3, recovery=0.9, cooldown=6.0, damage=380, token_group=TOKEN_NONE),
-            atk("warden_charge", "대표 돌진", CHARGE, parryable=False, min_range=4.0, max_range=18.0, windup=1.0,
+            atk("warden_charge", "대표 돌진", CHARGE, parryable=False, min_range=4.0, max_range=16.0, windup=1.0,
                 active_time=1.0, recovery=0.9, cooldown=5.0, damage=500, reach=2.2, hit_angle_deg=60, move_speed=14,
                 knockback=11, wall_stun=2.0),
             atk("whistle_call", "호루라기", SPECIAL, parryable=False, min_range=0.0, max_range=70.0, windup=1.0,
