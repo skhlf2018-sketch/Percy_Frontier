@@ -314,10 +314,9 @@ func _bake_navigation() -> void:
 	var nm := NavigationMesh.new()
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = CombatLayers.WORLD
-	nm.agent_radius = 0.8
-	nm.agent_height = 1.8
-	nm.agent_max_climb = 0.4
-	nm.cell_size = 0.25
+	nm.agent_radius = 0.75
+	nm.agent_height = 1.75
+	nm.agent_max_climb = 0.5
 	var half := SikDeepLayout.half_extent()
 	nm.filter_baking_aabb = AABB(Vector3(-half.x - 1.0, -1.0, -half.y - 1.0), Vector3(half.x * 2.0 + 2.0, 5.0, half.y * 2.0 + 2.0))
 	var source := NavigationMeshSourceGeometryData3D.new()
