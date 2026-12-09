@@ -18,7 +18,7 @@ const FORMS := {
 	&"rabbit_fur": Form.FUR, &"wolf_pelt": Form.FUR, &"alpha_mane": Form.FUR, &"moss_hide": Form.FUR,
 	&"thorn_bristle": Form.FUR, &"silver_mane": Form.FUR, &"fox_ear_tuft": Form.FUR, &"sphinx_mane": Form.FUR,
 	&"sphinx_whisker": Form.FUR, &"monkey_tuft": Form.FUR, &"jaguar_pelt": Form.FUR, &"chimera_mane": Form.FUR,
-	&"drum_hide": Form.FUR, &"saber_pelt": Form.FUR, &"bear_pelt": Form.FUR, &"mammoth_wool": Form.FUR,
+	&"drum_hide": Form.FUR, &"saber_pelt": Form.FUR, &"bear_pelt": Form.FUR, &"mammoth_wool": Form.FUR, &"rhino_wool": Form.FUR,
 	# 비늘·껍질 판(겹쳐 놓인 굽은 판 세 장)
 	&"stone_scale": Form.SCALE, &"maw_scale": Form.SCALE, &"scorpion_carapace": Form.SCALE, &"scarab_shell": Form.SCALE,
 	&"vine_scale": Form.SCALE, &"beak_shell": Form.SCALE, &"beetle_shell": Form.SCALE, &"tortoise_scute": Form.SCALE,
@@ -28,7 +28,7 @@ const FORMS := {
 	&"cactus_spine": Form.BONE, &"worm_tooth": Form.BONE, &"crayfish_claw": Form.BONE, &"jaguar_fang": Form.BONE,
 	&"trap_tooth": Form.BONE, &"beetle_horn": Form.BONE, &"goblin_dart": Form.BONE,
 	&"saber_fang": Form.BONE, &"bear_claw": Form.BONE, &"mammoth_tusk": Form.BONE, &"elk_antler": Form.BONE,
-	&"elk_crown": Form.BONE,
+	&"elk_crown": Form.BONE, &"rhino_horn": Form.BONE,
 	# 살·점액·독주머니(젖은 주머니와 웅덩이)
 	&"spore_sac": Form.FLESH, &"toad_gland": Form.FLESH, &"venom_sac": Form.FLESH, &"venom_gland": Form.FLESH,
 	&"mimic_tongue": Form.FLESH, &"frog_slime": Form.FLESH, &"trap_nectar": Form.FLESH,

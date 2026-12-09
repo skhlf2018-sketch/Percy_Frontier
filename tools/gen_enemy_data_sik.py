@@ -115,6 +115,24 @@ SPECIES: list[dict] = [
         model_id="cave_bear",
     ),
     dict(
+        id="woolly_rhino", display_name="털코뿔소", family="옛날 짐승", threat_tier=NORMAL, combat_role="연속 돌진",
+        description="긴 털에 덮인 땅딸막한 코뿔소. 콧등의 긴 뿔과 짧은 뿔을 낮추고 세 번까지 연달아 돌진한다(막을 수 없다 — 돌진이 "
+        "끝날 때마다 방향을 다시 잡으니 마지막 돌진까지 비켜라. 바위나 고인돌에 부딪히면 어지러워하며 연속 돌진이 끊긴다). 가까우면 뿔로 "
+        "걷어올린다(막을 수 있다). 둘이 함께 풀을 뜯는다. 목덜미의 긴 갈기 밑이 약점이다(옆이나 위에서).",
+        level=124, max_hp=2600, defense=0.16, walk_speed=1.8, run_speed=5.4, turn_speed_deg=200, poise=150,
+        stagger_duration=1.0, mass_kg=2500, sight_range=26, sight_fov_deg=140, proximity_sense=5.0, hearing_mult=1.0,
+        leash_radius=50, pack_alert_radius=16,
+        attacks=[
+            atk("rhino_charge", "코뿔 연속 돌진", CHARGE, parryable=False, min_range=4.0, max_range=14.0, windup=0.9,
+                active_time=0.9, recovery=0.6, cooldown=6.0, damage=36, reach=2.0, hit_angle_deg=60, move_speed=14,
+                knockback=9, wall_stun=2.2),
+            atk("horn_toss", "뿔 걷어올리기", STRIKE, max_range=2.8, windup=0.6, active_time=0.2, recovery=0.7,
+                cooldown=2.0, damage=30, reach=2.7, hit_angle_deg=80, knockback=8),
+        ],
+        **FUR, xp_reward=27000, resonance_on_kill=10, ammo_drop_chance=0.45, heal_drop_chance=0.15,
+        model_id="woolly_rhino",
+    ),
+    dict(
         id="woolly_mammoth", display_name="털북숭이 매머드", family="옛날 짐승", threat_tier=ENHANCED, combat_role="큰 돌진",
         description="긴 적갈색 털에 덮인 등높이 3.4m의 매머드. 둥글게 휜 두 상아를 앞세워 멀리서부터 땅을 울리며 돌진한다(막을 수 없다 — "
         "고인돌이나 바위에 부딪히게 하면 한참 어지러워한다). 긴 코로 내려치고(막을 수 없다), 상아를 옆으로 휘두른다(막을 수 있다). "

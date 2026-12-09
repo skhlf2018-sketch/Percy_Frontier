@@ -2,7 +2,7 @@ class_name SikSpecies
 extends RefCounted
 ## 6지역 식시티(옛날 세상)의 몬스터 등록: 데이터(GameDB.ENEMIES에 합쳐진다)와 몸 설계(EnemyBody가 찾는다).
 ## 사장님 결정: 원시 부족 전사들과 옛날 동물, 레벨은 전부 Lv 100~136.
-## 일반 5종(돌창 전사·돌팔매꾼·북 치는 주술사·검치호랑이·동굴곰) + 강화 털북숭이 매머드 + 희귀 「큰뿔사슴」(밤에만)
+## 일반 6종(돌창 전사·돌팔매꾼·북 치는 주술사·검치호랑이·동굴곰·털코뿔소) + 강화 털북숭이 매머드 + 희귀 「큰뿔사슴」(밤에만)
 ## + 부하 보스 「추장추장 고~추장」(Lv 140, 진짜 보스 아님) + 보스 「고추장고추장 초~고추장」(Lv 150).
 ## 데이터 수치는 tools/gen_enemy_data_sik.py의 표에서 만든다. 몸 설계 형식은 EnemyBody.PLANS와 같다.
 
@@ -12,7 +12,7 @@ const B := CreatureAnimator.Body
 
 ## 들판에 사는 일반·강화·희귀 종
 const OUTDOOR: Array[StringName] = [&"spear_warrior", &"sling_hunter", &"drum_shaman", &"sabertooth", &"cave_bear",
-	&"woolly_mammoth", &"giant_elk"]
+	&"woolly_rhino", &"woolly_mammoth", &"giant_elk"]
 ## 이 지역의 일반·강화·희귀 종(카탈로그)
 const ALL: Array[StringName] = OUTDOOR
 ## 부하 보스(진짜 보스가 아니다)와 지역 보스
@@ -26,6 +26,7 @@ const ENEMIES := [
 	preload("res://data/enemies/drum_shaman.tres"),
 	preload("res://data/enemies/sabertooth.tres"),
 	preload("res://data/enemies/cave_bear.tres"),
+	preload("res://data/enemies/woolly_rhino.tres"),
 	preload("res://data/enemies/woolly_mammoth.tres"),
 	preload("res://data/enemies/giant_elk.tres"),
 	preload("res://data/enemies/gochu_chief.tres"),
@@ -79,6 +80,15 @@ const PLANS := {
 			["HumpHurtbox", W, 2.2, "어깨 혹", ["sphere", 0.3], &"hump", {}],
 			["HeadHurtbox", N, 1.2, "머리", ["box", Vector3(0.55, 0.5, 0.7)], &"head", {}],
 			["BodyHurtbox", N, 1.0, "몸통", ["box", Vector3(1.1, 1.0, 2.0)], Vector3(0, 1.0, 0.05), {}],
+		],
+	},
+	&"woolly_rhino": {
+		"script": "res://src/enemies/sikcity/sik_beast.gd", "data": "res://data/enemies/woolly_rhino.tres",
+		"body": B.QUADRUPED, "leg": 1.0, "run": 5.2, "collision": [0.85, 2.0, 1.0], "eye": 1.4,
+		"hurtboxes": [
+			["ManeHurtbox", W, 2.2, "목덜미 갈기 밑", ["sphere", 0.3], &"mane", {}],
+			["HeadHurtbox", N, 1.1, "머리", ["box", Vector3(0.6, 0.6, 0.9)], &"head", {}],
+			["BodyHurtbox", N, 1.0, "몸통", ["box", Vector3(1.2, 1.3, 2.3)], Vector3(0, 1.15, 0.05), {}],
 		],
 	},
 	&"woolly_mammoth": {

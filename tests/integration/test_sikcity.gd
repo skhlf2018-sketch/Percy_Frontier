@@ -281,6 +281,47 @@ func test_drops_and_rewards_tables() -> void:
 	assert_eq(elk[0].custom_name, "큰뿔 손도끼")
 
 
+## 털코뿔소의 연속 돌진: 다 마친 돌진 뒤 상대 쪽으로 다시 방향을 잡고 세 번까지 이어서 돌진한다(벽에 부딪히면 끊긴다).
+func test_rhino_chains_three_charges() -> void:
+	await _start(doc_with(FIVE, RegionDB.SIKCITY, "Supply_hut_village"))
+	var sk := game.sikcity
+	var p := game.player
+	var at := SikLayout.VILLAGE + Vector2(0, -60)
+	p.global_position = sk.terrain.point_at(at + Vector2(0, -10)) + Vector3.UP * 0.2
+	p.reset_physics_interpolation()
+	var r := EnemyBody.create(&"woolly_rhino") as SikBeast
+	sk.add_child(r)
+	r.global_position = sk.terrain.point_at(at) + Vector3.UP * 0.1
+	r.reset_physics_interpolation()
+	await wait_physics_frames(2)
+	r.alert(p)
+	r.target = p
+	var charge: EnemyAttackData = null
+	for a in r.data.attacks:
+		if a.id == &"rhino_charge":
+			charge = a
+	assert_not_null(charge)
+	r._start_attack(charge)
+	assert_eq(r.chain_count, 1, "첫 돌진")
+	r._end_attack(true)
+	assert_eq(r.chain_count, 2, "두 번째 돌진이 곧바로 이어진다")
+	assert_eq(String(r._attack.id), "rhino_charge")
+	assert_lt(r._attack_timer, charge.windup * 0.7, "이어지는 돌진은 전조가 짧다")
+	r._end_attack(true)
+	assert_eq(r.chain_count, 3, "세 번째 돌진")
+	r._end_attack(true)
+	assert_null(r._attack, "세 번에서 끝난다")
+	assert_true(r._cooldowns.has(&"rhino_charge"), "다 마치면 재사용 대기")
+	# 벽에 부딪히면 끊긴다.
+	r._cooldowns.clear()
+	r._set_state(Enemy.State.CHASE)
+	r._start_attack(charge)
+	r._crash(1.0)
+	assert_eq(r.chain_count, 1, "부딪히면 이어지지 않는다")
+	assert_eq(r.state, Enemy.State.STUNNED)
+	r.queue_free()
+
+
 func _press_choice(text_part: String) -> bool:
 	for b in game.menus.choice_menu._list.get_children():
 		if b is Button and not b.disabled and b.text.contains(text_part) and not b.is_queued_for_deletion():

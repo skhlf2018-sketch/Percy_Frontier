@@ -245,9 +245,11 @@ func sealed_area() -> Array[Rect2]:
 
 
 func _sync_room() -> void:
-	for b: GochujangBoss in [chief, boss]:
-		if b and is_instance_valid(b) and b.is_alive():
-			b.room_sealed = is_gate_locked() or (gate == null and fighting)
+	# 쓰러져 사라진 추장이 남아 있을 수 있으니 형을 정하지 않은 배열로 돌며 살아 있는지 먼저 본다.
+	var list: Array = [chief, boss]
+	for n: Variant in list:
+		if n != null and is_instance_valid(n) and (n as GochujangBoss).is_alive():
+			(n as GochujangBoss).room_sealed = is_gate_locked() or (gate == null and fighting)
 
 
 func boss_bar_state() -> Dictionary:

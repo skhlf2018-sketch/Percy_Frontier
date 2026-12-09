@@ -120,9 +120,12 @@ func test_boss_registered_and_stronger_than_region_four() -> void:
 			String(ParegoItems.ITEMS[&"giant_brick"].desc)]:
 		for bad: String in preload("res://tests/integration/test_parego.gd").brand_words():
 			assert_false(t.replace("파레고", "").contains(bad), "상표 이름이 없다: %s" % t)
-	# 6지역이 없어 이 보스는 다음 지역을 열지 않는다.
+	# 이 보스는 6지역 식시티 하나만 연다.
 	for rid: StringName in RegionDB.ORDER:
-		assert_ne(RegionDB.unlock_boss(rid), &"giant_reko", "%s를 여는 보스가 아니다" % rid)
+		if rid == RegionDB.SIKCITY:
+			assert_eq(RegionDB.unlock_boss(rid), &"giant_reko", "식시티를 여는 보스")
+		else:
+			assert_ne(RegionDB.unlock_boss(rid), &"giant_reko", "%s를 여는 보스가 아니다" % rid)
 
 
 ## 보스 보상 무기는 전설~유니크 가운데 하나로 나온다(사장님 결정).
@@ -517,4 +520,6 @@ func test_reset_restores_bricks_and_first_kill_rewards() -> void:
 		assert_true(ParegoLayout.in_courtyard(Vector2(loot.global_position.x, loot.global_position.z)), "안뜰 안")
 	assert_false(arena.is_gate_locked(), "성문이 열린다")
 	assert_eq(game.parego.boss_marker(), Vector2.INF, "해골 표식이 사라진다")
-	assert_eq(game.parego.find_children("*", "RegionPortal", true, false).size(), 1, "다음 지역 포탈은 생기지 않는다")
+	assert_eq(game.parego.find_children("*", "RegionPortal", true, false).size(), 2, "돌아가는 포탈과 식시티 포탈")
+	await wait_frames(2)
+	assert_true(game.parego.sik_portal.is_open_for(game.player), "쓰러뜨리면 왕좌 옆 식시티 포탈이 열린다")

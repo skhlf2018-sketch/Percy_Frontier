@@ -26,6 +26,7 @@ const TABLE := {
 	&"drum_shaman": [{"base": &"karambit_hook", "chance": 0.04}],
 	&"sabertooth": [{"base": &"sword_survey", "chance": 0.04}],
 	&"cave_bear": [{"base": &"hand_axe", "chance": 0.05}],
+	&"woolly_rhino": [{"base": &"rifle_bfa3", "chance": 0.04}],
 	&"woolly_mammoth": [{"base": &"chief_greatblade", "chance": 0.15, "tiers": WeaponDrops.TIERS_ELITE}],
 	&"giant_elk": [{"named": &"elk_antler_axe", "chance": 0.2, "first": true}],
 }

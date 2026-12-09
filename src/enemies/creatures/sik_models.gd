@@ -9,6 +9,7 @@ extends RefCounted
 ## - 북 치는 주술사: 짐승 뼈 가면, 가슴의 큰 가죽 북(약점), 해골을 얹은 뼈 지팡이
 ## - 검치호랑이: 늑대형 몸을 크게(황갈색, 희미한 줄무늬) 하고 윗입술 밖으로 길게 내려온 두 송곳니(약점)
 ## - 동굴곰: 무거운 네발 골격, 짙은 갈색 털, 어깨의 큰 혹(약점), 굵은 발톱
+## - 털코뿔소: 땅딸막한 네발 골격, 긴 적갈색 털, 콧등의 긴 뿔과 짧은 뿔, 어깨 혹, 목덜미 갈기(약점)
 ## - 털북숭이 매머드: 키 3.4m 네발 골격, 긴 적갈색 털, 둥근 머리 혹, 긴 코, 둥글게 휜 두 상아, 짧은 꼬리(약점)
 ## - 큰뿔사슴: 긴 다리와 목, 양쪽으로 3m 넘게 펼친 손바닥 모양 뿔, 뿔 사이의 하얀 이마(약점)
 ## - 부하 보스 「추장추장 고~추장」: 배가 나온 큰 추장(2.6m), 붉은 고추 왕관(약점), 가슴에 안은 붉은 고추장 항아리
@@ -17,7 +18,7 @@ extends RefCounted
 
 const K := CreatureMaterials.Kind
 const IDS: Array[StringName] = [&"spear_warrior", &"sling_hunter", &"drum_shaman", &"sabertooth", &"cave_bear",
-	&"woolly_mammoth", &"giant_elk", &"gochu_chief", &"cho_gochujang"]
+	&"woolly_rhino", &"woolly_mammoth", &"giant_elk", &"gochu_chief", &"cho_gochujang"]
 ## 두 추장의 키 배율
 const CHIEF_SCALE := 1.5
 const CHO_SCALE := 1.75
@@ -53,6 +54,8 @@ static func build(id: StringName) -> RigBuilder:
 			return sabertooth()
 		&"cave_bear":
 			return cave_bear()
+		&"woolly_rhino":
+			return woolly_rhino()
 		&"woolly_mammoth":
 			return woolly_mammoth()
 		&"giant_elk":
@@ -507,6 +510,33 @@ static func cave_bear() -> RigBuilder:
 	return b
 
 
+static func woolly_rhino() -> RigBuilder:
+	var top := Color(0.36, 0.22, 0.13)
+	var bottom := Color(0.26, 0.17, 0.1)
+	var q := {
+		"scale": 1.0, "height": 1.6, "length": 1.7, "chest": Vector2(0.6, 0.7), "waist": Vector2(0.58, 0.66),
+		"hip": Vector2(0.55, 0.62), "belly": 0.08, "kind": K.FUR, "top": top, "bottom": bottom, "fur_length": 0.09,
+		"neck_len": 0.22, "neck_pitch": -15.0, "neck_r": Vector2(0.45, 0.5), "skull_len": 0.55, "skull": Vector2(0.3, 0.32),
+		"snout_len": 0.35, "snout": Vector2(0.2, 0.18), "head_drop": 0.6, "leg_upper": 0.2, "leg_lower": 0.16, "foot": 0.17,
+		"hoof": false, "tail_len": 0.25, "tail_r": 0.05, "ear_len": 0.12, "ear_w": 0.06, "ear_dir": Vector3(0.7, 0.7, 0.2),
+		"eye": Color(0.1, 0.06, 0.03), "eye_scale": 0.7, "pattern": SpeciesModels.mottle(0.12, 1.8),
+	}
+	var b := BeastModels.heavy_quad(q)
+	# 어깨 혹과 목덜미 갈기(약점)
+	b.ellipsoid(b.bone_pos(&"chest") + Vector3(0, 0.62, 0.05), Vector3(0.45, 0.25, 0.55), &"chest", K.FUR, top.darkened(0.15), top)
+	var mane := b.bone_pos(&"neck") + Vector3(0, 0.42, 0.0)
+	b.ellipsoid(mane, Vector3(0.22, 0.16, 0.4), &"neck", K.FUR, top.darkened(0.35), top.darkened(0.2))
+	b.socket(&"mane", &"neck", Transform3D(Basis(), mane - b.bone_pos(&"neck")))
+	# 콧등의 긴 뿔과 이마의 짧은 뿔
+	b.fur = 0.0
+	var m := _socket_pos(b, &"mouth")
+	var horn := Color(0.45, 0.4, 0.32)
+	b.cone(m + Vector3(0, 0.18, 0.1), m + Vector3(0, 0.85, -0.55), 0.14, &"head", K.HORN, horn, Vector3(0, -0.05, -0.12), 10,
+		Color(0.75, 0.7, 0.6))
+	b.cone(m + Vector3(0, 0.3, 0.38), m + Vector3(0, 0.6, 0.25), 0.1, &"head", K.HORN, horn, Vector3.ZERO, 8, Color(0.7, 0.66, 0.56))
+	return b
+
+
 static func woolly_mammoth() -> RigBuilder:
 	var top := Color(0.42, 0.22, 0.12)
 	var bottom := Color(0.3, 0.16, 0.09)
@@ -568,21 +598,21 @@ static func giant_elk() -> RigBuilder:
 	var brow := hb + Vector3(0, 0.12, -0.12)
 	b.ellipsoid(brow, Vector3(0.1, 0.06, 0.1), &"head", K.FUR_THIN, Color(0.92, 0.9, 0.84))
 	b.socket(&"brow", &"head", Transform3D(Basis(), brow - hb))
-	# 손바닥 모양 큰 뿔: 굵은 줄기 → 넓은 손바닥 판 → 가장자리의 가지 일곱
+	# 손바닥 모양 큰 뿔: 굵은 줄기가 옆으로 뻗고, 그 끝에서 위로 비스듬히 펼친 넓은 손바닥 판, 바깥 가장자리의 가지 여섯
 	var antler := Color(0.72, 0.64, 0.5)
 	for side: float in [-1.0, 1.0]:
-		var base := hb + Vector3(side * 0.1, 0.16, -0.05)
-		var bend := base + Vector3(side * 0.55, 0.22, 0.05)
-		b.cone(base, bend, 0.07, &"head", K.HORN, antler, Vector3(0, 0.05, 0), 10, antler.darkened(0.1))
-		var palm := bend + Vector3(side * 0.6, 0.18, 0.1)
-		var basis := Basis.looking_at(Vector3(side, 0.45, 0.3).normalized(), Vector3(-side * 0.35, 1.0, -0.35).normalized())
-		b.ellipsoid(palm, Vector3(0.42, 0.05, 0.62), &"head", K.HORN, antler, antler.darkened(0.15), 14, basis)
-		for k in 7:
-			var t := float(k) / 6.0
-			var along := palm + (basis * Vector3(0, 0, 1)) * lerpf(-0.5, 0.55, t) + Vector3(0, 0.06, 0)
-			var out := (Vector3(side * 0.6, 1.0, lerpf(-0.4, 0.5, t))).normalized()
-			b.cone(along, along + out * (0.22 + 0.08 * sin(t * 5.0)), 0.035, &"head", K.HORN, antler, Vector3.ZERO, 6,
+		var base := hb + Vector3(side * 0.09, 0.12, -0.08)
+		var bend := base + Vector3(side * 0.45, 0.14, 0.04)
+		b.cone(base, bend + Vector3(side * 0.05, 0.02, 0), 0.085, &"head", K.HORN, antler, Vector3(0, 0.04, 0), 10, antler.darkened(0.1))
+		var tilt := Basis(Vector3.FORWARD, -side * 0.5)
+		var palm := bend + tilt * Vector3(side * 0.42, 0.0, 0.0) + Vector3(0, 0.06, 0.04)
+		b.ellipsoid(palm, Vector3(0.48, 0.05, 0.34), &"head", K.HORN, antler, antler.darkened(0.15), 14, tilt)
+		for k in 6:
+			var t := float(k) / 5.0
+			var edge := palm + tilt * Vector3(side * 0.42, 0.0, lerpf(-0.26, 0.28, t))
+			var out := (tilt * Vector3(side * 0.6, 1.0, lerpf(-0.3, 0.4, t))).normalized()
+			b.cone(edge, edge + out * (0.2 + 0.07 * sin(t * 5.0)), 0.035, &"head", K.HORN, antler, Vector3.ZERO, 6,
 				Color(0.92, 0.88, 0.78))
 		# 이마 쪽 작은 가지
-		b.cone(base + Vector3(side * 0.12, 0.05, 0), base + Vector3(side * 0.2, 0.15, -0.3), 0.03, &"head", K.HORN, antler)
+		b.cone(base + Vector3(side * 0.1, 0.03, -0.02), base + Vector3(side * 0.18, 0.12, -0.3), 0.03, &"head", K.HORN, antler)
 	return b

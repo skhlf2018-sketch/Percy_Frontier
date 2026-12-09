@@ -31,6 +31,11 @@ const ITEMS := {
 		"desc": "짙은 갈색의 긴 털가죽. 동굴 냄새가 밴 채로 묵직하다."},
 	&"bear_claw": {"name": "동굴곰 발톱", "value": 600, "color": Color(0.85, 0.8, 0.7),
 		"desc": "굵고 휘어진 앞발 발톱. 돌바닥도 긁어 판다."},
+	# 털코뿔소
+	&"rhino_wool": {"name": "코뿔소 털", "value": 330, "color": Color(0.36, 0.22, 0.13),
+		"desc": "털코뿔소의 거친 적갈색 털 한 뭉치. 비에 젖어도 금방 마른다."},
+	&"rhino_horn": {"name": "코뿔소 뿔", "value": 700, "color": Color(0.55, 0.5, 0.4),
+		"desc": "콧등에서 앞으로 휘어 자란 긴 뿔. 단단해서 대장간에서 귀하게 쓴다."},
 	# 털북숭이 매머드
 	&"mammoth_wool": {"name": "매머드 털뭉치", "value": 360, "color": Color(0.42, 0.22, 0.12),
 		"desc": "매머드의 긴 적갈색 털을 한 움큼 뜯어 뭉친 것. 실을 자으면 아주 따뜻한 옷이 된다."},
@@ -60,6 +65,7 @@ const DROPS := {
 	&"drum_shaman": [[&"drum_hide", 0.75, 1, 2], [&"bone_mask", 0.3, 1, 1]],
 	&"sabertooth": [[&"saber_pelt", 0.75, 1, 2], [&"saber_fang", 0.35, 1, 1]],
 	&"cave_bear": [[&"bear_pelt", 0.8, 1, 2], [&"bear_claw", 0.35, 1, 2]],
+	&"woolly_rhino": [[&"rhino_wool", 0.8, 1, 2], [&"rhino_horn", 0.35, 1, 1]],
 	&"woolly_mammoth": [[&"mammoth_wool", 1.0, 2, 3], [&"mammoth_tusk", 0.5, 1, 1]],
 	&"giant_elk": [[&"elk_crown", 1.0, 1, 1], [&"elk_antler", 1.0, 2, 3]],
 	&"gochu_chief": [[&"chief_gochujang", 1.0, 1, 2], [&"chief_chili", 0.5, 1, 1]],
@@ -73,6 +79,7 @@ const SILVER := {
 	&"drum_shaman": [110, 160],
 	&"sabertooth": [100, 150],
 	&"cave_bear": [120, 170],
+	&"woolly_rhino": [120, 175],
 	&"woolly_mammoth": [300, 420],
 	&"giant_elk": [2400, 3400],
 	&"gochu_chief": [1500, 2000],
