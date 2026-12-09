@@ -20,6 +20,9 @@ static func clear_cache() -> void:
 	DesertTextures.clear_cache()
 	DesertProps.clear_cache()
 	CactusFace.clear_cache()
+	# 식시티(6지역)의 구조물·풍경 메시
+	SikKit.clear_cache()
+	SikDecor.clear_cache()
 	_foliage_material = null
 	_grass_material = null
 	_solid_material = null

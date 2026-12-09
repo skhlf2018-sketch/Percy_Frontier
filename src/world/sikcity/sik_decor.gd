@@ -2,7 +2,7 @@ class_name SikDecor
 extends Node3D
 ## 식시티의 풍경(기획서 §23.1 사실적 재질과 조명의 스타일화된 리얼리즘): 한눈에 "옛날 세상"으로 읽히게.
 ## - 고인돌: 작은 것부터 큰 것까지(SikLayout.DOLMENS와 들판에 흩어진 것), 선돌(멘히르)
-## - 바늘잎 나무 숲, 마른 나무, 덤불, 바위(퍼시 외곽권과 같은 사실적 나무·바위 모델)
+## - 바늘잎 나무 숲, 마른 나무, 덤불(퍼시 외곽권과 같은 사실적 나무 모델), 둥근 바위 덩이(SikKit.rock)
 ## - 부족 야영지: 통나무 울타리, 움집, 망루, 토템 기둥, 모닥불 / 옛 사당: 선돌을 둥글게 세운 제사터, 가운데 고인돌, 토템, 상아 아치
 ## - 동굴 벼랑의 동굴 입구(깜깜한 바위 굴)
 ## 같은 메시는 MultiMesh 하나로 그리고, 충돌체는 고인돌·선돌·나무 밑동·바위·움집·울타리마다 하나(내비게이션 원본: nav_source 그룹).
@@ -104,6 +104,10 @@ func finish() -> void:
 static var _meshes: Dictionary = {}
 
 
+static func clear_cache() -> void:
+	_meshes.clear()
+
+
 static func _m(key: String, maker: Callable) -> Mesh:
 	if not _meshes.has(key):
 		_meshes[key] = maker.call()
@@ -111,7 +115,7 @@ static func _m(key: String, maker: Callable) -> Mesh:
 
 
 static func _rock(v: int) -> Mesh:
-	return _m("rock:%d" % v, func() -> Mesh: return RockKit.boulder(91 + v, 0.5 + 0.15 * float(v)))
+	return SikKit.rock(v)
 
 
 ## 같은 메시를 CHUNK(m) 구역마다 MultiMesh 하나로 모은다(구역마다 따로 그려야 보이는 거리·가려짐이 제대로 든다).

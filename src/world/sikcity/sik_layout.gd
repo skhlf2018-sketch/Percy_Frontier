@@ -402,7 +402,7 @@ func _try_place(p: Vector2, roll: float, kind_roll: float, scale: float, seed_v:
 		elif roll < 0.62:
 			kind = Deco.BUSH
 	elif CLIFFS.has_point(p):
-		if roll < 0.2:
+		if roll < 0.32:
 			kind = Deco.ROCK
 			radius = 2.2
 		elif roll < 0.3:

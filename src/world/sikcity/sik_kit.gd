@@ -95,6 +95,32 @@ static func _make_dolmen(size: int, variant: int) -> Mesh:
 	return b.build().mesh
 
 
+## 바위 덩이(원점 = 땅, 반지름 약 1m, 높이 약 1m): 아래·위가 모두 닫힌 둥근 덩이라 비탈에 놓여도 속이 비어 보이지 않는다.
+## 고인돌과 같은 돌 결·이끼·땅에 묻힌 아랫부분의 흙물.
+static func rock(variant: int) -> Mesh:
+	return _cached("rock:%d" % variant, func() -> Mesh:
+		var b := RigBuilder.new()
+		b.bone(&"root", &"", Vector3.ZERO)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 9100 + variant
+		var seed_off := Vector3(float(variant) * 3.7, 1.3, float(variant) * 1.9)
+		b.section = func(th: float, c: Vector3) -> float:
+			var q := Vector3(cos(th) * 1.5, c.z * 1.2, sin(th) * 1.5) + seed_off
+			return 1.0 + 0.22 * SpeciesModels.noise3(q) + 0.08 * SpeciesModels.noise3(q * 3.2)
+		var paint := func(v: Vector3, n: Vector3, c: Color) -> Color:
+			var col := c * (0.85 + 0.25 * SpeciesModels.noise3(v * 1.9 + seed_off))
+			col = col.darkened(smoothstep(0.08, 0.0, absf(SpeciesModels.noise3(v * 2.8 + seed_off))) * 0.35)
+			var lichen := smoothstep(0.45, 0.9, n.y) * smoothstep(0.15, 0.6, SpeciesModels.noise3(v * 1.3 + seed_off * 0.5))
+			col = col.lerp(Color(0.6, 0.58, 0.4), lichen * 0.5)
+			col = col.lerp(Color(0.22, 0.19, 0.15), smoothstep(0.25, -0.1, v.y) * 0.7)
+			return Color(col, c.a)
+		var h := 0.55 + 0.15 * float(variant % 3)
+		b.ellipsoid(Vector3(0, h * 0.55 - 0.2, 0), Vector3(1.0, h, 1.15) * rng.randf_range(0.9, 1.1), &"root", CreatureMaterials.Kind.STONE,
+			DOLMEN_STONE, DOLMEN_STONE.darkened(0.3), 16, Basis(Vector3.UP, rng.randf() * TAU), paint)
+		b.section = Callable()
+		return b.build().mesh)
+
+
 ## 선돌(멘히르): 바위 기둥(RockKit.pillar)을 높이·굵기별로 나눠 쓴다.
 static func menhir(variant: int) -> Mesh:
 	return _cached("menhir:%d" % variant, func() -> Mesh: return RockKit.pillar(8100 + variant, 2.6 + 0.7 * float(variant % 3),
