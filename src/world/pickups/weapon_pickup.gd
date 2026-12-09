@@ -45,7 +45,8 @@ func _build() -> void:
 	# 무기를 옆으로 눕혀 바닥에 둔다.
 	_model = ViewmodelFactory.build_world(item.base_id, item.rarity)
 	_model.rotation = Vector3(0.0, 0.0, PI * 0.5) if item.is_gun() else Vector3(PI * 0.5, 0.0, 0.0)
-	_model.position = Vector3(0, 0.07, 0)
+	_model.position = Vector3(0, 0.07 * LootMesh.LOOT_SCALE, 0)
+	_model.scale = Vector3.ONE * LootMesh.LOOT_SCALE
 	_add_internal(_model)
 	# 등급 빛기둥: 등급이 높을수록 높고 굵고 밝다(ItemRarity 표).
 	var beam := MeshInstance3D.new()
