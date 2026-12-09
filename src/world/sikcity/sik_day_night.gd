@@ -25,8 +25,8 @@ func _apply() -> void:
 	var night := 1.0 - day
 	var sh := sin(_sun_phase())
 	var dusk := clampf(1.0 - absf(sh) * 4.0, 0.0, 1.0) * clampf(sh * 3.0 + 1.0, 0.0, 1.0)
-	var top := Color(0.3, 0.44, 0.66).lerp(Color(0.02, 0.035, 0.09), night)
-	var horizon := Color(0.86, 0.8, 0.66).lerp(Color(0.07, 0.09, 0.16), night).lerp(Color(1.0, 0.5, 0.25), dusk * 0.7)
+	var top := Color(0.24, 0.42, 0.72).lerp(Color(0.02, 0.035, 0.09), night)
+	var horizon := Color(0.8, 0.8, 0.74).lerp(Color(0.07, 0.09, 0.16), night).lerp(Color(1.0, 0.5, 0.25), dusk * 0.7)
 	sky_material.set_shader_parameter("top_color", top)
 	sky_material.set_shader_parameter("horizon_color", horizon)
 	sky_material.set_shader_parameter("ground_color", horizon.darkened(0.55))
@@ -35,9 +35,9 @@ func _apply() -> void:
 	environment.ambient_light_color = Color(0.72, 0.68, 0.58).lerp(Color(0.2, 0.25, 0.4), night).lerp(Color(0.95, 0.6, 0.45), dusk * 0.3)
 	environment.fog_light_color = horizon
 	var vol := environment.volumetric_fog_enabled
-	environment.fog_density = lerpf(0.0028, 0.004, night) * (0.6 if vol else 1.0)
+	environment.fog_density = lerpf(0.0012, 0.003, night) * (0.6 if vol else 1.0)
 	if vol:
-		environment.volumetric_fog_density = lerpf(0.004, 0.008, night)
+		environment.volumetric_fog_density = lerpf(0.0018, 0.006, night)
 		environment.volumetric_fog_albedo = Color(0.95, 0.9, 0.8)
-	environment.adjustment_saturation = lerpf(0.92, 0.98, day)
+	environment.adjustment_saturation = lerpf(0.98, 1.06, day)
 	environment.adjustment_contrast = 1.05

@@ -575,7 +575,7 @@ static func giant_elk() -> RigBuilder:
 		var bend := base + Vector3(side * 0.55, 0.22, 0.05)
 		b.cone(base, bend, 0.07, &"head", K.HORN, antler, Vector3(0, 0.05, 0), 10, antler.darkened(0.1))
 		var palm := bend + Vector3(side * 0.6, 0.18, 0.1)
-		var basis := Basis.looking_at(Vector3(side, 0.35, 0.15).normalized(), Vector3(0, 0.3, -1.0).normalized())
+		var basis := Basis.looking_at(Vector3(side, 0.45, 0.3).normalized(), Vector3(-side * 0.35, 1.0, -0.35).normalized())
 		b.ellipsoid(palm, Vector3(0.42, 0.05, 0.62), &"head", K.HORN, antler, antler.darkened(0.15), 14, basis)
 		for k in 7:
 			var t := float(k) / 6.0

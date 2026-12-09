@@ -77,7 +77,11 @@ func _on_body_built(rig_node: CreatureRig) -> void:
 	_face.material_override = _face_mat
 	_face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_face.visible = false
-	rig_node.attach_socket(&"face", _face)
+	# 부착점이 자식의 변환을 덮어쓰므로, 크기는 한 단계 아래 노드에 준다.
+	var pivot := Node3D.new()
+	pivot.name = "RedFacePivot"
+	pivot.add_child(_face)
+	rig_node.attach_socket(&"face", pivot)
 	_face_light = OmniLight3D.new()
 	_face_light.name = "RedFaceLight"
 	_face_light.light_color = Color(1.0, 0.2, 0.1)

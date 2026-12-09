@@ -7,6 +7,7 @@ extends Node3D
 ## - 동굴 벼랑의 동굴 입구(깜깜한 바위 굴)
 ## 같은 메시는 MultiMesh 하나로 그리고, 충돌체는 고인돌·선돌·나무 밑동·바위·움집·울타리마다 하나(내비게이션 원본: nav_source 그룹).
 
+const CHUNK := 128.0
 const TREE_END := 520.0
 const ROCK_END := 420.0
 
@@ -89,7 +90,7 @@ func finish() -> void:
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
 		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "Decor_%s" % key.replace(":", "_")
+		mmi.name = "Decor_%s" % key.replace(":", "_").replace("@", "_").replace(",", "_")
 		mmi.multimesh = mm
 		if bt[2] != null:
 			mmi.material_override = bt[2]
@@ -113,10 +114,12 @@ static func _rock(v: int) -> Mesh:
 	return _m("rock:%d" % v, func() -> Mesh: return RockKit.boulder(91 + v, 0.5 + 0.15 * float(v)))
 
 
+## 같은 메시를 CHUNK(m) 구역마다 MultiMesh 하나로 모은다(구역마다 따로 그려야 보이는 거리·가려짐이 제대로 든다).
 func _add(key: String, mesh: Mesh, xf: Transform3D, mat: Material, end: float) -> void:
-	if not _batches.has(key):
-		_batches[key] = [mesh, [], mat, end]
-	((_batches[key] as Array)[1] as Array).append(xf)
+	var ck := "%s@%d,%d" % [key, floori(xf.origin.x / CHUNK), floori(xf.origin.z / CHUNK)]
+	if not _batches.has(ck):
+		_batches[ck] = [mesh, [], mat, end]
+	((_batches[ck] as Array)[1] as Array).append(xf)
 
 
 func _cyl(center: Vector3, radius: float, height: float) -> void:
