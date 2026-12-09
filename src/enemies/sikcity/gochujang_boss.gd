@@ -10,13 +10,18 @@ extends Enemy
 ##    (먹는 장면을 건너뛰지 못한다). 먹는 동안(전조 1.2초 + 먹기 0.4초 + 0.4초, 약 2초)은 공격하지 않는 빈틈이다.
 ##  - 먹은 뒤 얼굴이 새빨개지고(얼굴 덮개·붉은 빛·머리 위 김) 버프는 싸움이 끝날 때까지 간다.
 ##  - "이동속도와 박치기 +N%"는 이동속도 +N%와 박치기 피해 +N%로 넣었다. 박치기 피해 = 기본 × (1 + 공격력) × (1 + 박치기)로
-##    곱이 겹친다(고~추장 ×2.275, 초~고추장 ×3.375 — 기본 박치기 48·52 → 109·175. 보스 앞 Lv 110 체력의 약 15%·23%라 그대로 둔다).
+##    곱이 겹친다(고~추장 ×2.275, 초~고추장 ×3.375 — 사장님이 정한 기본 박치기 150·230 → 약 341·776, 일반 공격 200·300 → 350·675).
 ##  - 공격속도 +N%: 공격의 전조·판정·회복 시간과 재사용 대기가 모두 1/(1+N)로 짧아진다(돌진 거리는 이동속도 버프로 맞춘다).
 ## 두 추장 모두 「박치기」(고개를 숙이고 머리로 들이받는 돌진, 막을 수 없다 — 바위·고인돌에 부딪히면 어지러워한다)를 한다.
 ## 패리는 통하지 않는다(보스 등급). 싸움터 밖에서 한 공격은 무효다(BossRoom: 문이 잠긴 뒤에는 잠긴 창살 안쪽 어디서든 들어간다).
+## 되살아나기(사장님 결정, 초~고추장만): 그 캐릭터가 처음 잡을 때(revive_armed, ChoArena가 켠다) 체력을 다 깎으면 죽지 않고 무릎을 꿇는다
+## (reviving: 무적, 움직이지 않는다). ChoArena가 유령이 마법으로 되살리는 연출을 보여 준 뒤 revive(300,000)으로 다시 일으킨다.
+## 되살아난 뒤에는 필살기를 먹은 상태 그대로 싸운다(본부장 기본값). 싸움이 처음으로 돌아가면 체력·되살아나기도 처음으로 돌아간다.
 
 signal awakened
 signal feasted
+## 체력을 다 깎였지만 되살아나기를 기다린다(revive_armed일 때 한 번)
+signal revive_requested
 
 ## 필살기 수치(사장님 결정): 공격력 · 공격속도 · 이동속도 · 박치기 피해(+비율)
 const BUFFS := {
@@ -40,7 +45,13 @@ var sealed_rects: Array[Rect2] = []
 var room_sealed: bool = false
 var nullified_hits: int = 0
 
+## 처음 잡을 때 한 번 되살아나는지(ChoArena가 켠다) / 쓰러져 되살아나기를 기다리는 중인지 / 되살아났는지
+var revive_armed: bool = false
+var reviving: bool = false
+var revived: bool = false
+
 var _feast_pending: bool = false
+var _orig_data: EnemyData = null
 var _base_damage_mult: float = 1.0
 var _face: MeshInstance3D = null
 var _face_mat: StandardMaterial3D = null
@@ -225,6 +236,14 @@ func reset_fight() -> void:
 		hb.restore_armor()
 	target = null
 	awareness = 0.0
+	if _orig_data:
+		data = _orig_data
+		_orig_data = null
+	hp = data.max_hp
+	reviving = false
+	revived = false
+	if _visual:
+		_visual.rotation.x = 0.0
 	enraged = false
 	feast_started = false
 	_feast_pending = false
@@ -278,12 +297,14 @@ func receive_hit(info: DamageInfo, hurtbox: Hurtbox) -> HitResult:
 		if info.is_from_player() and info.attacker is Player:
 			awaken(info.attacker)
 		return null
+	if reviving:
+		return null
 	return super.receive_hit(info, hurtbox)
 
 
 ## 필살기를 시작하기 전에는 절반 아래로 내려가지 않는다(문턱에서 멈추고 고추장을 먹으러 간다).
 func _apply_damage(amount: float, info: DamageInfo, zone: int) -> void:
-	if dormant or amount <= 0.0 or state == State.DEAD or attack_from_outside(info):
+	if dormant or reviving or amount <= 0.0 or state == State.DEAD or attack_from_outside(info):
 		return
 	if not feast_started:
 		var floor_hp := data.max_hp * FEAST_RATIO - 0.01
@@ -295,9 +316,56 @@ func _apply_damage(amount: float, info: DamageInfo, zone: int) -> void:
 		if not feast_started:
 			_feast_pending = true
 		return
+	if revive_armed and not revived and amount >= hp:
+		_fall_for_revive()
+		return
 	super._apply_damage(amount, info, zone)
 	if state != State.DEAD and not feast_started and health_ratio() <= FEAST_RATIO + 0.0001:
 		_feast_pending = true
+
+
+## 처음 잡을 때: 죽지 않고 무릎을 꿇는다(체력 0, 무적, 움직이지 않는다). 되살리기는 ChoArena가 한다.
+func _fall_for_revive() -> void:
+	hp = 0.0
+	reviving = true
+	if _attack:
+		_end_attack(false)
+	_cooldowns.clear()
+	status.clear_all()
+	velocity = Vector3.ZERO
+	_state_timer = 999.0
+	_set_state(State.STUNNED)
+	Sfx.play_at(&"maw_roar", global_position + Vector3.UP * eye_height, 2.0, 0.6)
+	revive_requested.emit()
+
+
+## 유령의 마법으로 되살아난다: 체력 new_max_hp로 가득 차 다시 일어난다(체력바도 이 값 기준). 필살기를 먹은 상태 그대로다.
+func revive(new_max_hp: float, grace: float = 0.0) -> void:
+	if not reviving or state == State.DEAD:
+		return
+	reviving = false
+	revived = true
+	if _orig_data == null:
+		_orig_data = data
+	var d := data.duplicate() as EnemyData
+	d.max_hp = new_max_hp
+	data = d
+	hp = new_max_hp
+	poise = d.poise
+	feast_started = true
+	_feast_pending = false
+	if not enraged:
+		enraged = true
+		damage_mult = _base_damage_mult * attack_mult()
+	if _visual:
+		_visual.rotation.x = 0.0
+	_spawn_grace = maxf(_spawn_grace, grace)
+	_state_timer = 0.0
+	var p := _find_player()
+	if p and p.alive:
+		target = p
+		last_known_position = p.global_position
+	_set_state(State.CHASE)
 
 
 func _nullify(info: DamageInfo) -> void:
@@ -316,6 +384,9 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if state == State.DEAD:
 		return
+	if reviving and _visual:
+		# 쓰러져 앞으로 고꾸라진 채 되살아나기를 기다린다.
+		_visual.rotation.x = move_toward(_visual.rotation.x, 0.5, delta * 1.5)
 	_void_notice = maxf(0.0, _void_notice - delta)
 	var want := 1.0 if enraged else 0.0
 	if not is_equal_approx(_red, want):
@@ -529,7 +600,7 @@ func _projectile_blast_sound() -> StringName:
 # --- 동작 ---
 
 func _anim_action() -> StringName:
-	if dormant:
+	if dormant or reviving:
 		return &"crouch"
 	return super._anim_action()
 

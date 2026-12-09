@@ -1,11 +1,17 @@
 class_name ChoArena
 extends Node3D
-## 제단 밑 「식#@싯2347..?티」 북쪽 끝 「초~고추장의 둥지」: 6지역 진짜 보스 「고추장고추장 초~고추장」(Lv 150, 체력 52,000)과 싸우는 곳.
+## 제단 밑 「식#@싯2347..?티」 북쪽 끝 「초~고추장의 둥지」: 6지역 진짜 보스 「고추장고추장 초~고추장」(Lv 150, 체력 250,000)과 싸우는 곳.
 ## 사장님 결정(새 흐름): 고~추장을 잡고 고추장 무기를 가방에 넣으면 바닥이 꺼져 제단 밑으로 떨어지고(유령이 무기를 가져간다),
 ## 길을 찾아 이곳에서 초~고추장과 싸운다. 이기면 포탈(식시티 고인돌 제단으로)이 생기고 초고추장 무기가 그 자리에 떨어진다.
 ##  - 초~고추장은 둥지 가운데에 쭈그려 앉아 기다린다. 둥지 안으로 들어서면 깨어나 싸움이 시작되고 문이 통나무 창살로 잠긴다.
 ##    안에 있던 몬스터는 곧바로 흩어져 사라지고, 싸우는 동안 들어온 몬스터도 사라진다. 둥지 밖에서 한 공격은 무효다(BossRoom).
 ##  - 쓰러지거나 둥지를 떠나 LEAVE_TIME이 지나면 싸움이 처음으로 돌아간다(체력 가득, 빨간 얼굴도 되돌아간다).
+##  - 되살아나기(사장님 결정): 아직 초~고추장을 깨지 못한 캐릭터가 처음 체력 250,000을 다 깎으면 죽지 않고, 고추장 무기를 훔쳐 갔던
+##    유령이 마법으로 되살린다(ChoRevive 연출 약 3.6초, 조작 막고 무적). 체력 REVIVE_HP(300,000)로 다시 일어나고, 스포츠카
+##    CAR_COUNT(3)대가 둥지로 달려 들어온다(체력 5,000, 한 번에 30). 본부장 기본값(사장님 확인 필요): 되살아난 초~고추장은 필살기를
+##    먹은 상태 그대로 싸운다 / 스포츠카는 되살아날 때 한 번만 나오고 남아 있어도 초~고추장을 때릴 수 있다 / 초~고추장이 쓰러지면
+##    남은 스포츠카는 사라진다 / 싸움이 처음으로 돌아가면 다시 250,000부터이고 되살아나기도 다시 한다.
+##    되살아난 뒤 쓰러뜨려야 처치 기록·보상·포탈·무기가 나온다.
 ##  - 쓰러뜨리면: 처치 기록·칭호 둘·핵·초고추장·은화(지역 보스 기준, 처음 한 번), 그 자리에 「초~고추장의 고추 대검」,
 ##    둥지 북쪽에 식시티로 돌아가는 포탈(초~고추장을 쓰러뜨린 캐릭터에게만 보인다).
 
@@ -21,6 +27,10 @@ const LEAVE_TIME := 6.0
 const FIRST_KILL_SILVER := 7000
 const TITLE := &"cho_emptier"
 const TITLE_DIPLOMA := &"chapter6_diploma"
+## 되살아난 초~고추장의 체력과 같이 나오는 스포츠카 수(사장님 결정)
+const REVIVE_HP := 300000.0
+const CAR_COUNT := 3
+const CAR_ID := &"sports_car"
 
 var world: RegionWorld
 var player: Player
@@ -34,6 +44,11 @@ var cleared_at_start: int = 0
 var cleared_intruders: int = 0
 ## 식시티로 돌아가는 포탈(초~고추장을 쓰러뜨린 캐릭터에게만 보인다)
 var portal: RegionPortal
+
+## 되살아날 때 나온 스포츠카 / 되살리기 연출 / 되살아난 횟수(테스트용)
+var cars: Array[Enemy] = []
+var revive_scene: ChoRevive = null
+var revive_count: int = 0
 
 var _leave_timer: float = 0.0
 var _sweep: float = 0.0
@@ -84,8 +99,28 @@ func spawn_boss() -> void:
 	boss.home_position = boss.global_position
 	boss.home_yaw = boss.rotation.y
 	boss.reset_physics_interpolation()
+	boss.revive_armed = revive_allowed()
 	boss.died.connect(_on_boss_died)
 	boss.awakened.connect(_on_awakened)
+	boss.revive_requested.connect(_on_revive_requested)
+
+
+## 이번 싸움에서 한 번 되살아나는지: 아직 초~고추장을 깨지 못한 캐릭터만(처음 잡을 때).
+func revive_allowed() -> bool:
+	return not GameState.boss_defeated(BOSS_ID)
+
+
+func is_reviving() -> bool:
+	return revive_scene != null and is_instance_valid(revive_scene) and revive_scene.is_playing()
+
+
+## 살아 있는 스포츠카 수
+func cars_alive() -> int:
+	var n := 0
+	for c in cars:
+		if is_instance_valid(c) and c.is_alive():
+			n += 1
+	return n
 
 
 func active_boss() -> GochujangBoss:
@@ -133,6 +168,14 @@ func boss_bar_state() -> Dictionary:
 	var b := active_boss()
 	var hint := ""
 	var hot := false
+	if b.reviving:
+		return {"name": b.data.display_name, "ratio": b.health_ratio(), "phase": 2,
+			"thresholds": [] as Array[float], "hint": "유령이 쓰러진 초~고추장에게 마법을 건다…!", "hot": true}
+	if b.revived:
+		var left := cars_alive()
+		hint = "유령의 마법으로 되살아났다! 체력 %s%s" % [_num(REVIVE_HP), " · 스포츠카 %d대가 달린다 — 들이받기를 비켜라" % left if left > 0 else ""]
+		return {"name": b.data.display_name, "ratio": b.health_ratio(), "phase": 3,
+			"thresholds": [] as Array[float], "hint": hint, "hot": true}
 	if b.enraged:
 		var d: Dictionary = GochujangBoss.BUFFS[b.data.id]
 		hint = "얼굴이 새빨개졌다! 공격력 +%d%% · 공격속도 +%d%% · 이동속도와 박치기 +%d%% · 머리 위 고추 장식을 노려라" % [
@@ -196,14 +239,14 @@ func _on_awakened() -> void:
 	fight_started.emit()
 
 
-## 둥지 안의 몬스터를 없앤다(초~고추장은 빼고). 드랍·경험치 없이 흩어져 사라진다. 없앤 수를 돌려준다.
+## 둥지 안의 몬스터를 없앤다(초~고추장과 되살아날 때 나온 스포츠카는 빼고). 드랍·경험치 없이 흩어져 사라진다. 없앤 수를 돌려준다.
 func clear_room_monsters() -> int:
 	if not is_inside_tree():
 		return 0
 	var n := 0
 	for e in get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
 		var en := e as Enemy
-		if en == null or en == boss or en.is_queued_for_deletion() or not en.is_alive():
+		if en == null or en == boss or cars.has(en) or en.is_queued_for_deletion() or not en.is_alive():
 			continue
 		if not contains(en.global_position, -0.5):
 			continue
@@ -229,6 +272,10 @@ func _open_gate() -> void:
 ## 싸움을 처음으로: 초~고추장이 둥지 가운데로 돌아가 체력을 다 채운다.
 func reset_fight() -> void:
 	_leave_timer = 0.0
+	_end_revive_scene()
+	remove_cars()
+	if boss and is_instance_valid(boss):
+		boss.revive_armed = revive_allowed()
 	if boss and is_instance_valid(boss) and boss.is_alive():
 		boss.reset_fight()
 	if fighting:
@@ -244,6 +291,8 @@ func reset_if_idle() -> void:
 
 func _on_boss_died(_e: Enemy) -> void:
 	fighting = false
+	_end_revive_scene()
+	remove_cars()
 	_open_gate()
 	var first := GameState.record_boss(BOSS_ID, "defeated")
 	if first:
@@ -265,6 +314,89 @@ func _place_loot(at: Vector2) -> WeaponPickup:
 		GameEvents.notify("%s이(가) %s [%s]을(를) 떨어뜨렸다" % [GameDB.enemy(BOSS_ID).display_name, item.display_name(),
 			item.rarity_name()], GameEvents.NoticeKind.PICKUP)
 	return p
+
+
+# --- 되살아나기(처음 잡을 때 한 번) ---
+
+func _on_revive_requested() -> void:
+	if revive_scene and is_instance_valid(revive_scene):
+		return
+	GameEvents.notify("초~고추장이 쓰러졌다…? 아니, 무언가 다가온다!", GameEvents.NoticeKind.WARNING)
+	revive_scene = ChoRevive.new()
+	revive_scene.start(self, boss, player if player and is_instance_valid(player) else null)
+	revive_scene.revived.connect(revive_now)
+	add_child(revive_scene)
+
+
+## 유령의 마법이 닿는 순간: 체력 300,000으로 일으키고 스포츠카를 부른다. 연출이 남은 동안은 공격하지 않는다.
+func revive_now() -> void:
+	var b := active_boss()
+	if b == null or not b.reviving:
+		return
+	var left := ChoRevive.DURATION - ChoRevive.REVIVE_AT + 0.6
+	b.revive(REVIVE_HP, left)
+	revive_count += 1
+	spawn_cars(left)
+	GameEvents.announce("되살아났다! · %s" % b.data.display_name,
+		"유령의 마법 · 체력 %s · 어디선가 스포츠카 %d대가 달려왔다!" % [_num(REVIVE_HP), CAR_COUNT], GameEvents.AnnounceKind.SYSTEM)
+
+
+## 스포츠카를 둥지 네 귀퉁이 쪽에서 가운데를 보게 세운다(레벨은 보스와 같은 150).
+func spawn_cars(grace: float = 0.0) -> void:
+	remove_cars()
+	var r := rect.grow(-INSIDE_INSET - 3.0)
+	var spots: Array[Vector2] = [Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y),
+		Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y)]
+	for i in CAR_COUNT:
+		var car := EnemyBody.create(CAR_ID)
+		if car == null:
+			continue
+		if car is SportsCar:
+			(car as SportsCar).room_rect = rect.grow(-INSIDE_INSET)
+		add_child(car)
+		var at := spots[i % spots.size()]
+		var pos := Vector3(at.x, center.y, at.y)
+		if world:
+			pos = world.ground_point(at) + Vector3.UP * 0.1
+		car.global_position = pos
+		var to := center - pos
+		car.rotation.y = atan2(-to.x, -to.z)
+		car.home_position = pos
+		car.home_yaw = car.rotation.y
+		car.reset_physics_interpolation()
+		car._spawn_grace = maxf(car._spawn_grace, grace)
+		if player and is_instance_valid(player) and player.alive:
+			car.alert(player)
+		cars.append(car)
+		CombatFx.impact(car, pos + Vector3.UP, Color(1.0, 0.4, 0.2), 0.8, 0.5)
+	Sfx.play_at(&"overheat", center + Vector3.UP, 6.0, 1.5)
+
+
+## 남은 스포츠카를 없앤다(드랍·경험치 없이).
+func remove_cars() -> void:
+	for c in cars:
+		if is_instance_valid(c) and not c.is_queued_for_deletion():
+			if c.is_alive() and c.is_inside_tree():
+				CombatFx.impact(c, c.global_position + Vector3.UP, Color(0.8, 0.75, 0.6), 0.6, 0.4)
+			c.queue_free()
+	cars.clear()
+
+
+func _end_revive_scene() -> void:
+	if revive_scene and is_instance_valid(revive_scene):
+		revive_scene._finish()
+	revive_scene = null
+
+
+static func _num(v: float) -> String:
+	var s := str(roundi(v))
+	var out := ""
+	var n := s.length()
+	for i in n:
+		out += s[i]
+		if (n - i - 1) % 3 == 0 and i < n - 1:
+			out += ","
+	return out
 
 
 ## 최초 처치 확정 보상: 초~고추장의 핵, 초고추장 세 병, 은화, 칭호 둘(무기는 그 자리에 떨어진다 — _place_loot)

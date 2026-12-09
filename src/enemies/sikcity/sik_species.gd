@@ -24,6 +24,8 @@ const ALL: Array[StringName] = [&"spear_warrior", &"sling_hunter", &"drum_shaman
 ## 부하 보스(진짜 보스가 아니다)와 지역 보스
 const SUB_BOSS := &"gochu_chief"
 const BOSS := &"cho_gochujang"
+## 초~고추장이 처음 되살아날 때 같이 나오는 스포츠카(보스 소환수, 카탈로그 종이 아니다)
+const SPORTS_CAR := &"sports_car"
 
 ## 내보내기 빌드에서도 빠지지 않도록 preload로 적는다.
 const ENEMIES := [
@@ -40,6 +42,7 @@ const ENEMIES := [
 	preload("res://data/enemies/tri_horn.tres"),
 	preload("res://data/enemies/club_tail.tres"),
 	preload("res://data/enemies/long_neck.tres"),
+	preload("res://data/enemies/sports_car.tres"),
 ]
 
 const PLANS := {
@@ -172,6 +175,16 @@ const PLANS := {
 			["HeadHurtbox", N, 1.2, "머리", ["sphere", 0.26], &"head", {}],
 			["BodyHurtbox", N, 1.0, "몸통", ["capsule", 0.58, 1.75], Vector3(0, 2.05, 0), {}],
 			["LegsHurtbox", N, 0.8, "다리", ["box", Vector3(0.95, 1.6, 0.6)], Vector3(0, 0.8, 0), {}],
+		],
+	},
+	# 스포츠카: 네 바퀴 위의 낮고 납작한 몸(굴러간다). 약점은 뒤의 뜨거운 배기구.
+	&"sports_car": {
+		"script": "res://src/enemies/sikcity/sports_car.gd", "data": "res://data/enemies/sports_car.tres",
+		"body": B.STATIC, "leg": 0.4, "run": 9.0, "collision": [0.95, 1.9, 0.95], "eye": 1.0,
+		"hurtboxes": [
+			["ExhaustHurtbox", W, 2.2, "뜨거운 배기구", ["box", Vector3(0.9, 0.3, 0.3)], &"exhaust", {}],
+			["CabinHurtbox", N, 1.1, "유리 지붕", ["box", Vector3(1.3, 0.45, 1.6)], &"cabin", {}],
+			["BodyHurtbox", N, 1.0, "차체", ["box", Vector3(1.95, 0.7, 4.3)], &"chassis", {}],
 		],
 	},
 }

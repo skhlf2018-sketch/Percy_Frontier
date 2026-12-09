@@ -606,8 +606,8 @@ func _check_sikcity(game: Node) -> void:
 			_failures.append("제단 밑 공룡 %s가 Lv 130~135가 아닙니다(Lv %d)" % [d.id, d.level])
 	var den: Node = deep.get("arena")
 	var cho: Node = den.get("boss") if den else null
-	if cho == null or int(cho.get("data").level) != 150 or absf(float(cho.get("data").max_hp) - 52000.0) > 0.5:
-		_failures.append("제단 밑 둥지에 「고추장고추장 초~고추장」(Lv 150, 체력 52,000)이 없습니다")
+	if cho == null or int(cho.get("data").level) != 150 or absf(float(cho.get("data").max_hp) - 250000.0) > 0.5:
+		_failures.append("제단 밑 둥지에 「고추장고추장 초~고추장」(Lv 150, 체력 250,000)이 없습니다")
 		return
 	if deep.boss_marker() == Vector2.INF:
 		_failures.append("제단 밑에서 해골 표식이 초~고추장을 가리키지 않습니다")
@@ -620,15 +620,48 @@ func _check_sikcity(game: Node) -> void:
 			break
 	if not den.fighting or not den.is_gate_locked():
 		_failures.append("둥지에 들어가도 초~고추장과의 싸움이 시작되지 않았거나 문이 잠기지 않았습니다")
+	# 처음 잡을 때: 체력을 다 깎으면 유령이 되살린다(체력 300,000 + 스포츠카 3대, 체력 5,000·한 번에 30).
+	cho.set("feast_started", true)
+	var big := float(cho.get("data").max_hp) * 2.0
+	var dmg_script: GDScript = load("res://src/core/combat/damage_info.gd")
+	var hb_script: GDScript = load("res://src/core/combat/hurtbox.gd")
+	var gun_kind: int = int((dmg_script.get_script_constant_map()["Kind"] as Dictionary)["GUN"])
+	var normal_zone: int = int((hb_script.get_script_constant_map()["Zone"] as Dictionary)["NORMAL"])
+	cho.call("_apply_damage", big, dmg_script.call("create", big, gun_kind, p), normal_zone)
+	if not cho.is_alive() or not bool(cho.get("reviving")):
+		_failures.append("초~고추장을 처음 쓰러뜨렸는데 되살아나기(유령 연출)가 시작되지 않았습니다")
+	else:
+		for i in 300:
+			await _frames(1)
+			p.stats.hp = p.stats.max_hp
+			if bool(cho.get("revived")) and not bool(p.get("story_lock")):
+				break
+		var cars: Array = den.get("cars")
+		if not bool(cho.get("revived")) or absf(float(cho.get("data").max_hp) - 300000.0) > 0.5 or absf(cho.health_ratio() - 1.0) > 0.001:
+			_failures.append("유령이 초~고추장을 체력 300,000으로 되살리지 않았습니다")
+		elif int(den.cars_alive()) != 3:
+			_failures.append("되살아날 때 스포츠카 3대가 나오지 않았습니다(%d)" % int(den.cars_alive()))
+		elif bool(p.get("story_lock")) or not p.input_enabled:
+			_failures.append("되살리기 연출이 끝났는데 조작이 막혀 있습니다")
+		else:
+			for c: Node in cars:
+				var cd: Resource = c.get("data")
+				if absf(float(cd.max_hp) - 5000.0) > 0.5:
+					_failures.append("스포츠카 체력이 5,000이 아닙니다(%s)" % cd.max_hp)
+				for a: Resource in cd.attacks:
+					if absf(float(a.damage) * float(c.get("damage_mult")) - 30.0) > 0.01:
+						_failures.append("스포츠카 공격이 한 번에 30이 아닙니다(%s)" % a.id)
 	p.global_position = den.gate_center + Vector3(0, 0.3, 20.0)
 	p.reset_physics_interpolation()
 	den.reset_fight()
 	await _frames(4)
 	if den.fighting or den.is_gate_locked() or not cho.is_alive():
 		_failures.append("둥지 싸움이 처음으로 돌아가지 않았습니다")
+	elif absf(float(cho.get("data").max_hp) - 250000.0) > 0.5 or int(den.cars_alive()) != 0 or not bool(cho.get("revive_armed")):
+		_failures.append("둥지 싸움을 되돌렸는데 초~고추장이 250,000·되살아나기 전으로 돌아가지 않았거나 스포츠카가 남았습니다")
 	else:
 		print("식시티 점검: 식시티 포탈, 공명 장치 창, 움집 마을, 고인돌 제단(문 잠김), 고~추장 필살기 수치·문턱, 고추장 무기 → 꺼지는 바닥·유령,",
-			" 제단 밑 공룡 Lv 130~135, 둥지의 초~고추장 싸움·되돌리기")
+			" 제단 밑 공룡 Lv 130~135, 둥지의 초~고추장 싸움(250,000)·유령의 되살리기(300,000·스포츠카 3대)·되돌리기")
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:
