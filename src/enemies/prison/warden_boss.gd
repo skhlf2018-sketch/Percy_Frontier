@@ -451,7 +451,9 @@ func _update_light(delta: float) -> void:
 		want = Vector3(p.global_position.x, 0.0, p.global_position.z)
 	light_at = light_at.move_toward(want, LIGHT_SPEED * (ENRAGE_MOVE if enraged else 1.0) * delta)
 	var lamp := global_position + Vector3(0, eye_height + 0.4, 0)
-	_spot.global_transform = Transform3D(Basis.looking_at((light_at - lamp).normalized(), Vector3.UP), lamp)
+	var dir := (light_at - lamp).normalized()
+	if dir.length_squared() > 0.5:
+		_spot.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.BACK), lamp)
 	_spot.light_energy = 14.0
 	_disk.visible = true
 	_disk.global_position = light_at + Vector3.UP * 0.05

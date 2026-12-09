@@ -198,11 +198,15 @@ func _update_mark() -> void:
 
 ## 들켰다: 호루라기(감시견은 짖기)로 경보를 울린다.
 func _on_alerted() -> void:
-	if is_sniffer():
-		Sfx.play_at(&"dog_bark", global_position + Vector3.UP * eye_height, 4.0, 1.0)
-	else:
-		Sfx.play_at(&"goblin_whistle", global_position + Vector3.UP * eye_height, 2.0, 1.25)
 	var al := _alarm()
+	if not (al and al.is_active()) or is_sniffer():
+		if is_sniffer():
+			Sfx.play_at(&"dog_bark", global_position + Vector3.UP * eye_height, 4.0, 1.0)
+		else:
+			Sfx.play_at(&"goblin_whistle", global_position + Vector3.UP * eye_height, 2.0, 1.25)
+	# 보스(교도관 대표)가 부른 교도관과 광장 안의 싸움은 경보를 울리지 않는다(광장은 대표와의 싸움).
+	if summoned or (target and PrisonLayout.in_arena(Vector2(target.global_position.x, target.global_position.z), 2.0)):
+		return
 	if al and target:
 		al.raise(global_position, "%s에게 들켰다! 교도관들이 몰려온다 — 숨거나 멀리 달아나라" % data.display_name)
 

@@ -219,6 +219,10 @@ func _process(delta: float) -> void:
 	if player == null or not is_instance_valid(player) or not player.alive:
 		calm(true)
 		return
+	# 정문 앞 광장 안: 이제부터는 교도관 대표와의 싸움(경보는 그친다)
+	if PrisonLayout.in_arena(Vector2(player.global_position.x, player.global_position.z), -1.0):
+		calm(true)
+		return
 	if forced or player_spotted():
 		calm_left = CALM_TIME
 	else:

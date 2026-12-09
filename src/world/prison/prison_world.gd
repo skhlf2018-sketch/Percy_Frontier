@@ -52,6 +52,8 @@ var _intro_pending: bool = false
 var _intro_layer: CanvasLayer
 var _intro_t: float = -1.0
 var _heart: float = 0.0
+var _was_hidden: bool = false
+var _hide_notices: int = 0
 var _ambient: float = 8.0
 var _rng := RandomNumberGenerator.new()
 
@@ -250,7 +252,7 @@ func _build_rooms() -> void:
 	b.box(Vector3(counter.x, 0.55, counter.y), Vector3(10.0, 1.1, 0.9), Color(0.55, 0.56, 0.57))
 	_shape(_body, Vector3(counter.x, 0.55, counter.y), Vector3(10.0, 1.1, 0.9))
 	# 작업장: 기계(프레스)와 쌓인 상자, 작업대
-	var spots := [[Vector2i(8, 13), Vector2(0, 0), Vector3(2.2, 2.0, 1.6)], [Vector2i(10, 15), Vector2(0, 0), Vector3(2.4, 1.6, 1.4)],
+	var spots := [[Vector2i(8, 13), Vector2(0, 0), Vector3(2.2, 2.0, 1.6)], [Vector2i(10, 15), Vector2(0, 2.2), Vector3(2.4, 1.6, 1.4)],
 		[Vector2i(12, 13), Vector2(-1.0, 1.0), Vector3(1.4, 1.4, 1.4)], [Vector2i(9, 15), Vector2(1.5, -1.0), Vector3(1.2, 2.4, 1.2)],
 		[Vector2i(11, 15), Vector2(1.0, 1.0), Vector3(3.0, 0.9, 1.2)], [Vector2i(13, 14), Vector2(0.5, 0.0), Vector3(1.2, 1.2, 1.2)]]
 	for s: Array in spots:
@@ -261,7 +263,7 @@ func _build_rooms() -> void:
 		_shape(_body, Vector3(at.x, size.y * 0.5, at.y), size)
 	# 마당: 쌓인 나무 상자·낡은 수레(엄폐물)
 	for s: Array in [[Vector2i(4, 10), Vector3(2.0, 1.4, 2.0)], [Vector2i(9, 9), Vector3(3.0, 1.2, 1.6)], [Vector2i(11, 11), Vector3(1.6, 1.8, 1.6)],
-			[Vector2i(6, 8), Vector3(2.4, 1.0, 1.4)], [Vector2i(2, 11), Vector3(1.6, 1.6, 1.6)]]:
+			[Vector2i(5, 8), Vector3(2.4, 1.0, 1.4)], [Vector2i(2, 11), Vector3(1.6, 1.6, 1.6)]]:
 		var at := PrisonLayout.cell_center(s[0])
 		var size: Vector3 = s[1]
 		b.box(Vector3(at.x, size.y * 0.5, at.y), size, Color(0.4, 0.3, 0.2).darkened(_rng.randf() * 0.2))
@@ -831,6 +833,14 @@ func track_player(player: Player) -> void:
 		and not GameState.boss_defeated(RegionDB.boss_of(RegionDB.PRISON))
 	if on_road != alarm.forced:
 		alarm.set_forced(on_road)
+	# 숨을 곳에 들어가면 짧게 알려 준다(처음 몇 번만).
+	var hidden := player.alive and PrisonGuard.player_hidden(player)
+	if hidden and not _was_hidden and _hide_notices < 4:
+		_hide_notices += 1
+		var k := PrisonLayout.hide_kind_at(p)
+		GameEvents.notify("숨었다 — 교도관의 손전등에 보이지 않는다%s" % (" (웅크리고 있는 동안)" if k == 2 else ""),
+			GameEvents.NoticeKind.INFO)
+	_was_hidden = hidden
 	_area_timer -= get_process_delta_time()
 	if _area_timer <= 0.0:
 		_area_timer = 0.4
