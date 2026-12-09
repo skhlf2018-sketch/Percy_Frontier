@@ -25,6 +25,8 @@ const CHASE_SPEED_RATIO := 0.96
 const CATCH_RANGE := 1.3
 ## 모퉁이 추격자가 환기구·은신처 앞에서 포기할 때까지(초)
 const VENT_GIVE_UP := 2.5
+## 세비에서 살아난(붙잡혀 감방으로 끌려온) 직후 들키지 않는 동안 플레이어에 붙는 표시(PrisonWorld가 붙이고 뗀다)
+const RESPAWN_GRACE_META := &"prison_respawn_grace"
 ## 넘어져 누워 있는 시간과 일어난 뒤 멍한 시간(이동안 보지도 듣지도 않는다)
 const TRIP_DOWN := 3.5
 const TRIP_DAZE := 5.0
@@ -161,8 +163,13 @@ static func player_hidden(p: Player) -> bool:
 	return k == 1 or (k == 2 and p.crouching)
 
 
+## 살아난 직후 몇 초인지(사장님 결정: 이동안은 교도관·탐조등에 들키지 않는다)
+static func in_respawn_grace(p: Player) -> bool:
+	return p != null and is_instance_valid(p) and p.has_meta(RESPAWN_GRACE_META)
+
+
 func can_see(p: Player) -> bool:
-	if p == null or not p.alive or p.is_concealed():
+	if p == null or not p.alive or p.is_concealed() or in_respawn_grace(p):
 		return false
 	var eye := global_position + Vector3.UP * eye_height
 	var point := p.get_chest_position()

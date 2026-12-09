@@ -19,6 +19,8 @@ const MAP_PX := 0.5
 const RESPAWN_DISTANCE := 30.0
 const SHORTCUT_FLAG := &"prison_shortcut_open"
 const INTRO_FLAG := &"prison_intro_seen"
+## 살아난(붙잡혀 감방으로 끌려온) 직후 교도관·탐조등에 들키지 않는 시간(사장님 결정: 배수구 그늘에서 살아나자마자 들키지 않게)
+const RESPAWN_GRACE := 5.0
 const WALL_LOW := Color(0.2, 0.26, 0.25)
 const WALL_HIGH := Color(0.5, 0.52, 0.5)
 const OUTER_WALL := Color(0.36, 0.36, 0.37)
@@ -59,6 +61,9 @@ var _was_hidden: bool = false
 var _hide_notices: int = 0
 var _ambient: float = 8.0
 var _rng := RandomNumberGenerator.new()
+var _was_alive: bool = true
+## 살아난 직후 들키지 않는 남은 시간
+var respawn_grace_left: float = 0.0
 
 
 func _ready() -> void:
@@ -875,6 +880,9 @@ func reset_all_encounters() -> void:
 
 
 func on_leave() -> void:
+	respawn_grace_left = 0.0
+	if _player and is_instance_valid(_player) and _player.has_meta(PrisonGuard.RESPAWN_GRACE_META):
+		_player.remove_meta(PrisonGuard.RESPAWN_GRACE_META)
 	if chase:
 		chase.reset()
 	if alarm:
@@ -904,10 +912,26 @@ func on_player_caught(_by: Enemy) -> void:
 	_player.velocity = Vector3.ZERO
 	_player.reset_physics_interpolation()
 	_was_hidden = false
+	_start_respawn_grace()
 	_start_caught_fade()
 	Sfx.play(&"cell_clang", -2.0, 0.6)
 	GameEvents.announce("붙잡혔다", "감방으로 끌려왔다 — 가방과 경험치는 그대로다. 다시 빠져나가라",
 		GameEvents.AnnounceKind.SYSTEM)
+
+
+## 살아난 직후 몇 초 동안 들키지 않게 한다(PrisonGuard.in_respawn_grace).
+func _start_respawn_grace() -> void:
+	respawn_grace_left = RESPAWN_GRACE
+	if _player and is_instance_valid(_player):
+		_player.set_meta(PrisonGuard.RESPAWN_GRACE_META, true)
+
+
+func _tick_respawn_grace(delta: float) -> void:
+	if respawn_grace_left <= 0.0:
+		return
+	respawn_grace_left = maxf(0.0, respawn_grace_left - delta)
+	if respawn_grace_left <= 0.0 and _player and is_instance_valid(_player):
+		_player.remove_meta(PrisonGuard.RESPAWN_GRACE_META)
 
 
 func _start_caught_fade() -> void:
@@ -947,6 +971,11 @@ func track_player(player: Player) -> void:
 	if _intro_pending:
 		_intro_pending = false
 		_start_intro()
+	# 죽었다가 살아났다: 몇 초 동안 들키지 않는다.
+	if player.alive and not _was_alive:
+		_start_respawn_grace()
+	_was_alive = player.alive
+	_tick_respawn_grace(get_process_delta_time())
 	var p := Vector2(player.global_position.x, player.global_position.z)
 	# 마지막 달리기: 정문 길에서는 경보가 울린 채 풀리지 않는다(대표를 쓰러뜨리기 전).
 	var on_road := PrisonLayout.kind_at(PrisonLayout.cell_at(p)) == "R" and player.alive \

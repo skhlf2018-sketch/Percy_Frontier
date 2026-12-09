@@ -272,3 +272,63 @@ func test_chaser_vanishes_in_boss_room_and_gives_up_in_vent() -> void:
 	assert_null(pr.chase.chaser, "보스방에 들어가면 추격자는 사라진다")
 	await wait_frames(2)
 	assert_false(is_instance_valid(c2))
+
+
+# --- 경보는 들킨 곳 둘레만, 살아난 직후 몇 초는 안 들킨다(사장님 결정) ---
+
+func _idle_guard(at: Vector2, yaw: float = 0.0) -> PrisonGuard:
+	var g := EnemyBody.create(&"patrol_guard") as PrisonGuard
+	game.prison.add_child(g)
+	_put(g, at)
+	g.rotation.y = yaw
+	g.home_position = g.global_position
+	return g
+
+
+func test_alarm_calls_only_guards_near_the_spot() -> void:
+	await _start()
+	var pr := game.prison
+	_put(game.player, PrisonLayout.cell_center(Vector2i(1, 9)))
+	# 들킨 곳에서 30m(부른다) / 60m(안 부른다, 하지만 30m 교도관에게서는 30m)
+	var near := _idle_guard(PrisonLayout.cell_center(Vector2i(6, 9)))
+	var far := _idle_guard(PrisonLayout.cell_center(Vector2i(11, 9)))
+	await wait_physics_frames(2)
+	pr.alarm.raise(game.player.global_position, "시험")
+	await wait_physics_frames(2)
+	assert_true(near.is_engaged(), "들킨 곳 둘레의 교도관은 몰려온다")
+	assert_false(far.is_engaged(), "불려 온 교도관이 경보를 또 울려 멀리까지 번지지 않는다")
+	# 지원 교도관이 들어와 알아채도 그 문 둘레를 또 부르지 않는다.
+	var by_door := _idle_guard(PrisonLayout.cell_center(Vector2i(3, 13)))
+	_put(game.player, PrisonLayout.cell_center(Vector2i(3, 9)))
+	await wait_physics_frames(2)
+	var r := pr.alarm.reinforce()
+	assert_not_null(r)
+	assert_false(by_door.is_engaged(), "지원 교도관이 알아채도 문 둘레 교도관을 또 부르지 않는다")
+
+
+func test_respawn_grace_unseen_for_a_few_seconds() -> void:
+	await _start()
+	var pr := game.prison
+	# 감방 복도: 서쪽을 보는 순찰 교도관(움직이지 않게 멈춰 둔다)과 그 앞 6m의 플레이어
+	var g := _idle_guard(PrisonLayout.cell_center(Vector2i(5, 17)), PI * 0.5)
+	g.process_mode = Node.PROCESS_MODE_DISABLED
+	var front := PrisonLayout.cell_center(Vector2i(4, 17))
+	_put(game.player, front)
+	await wait_physics_frames(2)
+	assert_true(g.can_see(game.player), "평소에는 손전등 앞에서 보인다")
+	game.player.stats.take_damage(99999999.0)
+	await wait_seconds(0.5)
+	await wait_seconds(Game.RESPAWN_DELAY)
+	assert_true(game.player.alive)
+	await wait_physics_frames(2)
+	assert_true(PrisonGuard.in_respawn_grace(game.player), "살아난 직후")
+	_put(game.player, front)
+	await wait_physics_frames(1)
+	assert_false(g.can_see(game.player), "살아난 직후 몇 초는 손전등 앞에서도 안 들킨다")
+	var sl := pr.searchlights[0]
+	_put(game.player, Vector2(sl.beam_at.x, sl.beam_at.z))
+	assert_false(sl.covers(game.player), "탐조등에도 안 걸린다")
+	_put(game.player, front)
+	await wait_seconds(PrisonWorld.RESPAWN_GRACE)
+	assert_false(PrisonGuard.in_respawn_grace(game.player), "몇 초 뒤에는 끝난다")
+	assert_true(g.can_see(game.player), "그 뒤로는 다시 들킨다")
