@@ -251,9 +251,10 @@ func _build_rooms() -> void:
 			for s: float in [-0.85, 0.85]:
 				b.box(Vector3(a.x, 0.45, a.y + s), Vector3(3.4, 0.06, 0.32), Color(0.4, 0.38, 0.35))
 			_shape(_body, Vector3(a.x, 0.4, a.y), Vector3(3.6, 0.8, 1.0))
-	var counter := PrisonLayout.cell_center(Vector2i(3, 13)) + Vector2(0, -2.2)
-	b.box(Vector3(counter.x, 0.55, counter.y), Vector3(10.0, 1.1, 0.9), Color(0.55, 0.56, 0.57))
-	_shape(_body, Vector3(counter.x, 0.55, counter.y), Vector3(10.0, 1.1, 0.9))
+	# 배식대: 북쪽 벽 서쪽(식당 북쪽 문 (3, 12)의 너비 -27~-21을 막지 않는다).
+	var counter := PrisonLayout.cell_center(Vector2i(1, 13)) + Vector2(2.0, -2.2)
+	b.box(Vector3(counter.x, 0.55, counter.y), Vector3(9.0, 1.1, 0.9), Color(0.55, 0.56, 0.57))
+	_shape(_body, Vector3(counter.x, 0.55, counter.y), Vector3(9.0, 1.1, 0.9))
 	# 작업장: 기계(프레스)와 쌓인 상자, 작업대
 	var spots := [[Vector2i(8, 13), Vector2(0, 0), Vector3(2.2, 2.0, 1.6)], [Vector2i(10, 15), Vector2(0, 2.2), Vector3(2.4, 1.6, 1.4)],
 		[Vector2i(12, 13), Vector2(-1.0, 1.0), Vector3(1.4, 1.4, 1.4)], [Vector2i(9, 15), Vector2(1.5, -1.0), Vector3(1.2, 2.4, 1.2)],
