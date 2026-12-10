@@ -199,3 +199,30 @@ func test_end_region_weapons() -> void:
 	for entry in pool:
 		assert_false(entry.contains("rainbow_mallet") or entry.contains("blood_dagger") or entry.contains("maw_fang"),
 			"드롭 전용 기본 무기는 끝 지역 후보에 넣지 않는다: %s" % entry)
+
+
+## 보통 몬스터의 무기 등급 확률(사장님 결정): 일반 50 · 초일반 29.76 · 레어 10 · 에픽 5 · 전설 2.5 · 신화 1.9 · 유니크 0.5 ·
+## 울트라 0.2 · 슈퍼 0.09 · meme 0.05. 개발자·해커·ROYAL·GOD는 나오지 않는다.
+func test_common_tier_weights_set_by_owner() -> void:
+	var want := {ItemRarity.Tier.STANDARD: 50.0, ItemRarity.Tier.IMPROVED: 29.76, ItemRarity.Tier.RARE: 10.0, ItemRarity.Tier.EPIC: 5.0,
+		ItemRarity.Tier.LEGENDARY: 2.5, ItemRarity.Tier.MYTHIC: 1.9, ItemRarity.Tier.UNIQUE: 0.5, ItemRarity.Tier.ULTRA: 0.2,
+		ItemRarity.Tier.SUPER: 0.09, ItemRarity.Tier.DEVELOPER: 0.0, ItemRarity.Tier.HACKER: 0.0, ItemRarity.Tier.MEME: 0.05}
+	assert_eq(WeaponDrops.TIERS_COMMON.size(), 12)
+	var sum := 0.0
+	for w in WeaponDrops.TIERS_COMMON:
+		sum += w
+	assert_near(sum, 100.0, 0.0001, "합이 딱 100%")
+	for t: int in want:
+		assert_near(WeaponDrops.TIERS_COMMON[t], float(want[t]), 0.0001, ItemRarity.tier_name(t))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var counts := {}
+	var n := 200000
+	for i in n:
+		var t := WeaponDrops.roll_tier(WeaponDrops.TIERS_COMMON, rng)
+		counts[t] = int(counts.get(t, 0)) + 1
+	assert_false(counts.has(ItemRarity.Tier.DEVELOPER) or counts.has(ItemRarity.Tier.HACKER), "개발자·해커는 안 나온다")
+	assert_between(float(counts.get(ItemRarity.Tier.STANDARD, 0)) / n, 0.49, 0.51, "일반 약 50%")
+	assert_between(float(counts.get(ItemRarity.Tier.LEGENDARY, 0)) / n, 0.022, 0.028, "전설 약 2.5%")
+	assert_between(float(counts.get(ItemRarity.Tier.MYTHIC, 0)) / n, 0.016, 0.022, "신화 약 1.9%")
+	assert_gt(int(counts.get(ItemRarity.Tier.MEME, 0)), 0, "meme도 아주 드물게 나온다")
