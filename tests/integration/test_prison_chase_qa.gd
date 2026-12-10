@@ -96,11 +96,11 @@ func _flat(p: Node3D) -> Vector2:
 ## 큰길(감방 복도 → 식당 → 마당 → 정문 길 → 철문 앞): test_prison_walk와 같은 길
 func _main_road() -> Array:
 	var s := PrisonLayout.cell_center(PrisonLayout.START)
-	return [Vector2(s.x - 0.4, s.y), Vector2(s.x - 0.4, s.y - 3.8), _cc(Vector2i(6, 19)), _cc(Vector2i(7, 19)),
+	var gap := PrisonLayout.cell_gap_point(PrisonLayout.START)
+	return [Vector2(gap.x, s.y), Vector2(gap.x, gap.y - 0.8), _cc(Vector2i(6, 19)), _cc(Vector2i(7, 19)),
 		_cc(Vector2i(7, 18)), _cc(Vector2i(7, 17)), _cc(Vector2i(3, 17)), _cc(Vector2i(3, 16)), _cc(Vector2i(3, 15)),
 		_cc(Vector2i(3, 14)), _cc(Vector2i(3, 13), Vector2(0, 1.0)), _cc(Vector2i(3, 12)), _cc(Vector2i(3, 11)),
-		Vector2(-24, -9), _cc(Vector2i(1, 8)), _cc(Vector2i(1, 7)), _cc(Vector2i(1, 6)), _cc(Vector2i(4, 6)),
-		PrisonLayout.cell_center(PrisonLayout.GATE_FRONT)]
+		_cc(Vector2i(5, 11)), _cc(Vector2i(7, 11)), _cc(Vector2i(7, 9)), PrisonLayout.cell_center(PrisonLayout.GATE_FRONT)]
 
 
 ## 길 위의 몸통(캡슐)이 벽·가구와 겹치지 않는지
@@ -327,7 +327,7 @@ func test_qa_four_corners_run_through() -> void:
 		var goals: Array = [PrisonLayout.cell_center(exit_cell) + dir * 3.0, PrisonLayout.cell_center(exit_cell) + dir * 6.0 + dir * 6.0]
 		if i == 2:
 			# 작업장 문 앞 마당에는 상자가 있다: 걷기 시험의 길(마당 상자를 비켜 간다)로 달린다.
-			goals = [Vector2(26, 5), Vector2(18, 0), Vector2(6, -3)]
+			goals = [Vector2(30.0, 2.0), _cc(Vector2i(10, 10)), _cc(Vector2i(10, 9))]
 		var bursts_before := pr.chase.burst_count
 		var r := await _run(goals, {"sprint": true, "timeout": 6.0})
 		# 달리기를 멈추고 추격자가 쫓아오는 것을 본다(안 멈추면 곧 붙잡히지만 여기서는 이어 달리지 않는다).

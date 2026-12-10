@@ -50,6 +50,7 @@ func _start() -> void:
 		sl.process_mode = Node.PROCESS_MODE_DISABLED
 	game.prison.arena.process_mode = Node.PROCESS_MODE_DISABLED
 	game.prison.chase.enabled = false
+	game.prison.rush.enabled = false
 	game.player.story_lock = true
 	await wait_frames(2)
 
@@ -109,11 +110,17 @@ func _route(label: String, points: Array, crouch_from: int = -1, crouch_to: int 
 
 func _from_cell_to_corridor() -> Array:
 	var s := PrisonLayout.cell_center(PrisonLayout.START)
-	# 휘어진 창살 틈은 감방 가운데에서 서쪽으로 0.4m, 북쪽 창살 줄은 가운데에서 3m 위.
-	return [Vector2(s.x - 0.4, s.y), Vector2(s.x - 0.4, s.y - 3.8), _cc(Vector2i(6, 19)), _cc(Vector2i(7, 19))]
+	# 휘어진 창살 틈(PrisonLayout.cell_gap_point)을 지나 복도로 나간다.
+	var gap := PrisonLayout.cell_gap_point(PrisonLayout.START)
+	return [Vector2(gap.x, s.y), Vector2(gap.x, gap.y - 0.8), _cc(Vector2i(6, 19)), _cc(Vector2i(7, 19))]
 
 
-## 큰길: 감방 복도 → 식당 → (식당 북쪽 문) → 마당 → 정문 길 → 철문 앞
+## 처음 6m 칸 기준으로 적은 자리를 지금 칸 크기에 맞춘다.
+func _k(v: Vector2) -> Vector2:
+	return v * PrisonLayout.SCALE
+
+
+## 큰길: 감방 복도 → 식당 → (식당 북쪽 문) → 마당 → 곧은 정문 길 → 철문 앞
 func test_walk_main_road_cell_to_gate() -> void:
 	await _start()
 	var s := PrisonLayout.cell_center(PrisonLayout.START)
@@ -122,8 +129,7 @@ func test_walk_main_road_cell_to_gate() -> void:
 	var pts: Array = _from_cell_to_corridor()
 	pts.append_array([_cc(Vector2i(7, 18)), _cc(Vector2i(7, 17)), _cc(Vector2i(3, 17)), _cc(Vector2i(3, 16)), _cc(Vector2i(3, 15)),
 		_cc(Vector2i(3, 14)), _cc(Vector2i(3, 13), Vector2(0, 1.0)), _cc(Vector2i(3, 12)), _cc(Vector2i(3, 11)),
-		Vector2(-24, -9), _cc(Vector2i(1, 8)), _cc(Vector2i(1, 7)), _cc(Vector2i(1, 6)), _cc(Vector2i(4, 6)),
-		PrisonLayout.cell_center(PrisonLayout.GATE_FRONT)])
+		_cc(Vector2i(5, 11)), _cc(Vector2i(7, 11)), _cc(Vector2i(7, 9)), PrisonLayout.cell_center(PrisonLayout.GATE_FRONT)])
 	assert_true(await _route("큰길", pts))
 
 
@@ -132,15 +138,15 @@ func test_walk_mess_to_workshop_to_yard() -> void:
 	await _start()
 	game.player.global_position = Vector3(_cc(Vector2i(3, 16)).x, 0.15, _cc(Vector2i(3, 16)).y)
 	game.player.reset_physics_interpolation()
-	var pts: Array = [_cc(Vector2i(3, 15)), Vector2(-24, 28), Vector2(-12, 28), Vector2(-9, 21), _cc(Vector2i(6, 14)), _cc(Vector2i(7, 14), Vector2(0, 3)),
-		Vector2(12, 21), Vector2(22, 17), _cc(Vector2i(11, 13)), _cc(Vector2i(11, 12))] + _yard_to_gate_front()
+	var pts: Array = [_cc(Vector2i(3, 15)), _k(Vector2(-24, 28)), _k(Vector2(-12, 28)), _k(Vector2(-9, 21)), _cc(Vector2i(6, 14)),
+		_cc(Vector2i(7, 14), _k(Vector2(0, 3))), _k(Vector2(12, 21)), _k(Vector2(22, 17)), _cc(Vector2i(11, 13)), _cc(Vector2i(11, 12))] + _yard_to_gate_front()
 	assert_true(await _route("식당-작업장", pts))
 
 
-## 마당(문 (11, 12) 앞)에서 정문 길을 지나 철문 앞까지(마당 상자를 비켜 간다)
+## 마당(문 (11, 12) 앞)에서 곧은 정문 길을 지나 철문 앞까지(마당 상자를 비켜 간다)
 func _yard_to_gate_front() -> Array:
-	return [Vector2(26, 5), Vector2(18, 0), Vector2(6, -3), Vector2(-6, -6), Vector2(-24, -9), _cc(Vector2i(1, 8)), _cc(Vector2i(1, 7)),
-		_cc(Vector2i(1, 6)), _cc(Vector2i(4, 6)), PrisonLayout.cell_center(PrisonLayout.GATE_FRONT)]
+	return [_cc(Vector2i(11, 11), Vector2(-3.6, -2.2)), _cc(Vector2i(10, 11), Vector2(0, -1.0)), _cc(Vector2i(8, 11)), _cc(Vector2i(7, 11)),
+		_cc(Vector2i(7, 9)), PrisonLayout.cell_center(PrisonLayout.GATE_FRONT)]
 
 
 ## 환기구 돌아가는 길: 감방 복도 끝 → 환기구(웅크린다) → 작업장 → 마당 문 → 마당 → 정문 길
@@ -158,7 +164,7 @@ func test_walk_vent_route_cell_to_gate() -> void:
 	assert_true(ok)
 	if not ok:
 		return
-	var pts2: Array = [Vector2(10.5, 24), Vector2(14, 19), Vector2(22, 17), _cc(Vector2i(11, 13)), _cc(Vector2i(11, 12))] + _yard_to_gate_front()
+	var pts2: Array = [_k(Vector2(10.5, 24)), _k(Vector2(14, 19)), _k(Vector2(22, 17)), _cc(Vector2i(11, 13)), _cc(Vector2i(11, 12))] + _yard_to_gate_front()
 	assert_true(await _route("환기구 뒤", pts2))
 
 
@@ -203,7 +209,8 @@ func test_nav_connects_every_door() -> void:
 		["식당→마당 문(북쪽)", Vector2i(3, 14), Vector2i(3, 11)],
 		["식당→작업장 옆문", Vector2i(5, 14), Vector2i(7, 14)],
 		["작업장→마당 문", Vector2i(11, 14), Vector2i(11, 11)],
-		["마당→정문 길", Vector2i(1, 9), Vector2i(7, 6)],
+		["마당→곧은 정문 길", Vector2i(5, 11), Vector2i(7, 6)],
+		["동쪽 마당→곧은 정문 길", Vector2i(9, 11), Vector2i(7, 7)],
 	]
 	for pair: Array in pairs:
 		var a := PrisonLayout.cell_point(pair[1])

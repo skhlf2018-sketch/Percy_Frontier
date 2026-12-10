@@ -323,7 +323,9 @@ func clear_room_monsters() -> int:
 	if not is_inside_tree():
 		return 0
 	var n := 0
-	var keep: Array[Enemy] = boss.summons if boss and is_instance_valid(boss) else []
+	var keep: Array[Enemy] = []
+	if boss and is_instance_valid(boss):
+		keep = boss.summons
 	for e in get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
 		var en := e as Enemy
 		if en == null or en == boss or keep.has(en) or en.is_queued_for_deletion() or not en.is_alive():

@@ -91,7 +91,17 @@ func test_layout_routes() -> void:
 	assert_eq(PrisonLayout.kind_at(PrisonLayout.START), "S")
 	assert_eq(PrisonLayout.hide_kind_at(PrisonLayout.cell_center(Vector2i(9, 17))), 1, "환기구는 늘 숨는 곳")
 	assert_eq(PrisonLayout.hide_kind_at(PrisonLayout.locker_rect(0).get_center()), 1, "사물함 안")
-	assert_eq(PrisonLayout.hide_kind_at(PrisonLayout.cell_center(Vector2i(3, 18))), 2, "빈 감방 그늘은 웅크려야 숨는다")
+	assert_eq(PrisonLayout.hide_kind_at(PrisonLayout.cell_center(Vector2i(3, 18))), 1, "빈 감방 안은 늘 안전하다(교도관이 못 들어온다)")
+	assert_true(PrisonLayout.guard_keep_out(PrisonLayout.cell_center(PrisonLayout.START)), "깨어난 감방도 교도관이 못 들어온다")
+	# 사장님 말 "보스방까지 일자로 쭉달리는 구간": 마당 가운데에서 광장 철문까지 곧은 길
+	var straight := 0
+	for r in range(PrisonLayout.ROAD_MOUTH.y, PrisonLayout.GATE.y, -1):
+		assert_true(PrisonLayout.is_road(Vector2i(PrisonLayout.GATE.x, r)), "곧은 길 칸 (%d, %d)" % [PrisonLayout.GATE.x, r])
+		straight += 1
+	assert_ge(float(straight) * PrisonLayout.CELL, 50.0, "곧은 길은 50m 넘게 쭉 뻗는다")
+	# 사장님 말 "맵좀 넓혀": 처음 90×132m의 약 2배 넓이
+	var ext := PrisonLayout.half_extent() * 2.0
+	assert_gt(ext.x * ext.y, 90.0 * 132.0 * 1.9, "넓이 약 2배 (%.0f×%.0fm)" % [ext.x, ext.y])
 	assert_eq(PrisonLayout.hide_kind_at(PrisonLayout.cell_center(Vector2i(3, 14))), 0, "식당 한가운데는 숨을 곳이 아니다")
 	assert_true(PrisonLayout.in_lit_room(PrisonLayout.cell_center(Vector2i(3, 14))), "식당은 밝다")
 	assert_lt(PrisonLayout.VENT_H, 1.75, "환기구는 교도관 키보다 낮다")
@@ -187,7 +197,7 @@ func test_alarm_raise_reinforce_cap_and_calm() -> void:
 	await _quiet()
 	var al := pr.alarm
 	assert_false(al.is_active())
-	_put(game.player, PrisonLayout.cell_center(Vector2i(7, 10)))
+	_put(game.player, PrisonLayout.cell_center(Vector2i(4, 10)))
 	await wait_physics_frames(2)
 	al.raise(game.player.global_position, "시험")
 	assert_true(al.is_active(), "들키면 경보가 울린다")
@@ -231,14 +241,14 @@ func test_guard_alert_raises_alarm_and_road_forces_it() -> void:
 	g.queue_free()
 	await wait_frames(2)
 	# 정문 길: 경보가 울린 채 풀리지 않는다(마지막 달리기)
-	_put(game.player, PrisonLayout.cell_center(Vector2i(4, 6)))
+	_put(game.player, PrisonLayout.cell_center(Vector2i(7, 8)))
 	await wait_physics_frames(4)
 	assert_true(pr.alarm.forced, "정문 길에서는 경보가 풀리지 않는다")
 	assert_true(pr.alarm.is_active())
 	pr.alarm.calm_left = 0.1
 	await wait_seconds(0.4)
 	assert_true(pr.alarm.is_active(), "정문 길에 있는 동안 계속 울린다")
-	_put(game.player, PrisonLayout.cell_center(Vector2i(7, 10)))
+	_put(game.player, PrisonLayout.cell_center(Vector2i(4, 10)))
 	await wait_physics_frames(4)
 	assert_false(pr.alarm.forced, "마당으로 돌아오면 다시 숨을 수 있다")
 
@@ -318,25 +328,36 @@ func test_portal_only_after_cho_and_arrive_in_cell() -> void:
 
 # --- 보스 흐름 ---
 
+## 광장에 들어가 철문이 쾅 닫히고 대표가 나타날 때까지 기다린다.
+func _enter_arena(ar: WardenArena) -> void:
+	_put(game.player, PrisonLayout.arena_rect().get_center() + Vector2(0, 6), PI)
+	var t := 0.0
+	while not ar.fighting and t < WardenArena.CLOSE_TIME + WardenArena.BOSS_DELAY + 2.0:
+		await wait_physics_frames(6)
+		t += 0.1
+
+
 func test_warden_fight_flow_rewards_and_escape() -> void:
 	await _start(doc_with(SIX, RegionDB.PRISON, "Supply_prison_drain"))
 	var pr := game.prison
 	await _quiet()
 	var ar := pr.arena
-	var boss := ar.active_boss()
-	assert_not_null(boss, "광장에 교도관 대표가 있다")
-	assert_true(boss.dormant)
+	assert_null(ar.active_boss(), "처음엔 광장에 교도관 대표가 없다(사장님 말: 보스방 들어가면 일단 보스 없고)")
 	assert_false(ar.portal.is_open_for(game.player), "이기기 전에는 탈출 포탈이 없다")
+	# 들어가면 철문이 천천히 내려오다 쾅 닫히고, 그 뒤 대표가 나타나 싸움이 시작된다
+	await _enter_arena(ar)
+	var boss := ar.active_boss()
+	assert_not_null(boss, "철문이 닫힌 뒤 대표가 나타난다")
+	assert_true(ar.fighting, "싸움이 시작된다")
+	assert_true(ar.is_gate_locked(), "들어온 철문이 잠긴다")
 	# 광장 밖에서 한 공격은 무효
 	var info := DamageInfo.create(1000.0, DamageInfo.Kind.GUN, game.player)
+	var inside_at := game.player.global_position
 	_put(game.player, PrisonLayout.cell_center(Vector2i(7, 6)))
 	await wait_physics_frames(2)
 	assert_true(boss.attack_from_outside(info), "광장 밖에서 한 공격은 무효")
-	# 들어가면 깨어나고 문이 잠긴다
-	_put(game.player, PrisonLayout.arena_rect().get_center() + Vector2(0, 6), PI)
-	await wait_physics_frames(6)
-	assert_true(ar.fighting, "광장에 들어서면 싸움이 시작된다")
-	assert_true(ar.is_gate_locked(), "들어온 철문이 잠긴다")
+	_put(game.player, Vector2(inside_at.x, inside_at.z), PI)
+	await wait_physics_frames(2)
 	assert_false(pr.alarm.is_active(), "광장에서는 경보가 그친다")
 	assert_false(ar.boss_bar_state().is_empty(), "보스 체력바")
 	# 호루라기: 교도관을 부르되 상한이 있다
@@ -378,10 +399,9 @@ func test_warden_cuffs_and_searchlight() -> void:
 	var pr := game.prison
 	await _quiet()
 	var ar := pr.arena
-	var boss := ar.active_boss()
 	var rc := PrisonLayout.arena_rect().get_center()
-	_put(game.player, rc + Vector2(0, 7), PI)
-	await wait_physics_frames(6)
+	await _enter_arena(ar)
+	var boss := ar.active_boss()
 	assert_true(ar.fighting)
 	var cuff: EnemyAttackData = null
 	var light: EnemyAttackData = null

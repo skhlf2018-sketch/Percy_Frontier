@@ -128,7 +128,7 @@ func test_live_alarm_cycle_then_hide_in_vent() -> void:
 	var al := pr.alarm
 	_tough()
 	# 마당 한가운데(탐조등·순찰 교도관이 있다)에서 들킬 때까지 기다린다.
-	_put(game.player, PrisonLayout.cell_center(Vector2i(7, 10)))
+	_put(game.player, PrisonLayout.cell_center(Vector2i(4, 10)))
 	var raised := false
 	var max_alive := 0
 	for i in 60 * 45:
@@ -172,8 +172,8 @@ func test_live_alarm_cycle_then_hide_in_vent() -> void:
 func test_dying_repeatedly_respawns_at_checkpoint_and_can_hide() -> void:
 	await _start("Supply_prison_drain")
 	var pr := game.prison
-	var spots := [PrisonLayout.cell_center(Vector2i(4, 6)), PrisonLayout.arena_rect().get_center() + Vector2(0, 6),
-		PrisonLayout.cell_center(Vector2i(7, 10)), PrisonLayout.cell_center(Vector2i(9, 17))]
+	var spots := [PrisonLayout.cell_center(Vector2i(5, 9)), PrisonLayout.arena_rect().get_center() + Vector2(0, 6),
+		PrisonLayout.cell_center(Vector2i(4, 10)), PrisonLayout.cell_center(Vector2i(9, 17))]
 	for round in 4:
 		_put(game.player, spots[round % spots.size()], PI)
 		await wait_physics_frames(30)

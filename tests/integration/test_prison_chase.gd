@@ -76,7 +76,7 @@ func _pursuer(at: Vector2) -> PrisonGuard:
 
 
 func test_corners_are_placed_on_routes() -> void:
-	assert_ge(PrisonLayout.CHASE_CORNERS.size(), 4, "모퉁이 추격 지점은 넷 이상")
+	assert_ge(PrisonLayout.CHASE_CORNERS.size(), 3, "모퉁이 추격 지점은 셋 이상(곧은 정문 길은 모퉁이 대신 전원 추격)")
 	var on_road := false
 	var reach := PrisonLayout.reachable_from(PrisonLayout.START)
 	for i in PrisonLayout.CHASE_CORNERS.size():
@@ -263,10 +263,10 @@ func test_chaser_vanishes_in_boss_room_and_gives_up_in_vent() -> void:
 	assert_false(pr.chase.is_active())
 	# 다시 쫓기다가 보스방에 들어가면 사라진다.
 	pr.alarm.raise(game.player.global_position, "시험")
-	await _pass_corner(3)
+	await _pass_corner(1)
 	await wait_seconds(0.65)
 	var c2 := pr.chase.chaser
-	assert_not_null(c2, "정문 길 굽이에서도 나온다")
+	assert_not_null(c2, "식당 → 마당 문에서도 나온다")
 	_put(game.player, PrisonLayout.arena_rect().get_center())
 	await wait_physics_frames(3)
 	assert_null(pr.chase.chaser, "보스방에 들어가면 추격자는 사라진다")

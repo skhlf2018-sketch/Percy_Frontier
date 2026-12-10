@@ -251,6 +251,14 @@ func _perceive_chaser(p: Player) -> void:
 			"…감방에 숨었군" if k == "c" or k == "S" else "…환기구로 빠졌군", Color(0.85, 0.85, 0.8))
 
 
+## 정문 길 전원 추격으로 몰려온 교도관이 놓쳤으면(플레이어가 쓰러졌거나 숨었다) 보통 교도관으로 돌아간다.
+func _lose_target() -> void:
+	if rushing:
+		rushing = false
+		corner_chaser = false
+	super._lose_target()
+
+
 ## 모퉁이에서 튀어나온다: 곧바로 플레이어를 쫓아 달린다(멈칫하는 틈 없이).
 func burst_out(p: Player) -> void:
 	corner_chaser = true

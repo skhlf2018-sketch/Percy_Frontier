@@ -127,7 +127,16 @@ func test_road_rush_gate_slam_then_boss() -> void:
 	var mouth := PrisonLayout.cell_center(PrisonLayout.ROAD_MOUTH)
 	_put(p, mouth + Vector2(-PrisonLayout.CELL, 0))
 	p.yaw = -PI * 0.5
+	# 장소 발견 경험치가 섞이지 않게 장소는 미리 찾아 둔다.
+	for area: StringName in PrisonLayout.AREAS:
+		if not GameState.discovered_areas.has(area):
+			GameState.discovered_areas.append(area)
 	await wait_physics_frames(4)
+	var at_rush := {}
+	pr.rush.rushed.connect(func(_n: int) -> void:
+		at_rush["player"] = _flat(p)
+		for g in far:
+			at_rush[g] = _flat(g))
 	var xp := GameState.progress.total_xp
 	var silver := GameState.silver
 	var pickups := tree().get_nodes_in_group(&"pickups").size()
@@ -137,23 +146,29 @@ func test_road_rush_gate_slam_then_boss() -> void:
 	assert_eq(pr.rush.last_count, far.size(), "감옥의 모든 교도관이 몰려온다")
 	for g in far:
 		assert_true(g.rushing and g.is_engaged(), "%s: 쫓는다" % g.name)
-		assert_gt(g.global_position.z, p.global_position.z - 1.0, "앞을 막아서지 않는다(플레이어 뒤·옆 마당에서 합류)")
-		assert_false(PrisonLayout.is_road(PrisonLayout.cell_at(_flat(g))), "길 위(앞)에 생기지 않는다")
+		var spot: Vector2 = at_rush.get(g, Vector2.INF)
+		# 앞을 막아서지 않는다: 곧은 길 위가 아니라 들머리 둘레 마당(담 너머)에서 합류한다.
+		assert_eq(PrisonLayout.kind_at(PrisonLayout.cell_at(spot)), "Y", "%s: 마당에서 합류(길 위 앞에 생기지 않는다)" % g.name)
+		assert_ge(spot.distance_to(at_rush.get("player", Vector2.ZERO)), PrisonRush.BEHIND_MIN - 0.1, "코앞에 생기지 않는다")
 	# 곧장 광장까지 달린다.
 	var g2 := PrisonLayout.gate_point()
 	var inside := PrisonLayout.arena_rect().get_center() + Vector2(0, 4.0)
-	seen.append_array(await _walk([Vector2(g2.x, g2.y + 2.0), Vector2(g2.x, g2.y - 4.0), inside], 9.5, _guards_in_arena))
+	var watch := {"creep": 0.0, "phase1_t": 0.0}
+	var look := func() -> Array:
+		watch.creep = maxf(float(watch.creep), arena.gate.closed_amount() if arena.phase == 1 else 0.0)
+		if arena.phase == 1:
+			watch.phase1_t = float(watch.phase1_t) + 1.0 / 60.0
+			assert_false(arena.is_gate_locked(), "천천히 내려오는 동안은 잠기지 않는다(막지 않는다)")
+		return _guards_in_arena()
+	seen.append_array(await _walk([Vector2(g2.x, g2.y + 2.0), Vector2(g2.x, g2.y - 4.0), inside], 9.5, look))
 	assert_eq(pr.caught_count, 0, "달리면 붙잡히지 않는다")
 	assert_true(arena.phase == 1 or arena.phase == 2, "광장에 들어가면 철문이 내려온다 (단계 %d)" % arena.phase)
 	assert_null(arena.active_boss(), "아직 대표가 없다")
-	var t := 0.0
-	var creep_max := 0.0
-	while arena.phase == 1 and t < WardenArena.CLOSE_TIME + 2.0:
-		await wait_physics_frames(3)
-		t += 0.05
-		creep_max = maxf(creep_max, arena.gate.closed_amount())
-		assert_false(arena.is_gate_locked(), "천천히 내려오는 동안은 잠기지 않는다(막지 않는다)")
-		seen.append_array(_guards_in_arena())
+	while arena.phase == 1 and float(watch.phase1_t) < WardenArena.CLOSE_TIME + 2.0:
+		await wait_physics_frames(1)
+		seen.append_array(look.call())
+	var t := float(watch.phase1_t)
+	var creep_max := float(watch.creep)
 	assert_eq(arena.phase, 2, "쾅")
 	assert_gt(creep_max, 0.15, "철문이 조금씩 내려오는 것이 보인다 (%.2f)" % creep_max)
 	assert_lt(t, WardenArena.CLOSE_TIME - 0.1, "교도관이 문 중간에 와서 쾅 (%.1f초)" % t)
@@ -244,12 +259,13 @@ func test_guards_cannot_enter_cells() -> void:
 		assert_true(seen.is_empty(), "감방 %s: 교도관이 안으로 들어오지 않는다 (%d번 봄)" % [cell, seen.size()])
 		assert_eq(pr.caught_count, caught, "감방 %s: 안에서는 붙잡히지 않는다" % cell)
 		assert_near(p.stats.hp, hp, 0.5, "감방 %s: 안에서는 맞지 않는다" % cell)
-		for g: PrisonGuard in [a, b, chaser]:
-			if g and is_instance_valid(g) and g.is_alive():
+		for o: Variant in [a, b, chaser]:
+			if not is_instance_valid(o):
+				continue
+			var g := o as PrisonGuard
+			if g.is_alive():
 				assert_false(g.is_engaged() and g.target == p, "감방 %s: %s는 한참 뒤 놓치고 돌아간다" % [cell, g.data.id])
-		for g: PrisonGuard in [a, b, chaser]:
-			if g and is_instance_valid(g):
-				g.queue_free()
+			g.queue_free()
 		await wait_physics_frames(3)
 
 
@@ -260,9 +276,10 @@ func test_lethal_hit_by_guard_sends_to_cell() -> void:
 	var p := game.player
 	GameState.add_to_bag(WeaponItem.create(&"hand_axe"))
 	var bag := GameState.bag.size()
-	var xp := GameState.progress.total_xp
 	_put(p, PrisonLayout.cell_center(Vector2i(3, 14)))
-	await wait_physics_frames(3)
+	await wait_seconds(0.6)
+	# 장소를 처음 찾으면 발견 경험치가 들어오므로 그 뒤의 값으로 잰다.
+	var xp := GameState.progress.total_xp
 	var g := _pursuer(&"shock_guard", PrisonLayout.cell_center(Vector2i(3, 14)) + Vector2(0, -2.0))
 	p.stats.hp = 5.0
 	var info := DamageInfo.new()
