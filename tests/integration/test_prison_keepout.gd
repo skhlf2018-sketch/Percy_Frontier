@@ -379,3 +379,29 @@ func test_kiramki_reward() -> void:
 	var root: Node = vm.get("root", null)
 	if root:
 		root.free()
+
+
+## 맵을 넓히기 전(6m 칸) 세비 안에서 한 저장: 같은 칸 자리로 옮겨 불러온다. 그 자리가 이제 벽이면 가장 가까운 거점에서 시작한다.
+func test_old_save_inside_prison_moves_to_same_cell() -> void:
+	for spec: Array in [[Vector2i(3, 14), true], [Vector2i(4, 6), false]]:
+		var cell: Vector2i = spec[0]
+		var doc := preload("res://tests/integration/test_city.gd").doc_with(SIX, RegionDB.PRISON, "Supply_prison_hideout")
+		doc["slot"] = "1"
+		doc.game["layout"] = RegionDB.LAYOUT_VERSION
+		var old := Vector2((cell.x - 7) * 6.0, (cell.y - 10.5) * 6.0)
+		doc.game["player"] = {"pos": [old.x, 0.0, old.y], "yaw": 0.0}
+		game = GAME.instantiate()
+		game.mode = Game.Mode.FIELD
+		game.load_doc = doc
+		runner.add_child(game)
+		await wait_physics_frames(4)
+		var at := _flat(game.player)
+		if bool(spec[1]):
+			assert_eq(PrisonLayout.cell_at(at), cell, "넓히기 전 저장: 같은 칸에서 시작")
+		else:
+			assert_true(PrisonLayout.is_floor(PrisonLayout.cell_at(at)), "예전 자리가 이제 벽이면 거점에서 시작 (%s)" % PrisonLayout.cell_at(at))
+			assert_ne(PrisonLayout.kind_at(PrisonLayout.cell_at(at)), "R")
+		assert_true(GameState.story_flag(PrisonWorld.MAP_WIDE_FLAG), "넓힌 맵을 봤다는 기록")
+		game.queue_free()
+		await wait_frames(3)
+		GameState.reset_session()
