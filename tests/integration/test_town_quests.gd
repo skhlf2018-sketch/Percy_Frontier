@@ -155,11 +155,12 @@ func test_shop_buy_and_sell() -> void:
 	p.ammo.counts[&"pistol"] = 0
 	assert_true(_press_choice(AmmoInventory.type_name(&"pistol")))
 	assert_lt(GameState.silver, 300, "탄약을 산다")
+	var after_buy := GameState.silver
 	GameState.add_item(&"rabbit_fur", 3)
 	game.services.open_sell(_npc(&"merchant"))
 	assert_true(_press_choice(ItemDB.name_of(&"rabbit_fur")))
 	assert_eq(GameState.item_count(&"rabbit_fur"), 2, "하나 판다")
-	assert_eq(GameState.silver, 125 + ItemDB.sell_price_of(&"rabbit_fur"), "재료는 시장가치의 절반에 판다")
+	assert_eq(GameState.silver, after_buy + ItemDB.sell_price_of(&"rabbit_fur"), "재료는 시장가치의 절반에 판다")
 	assert_eq(ItemDB.sell_price_of(&"rabbit_fur"), ItemDB.value_of(&"rabbit_fur") / 2)
 	assert_true(_press_choice("모두 판다"))
 	assert_eq(GameState.item_count(&"rabbit_fur"), 0)

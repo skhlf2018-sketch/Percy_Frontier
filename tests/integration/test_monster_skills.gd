@@ -58,7 +58,7 @@ func _hits_on(target: Node) -> int:
 
 
 func test_new_skills_come_from_first_region_and_differ() -> void:
-	assert_eq(GameDB.SKILLS.size(), 16, "기존 4종 + 패리 + 1지역 새 8종 + 2지역 세디아 3종")
+	assert_eq(GameDB.SKILLS.size(), 17, "기존 4종 + 패리 + 치유 스킬 + 1지역 새 8종 + 2지역 세디아 3종")
 	var kinds := {}
 	for s: SkillData in GameDB.SKILLS:
 		assert_false(kinds.has(s.kind), "%s: 스킬마다 기능(종류)이 다르다" % s.id)

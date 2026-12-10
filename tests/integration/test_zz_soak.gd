@@ -71,7 +71,7 @@ func test_bot_fights_for_a_while() -> void:
 				p.stats.add_resonance(40.0)
 				p.skills.cast_slot((f / 240) % 4)
 			if f % 400 == 200 and p.stats.hp < 60.0:
-				p.use_consumable(0)
+				p.skills.cast_heal()
 			if f % 350 == 30:
 				p.try_dodge()
 		await runner.get_tree().physics_frame
