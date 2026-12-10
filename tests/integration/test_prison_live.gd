@@ -109,7 +109,8 @@ func test_each_guard_species_fights_and_drops_loot() -> void:
 		print("[교도관] %s Lv %d: 9초 안에 때렸나 %s (체력 %.0f → %.0f)" % [id, g.data.level, hit, hp0, game.player.stats.hp])
 		if id != &"tower_gunner":
 			assert_true(hit, "%s: 쫓아와 실제로 때린다" % id)
-		# 쓰러뜨린다 → 전리품
+		# 쓰러뜨린다 → 전리품(앞 교도관의 전리품을 그사이 주워 수가 줄 수 있으니, 쓰러뜨리기 바로 전에 다시 센다)
+		pickups0 = _pickup_count()
 		g._apply_damage(g.hp + 10.0, null, Hurtbox.Zone.NORMAL)
 		await wait_physics_frames(6)
 		assert_false(g.is_alive(), "%s: 쓰러진다" % id)

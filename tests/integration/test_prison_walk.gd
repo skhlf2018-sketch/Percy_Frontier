@@ -202,7 +202,8 @@ func test_nav_connects_every_door() -> void:
 		await wait_physics_frames(1)
 		waited += 1
 	assert_true(pr.is_baked(), "길 찾기 지도가 만들어진다")
-	await wait_physics_frames(3)
+	# 구운 지도가 길찾기 서버에 올라갈 때까지 넉넉히 기다린다(컴퓨터가 바쁘면 몇 프레임 늦는다).
+	await wait_physics_frames(30)
 	var map := pr.nav_region.get_navigation_map()
 	var pairs := [
 		["복도→식당 문", Vector2i(7, 17), Vector2i(3, 15)],
