@@ -169,6 +169,17 @@ func _ui_shots() -> void:
 	only = ""
 	game.hud.visible = true
 	await _view("20_hud_start", start_point(), FieldLayout.DROP_SITE + Vector2(40, 8), 9.0, -2.0)
+	# 치유 스킬 칸(키 8)과 스킬 진화 별, 상태이상 칸(겹침·남은 시간)과 지속 피해 숫자
+	GameState.debug_set_skill_stage(&"frost_pulse", 2)
+	GameState.debug_set_skill_stage(&"parry", 3)
+	GameState.debug_set_skill_stage(GameState.HEAL_SKILL, 1)
+	game.player.debug_apply_status(StatusEffects.Type.POISON)
+	game.player.debug_apply_status(StatusEffects.Type.POISON)
+	game.player.debug_apply_status(StatusEffects.Type.BLEED)
+	await _frames(62)
+	await _shot("20b_hud_heal_evolution_status")
+	game.player.status.clear_all()
+	game.player.stats.restore_full()
 	GameState.grant_xp(PlayerProgress.xp_to_next(1) + 10, "시험")
 	await _frames(20)
 	await _shot("21_hud_levelup_banner")

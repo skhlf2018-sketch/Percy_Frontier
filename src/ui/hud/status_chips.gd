@@ -13,9 +13,10 @@ const COLORS := {
 }
 const CHIP_SIZE := Vector2(118, 28)
 
-## 떠오르는 피해 숫자의 시간(초)과 올라가는 높이
+## 떠오르는 피해 숫자의 시간(초)과 올라가는 높이(칸 오른쪽 끝에서 칸 위쪽까지만 올라가 위의 글과 겹치지 않게)
 const POP_TIME := 0.9
-const POP_RISE := 26.0
+const POP_RISE := 18.0
+const POP_GAP := 36.0
 
 var status: StatusEffects
 ## 떠오르는 피해 숫자: {"type", "amount", "t"}
@@ -53,17 +54,20 @@ func _draw() -> void:
 		if s.active:
 			var total: float = maxf(float(s.duration), 0.01)
 			var n := int(s.stacks)
-			var label := "%s×%d" % [name, n] if n > 1 else name
+			var label := "%s ×%d" % [name, n] if n > 1 else name
 			_chip(font, x, "%s %.1f초" % [label, s.remaining], col, s.remaining / total, true)
 		else:
 			var label := "냉각" if s.type == StatusEffects.Type.CHILL else name
 			_chip(font, x, "%s %d%%" % [label, int(s.buildup)], col, s.buildup / StatusEffects.THRESHOLD, false)
 		x += CHIP_SIZE.x + 6.0
+		# 지속 피해 상태는 칸 오른쪽에 피해 숫자가 뜰 자리를 비워 둔다.
+		if s.active and StatusEffects.PLAYER_DOT.has(s.type):
+			x += POP_GAP
 	for p in _pops:
 		var px: float = chip_x.get(p.type, 0.0)
 		var k := float(p.t) / POP_TIME
 		var col: Color = COLORS.get(p.type, Color.WHITE)
-		var pos := Vector2(px + CHIP_SIZE.x - 34.0, -6.0 - POP_RISE * k)
+		var pos := Vector2(px + CHIP_SIZE.x + 4.0, 20.0 - POP_RISE * k)
 		var text := "-%d" % maxi(1, roundi(float(p.amount)))
 		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 3, Color(0, 0, 0, 0.8 * (1.0 - k)))
 		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(col.lerp(Color.WHITE, 0.35), 1.0 - k))
