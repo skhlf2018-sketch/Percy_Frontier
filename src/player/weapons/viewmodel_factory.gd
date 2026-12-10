@@ -17,16 +17,27 @@ const SHADER := preload("res://assets/shaders/viewmodel.gdshader")
 const RIGHT_SLEEVE := Vector3(0.35, -0.55, 0.75)
 const LEFT_SLEEVE := Vector3(-0.42, -0.52, 0.74)
 
-## 카람빗: 손가락 고리 가운데(손 가운데 기준, 새끼손가락이 지나는 자리), 날이 휘는 원의 중심과 등 반지름
-const KARAMBIT_RING := Vector2(0.026, -0.034)
+## 카람빗(칼 좌표, 칼 옆면이 XY 평면): 자루 끝 손가락 고리 가운데, 날이 휘는 원의 중심과 등 반지름.
+## 칼 좌표에서 고리는 아래, 날은 위로 솟아 -X(날 쪽, 손가락이 닿는 쪽)로 휜다.
+const KARAMBIT_RING := Vector2(-0.0233, -0.041)
+const KARAMBIT_RING_IN := 0.0134
+const KARAMBIT_RING_OUT := 0.0205
 const KARAMBIT_CURVE_CENTER := Vector2(-0.0338, 0.056)
 const KARAMBIT_SPINE_R := 0.04
-## 카람빗을 든 기본 자세(카메라 기준): 주먹은 화면 오른쪽 아래, 칼 옆면이 보여 날의 곡선이 화면 가운데 쪽으로 휜다.
-const KARAMBIT_REST_POS := Vector3(0.15, -0.11, -0.3)
-const KARAMBIT_REST_ROT := Vector3(-5.0, -20.0, 20.0)
-## 카람빗 방어: 날을 가슴 앞으로 내밀어 화면 가운데 쪽을 겨눈다.
-const KARAMBIT_BLOCK_POS := Vector3(0.1, -0.1, -0.3)
-const KARAMBIT_BLOCK_ROT := Vector3(0.0, -35.0, 45.0)
+## 리버스 그립(진짜 카람빗의 기본 쥐는 법): 칼 좌표 → 손 좌표. 칼을 뒤집어 고리는 주먹 위(검지 높이, 손가락 앞쪽)에,
+## 날은 새끼손가락 아래로 나와 손가락 쪽(손 -Z, 앞)으로 갈고리처럼 휜다. 칼 옆면은 손의 YZ 평면에 서고,
+## 고리 구멍의 축(칼 Z)은 손 X, 곧 고리에 낀 검지가 지나가는 방향이라 칼이 검지를 축으로 돈다.
+const KARAMBIT_REVERSE := Basis(Vector3(0, 0, 1), Vector3(0, -1, 0), Vector3(1, 0, 0))
+## 검지를 고리 높이로 띄운다(나머지 세 손가락이 자루를 쥔다).
+const KARAMBIT_INDEX_LIFT := 0.006
+## 주먹을 화면 가운데 쪽으로 돌려(손 앞 → 화면 왼쪽 앞) 칼 옆면과 갈고리 곡선, 위의 고리가 보이게 한다(도).
+const KARAMBIT_GRIP_ROT := Vector3(0.0, 58.0, 0.0)
+## 카람빗을 든 기본 자세(카메라 기준): 주먹은 화면 오른쪽 아래, 날은 주먹 아래로 나와 화면 가운데 쪽으로 휜다.
+const KARAMBIT_REST_POS := Vector3(0.14, -0.045, -0.3)
+const KARAMBIT_REST_ROT := Vector3(8.0, 0.0, -12.0)
+## 카람빗 방어: 주먹을 가슴 앞으로 들어 갈고리 날을 앞으로 세운다.
+const KARAMBIT_BLOCK_POS := Vector3(0.09, -0.03, -0.29)
+const KARAMBIT_BLOCK_ROT := Vector3(20.0, -10.0, -25.0)
 
 ## true면 1인칭 전용 셰이더 대신 일반 재질과 그림자를 쓴다(바닥에 떨어진 무기, 적이 든 무기).
 static var _world_mode: bool = false
@@ -395,20 +406,35 @@ static func build_melee(data: MeleeData, rarity: int = 0) -> Dictionary:
 				_bbox(root, Vector3(0.02, 0.03, 0.014), Vector3(0.05, 0.35 + i * 0.2, 0), guard)
 			handle_r = 0.022
 		&"karambit", &"kiramki":
-			# 카람빗(바로 쥐기): 새끼손가락을 끼운 고리가 주먹 아래에 걸리고, 새 발톱처럼 굽은 날이 주먹 위로 솟아
-			# 화면 가운데 쪽으로 휘어 내려온다. 고리를 축으로 칼만 돌릴 수 있게 "spin" 마디에 단다.
-			# 키람키(세비 보스 보상)는 같은 몸에 열쇠 머리·열쇠 이빨을 붙인 열쇠 카람빗이다.
+			# 카람빗(리버스 그립): 검지를 자루 끝 고리에 끼우고 나머지 손가락으로 자루를 쥔다. 날은 새끼손가락 아래로
+			# 나와 호랑이 발톱처럼 앞으로 휜다. 고리를 축으로 칼만 돌릴 수 있게 "spin" 마디에 단다.
+			# 키람키(세비 보스 보상)는 같은 몸에 열쇠 머리·열쇠 이빨을 붙인 놋쇠 열쇠 카람빗이다.
 			var parts := _karambit(data, rarity)
 			if data.viewmodel_style == &"kiramki":
 				_key_parts(parts.knife, data, rarity)
-			root.add_child(parts.spin)
+			# 바닥에 떨어진 칼(손 없음)은 칼 옆면 그대로 눕힌다(고리와 곡선이 다 보이게).
+			var grip_node := Node3D.new()
+			grip_node.name = "Grip"
+			root.add_child(grip_node)
+			var mount := Node3D.new()
+			mount.name = "Mount"
+			grip_node.add_child(mount)
+			mount.add_child(parts.spin)
 			extra["spin"] = parts.spin
 			extra["rest_pos"] = KARAMBIT_REST_POS
 			extra["rest_rot"] = KARAMBIT_REST_ROT
 			extra["block_pos"] = KARAMBIT_BLOCK_POS
 			extra["block_rot"] = KARAMBIT_BLOCK_ROT
-			handle_r = 0.0125
-			hand_pos = Vector3.ZERO
+			if not _world_mode:
+				grip_node.rotation_degrees = KARAMBIT_GRIP_ROT
+				mount.basis = KARAMBIT_REVERSE
+				# 소매는 화면 밖 오른쪽 아래(카메라 쪽)로 뻗어야 하므로 주먹을 돌린 만큼 되돌려 준다.
+				var to_hand := (Basis.from_euler(KARAMBIT_REST_ROT * (PI / 180.0)) * grip_node.basis).inverse()
+				var sleeve := (to_hand * RIGHT_SLEEVE).snapped(Vector3.ONE * 0.001)
+				_hand(grip_node, HandModel.grip(0.0125, cols[0], cols[1], sleeve, false, KARAMBIT_INDEX_LIFT),
+					Vector3.ZERO, Vector3.ZERO)
+			extra["root"] = root
+			return extra
 		_:
 			_cyl(root, 0.018, 0.17, Vector3(0, 0, 0), grip, Vector3.ZERO)
 			_bbox(root, Vector3(0.15, 0.024, 0.035), Vector3(0, 0.095, 0), guard)
@@ -503,33 +529,50 @@ static func _karambit(data: MeleeData, rarity: int) -> Dictionary:
 		if parts[&"edge"] != null:
 			_add(knife, parts[&"edge"], Vector3.ZERO, edge, Vector3.ZERO)
 	# 손잡이 판을 조인 나사
-	for p: Vector2 in [Vector2(0.005, -0.004), Vector2(-0.001, 0.034)]:
+	for p: Vector2 in [Vector2(-0.003, -0.002), Vector2(-0.002, 0.036)]:
 		for side: float in [-1.0, 1.0]:
 			_cyl(knife, 0.0031, 0.0012, Vector3(p.x, p.y, side * 0.0064), screw, Vector3(90, 0, 0))
 	return {"spin": spin, "knife": knife}
 
 
-## 키람키(열쇠 카람빗): 굽은 날 안쪽(오목한 날)에 열쇠 이빨, 손가락 고리 둘레에 열쇠 머리 테와 구멍 장식, 날 밑동에 열쇠 목 턱.
+## 키람키(열쇠 카람빗, 오리지널): 놋쇠 열쇠처럼 보이게 한다.
+##  - 열쇠 머리: 손가락 고리 바깥에 구멍 뚫린 둥근 잎 세 장(클로버 모양 열쇠 머리)
+##  - 열쇠 목: 고리 쪽과 날 밑동 쪽 자루에 두른 띠(열쇠 자루의 마디)
+##  - 열쇠 이빨: 휜 날의 등(볼록한 쪽) 가운데에 받침판과 길이가 다른 네모 이빨 넷(옛날 열쇠의 날개처럼 띄엄띄엄)
 static func _key_parts(knife: Node3D, data: MeleeData, _rarity: int) -> void:
 	var brass := _mat(data.body_color.lightened(0.12), 0.3, 0.95, Color.BLACK, 0.0, &"metal")
-	var dark := _mat(data.body_color.darkened(0.45), 0.4, 0.9, Color.BLACK, 0.0, &"metal")
-	# 열쇠 이빨: 날 오목한 쪽을 따라 크고 작은 네모 이빨
-	var sizes := [0.009, 0.006, 0.011, 0.007, 0.009]
-	for i in sizes.size():
-		var t := 0.16 + 0.11 * float(i)
-		var a := deg_to_rad(lerpf(0.0, 138.0, t))
-		var dir := Vector2(cos(a), sin(a))
-		var w := 0.025 * (1.0 + 0.08 * sin(t * PI * 0.8)) * (1.0 - pow(smoothstep(0.26, 1.0, t), 1.15))
-		var h: float = sizes[i]
-		var at := KARAMBIT_CURVE_CENTER + dir * (KARAMBIT_SPINE_R - w - h * 0.5 + 0.001)
-		_bbox(knife, Vector3(0.0055, h, 0.0032), Vector3(at.x, at.y, 0.0), brass, Vector3(0, 0, rad_to_deg(a) - 90.0), 0.0006)
-	# 열쇠 머리: 고리 바깥 테 위 두 귀와 가운데 장식 구멍 테
-	for s: float in [-1.0, 1.0]:
-		var ear := KARAMBIT_RING + Vector2(s * 0.0205, 0.004)
-		_bbox(knife, Vector3(0.007, 0.011, 0.0066), Vector3(ear.x, ear.y, 0.0), brass, Vector3(0, 0, s * 20.0), 0.0015)
-	_cyl(knife, 0.0042, 0.0072, Vector3(KARAMBIT_RING.x, KARAMBIT_RING.y - 0.0205, 0.0), dark, Vector3(90, 0, 0))
-	# 열쇠 목 턱(날 밑동)
-	_bbox(knife, Vector3(0.016, 0.0045, 0.0068), Vector3(-0.004, 0.061, 0.0), brass, Vector3.ZERO, 0.001)
+	var dark := _mat(data.body_color.darkened(0.6), 0.45, 0.85, Color.BLACK, 0.0, &"metal")
+	# 열쇠 머리: 자루 반대쪽으로 세 잎. 잎 가운데의 어두운 구멍.
+	var handle_dir := (Vector2(-0.004, -0.008) - KARAMBIT_RING).angle()
+	for k in 3:
+		var ang := handle_dir + PI + deg_to_rad(-75.0 + 75.0 * float(k))
+		var at := KARAMBIT_RING + Vector2.from_angle(ang) * (KARAMBIT_RING_OUT + 0.0035)
+		_cyl(knife, 0.0078, 0.0058, Vector3(at.x, at.y, 0.0), brass, Vector3(90, 0, 0))
+		_cyl(knife, 0.0029, 0.0066, Vector3(at.x, at.y, 0.0), dark, Vector3(90, 0, 0))
+	# 열쇠 목의 띠: 고리 바로 위, 날 밑동
+	_bbox(knife, Vector3(0.026, 0.0042, 0.0142), Vector3(-0.0115, -0.0175, 0.0), brass, Vector3(0, 0, -38.0), 0.0012)
+	_bbox(knife, Vector3(0.029, 0.0046, 0.0142), Vector3(-0.0062, 0.0545, 0.0), brass, Vector3.ZERO, 0.0012)
+	# 열쇠 이빨: 날 등을 따라 받침판(작은 토막을 이어 곡선을 따른다)과 그 위의 이빨
+	var base_h := 0.0032
+	for i in 7:
+		var a := deg_to_rad(lerpf(22.0, 66.0, float(i) / 6.0))
+		var dir := Vector2.from_angle(a)
+		var at := KARAMBIT_CURVE_CENTER + dir * (KARAMBIT_SPINE_R + base_h * 0.5 - 0.0006)
+		_bbox(knife, Vector3(0.0058, base_h, 0.0034), Vector3(at.x, at.y, 0.0), brass, Vector3(0, 0, rad_to_deg(a) - 90.0), 0.0005)
+	var teeth := [[26.0, 0.0085], [38.0, 0.005], [50.0, 0.0095], [61.0, 0.0062]]
+	for tooth: Array in teeth:
+		var a := deg_to_rad(float(tooth[0]))
+		var h: float = tooth[1]
+		var dir := Vector2.from_angle(a)
+		var at := KARAMBIT_CURVE_CENTER + dir * (KARAMBIT_SPINE_R + base_h + h * 0.5 - 0.0008)
+		_bbox(knife, Vector3(0.0056, h, 0.0034), Vector3(at.x, at.y, 0.0), brass, Vector3(0, 0, rad_to_deg(a) - 90.0), 0.0006)
+	# 날 옆면의 열쇠 홈(어두운 가는 줄): 등을 따라 날 가운데쯤
+	for i in 9:
+		var t := float(i) / 8.0
+		var a := deg_to_rad(lerpf(8.0, 100.0, t))
+		var w := 0.025 * (1.0 + 0.08 * sin(t * PI * 0.8)) * (1.0 - pow(smoothstep(0.26, 1.0, lerpf(0.06, 0.72, t)), 1.15))
+		var at := KARAMBIT_CURVE_CENTER + Vector2.from_angle(a) * (KARAMBIT_SPINE_R - w * 0.32)
+		_bbox(knife, Vector3(0.0074, 0.0016, 0.0058), Vector3(at.x, at.y, 0.0), dark, Vector3(0, 0, rad_to_deg(a) - 90.0), 0.0004)
 
 
 ## 카람빗 메시(한 번만 만든다): 날, 손잡이 판, 판 사이의 금속 라이너, 손가락 고리.
@@ -548,9 +591,10 @@ static func _karambit_meshes() -> Dictionary:
 		edge.append(KARAMBIT_CURVE_CENTER + dir * (KARAMBIT_SPINE_R - w))
 		blade_t.append(lerpf(0.0023, 0.0004, pow(t, 1.3)))
 	var blade := BladeMesh.band(spine, edge, blade_t, BladeMesh.Profile.SINGLE_EDGE, false, "karambit_blade")
-	# 손잡이: 고리 위에서 주먹 속을 지나 날 밑동까지 살짝 굽는다.
-	# 안쪽(-X, 손가락 끝 쪽)에 손가락 홈 셋(검지·가운뎃손가락·약손가락)과 날 가까이의 손가락 받이.
-	var line := BladeMesh.bezier(Vector2(0.014, -0.021), Vector2(0.004, -0.004), Vector2(-0.002, 0.026), Vector2(-0.005, 0.059), 22)
+	# 손잡이: 고리에서 주먹 속을 지나 날 밑동까지 살짝 굽는다.
+	# 안쪽(-X, 날 쪽, 손가락이 닿는 쪽)에 손가락 홈 셋(가운뎃손가락·약손가락·새끼손가락: 검지는 고리에 낀다)과
+	# 날 가까이의 손가락 받이.
+	var line := BladeMesh.bezier(Vector2(-0.0155, -0.025), Vector2(-0.004, -0.008), Vector2(-0.001, 0.028), Vector2(-0.006, 0.059), 22)
 	var inner_w := PackedFloat32Array()
 	var outer_w := PackedFloat32Array()
 	var inner_l := PackedFloat32Array()
@@ -560,7 +604,7 @@ static func _karambit_meshes() -> Dictionary:
 	for p in line:
 		var ow := 0.0112 + 0.0009 * exp(-pow((p.y - 0.012) / 0.02, 2.0))
 		var iw := 0.0112
-		for fy: float in [0.034, 0.012, -0.01]:
+		for fy: float in [-0.012, 0.01, 0.03]:
 			iw -= 0.0021 * exp(-pow((p.y - fy) / 0.0062, 2.0))
 		iw += 0.0062 * exp(-pow((p.y - 0.049) / 0.0045, 2.0))
 		inner_w.append(iw)
@@ -581,9 +625,11 @@ static func _karambit_meshes() -> Dictionary:
 	for i in ring_steps:
 		ring_t.append(0.0058)
 		ring_lt.append(0.0019)
-	var ring := BladeMesh.band(BladeMesh.circle(KARAMBIT_RING, 0.0118, ring_steps), BladeMesh.circle(KARAMBIT_RING, 0.0192, ring_steps),
+	var ring := BladeMesh.band(BladeMesh.circle(KARAMBIT_RING, KARAMBIT_RING_IN, ring_steps),
+		BladeMesh.circle(KARAMBIT_RING, KARAMBIT_RING_OUT, ring_steps),
 		ring_t, BladeMesh.Profile.ROUNDED, true, "karambit_ring")
-	var ring_liner := BladeMesh.band(BladeMesh.circle(KARAMBIT_RING, 0.0111, ring_steps), BladeMesh.circle(KARAMBIT_RING, 0.0199, ring_steps),
+	var ring_liner := BladeMesh.band(BladeMesh.circle(KARAMBIT_RING, KARAMBIT_RING_IN - 0.0007, ring_steps),
+		BladeMesh.circle(KARAMBIT_RING, KARAMBIT_RING_OUT + 0.0007, ring_steps),
 		ring_lt, BladeMesh.Profile.ROUNDED, true, "karambit_ring_liner")
 	return {&"blade": blade, &"handle": handle, &"liner": liner, &"ring": ring, &"ring_liner": ring_liner}
 

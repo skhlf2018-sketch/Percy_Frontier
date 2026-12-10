@@ -56,17 +56,18 @@ const IDLE_TWIRL_MIN := 3.5
 const IDLE_TWIRL_MAX := 6.5
 const IDLE_TWIRL_TIME := 0.42
 ## 카람빗 콤보 동작의 자세(기본 자세에 더하는 위치 m·회전 도): [모으기 위치, 모으기 회전, 내지르기 위치, 내지르기 회전]
+## 리버스 그립(날이 주먹 아래로 나와 앞으로 휜다)이라 찌르기는 주먹을 내지르며 손목을 틀어(Z 회전) 갈고리 끝으로 긋는다.
 const KARAMBIT_POSES := {
-	KarambitCombo.Move.STAB: [Vector3(0.03, -0.03, 0.05), Vector3(20.0, 10.0, 0.0),
-		Vector3(-0.08, 0.04, -0.18), Vector3(-55.0, 15.0, -10.0)],
-	KarambitCombo.Move.STAB_BACK: [Vector3(0.0, -0.05, 0.05), Vector3(15.0, -10.0, 10.0),
-		Vector3(-0.05, -0.03, -0.18), Vector3(-55.0, 25.0, 0.0)],
-	KarambitCombo.Move.HOOK: [Vector3(0.1, 0.01, 0.04), Vector3(0.0, 45.0, -25.0),
-		Vector3(-0.2, 0.05, -0.1), Vector3(-15.0, -60.0, -40.0)],
-	KarambitCombo.Move.SPIN_FLURRY: [Vector3(0.0, 0.02, 0.05), Vector3(10.0, 0.0, 0.0),
-		Vector3(-0.07, 0.03, -0.18), Vector3(-55.0, 10.0, -5.0)],
-	KarambitCombo.Move.UPPERCUT: [Vector3(0.0, -0.08, 0.03), Vector3(22.0, 12.0, -12.0),
-		Vector3(-0.08, 0.1, -0.12), Vector3(15.0, -10.0, -20.0)],
+	KarambitCombo.Move.STAB: [Vector3(0.03, -0.02, 0.05), Vector3(-18.0, 8.0, 6.0),
+		Vector3(-0.07, 0.0, -0.17), Vector3(12.0, 15.0, -32.0)],
+	KarambitCombo.Move.STAB_BACK: [Vector3(0.0, -0.03, 0.05), Vector3(-12.0, -12.0, 14.0),
+		Vector3(-0.04, -0.01, -0.17), Vector3(10.0, 22.0, 22.0)],
+	KarambitCombo.Move.HOOK: [Vector3(0.1, 0.02, 0.04), Vector3(0.0, 40.0, -10.0),
+		Vector3(-0.2, 0.04, -0.1), Vector3(10.0, -45.0, -25.0)],
+	KarambitCombo.Move.SPIN_FLURRY: [Vector3(0.0, 0.02, 0.05), Vector3(-10.0, 0.0, 0.0),
+		Vector3(-0.07, 0.01, -0.17), Vector3(14.0, 10.0, -26.0)],
+	KarambitCombo.Move.UPPERCUT: [Vector3(0.0, -0.07, 0.03), Vector3(-25.0, 12.0, -6.0),
+		Vector3(-0.08, 0.1, -0.12), Vector3(40.0, -10.0, -18.0)],
 }
 ## 회전 연타의 세 번 찌르기가 서로 조금씩 다른 곳을 찌르게 한다.
 const FLURRY_JITTER: Array[Vector3] = [Vector3.ZERO, Vector3(-0.04, 0.03, 0.0), Vector3(0.03, -0.03, 0.0)]

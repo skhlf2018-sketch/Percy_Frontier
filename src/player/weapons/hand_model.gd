@@ -17,8 +17,10 @@ static func clear_cache() -> void:
 
 
 ## 세로 축(반지름 r)을 감싸 쥔 오른손. trigger_finger: 검지를 앞(-Z)으로 곧게 뻗는다.
-static func grip(r: float, glove: Color, sleeve: Color, sleeve_dir: Vector3, trigger_finger: bool) -> Dictionary:
-	var key := "g_%.3f_%s_%s_%s_%s" % [r, glove.to_html(), sleeve.to_html(), str(sleeve_dir), trigger_finger]
+## index_lift: 검지만 위로 띄운다(카람빗 리버스 그립: 검지를 자루 끝 고리에 끼우고 나머지 세 손가락으로 자루를 쥔다).
+static func grip(r: float, glove: Color, sleeve: Color, sleeve_dir: Vector3, trigger_finger: bool,
+		index_lift: float = 0.0) -> Dictionary:
+	var key := "g_%.3f_%s_%s_%s_%s_%.4f" % [r, glove.to_html(), sleeve.to_html(), str(sleeve_dir), trigger_finger, index_lift]
 	if _cache.has(key):
 		return _cache[key]
 	var b := RigBuilder.new()
@@ -31,6 +33,8 @@ static func grip(r: float, glove: Color, sleeve: Color, sleeve_dir: Vector3, tri
 	for i in fingers.size():
 		var y: float = fingers[i][0]
 		var fr: float = fingers[i][1]
+		if i == 0:
+			y += index_lift
 		if i == 0 and trigger_finger:
 			# 검지: 방아쇠울 옆을 따라 앞으로 곧게
 			var idx: Array[RigBuilder.P] = [

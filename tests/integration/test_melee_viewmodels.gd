@@ -51,16 +51,26 @@ func test_karambit_has_ring_spin_and_its_own_poses() -> void:
 	if spin:
 		assert_near(spin.position.x, ViewmodelFactory.KARAMBIT_RING.x, 0.0001, "고리 가운데를 축으로 돈다")
 		assert_not_null(spin.get_node_or_null("Karambit"))
-		# 날은 주먹 위로 솟아 안쪽(-X)으로 휜다.
-		var top := -INF
+		# 리버스 그립: 고리는 주먹 위(검지 높이)에, 날은 주먹 아래로 나와 화면 가운데 쪽(-X)으로 갈고리처럼 휜다.
+		var root: Node3D = view.get("root")
+		var low := INF
 		var left := INF
 		for mi: MeshInstance3D in spin.find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh is ArrayMesh:
-				var box: AABB = mi.mesh.get_aabb()
-				top = maxf(top, box.end.y)
-				left = minf(left, box.position.x)
-		assert_gt(top, 0.09, "날이 주먹 위로 솟는다")
-		assert_lt(left, -0.06, "날끝이 화면 가운데 쪽으로 휜다")
+			if not mi.mesh is ArrayMesh:
+				continue
+			var xf := _to_root(mi, root)
+			var box: AABB = mi.mesh.get_aabb()
+			for k in 8:
+				var p: Vector3 = xf * box.get_endpoint(k)
+				low = minf(low, p.y)
+				left = minf(left, p.x)
+		var ring := _to_root(spin, root).origin
+		assert_gt(ring.y, 0.03, "고리는 주먹 위(검지 높이)에 있다")
+		assert_lt(low, -0.08, "날이 주먹 아래로 나온다")
+		assert_lt(left, -0.05, "날끝이 화면 가운데 쪽으로 휜다")
+		var key_view := ViewmodelFactory.build_melee(GameDB.melee(&"kiramki"), 0)
+		assert_true(key_view.has("spin"), "키람키도 같은 쥐는 법")
+		_free_view(key_view)
 	_free_view(view)
 
 
@@ -125,3 +135,13 @@ func test_karambit_spins_on_draw_and_settles() -> void:
 	await wait_seconds(WeaponManager.MELEE_EQUIP_TIME + 0.1)
 	await wait_frames(2)
 	assert_near(spin.rotation.z, 0.0, 0.0001, "다 꺼내면 제자리")
+
+
+## node의 변환을 root 기준으로 구한다(트리 밖이라 global_transform을 못 쓴다).
+func _to_root(node: Node3D, root: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var n: Node = node
+	while n != null and n != root:
+		xf = (n as Node3D).transform * xf
+		n = n.get_parent()
+	return xf

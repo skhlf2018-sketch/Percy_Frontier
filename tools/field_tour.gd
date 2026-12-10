@@ -138,8 +138,8 @@ func _run() -> void:
 	if only == "melee":
 		await _melee_shots()
 		return
-	if only == "karambit":
-		await _karambit_shots()
+	if only == "karambit" or only == "kiramki":
+		await _karambit_shots(&"karambit_hook" if only == "karambit" else &"kiramki")
 		return
 	if only == "wide" or only.begins_with("wide:"):
 		await _wide_shots()
@@ -263,18 +263,19 @@ func _melee_shots() -> void:
 	await _shot("73_melee_drops")
 
 
-## 전설 「갈고리 단검」 콤보(찌르기·되찌르기·주먹 훅·회전 연타·어퍼컷)와 칼 돌리기, 강공격 올려 베기를 차례로 찍는다.
-## 프레임 단위로 맞춰 찍으므로 --fixed-fps 60을 함께 준다.
-func _karambit_shots() -> void:
+## 전설 「갈고리 단검」(--only=kiramki면 「키람키」) 콤보(찌르기·되찌르기·주먹 훅·회전 연타·어퍼컷)와 칼 돌리기,
+## 강공격 올려 베기, 바닥에 떨어진 모양을 차례로 찍는다. 프레임 단위로 맞춰 찍으므로 --fixed-fps 60을 함께 준다.
+func _karambit_shots(weapon_id: StringName = &"karambit_hook") -> void:
+	var pre := "" if weapon_id == &"karambit_hook" else "k"
 	only = ""
 	var t := game.field.landmarks.spots["new_game"] as Transform3D
 	var start := Vector2(t.origin.x, t.origin.z)
 	var pl := game.player
 	var look := start + Vector2(30, 6)
-	GameState.equip_item(WeaponItem.create(&"karambit_hook", ItemRarity.Tier.LEGENDARY))
+	GameState.equip_item(WeaponItem.create(weapon_id, ItemRarity.Tier.LEGENDARY))
 	await _frames(3)
 	pl.weapons.select_slot(WeaponManager.Slot.MELEE)
-	await _view("80_karambit_idle", start, look, 10.0, -6.0)
+	await _view(pre + "80_karambit_idle", start, look, 10.0, -6.0)
 	# 표적: 1.8m 앞의 훈련용 허수아비
 	var fwd := pl.look_basis() * Vector3.FORWARD
 	fwd.y = 0.0
@@ -285,13 +286,13 @@ func _karambit_shots() -> void:
 		+ Vector2(fwd.x, fwd.z) * 1.8)
 	dummy.rotation.y = pl.yaw
 	await _frames(20)
-	await _shot("80_karambit_idle")
+	await _shot(pre + "80_karambit_idle")
 	var w := pl.weapons
 	w._twirl(1.0, WeaponManager.IDLE_TWIRL_TIME)
 	await _frames(3)
-	await _shot("81_karambit_twirl_a")
+	await _shot(pre + "81_karambit_twirl_a")
 	await _frames(2)
-	await _shot("81_karambit_twirl_b")
+	await _shot(pre + "81_karambit_twirl_b")
 	await _frames(16)
 	var names := ["82_stab", "83_stab_back", "84_hook", "85_spin_flurry", "86_uppercut"]
 	for i in 5:
@@ -300,31 +301,38 @@ func _karambit_shots() -> void:
 		if i == 3:
 			# 회전 연타 준비: 고리로 칼이 도는 중
 			await _frames(6)
-			await _shot("85_spin_flurry_a_twirl")
+			await _shot(pre + "85_spin_flurry_a_twirl")
 		while w._melee_phase != WeaponManager.MeleePhase.RECOVERY:
 			await _frames(1)
 		await _frames(1)
-		await _shot(names[i])
+		await _shot(pre + names[i])
 		if i == 3:
 			await _frames(4)
-			await _shot("85_spin_flurry_b_second")
+			await _shot(pre + "85_spin_flurry_b_second")
 		if i == 1 or i == 4:
 			await _frames(5 if i == 1 else 12)
-			await _shot(names[i] + "_twirl")
+			await _shot(pre + names[i] + "_twirl")
 		while w._melee_phase != WeaponManager.MeleePhase.NONE:
 			await _frames(1)
 	await _frames(12)
 	# 강공격: 버튼을 모으는 동안 낮게 웅크렸다가 올려 벤다.
 	w.simulate_hold(true)
 	await _frames(int(w.melee.heavy_charge_time * 60.0) - 2)
-	await _shot("87_heavy_crouch")
+	await _shot(pre + "87_heavy_crouch")
 	await _frames(3)
 	w.simulate_hold(false)
 	while w._melee_phase != WeaponManager.MeleePhase.RECOVERY:
 		await _frames(1)
 	await _frames(2)
-	await _shot("88_heavy_uppercut")
+	await _shot(pre + "88_heavy_uppercut")
 	dummy.queue_free()
+	# 바닥에 떨어진 모양(전리품 1.6배)
+	var drop_at := pl.global_position + fwd * 1.6
+	WeaponPickup.drop(game.field, WeaponItem.create(weapon_id, ItemRarity.Tier.LEGENDARY), drop_at)
+	pl.pitch = deg_to_rad(-38.0)
+	pl.reset_physics_interpolation()
+	await _frames(30)
+	await _shot(pre + "89_drop")
 
 
 ## 넓어진 퍼시 외곽권(8배)의 새 장소와 먼 풍경, 모두 드러낸 지도(--only=wide, 몇 장만: --only=wide:60_,67_)
