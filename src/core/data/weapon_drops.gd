@@ -125,7 +125,7 @@ static func named_item(id: StringName, fixed_tier: int = -1) -> WeaponItem:
 ## 보스 보상 무기(전설~유니크 가운데 하나로 나온다)
 const BOSS_REWARDS: Array[StringName] = [&"maw_awl", &"maw_fang", &"riddle_eye", &"sand_king_claw", &"roar_of_all", &"beast_king_fang",
 	&"ruin_railgun", &"stopped_heart_blade", &"reko_stud_rifle", &"reko_brick_spear",
-	&"cho_chili_greatblade", &"warden_chain_sickle", &"gate_key_shotgun"]
+	&"cho_chili_greatblade", &"warden_chain_sickle", &"kiramki", &"gate_key_shotgun"]
 const BOSS_REWARD_TIERS: Array[int] = [ItemRarity.Tier.LEGENDARY, ItemRarity.Tier.MYTHIC, ItemRarity.Tier.UNIQUE]
 
 

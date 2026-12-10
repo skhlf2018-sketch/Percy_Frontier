@@ -14,6 +14,9 @@ const IRON := Color(0.34, 0.28, 0.24)
 var door_center := Vector3.ZERO
 var door_normal := Vector3.BACK
 var is_locked: bool = false
+## 잠기지 않은 동안 창살이 내려와 있는 정도(0..1, 눈으로만 보인다·막지 않는다). 세비 정문 앞 광장 철문이
+## 천천히 닫히는 연출에 쓴다(WardenArena). 잠그면 끝까지 쾅 내려온다.
+var creep: float = 0.0
 ## 문을 막는 충돌체(잠기면 collision_layer = WORLD)
 var body: StaticBody3D
 
@@ -63,7 +66,7 @@ func closed_amount() -> float:
 
 
 func _process(delta: float) -> void:
-	var want := 1.0 if is_locked else 0.0
+	var want := 1.0 if is_locked else clampf(creep, 0.0, 1.0)
 	if not is_equal_approx(_gate_t, want):
 		_apply(move_toward(_gate_t, want, delta / GATE_TIME))
 

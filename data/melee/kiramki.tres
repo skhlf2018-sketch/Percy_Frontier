@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="MeleeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/melee_data.gd" id="1_uogn0"]
+
+[resource]
+script = ExtResource("1_uogn0")
+id = &"kiramki"
+display_name = "키람키"
+manufacturer = "세비 교도관 대표"
+description = "열쇠로 만든 카람빗(이름은 사장님이 지었다). 교도관 대표의 정문 열쇠꾸러미를 두드려 펴 만든 것으로, 손잡이 고리는 열쇠 머리, 굽은 날에는 열쇠 이빨이 돋아 있다. 진짜 카람빗처럼 손가락 고리에 걸어 휙휙 돌리며 빠르게 찌르고, 칼 쥔 주먹으로 치고, 어퍼컷으로 올려 쳐 마무리한다(찌르기·되찌르기·주먹 훅·회전 연타·어퍼컷). 강공격은 낮게 웅크렸다 올려 벤다. 출혈을 잘 쌓는다."
+price = 900
+viewmodel_style = &"kiramki"
+body_color = Color(0.78, 0.6, 0.28, 1)
+accent_color = Color(0.22, 0.16, 0.1, 1)
+light_damage = 15.0
+light_windup = 0.06
+light_recovery = 0.2
+light_stagger = 7.0
+light_stamina = 4.0
+combo_finisher_mult = 1.5
+heavy_charge_time = 0.35
+heavy_damage = 38.0
+heavy_windup = 0.12
+heavy_recovery = 0.45
+heavy_stagger = 22.0
+heavy_stamina = 16.0
+reach = 2.1
+hit_radius = 0.7
+armor_damage_mult = 1.2
+bleed_buildup = 25.0
+heavy_bleed_buildup = 55.0
+block_reduction = 0.5
+unparryable_block_reduction = 0.15
+block_stamina_per_damage = 1.6
+block_move_mult = 0.8
+quick_damage = 17.0
+quick_stagger = 10.0
+quick_time = 0.34
+karambit_combo = true

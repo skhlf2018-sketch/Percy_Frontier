@@ -1,6 +1,7 @@
 class_name PrisonLayout
 extends RefCounted
-## 7지역 「세비」(사장님이 지은 이름, RegionDB.PRISON) 설계: 6m 칸 격자의 감옥 안(실내)과 마당(바깥).
+## 7지역 「세비」(사장님이 지은 이름, RegionDB.PRISON) 설계: 8.4m 칸 격자의 감옥 안(실내)과 마당(바깥).
+## 사장님 말 "맵좀 넓혀": 처음 6m 칸(90×132m)에서 8.4m 칸(126×185m, 넓이 약 2배)으로 넓혔다.
 ## 사장님 말: "챕터 7은 감옥 안에서 시작하고 탈옥을 하는 건데 교도관들 레벨은 145~180이고 교도관 대표랑 싸워서 나가야 해.
 ## 특유의 무서움과 쫓긴다는 그런 걸 살려." — 감방에서 눈을 뜨고, 손전등을 든 교도관을 피하거나 뚫고, 정문 앞의 「교도관 대표」를
 ## 이겨야 밖으로 나간다.
@@ -9,13 +10,19 @@ extends RefCounted
 ##  - 돌아가는 길: 감방 복도 끝 환기구(웅크려야 들어간다, 교도관은 못 들어온다) → 작업장(어둡다) → 마당
 ##    환기구 중간에서 「죄수 은신처」(휴식·부활·저장, 대장간·금전점)로 빠진다.
 ##  - 식당과 작업장은 옆문으로도 이어진다.
-##  - 마당: 감시탑 둘의 탐조등이 훑는다. 북서쪽 모퉁이에서 「정문 길」로 들어서면 경보가 울린 채 달려야 한다(마지막 달리기).
-##  - 정문 길 끝의 철문 안 「정문 앞 광장」에서 보스 「교도관 대표」와 싸운다(들어가면 문이 잠긴다).
+##  - 마당: 가운데 높은 담으로 서쪽·동쪽 마당이 나뉘고, 감시탑 둘의 탐조등이 한쪽씩 훑는다.
+##  - 정문 길(사장님 말 "보스방까지 일자로 쭉달리는 구간"): 마당 가운데에서 정문 앞 광장 철문까지 곧게 뻗은 담 사이 길.
+##    들어서면 경보가 울리고 감옥의 모든 교도관이 뒤에서 몰려와 쫓는다(PrisonRush). 들머리 옆에 숨 고를 환기구 구멍이 있다.
+##  - 정문 길 끝의 철문 안 「정문 앞 광장」: 처음엔 아무도 없고 철문이 천천히 닫힌다. 쫓아오던 교도관이 문 중간쯤 오면
+##    철문이 쾅 닫혀 교도관들이 깔리고, 그 뒤 보스 「교도관 대표」가 나타난다(WardenArena).
 ## 칸 기호: # 벽 · . 감방 복도 · c 빈 감방(어둡다) · S 처음 눈을 뜬 감방 · M 식당 · W 작업장 · D 문 · V 환기구(낮은 통로)
 ##   · H 죄수 은신처 · K 은신처 지름길 철문(잠겨 있다) · Y 마당(바깥) · R 정문 길(바깥) · G 광장 철문 · A 정문 앞 광장(보스 싸움터, 바깥)
-## 좌표: 칸 (c, r)의 가운데 = ((c - 7) × 6, (r - 10.5) × 6). -Z가 북쪽(정문 쪽)이다. 바닥 높이는 0.
+## 좌표: 칸 (c, r)의 가운데 = ((c - 7) × CELL, (r - 10.5) × CELL). -Z가 북쪽(정문 쪽)이다. 바닥 높이는 0.
+## 칸 안의 자리(사물함·그늘·가구 등)는 처음 6m 칸 기준 값에 SCALE을 곱해 쓴다.
 
-const CELL := 6.0
+const CELL := 8.4
+## 칸 안의 자리(사물함·그늘·가구·모퉁이)를 적은 값의 배율: 처음 설계(6m 칸) 기준으로 적고 CELL에 맞춰 늘린다.
+const SCALE := CELL / 6.0
 const COLS := 15
 const ROWS := 22
 const MAP: Array[String] = [
@@ -25,17 +32,17 @@ const MAP: Array[String] = [
 	"###AAAAAAAAA###",
 	"###AAAAAAAAA###",
 	"#######G#######",
-	"#RRRRRRR#######",
-	"#R#############",
-	"#YYYYYYYYYYYYY#",
-	"#YYYYYYYYYYYYY#",
-	"#YYYYYYYYYYYYY#",
-	"#YYYYYYYYYYYYY#",
-	"###D#######D###",
+	"#######R#######",
+	"#######R#######",
+	"#YYYYY#R#YYYYY#",
+	"#YYYYY#R#YYYYY#",
+	"#YYYYY#R#YYYYY#",
+	"#YYYYYYRYYYYYY#",
+	"#V#D##V#V##D###",
 	"#MMMMM#WWWWWWW#",
 	"#MMMMMDWWWWWWW#",
 	"#MMMMM#WWWWWWW#",
-	"###D#####V##K##",
+	"#V#D#####V##K##",
 	"#.......#V#HHH#",
 	"#.#c#c#.#VVHHH#",
 	"#.......VV#####",
@@ -46,11 +53,14 @@ const START := Vector2i(6, 20)
 const GATE := Vector2i(7, 5)
 ## 은신처 거점 칸과 은신처 한가운데(x, z: 칸 (11..13, 17..18)의 가운데)
 const HIDEOUT := Vector2i(12, 17)
-const HIDEOUT_CENTER := Vector2(30.0, 42.0)
+const HIDEOUT_CENTER := Vector2(5.0 * CELL, 7.0 * CELL)
 ## 은신처와 작업장 사이의 잠긴 철문(지름길, 간수장의 열쇠꾸러미로 열린다)
 const SHORTCUT := Vector2i(12, 16)
 ## 정문 앞 광장 철문 앞(정문 길 끝) 칸
 const GATE_FRONT := Vector2i(7, 6)
+## 곧은 정문 길의 들머리 칸(마당 가운데)과 쫓아온 교도관이 멈춰 서는 자리(철문 바깥, 철문에서 m)
+const ROAD_MOUTH := Vector2i(7, 11)
+const GATE_STAND := 1.0
 ## 벽 높이: 실내(천장까지)와 바깥(높은 담)
 const INDOOR_H := 4.6
 const OUTDOOR_H := 10.0
@@ -81,7 +91,7 @@ const LAMPS := [
 	[1, 17, false], [4, 17, true], [7, 17, false], [2, 19, true], [6, 19, false],
 	[8, 13, false], [12, 15, true], [10, 14, false],
 ]
-const LAMP_POOL := 3.4
+const LAMP_POOL := 3.4 * SCALE
 
 ## 숨을 곳: [x, z, 너비, 깊이, 웅크려야 하는지, 이름]. 환기구·은신처는 칸 전체가 숨을 곳이다(hide_kind_at).
 ## 사물함은 벽에 붙은 커다란 옷장(앞이 열려 있다): 안에 들어가 서 있으면 보이지 않는다.
@@ -94,10 +104,8 @@ const LOCKERS := [
 ]
 ## 사물함 크기(안쪽)
 const LOCKER_SIZE := Vector2(1.3, 1.1)
-## 그늘(웅크리면 숨는다): 칸과 칸 안 자리, 반지름
+## 그늘(웅크리면 숨는다): 칸과 칸 안 자리, 반지름(6m 칸 기준, SCALE을 곱한다). 감방 안은 그늘이 아니라 늘 안전하다(is_cell_room).
 const SHADOWS := [
-	[Vector2i(3, 18), Vector2(0, 0), 2.4], [Vector2i(5, 18), Vector2(0, 0), 2.4],
-	[Vector2i(2, 20), Vector2(0, 0), 2.2], [Vector2i(4, 20), Vector2(0, 0), 2.2],
 	[Vector2i(7, 15), Vector2(-2.0, 2.0), 2.0], [Vector2i(11, 13), Vector2(1.5, -2.0), 2.0],
 	[Vector2i(1, 8), Vector2(-1.5, -1.5), 2.2], [Vector2i(13, 11), Vector2(1.5, 1.5), 2.2],
 ]
@@ -115,33 +123,32 @@ const PATROLS := [
 	[&"patrol_guard", [Vector2i(13, 15), Vector2i(10, 15), Vector2i(10, 13)]],
 	[&"head_jailer", [Vector2i(11, 14), Vector2i(9, 14)]],
 	# 마당: 순찰 교도관·감시견·방패 교도관이 돈다
-	[&"patrol_guard", [Vector2i(3, 9), Vector2i(11, 9)]],
-	[&"guard_dog", [Vector2i(12, 10), Vector2i(6, 10), Vector2i(6, 8)]],
+	[&"patrol_guard", [Vector2i(1, 9), Vector2i(5, 9)]],
+	[&"guard_dog", [Vector2i(12, 10), Vector2i(9, 10), Vector2i(9, 8)]],
 	[&"shield_guard", [Vector2i(9, 11), Vector2i(4, 11)]],
-	[&"shock_guard", [Vector2i(2, 10), Vector2i(2, 8), Vector2i(8, 8)]],
+	[&"shock_guard", [Vector2i(2, 10), Vector2i(2, 8), Vector2i(5, 8)]],
 ]
 ## 감시탑(마당 담 위): [칸(벽 칸), 탐조등이 훑는 마당 칸 둘(이 사이를 오간다), 사수가 서는지]
 const TOWERS := [
-	[Vector2i(0, 8), Vector2i(3, 11), Vector2i(12, 8), true],
-	[Vector2i(14, 11), Vector2i(11, 8), Vector2i(2, 10), true],
+	[Vector2i(0, 9), Vector2i(2, 8), Vector2i(5, 11), true],
+	[Vector2i(14, 10), Vector2i(12, 8), Vector2i(9, 11), true],
 ]
 ## 경보가 울리면 지원 교도관이 들어오는 문(칸): 문 칸에서 생겨 플레이어 쪽으로 온다.
-const REINFORCE_DOORS: Array[Vector2i] = [Vector2i(3, 16), Vector2i(3, 12), Vector2i(11, 12), Vector2i(6, 14), Vector2i(1, 7)]
-## 모퉁이 추격(사장님 결정, PrisonChase): [이름, 모퉁이 칸, 모퉁이를 지나 들어서는 칸, 교도관이 튀어나오는 자리(모퉁이 칸 가운데에서 x, z m)].
+const REINFORCE_DOORS: Array[Vector2i] = [Vector2i(3, 16), Vector2i(3, 12), Vector2i(11, 12), Vector2i(6, 14), Vector2i(13, 8)]
+## 모퉁이 추격(사장님 결정, PrisonChase): [이름, 모퉁이 칸, 모퉁이를 지나 들어서는 칸, 교도관이 튀어나오는 자리(모퉁이 칸 가운데에서 x, z m, 6m 칸 기준)].
 ## 쫓기는 동안(경보 중) 모퉁이 칸에서 들어서는 칸으로 넘어가면 0.5초 뒤 그 모퉁이에서 교도관 1명이 튀어나온다.
-## 큰길(감방 복도 → 식당 문, 식당 → 마당 문), 돌아가는 길(작업장 → 마당 문), 정문 길 굽이(마지막 달리기).
+## 큰길(감방 복도 → 식당 문, 식당 → 마당 문), 돌아가는 길(작업장 → 마당 문). 곧은 정문 길은 모퉁이 대신 전원 추격(PrisonRush)이다.
 const CHASE_CORNERS := [
 	["감방 복도 → 식당 문", Vector2i(3, 17), Vector2i(3, 16), Vector2(1.2, 2.2)],
 	["식당 → 마당 문", Vector2i(3, 12), Vector2i(3, 11), Vector2(4.2, -3.8)],
 	["작업장 → 마당 문", Vector2i(11, 12), Vector2i(11, 11), Vector2(-4.2, -3.8)],
-	["정문 길 굽이", Vector2i(1, 6), Vector2i(2, 6), Vector2(-1.6, -1.6)],
 ]
 
 
 ## 모퉁이 추격 i에서 교도관이 튀어나오는 자리(월드 좌표, 바닥 높이 0)
 static func chase_point(i: int) -> Vector3:
 	var spec: Array = CHASE_CORNERS[i]
-	var at: Vector2 = cell_center(spec[1]) + (spec[3] as Vector2)
+	var at: Vector2 = cell_center(spec[1]) + (spec[3] as Vector2) * SCALE
 	return Vector3(at.x, 0.0, at.y)
 
 
@@ -153,6 +160,57 @@ static func kind_at(c: Vector2i) -> String:
 
 static func is_floor(c: Vector2i) -> bool:
 	return kind_at(c) != "#"
+
+
+## 감방(창살 방: 빈 감방·깨어난 감방)인지. 교도관은 감방 안에 들어오지 못한다(사장님 결정).
+static func is_cell_room(c: Vector2i) -> bool:
+	var k := kind_at(c)
+	return k == "c" or k == "S"
+
+
+## 감방 창살의 빠져나갈 틈 가운데(x, z). side: -1 북쪽 창살, 1 남쪽 창살
+static func cell_gap_point(c: Vector2i, side: int = -1) -> Vector2:
+	var p := cell_center(c)
+	return Vector2(p.x + cell_gap_offset(c), p.y + float(side) * CELL * 0.5)
+
+
+## 감방 창살 틈의 가운데가 칸 가운데에서 x로 얼마나 비켜 있는지와 틈 너비
+static func cell_gap_offset(c: Vector2i) -> float:
+	return (1.2 if kind_at(c) == "c" else -0.4) * SCALE
+
+
+static func cell_gap_width(c: Vector2i) -> float:
+	return 1.3 if kind_at(c) == "c" else 0.95
+
+
+## 교도관이 들어오지 못하는 곳(감방 안, 정문 앞 광장)인지. margin: 광장 둘레를 넓혀 볼 만큼(m)
+static func guard_keep_out(p: Vector2, margin: float = 0.0) -> bool:
+	return is_cell_room(cell_at(p)) or in_arena(p, margin)
+
+
+## 교도관이 못 들어오는 곳(target)으로 가려 할 때 대신 멈춰 설 문턱(from에서 가까운 쪽).
+## 감방: 창살 틈 바깥 복도 / 광장: 철문 한가운데 바로 바깥(사장님 말 "경비원들 문중간쯤 왔을때 철문이 쾅").
+static func keep_out_doorstep(target: Vector2, from: Vector2) -> Vector2:
+	if in_arena(target, 0.5):
+		var g := gate_point()
+		return Vector2(g.x, g.y + GATE_STAND)
+	var c := cell_at(target)
+	var best := from
+	var best_d := INF
+	for side: int in [-1, 1]:
+		if kind_at(c + Vector2i(0, side)) != ".":
+			continue
+		var gp := cell_gap_point(c, side) + Vector2(0, float(side) * 1.2)
+		var d := gp.distance_to(from)
+		if d < best_d:
+			best_d = d
+			best = gp
+	return best
+
+
+## 곧은 정문 길(사장님 말 "보스방까지 일자로 쭉달리는 구간") 칸인지
+static func is_road(c: Vector2i) -> bool:
+	return kind_at(c) == "R"
 
 
 ## 바깥(하늘이 보이는) 칸인지
@@ -290,7 +348,7 @@ static func wall_height(c: Vector2i) -> float:
 ## 사물함 안쪽 사각형(x, z)
 static func locker_rect(i: int) -> Rect2:
 	var spec: Array = LOCKERS[i]
-	var at: Vector2 = cell_center(spec[0]) + (spec[1] as Vector2)
+	var at: Vector2 = cell_center(spec[0]) + (spec[1] as Vector2) * SCALE
 	return Rect2(at - LOCKER_SIZE * 0.5, LOCKER_SIZE)
 
 
@@ -305,14 +363,14 @@ static func locker_back(i: int) -> Vector2:
 ## 위치(x, z)가 숨을 곳인지: 0 아님 · 1 늘 숨는다(환기구·은신처·사물함 안) · 2 웅크려야 숨는다(그늘)
 static func hide_kind_at(p: Vector2) -> int:
 	var k := kind_at(cell_at(p))
-	if k == "V" or k == "H":
+	if k == "V" or k == "H" or k == "c" or k == "S":
 		return 1
 	for i in LOCKERS.size():
 		if locker_rect(i).has_point(p):
 			return 1
 	for s: Array in SHADOWS:
-		var at: Vector2 = cell_center(s[0]) + (s[1] as Vector2)
-		if p.distance_to(at) <= float(s[2]):
+		var at: Vector2 = cell_center(s[0]) + (s[1] as Vector2) * SCALE
+		if p.distance_to(at) <= float(s[2]) * SCALE:
 			return 2
 	return 0
 
