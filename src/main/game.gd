@@ -715,6 +715,26 @@ func _open_test_terminal(_p: Player) -> void:
 		"enabled": not all_done,
 		"action": func() -> void: GameState.complete_all_analysis(),
 	})
+	entries.append({
+		"text": "장착 스킬·치유 스킬 진화 한 단계 올리기",
+		"detail": "시험장 전용 기능입니다(GameState.debug_set_skill_stage). 슬롯 4~7의 스킬과 치유 스킬(키 8)의 진화 단계를 하나씩 올립니다(최대 3).",
+		"keep_open": true,
+		"action": func() -> void:
+			var ids: Array[StringName] = [GameState.HEAL_SKILL]
+			for sid in GameState.skill_slots:
+				if sid != &"" and not ids.has(sid):
+					ids.append(sid)
+			for sid in ids:
+				GameState.debug_set_skill_stage(sid, GameState.skill_stage(sid) + 1),
+	})
+	for t: int in [StatusEffects.Type.POISON, StatusEffects.Type.BLEED, StatusEffects.Type.BURN]:
+		var type := t
+		entries.append({
+			"text": "%s 걸기" % StatusEffects.type_name(type),
+			"detail": "시험장 전용 기능입니다(Player.debug_apply_status). 또 누르면 겹칩니다(최대 3겹). 시간이 지나면 저절로 풀립니다.",
+			"keep_open": true,
+			"action": func() -> void: player.debug_apply_status(type),
+		})
 	menus.open_choice("시험 단말기", "전투 시험장 전용 기능입니다.", entries)
 
 

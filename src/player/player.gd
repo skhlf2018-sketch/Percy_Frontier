@@ -1280,6 +1280,12 @@ func apply_action_bleed() -> void:
 	_take_raw_damage(status.on_action())
 
 
+## 검사용: 상태이상을 바로 건다(축적 없이 발동, 알림·소리도 평소처럼). 이미 걸려 있으면 겹친다(출혈·독·화상).
+func debug_apply_status(type: int) -> void:
+	status.force_trigger(type)
+	_on_player_status_triggered(type)
+
+
 func _on_player_status_triggered(type: int) -> void:
 	match type:
 		StatusEffects.Type.BURN:
