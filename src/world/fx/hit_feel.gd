@@ -1,7 +1,7 @@
 class_name HitFeel
 extends Node
 ## 타격감: 플레이어의 공격이 맞으면 보이고 들리는 것만 더한다(판정·피해·경직 규칙은 그대로).
-## - 빨간 홀로그램 정육면체 조각(HoloShards): 약한 타격 3~5개, 약점·큰 피해는 더 많고 크게, 처치는 한 번 크게 터진다.
+## - 빨간 홀로그램 정육면체 조각(HoloShards): 약한 타격 4~6개, 약점·큰 피해는 더 많고 크게, 처치는 한 번 크게 터진다.
 ## - 적의 맞는 반응(Enemy.hit_react): 맞은 쪽으로 움찔 밀렸다 돌아오고, 근접은 아주 잠깐 동작이 멈칫(국소 히트스톱).
 ## - 소리: 묵직한 저음 한 겹, 재질(쇠·블록·장갑)별 한 겹, 처치 때 데이터가 흩어지는 소리.
 ## - 화면: 처치와 약점 명중 때 작은 흔들림(설정 「화면 흔들림」을 따른다).
@@ -57,10 +57,10 @@ static func strength_of(result: HitResult) -> float:
 	return s
 
 
-## 이번 명중에 낼 조각 수(화질 배율 전). 약한 타격 3~5, 센 타격 최대 12, 처치는 따로.
+## 이번 명중에 낼 조각 수(화질 배율 전). 약한 타격 4~6, 센 타격 최대 13, 처치는 따로.
 static func shard_count(result: HitResult) -> int:
 	var s := strength_of(result)
-	return 3 + roundi(s * 7.0) + randi_range(0, 2)
+	return 4 + roundi(s * 7.0) + randi_range(0, 2)
 
 
 static func material_of(target: Node) -> int:
@@ -89,10 +89,18 @@ func _on_hit(result: HitResult) -> void:
 	var melee := result.kind == DamageInfo.Kind.MELEE
 	var dir := _hit_direction(result, melee)
 	var s := strength_of(result)
-	# 조각: 맞은 자리에서 맞은 방향(공격이 들어온 쪽의 반대)으로 튄다.
-	var size := lerpf(0.085, 0.15, s)
-	var speed := lerpf(2.4, 4.2, s) + (0.8 if melee else 0.0)
-	HoloShards.burst(target, result.position, dir, shard_count(result), size, speed, 0.55)
+	# 조각: 맞은 자리에서 맞은 방향(공격이 들어온 쪽의 반대)으로 튄다. 곧장 뒤로만 날면 적의 몸에 가려 안 보이므로
+	# 몸 겉면(조금 앞)에서 나와 옆·위로 퍼지며 뒤쪽으로 흐른다.
+	var side := dir.cross(Vector3.UP)
+	side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
+	var size := lerpf(0.1, 0.17, s)
+	var speed := lerpf(2.6, 4.4, s) + (0.8 if melee else 0.0)
+	var count := shard_count(result)
+	var at := result.position - dir * 0.18
+	var half := count / 2
+	# 양옆으로 나눠 낸다(한쪽으로만 몰리지 않게).
+	HoloShards.burst(target, at, (dir * 0.45 + side * 0.8 + Vector3.UP * 0.25).normalized(), half, size, speed, 0.45)
+	HoloShards.burst(target, at, (dir * 0.45 - side * 0.8 + Vector3.UP * 0.25).normalized(), count - half, size, speed, 0.45)
 	if result.killed:
 		_kill_burst(target, enemy, dir)
 	elif enemy:
