@@ -1,0 +1,139 @@
+class_name HitFeel
+extends Node
+## 타격감: 플레이어의 공격이 맞으면 보이고 들리는 것만 더한다(판정·피해·경직 규칙은 그대로).
+## - 빨간 홀로그램 정육면체 조각(HoloShards): 약한 타격 3~5개, 약점·큰 피해는 더 많고 크게, 처치는 한 번 크게 터진다.
+## - 적의 맞는 반응(Enemy.hit_react): 맞은 쪽으로 움찔 밀렸다 돌아오고, 근접은 아주 잠깐 동작이 멈칫(국소 히트스톱).
+## - 소리: 묵직한 저음 한 겹, 재질(쇠·블록·장갑)별 한 겹, 처치 때 데이터가 흩어지는 소리.
+## - 화면: 처치와 약점 명중 때 작은 흔들림(설정 「화면 흔들림」을 따른다).
+## HUD가 플레이어와 함께 만든다. 히트마커·피해 숫자·기본 명중음은 HUD가 그대로 낸다.
+
+## 근접 명중 때 적 동작이 멈칫하는 시간(실제 초). 게임 시간(Engine.time_scale)은 건드리지 않는다.
+const MELEE_FREEZE := 0.05
+const MELEE_FREEZE_STRONG := 0.08
+const SOUND_COOLDOWN := 0.05
+
+enum Surface { FLESH, SHELL, METAL, BRICK }
+
+var player: Player = null
+var _sound_cooldown: float = 0.0
+var _kill_sound_cooldown: float = 0.0
+
+
+func _ready() -> void:
+	GameEvents.hit_confirmed.connect(_on_hit)
+
+
+func _process(delta: float) -> void:
+	_sound_cooldown = maxf(0.0, _sound_cooldown - delta)
+	_kill_sound_cooldown = maxf(0.0, _kill_sound_cooldown - delta)
+
+
+## 맞은 세기(0~1): 적 최대 체력에 견준 이번 피해. 보스처럼 체력이 큰 적도 약점·처치는 크게 보인다.
+static func strength_of(result: HitResult) -> float:
+	var target := result.target as Enemy
+	var ratio := 0.0
+	if target and target.data and target.data.max_hp > 0.0:
+		ratio = result.damage / target.data.max_hp
+	var s := clampf(ratio * 4.0, 0.0, 1.0)
+	if result.is_weak_point():
+		s = maxf(s, 0.6)
+	if result.staggered or result.armor_broken:
+		s = maxf(s, 0.7)
+	return s
+
+
+## 이번 명중에 낼 조각 수(화질 배율 전). 약한 타격 3~5, 센 타격 최대 12, 처치는 따로.
+static func shard_count(result: HitResult) -> int:
+	var s := strength_of(result)
+	return 3 + roundi(s * 7.0) + randi_range(0, 2)
+
+
+static func material_of(target: Node) -> int:
+	if target == null:
+		return Surface.FLESH
+	var path := ""
+	var scr: Script = target.get_script()
+	if scr:
+		path = scr.resource_path
+	if path.contains("/city/") or path.contains("sentry") or path.contains("sports_car"):
+		return Surface.METAL
+	if path.contains("/parego/"):
+		return Surface.BRICK
+	return Surface.FLESH
+
+
+func _on_hit(result: HitResult) -> void:
+	if result == null or not (result.target is Node3D):
+		return
+	var target := result.target as Node3D
+	if not is_instance_valid(target):
+		return
+	var enemy := target as Enemy
+	if enemy and enemy.hidden_from_hud():
+		return
+	var melee := result.kind == DamageInfo.Kind.MELEE
+	var dir := _hit_direction(result, melee)
+	var s := strength_of(result)
+	# 조각: 맞은 자리에서 맞은 방향(공격이 들어온 쪽의 반대)으로 튄다.
+	var size := lerpf(0.055, 0.1, s)
+	var speed := lerpf(2.4, 4.2, s) + (0.8 if melee else 0.0)
+	HoloShards.burst(target, result.position, dir, shard_count(result), size, speed, 0.55)
+	if result.killed:
+		_kill_burst(target, enemy, dir)
+	elif enemy:
+		var freeze := 0.0
+		if melee:
+			freeze = MELEE_FREEZE_STRONG if s >= 0.6 else MELEE_FREEZE
+		enemy.hit_react(dir, (0.5 + s * 0.8) * (1.3 if melee else 1.0), freeze, result.is_weak_point())
+	_play_sounds(result, target, melee, s)
+	if player and is_instance_valid(player) and player.camera_rig:
+		if result.killed:
+			player.camera_rig.add_trauma(0.14)
+		elif result.is_weak_point() and not melee:
+			player.camera_rig.add_trauma(0.04)
+
+
+## 조각이 튈 쪽: 플레이어 눈에서 맞은 자리로 가는 방향(총알이 들어온 쪽의 반대). 근접은 휘두른 쪽으로 옆으로 조금 흩는다.
+func _hit_direction(result: HitResult, melee: bool) -> Vector3:
+	var from := result.position - Vector3.FORWARD
+	if player and is_instance_valid(player):
+		from = player.get_eye_position()
+	var d := result.position - from
+	if d.length_squared() < 0.0001:
+		d = Vector3.FORWARD
+	d = d.normalized()
+	if melee:
+		var side := d.cross(Vector3.UP)
+		if side.length_squared() > 0.0001:
+			d = (d + side.normalized() * randf_range(-0.7, 0.7)).normalized()
+	return d
+
+
+## 처치: 몸 한가운데에서 사방으로 크게 한 번 터진다.
+func _kill_burst(target: Node3D, enemy: Enemy, dir: Vector3) -> void:
+	var h := enemy.eye_height if enemy else 1.0
+	var center := target.global_position + Vector3.UP * h * 0.6
+	var big := 1.0
+	if enemy and enemy.is_boss():
+		big = 2.0
+	HoloShards.burst(target, center, dir * 0.6 + Vector3.UP * 0.4, roundi(18 * big), 0.09 * sqrt(big),
+		3.6 * sqrt(big), 1.0)
+
+
+func _play_sounds(result: HitResult, target: Node3D, melee: bool, s: float) -> void:
+	if result.killed:
+		if _kill_sound_cooldown <= 0.0:
+			_kill_sound_cooldown = 0.08
+			Sfx.play(&"kill_shatter", -4.0)
+		return
+	if _sound_cooldown > 0.0:
+		return
+	_sound_cooldown = SOUND_COOLDOWN
+	# 묵직한 저음 한 겹(근접·센 타격)
+	if melee or s >= 0.5:
+		Sfx.play(&"hit_thump", lerpf(-9.0, -3.0, s), randf_range(0.92, 1.08))
+	match material_of(target):
+		Surface.METAL:
+			Sfx.play(&"hit_metal", -8.0, randf_range(0.9, 1.1))
+		Surface.BRICK:
+			Sfx.play(&"hit_brick", -6.0, randf_range(0.9, 1.15))

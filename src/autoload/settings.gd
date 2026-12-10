@@ -70,6 +70,8 @@ const DEFAULTS := {
 	&"muzzle_flash": 1.0,
 	&"head_bob": true,
 	&"damage_numbers": true,
+	## 적이 맞으면 빨간 홀로그램 정육면체 조각이 튀어나와 떨어지다 사라진다(HoloShards).
+	&"hit_shards": true,
 	&"telegraph_boost": false,
 	## 밤의 써디 정글·포르스 시티에서 야간투시를 저절로 켠다(NightVisionRule).
 	&"night_vision_auto": true,

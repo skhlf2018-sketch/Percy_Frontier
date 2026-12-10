@@ -25,6 +25,9 @@ var _quick_label: Label
 var _crosshair: Crosshair
 var _hit_markers: HitMarkers
 var _damage_indicator: DamageIndicator
+var _hit_shards: HitShardOverlay
+## 타격감(홀로그램 조각, 적의 움찔, 재질 소리). bind에서 만든다.
+var hit_feel: HitFeel
 var _enemy_overlay: EnemyOverlay
 var _scope: ScopeOverlay
 var _prompt: Label
@@ -97,6 +100,9 @@ func _build() -> void:
 	_full(_scope)
 	_damage_indicator = DamageIndicator.new()
 	_full(_damage_indicator)
+	_hit_shards = HitShardOverlay.new()
+	_hit_shards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_full(_hit_shards)
 	_crosshair = Crosshair.new()
 	_full(_crosshair)
 	_hit_markers = HitMarkers.new()
@@ -317,6 +323,12 @@ static func _make_vignette() -> GradientTexture2D:
 func bind(p: Player) -> void:
 	player = p
 	_damage_indicator.player = p
+	_hit_shards.player = p
+	if hit_feel == null:
+		hit_feel = HitFeel.new()
+		hit_feel.name = &"HitFeel"
+		add_child(hit_feel)
+	hit_feel.player = p
 	_enemy_overlay.player = p
 	_enemy_overlay.camera = p.camera
 	_status.status = p.status
@@ -391,6 +403,8 @@ func _on_hit(result: HitResult) -> void:
 
 func _on_player_damaged(amount: float, source_position: Vector3, blocked: bool) -> void:
 	_damage_indicator.add(source_position, blocked)
+	if not blocked and amount > 0.0:
+		_hit_shards.add(source_position, amount)
 	if not blocked and amount > 0.0:
 		_damage_flash = clampf(amount / 30.0, 0.25, 0.8)
 
