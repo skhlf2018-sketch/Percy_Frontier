@@ -14,11 +14,13 @@ extends RegionWorld
 ##  - 정예 「열쇠 든 간수장」을 쓰러뜨리면 은신처와 작업장 사이의 지름길 철문이 열린다(GameState 이야기 기록).
 ## 설계는 PrisonLayout(6m 칸 격자). 풍경은 모두 상자·원기둥으로 만든 오리지널이다.
 
-const MAP_REVEAL_RADIUS := 14.0
+const MAP_REVEAL_RADIUS := 18.0
 const MAP_PX := 0.5
 const RESPAWN_DISTANCE := 30.0
 const SHORTCUT_FLAG := &"prison_shortcut_open"
 const INTRO_FLAG := &"prison_intro_seen"
+## 넓힌 맵(8.4m 칸)을 본 캐릭터인지(이 기록이 없는 세비 안 저장은 예전 6m 칸 좌표다)
+const MAP_WIDE_FLAG := &"prison_map_wide"
 ## 살아난(붙잡혀 감방으로 끌려온) 직후 교도관·탐조등에 들키지 않는 시간(사장님 결정: 배수구 그늘에서 살아나자마자 들키지 않게)
 const RESPAWN_GRACE := 5.0
 ## 천장 등 밝기와 닿는 거리(사장님 말 "좀 밝게": 1.6·7.5m에서 올렸다). 들키는 밝은 곳(PrisonLayout.LAMP_POOL)은
@@ -74,10 +76,14 @@ var _was_alive: bool = true
 var respawn_grace_left: float = 0.0
 ## 「쫓기는 중」(곧 들킴·경보·추격) 표시를 저장 칸에 적어 둔 상태인지(사장님 결정: 이때 끄면 불러온 직후 이어서 쫓긴다)
 var pursuit_marked: bool = false
+## 맵을 넓히기(6m 칸 → 8.4m 칸) 전에 세비 안에서 한 저장을 불러왔는지(그때 좌표를 새 맵으로 옮긴다)
+var _legacy_map: bool = false
 
 
 func _ready() -> void:
 	add_to_group(&"prison_world")
+	_legacy_map = not GameState.story_flag(MAP_WIDE_FLAG)
+	GameState.set_story_flag(MAP_WIDE_FLAG)
 	_rng.seed = 7707
 	day_night = PrisonDayNight.new()
 	day_night.name = "DayNight"
@@ -1081,6 +1087,8 @@ func _mark_pursuit(on: bool) -> void:
 
 ## 저장을 불러왔다(Game이 부른다). pursuit: 쫓기던 중에 꺼서 표시가 남아 있던 저장인지
 func on_loaded(player: Player, pursuit: bool) -> void:
+	if _legacy_map:
+		_move_from_legacy_map(player)
 	track_player(player)
 	if not pursuit:
 		_start_respawn_grace()
@@ -1093,6 +1101,23 @@ func on_loaded(player: Player, pursuit: bool) -> void:
 	pursuit_marked = false
 	_mark_pursuit(true)
 	GameEvents.notify("쫓기던 중에 게임을 꺼서, 그대로 이어서 쫓긴다", GameEvents.NoticeKind.WARNING)
+
+
+## 예전(6m 칸) 좌표의 저장: 같은 칸 자리(× SCALE)로 옮기고, 그 자리가 벽·바뀐 곳(곧은 길·환기구)이면 가장 가까운 거점에서 시작한다.
+func _move_from_legacy_map(player: Player) -> void:
+	_legacy_map = false
+	var p := Vector2(player.global_position.x, player.global_position.z) * PrisonLayout.SCALE
+	var k := PrisonLayout.kind_at(PrisonLayout.cell_at(p))
+	if k in ["#", "R", "G", "V"]:
+		var near := nearest_supply_point(p)
+		var t := near.respawn_transform() if near else default_respawn()
+		player.global_position = t.origin + Vector3.UP * 0.1
+		player.yaw = t.basis.get_euler().y
+	else:
+		player.global_position = Vector3(p.x, player.global_position.y + 0.1, p.y)
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	GameEvents.notify("세비가 넓어져 예전에 있던 곳과 같은 자리(또는 가장 가까운 거점)에서 시작합니다.", GameEvents.NoticeKind.INFO)
 
 
 func _start_caught_fade() -> void:
