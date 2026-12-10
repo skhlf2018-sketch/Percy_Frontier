@@ -159,6 +159,8 @@ var _flash: Node3D
 var _flash_light: OmniLight3D
 var _flash_left: float = 0.0
 var _kick: float = 0.0
+## 근접 명중 멈칫(히트스톱)이 남은 실제 시간. 무기 모델 자세만 멈춘다.
+var _vm_freeze: float = 0.0
 var _sway := Vector2.ZERO
 var _anim_time: float = 0.0
 ## 스킬 「패리」 받아치기 자세의 정도(0~1). 자세가 열리면 빠르게 오르고 닫히면 천천히 내려온다.
@@ -484,6 +486,8 @@ func _fire(gun: GunState) -> void:
 		randf_range(-1.0, 1.0) * data.recoil_yaw_deg * recoil_mult,
 		data.recoil_return_ratio, data.recoil_recovery)
 	_kick = minf(_kick + 1.0, 1.6)
+	# 화면 튐(보이는 것만): 반동이 센 총일수록 크게. 조준 방향은 위의 add_recoil만 바꾼다.
+	player.camera_rig.gun_kick(data.recoil_pitch_deg * 0.9 + data.shake * 2.0, randf_range(-0.6, 0.6) * data.shake * 2.0)
 	_show_flash(data)
 	Sfx.play(data.sound, -2.0)
 	player.camera_rig.add_trauma(data.shake)
@@ -565,6 +569,9 @@ func _hitscan(data: WeaponData, origin: Vector3, dir: Vector3, muzzle_pos: Vecto
 			end_point = hit.position
 			break
 		pierce_left -= 1
+	if end_point == to:
+		# 사거리(max_range) 끝까지 아무것도 못 맞혔다: 탄이 힘을 잃고 흩어진다(그보다 먼 것은 맞지 않는다).
+		CombatFx.impact(self, to, Color(0.7, 0.7, 0.72, 0.5), 0.12, 0.35)
 	var from := muzzle_pos
 	if ads_blend > 0.5:
 		# 정조준: 총구는 조준선 바로 아래라 예광선이 조준기 앞을 세로로 긋는 흰 선이 된다. 탄이 나가는 축 위의 먼 곳에서 시작한다.
@@ -967,8 +974,7 @@ func melee_strike(damage: float, stagger: float, bleed: float, heavy: bool, reac
 		Sfx.play(hit_sound, 0.0 if heavy else -2.0, hit_pitch)
 		player.camera_rig.add_trauma(shake if shake >= 0.0 else (0.3 if heavy else 0.12))
 		Hearing.emit(get_tree(), origin, 10.0, player, Hearing.Kind.IMPACT)
-		if heavy:
-			_hitstop(0.06)
+		_hitstop(0.07 if heavy else 0.035)
 	return hits
 
 
@@ -994,8 +1000,11 @@ func _recovery_time(heavy: bool) -> float:
 	return melee.light_recovery * mult / _melee_speed()
 
 
+## 근접 명중의 멈칫(히트스톱): 손에 든 무기 모델만 duration초(실제 시간) 그 자리에 멈춘다.
+## 맞은 적의 동작 멈칫은 HitFeel이 Enemy.hit_react로 따로 건다. 게임 전체 시간(Engine.time_scale)은 건드리지 않아
+## 판정·타이머·다른 플레이어(멀티플레이)에 영향이 없다(예전에는 강공격 때 게임 전체를 0.08배로 늦췄다).
 func _hitstop(duration: float) -> void:
-	TimeFx.request(get_tree(), 0.08, duration)
+	_vm_freeze = maxf(_vm_freeze, duration)
 
 
 ## 한 점을 중심으로 둘레를 모두 치는 근접 판정(회전 베기, 낙하 베기). 맞힌 수를 돌려준다.
@@ -1048,8 +1057,7 @@ func melee_area(center: Vector3, radius: float, damage: float, stagger: float, b
 		Sfx.play(&"melee_hit", 0.0)
 		player.camera_rig.add_trauma(0.3)
 		Hearing.emit(get_tree(), center, 12.0, player, Hearing.Kind.IMPACT)
-		if heavy:
-			_hitstop(0.05)
+		_hitstop(0.06 if heavy else 0.035)
 	return hits
 
 
@@ -1290,6 +1298,9 @@ func _process(delta: float) -> void:
 		if _flash_left <= 0.0:
 			_flash.visible = false
 			_flash_light.light_energy = 0.0
+	if _vm_freeze > 0.0:
+		_vm_freeze -= delta
+		return
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-12.0 * delta))
 	_sway = _sway.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
 	var pos := HIP_POSITION
@@ -1403,9 +1414,10 @@ func _process(delta: float) -> void:
 	var loose := 1.0 - aim_w
 	pos += Vector3(-_sway.x, _sway.y, 0.0) * 0.0004 * loose
 	rot += Vector3(_sway.y * 0.02, _sway.x * 0.02, 0.0) * loose
-	rot.x += 4.0 * _kick * loose
+	rot.x += 6.5 * _kick * loose
+	pos.y += 0.012 * _kick * loose
 	# 반동으로 뒤로 밀리는 움직임은 카메라 정면 축을 따르므로 정조준 중에도 그대로 둔다.
-	pos.z += 0.04 * _kick
+	pos.z += 0.06 * _kick
 	var target := Transform3D(Basis.from_euler(rot * (PI / 180.0)) * base.basis, base.origin + pos)
 	# 정조준 중의 흔들림: 조준 축(화면 정중앙을 지나는 카메라 정면 축)을 중심으로 살짝 기울기만 한다.
 	if aim_w > 0.0:

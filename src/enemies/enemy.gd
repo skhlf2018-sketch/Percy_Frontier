@@ -99,6 +99,12 @@ var _hurtboxes: Array[Hurtbox] = []
 var _visual: Node3D
 var _geometry: Array[GeometryInstance3D] = []
 var _hit_flash: float = 0.0
+## 맞는 반응(보이는 것만, HitFeel이 부른다): 움찔 밀림과 근접 명중 때 동작 멈칫
+var _react_push := Vector3.ZERO
+var _react_left: float = 0.0
+var _react_applied := Vector3.ZERO
+var _react_left_pos := Vector3.ZERO
+var _anim_freeze: float = 0.0
 var _last_damaged_time: float = -100.0
 var _clock: float = 0.0
 var _observed: bool = false
@@ -462,7 +468,13 @@ func _crash(stun_time: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _react_left > 0.0 or _react_applied != Vector3.ZERO:
+		_update_hit_react(delta)
 	if _anim == null or state == State.DEAD:
+		return
+	if _anim_freeze > 0.0:
+		# 근접 명중의 멈칫(국소 히트스톱): 동작만 잠깐 멈춘다. 판정·이동은 그대로다.
+		_anim_freeze -= delta
 		return
 	# 멀거나 화면 밖이면 뼈 갱신을 줄인다(쌓인 시간만큼 한 번에 움직인다).
 	_anim_accum += delta
@@ -481,6 +493,46 @@ func _process(delta: float) -> void:
 	_anim_skip = every
 	_animate(_anim_accum)
 	_anim_accum = 0.0
+
+
+## 맞는 반응(보이는 것만): 맞은 방향(dir, 세계)으로 몸이 홱 밀렸다가 돌아오고, freeze초 동안 동작이 멈칫한다.
+## 약점이면 하얀 번쩍임을 조금 더 길게 한다. 판정·이동·경직·넉백 규칙은 바꾸지 않는다.
+## 보스는 덩치가 커서 아주 조금만 움찔한다.
+func hit_react(dir: Vector3, strength: float, freeze: float = 0.0, weak: bool = false) -> void:
+	if state == State.DEAD or _visual == null:
+		return
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	if flat.length_squared() < 0.0001:
+		flat = -global_basis.z
+	var amount := clampf(strength, 0.0, 1.6) * (0.035 if is_boss() else 0.09)
+	_react_push = flat.normalized() * amount + Vector3.DOWN * amount * 0.25
+	_react_left = HIT_REACT_TIME
+	_anim_freeze = maxf(_anim_freeze, freeze)
+	if weak:
+		_hit_flash = maxf(_hit_flash, 0.12)
+
+
+const HIT_REACT_TIME := 0.16
+
+
+func _update_hit_react(delta: float) -> void:
+	if _visual == null or not is_instance_valid(_visual):
+		_react_left = 0.0
+		_react_applied = Vector3.ZERO
+		return
+	# 종별 스크립트가 _visual.position을 직접 정했으면 그 값을 바탕으로 삼는다(움찔이 쌓이지 않게).
+	var base := _visual.position
+	if base.is_equal_approx(_react_left_pos):
+		base -= _react_applied
+	_react_left = maxf(0.0, _react_left - delta)
+	var offset := Vector3.ZERO
+	if _react_left > 0.0 and state != State.DEAD:
+		var k := _react_left / HIT_REACT_TIME
+		var parent_basis := (_visual.get_parent() as Node3D).global_basis if _visual.get_parent() is Node3D else Basis()
+		offset = parent_basis.inverse() * (_react_push * k * k)
+	_visual.position = base + offset
+	_react_applied = offset
+	_react_left_pos = _visual.position
 
 
 ## 절차적 동작: 이동 속도, 대상을 향한 고개, 행동 자세를 넘긴다.

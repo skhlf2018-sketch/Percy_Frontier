@@ -89,6 +89,8 @@ func _build_display() -> void:
 	_slider(t, &"muzzle_flash", "총구 섬광", 0.0, 1.0, 0.05, _percent)
 	_toggle(t, &"head_bob", "걷기 흔들림(헤드밥)")
 	_toggle(t, &"damage_numbers", "피해 수치 표시")
+	_toggle(t, &"hit_shards", "타격 조각 효과")
+	_note(t, "타격 조각 효과: 적을 맞히면 빨간 홀로그램 정육면체 조각이 튀어나와 떨어지다가 사라집니다. 내가 맞을 때도 화면 가장자리에 조각이 조금 스칩니다.")
 	_toggle(t, &"telegraph_boost", "공격 전조 강화")
 	_note(t, "공격 전조 강화: 적 머리 위 전조 표시를 크게 하고, 화면 밖에서 공격을 준비하는 적을 화면 가장자리에 화살표로 알립니다.")
 	_toggle(t, &"night_vision_auto", "야간투시 자동")

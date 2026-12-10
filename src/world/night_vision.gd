@@ -15,6 +15,9 @@ const SHADER := preload("res://assets/shaders/night_vision.gdshader")
 var amount: float = 0.0
 ## 지금 켜져 있어야 하는지(목표)
 var active: bool = false
+## 저격 조준경 야간투시의 세기(0..1, Game이 조준경을 들여다보는 정도로 매 프레임 넣는다).
+## 화면 전체 야간투시와 겹치면 둘 가운데 큰 값 하나만 쓴다(초록이 두 번 먹지 않게). 조준경 바깥은 조준경 화면이 검게 가린다.
+var scope_amount: float = 0.0
 
 var quad: MeshInstance3D
 var _mat: ShaderMaterial
@@ -78,8 +81,9 @@ func _set_active(want: bool) -> void:
 
 
 func _apply() -> void:
-	var on := amount > 0.001
+	var eff := maxf(amount, clampf(scope_amount, 0.0, 1.0))
+	var on := eff > 0.001
 	quad.visible = on
 	if on:
 		# 켜질 때 살짝 늦게 밝아지게(눈부심 없이) 부드러운 곡선을 쓴다.
-		_mat.set_shader_parameter(&"amount", smoothstep(0.0, 1.0, amount))
+		_mat.set_shader_parameter(&"amount", smoothstep(0.0, 1.0, eff))

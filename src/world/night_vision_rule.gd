@@ -33,6 +33,12 @@ static func wanted(region_id: StringName, hour: float, auto_enabled: bool) -> bo
 	return auto_enabled and applies_to(region_id) and is_dark_hour(hour)
 
 
+## 저격 조준경의 야간투시(사장님 「야간투시저격」, 본부장 기본값 — 사장님 확인 필요): 밤(19:15~5:45)에는 모든 지역에서,
+## 어두운 감옥 세비에서는 늘 켜진다. 저격총 조준경의 기능이라 설정 「야간투시 자동」과 상관없다.
+static func scope_wanted(region_id: StringName, hour: float) -> bool:
+	return region_id == RegionDB.PRISON or is_dark_hour(hour)
+
+
 ## 세기(0..1)를 목표(켬 1, 끔 0) 쪽으로 delta초만큼 옮긴다.
 static func step(amount: float, want_on: bool, delta: float) -> float:
 	return move_toward(clampf(amount, 0.0, 1.0), 1.0 if want_on else 0.0, maxf(delta, 0.0) / FADE_TIME)

@@ -233,7 +233,7 @@ func stat_line() -> String:
 	if g:
 		var dmg := ("%d×%d" % [int(round(g.damage * mult)), g.pellets]) if g.pellets > 1 else "%d" % int(round(g.damage * mult))
 		var feed := "과열식" if g.uses_heat else "탄창 %d" % mag_capacity()
-		return "피해 %s · 분당 %d발 · %s%s" % [dmg, int(g.rounds_per_minute), feed, grade]
+		return "피해 %s · 분당 %d발 · 사거리 %dm · %s%s" % [dmg, int(g.rounds_per_minute), int(g.max_range), feed, grade]
 	var m := melee_data()
 	if m:
 		return "약공격 %d · 강공격 %d%s" % [int(round(m.light_damage * mult)), int(round(m.heavy_damage * mult)), grade]

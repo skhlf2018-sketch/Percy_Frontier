@@ -58,3 +58,26 @@ func test_fade_is_smooth_and_bounded() -> void:
 func test_setting_defaults_on() -> void:
 	assert_true(Settings.DEFAULTS.has(&"night_vision_auto"))
 	assert_eq(Settings.DEFAULTS[&"night_vision_auto"], true, "기본은 켬")
+
+
+## 저격 조준경 야간투시: 밤에는 모든 지역, 감옥 세비는 늘. 「야간투시 자동」 설정과 상관없다.
+func test_scope_night_vision_rule() -> void:
+	assert_true(NightVisionRule.scope_wanted(RegionDB.PERCY, 22.0), "밤의 퍼시 외곽권")
+	assert_true(NightVisionRule.scope_wanted(RegionDB.SEDIA, 3.0), "새벽의 세디아")
+	assert_false(NightVisionRule.scope_wanted(RegionDB.PERCY, 12.0), "낮에는 검은 조준경")
+	assert_true(NightVisionRule.scope_wanted(RegionDB.PRISON, 12.0), "세비는 늘")
+
+
+## 화면 전체 야간투시와 조준경 야간투시가 겹치면 큰 값 하나만 쓴다(초록이 두 번 먹지 않게).
+func test_scope_and_full_night_vision_do_not_stack() -> void:
+	var nv := NightVision.new()
+	nv.amount = 1.0
+	nv.scope_amount = 1.0
+	nv._apply()
+	assert_true(nv.quad.visible)
+	assert_near(float(nv._mat.get_shader_parameter(&"amount")), 1.0, 0.0001, "겹쳐도 세기 1")
+	nv.amount = 0.0
+	nv.scope_amount = 0.0
+	nv._apply()
+	assert_false(nv.quad.visible, "둘 다 꺼지면 숨긴다")
+	nv.free()

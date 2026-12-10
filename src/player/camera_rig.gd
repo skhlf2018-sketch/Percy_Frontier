@@ -17,6 +17,8 @@ var _noise := FastNoiseLite.new()
 var _time: float = 0.0
 var _flinch := Vector3.ZERO
 var _land: float = 0.0
+## 총 반동으로 화면이 위로 튀었다가 돌아오는 양(도). 보이는 것만 움직이고 조준(머리)은 그대로다.
+var _gun_kick := Vector3.ZERO
 var _bob_phase: float = 0.0
 
 
@@ -39,6 +41,13 @@ func flinch(strength: float, from_right: float) -> void:
 	_flinch += Vector3(randf_range(1.2, 2.4) * s, -from_right * 1.5 * s, -from_right * 2.5 * s)
 
 
+## 총 반동의 화면 튐: 위로 pitch_deg만큼 홱 들렸다가 빠르게 돌아온다(설정 「화면 흔들림」을 따르고, 꺼도 아주 조금은 남는다).
+func gun_kick(pitch_deg: float, roll_deg: float = 0.0) -> void:
+	var s := maxf(_shake_scale(), 0.2)
+	_gun_kick += Vector3(clampf(pitch_deg, 0.0, 4.0) * s, 0.0, roll_deg * s)
+	_gun_kick.x = minf(_gun_kick.x, 5.0)
+
+
 func land(impact_speed: float) -> void:
 	_land = maxf(_land, clampf(impact_speed * 0.012, 0.0, 0.12) * maxf(_shake_scale(), 0.25))
 
@@ -53,6 +62,8 @@ func _process(delta: float) -> void:
 		_noise.get_noise_2d(_time * 40.0, 100.0) * MAX_SHAKE_DEG.z) * amount
 	_flinch = _flinch.lerp(Vector3.ZERO, 1.0 - exp(-10.0 * delta))
 	rot += _flinch
+	_gun_kick = _gun_kick.lerp(Vector3.ZERO, 1.0 - exp(-16.0 * delta))
+	rot += _gun_kick
 	var pos := Vector3.ZERO
 	if bool(Settings.get_value(&"head_bob")) and bob_active and bob_speed > 0.05:
 		_bob_phase += delta * lerpf(7.0, 11.0, bob_speed)
