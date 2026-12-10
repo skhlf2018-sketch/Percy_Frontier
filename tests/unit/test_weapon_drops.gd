@@ -120,7 +120,7 @@ func test_tier_weights_pick_only_allowed_tiers() -> void:
 	rng.seed = 3
 	for i in 500:
 		var t := WeaponDrops.roll_tier(WeaponDrops.TIERS_ELITE, rng)
-		assert_true(t >= ItemRarity.Tier.IMPROVED and t <= ItemRarity.Tier.LEGENDARY, "정예 드롭은 개량 이상")
+		assert_true(t != ItemRarity.Tier.DEVELOPER and t != ItemRarity.Tier.HACKER and t <= ItemRarity.Tier.MEME, "정예 드롭에 개발자·해커·ROYAL·GOD는 없다")
 		assert_eq(WeaponDrops.roll_tier([0, 0, 1, 0, 0], rng), ItemRarity.Tier.RARE)
 
 
@@ -222,7 +222,28 @@ func test_common_tier_weights_set_by_owner() -> void:
 		var t := WeaponDrops.roll_tier(WeaponDrops.TIERS_COMMON, rng)
 		counts[t] = int(counts.get(t, 0)) + 1
 	assert_false(counts.has(ItemRarity.Tier.DEVELOPER) or counts.has(ItemRarity.Tier.HACKER), "개발자·해커는 안 나온다")
-	assert_between(float(counts.get(ItemRarity.Tier.STANDARD, 0)) / n, 0.49, 0.51, "일반 약 50%")
-	assert_between(float(counts.get(ItemRarity.Tier.LEGENDARY, 0)) / n, 0.022, 0.028, "전설 약 2.5%")
-	assert_between(float(counts.get(ItemRarity.Tier.MYTHIC, 0)) / n, 0.016, 0.022, "신화 약 1.9%")
+	var r1 := float(counts.get(ItemRarity.Tier.STANDARD, 0)) / n
+	assert_true(r1 >= 0.49 and r1 <= 0.51, "일반 약 50%")
+	var r2 := float(counts.get(ItemRarity.Tier.LEGENDARY, 0)) / n
+	assert_true(r2 >= 0.022 and r2 <= 0.028, "전설 약 2.5%")
+	var r3 := float(counts.get(ItemRarity.Tier.MYTHIC, 0)) / n
+	assert_true(r3 >= 0.016 and r3 <= 0.022, "신화 약 1.9%")
 	assert_gt(int(counts.get(ItemRarity.Tier.MEME, 0)), 0, "meme도 아주 드물게 나온다")
+
+
+## 정예 몬스터는 보통 몬스터보다 낮은 등급(일반·초일반)은 덜 나오고, 레어부터는 더 잘 나온다(사장님 결정). 합은 100%.
+func test_elite_tiers_are_better_than_common() -> void:
+	var sum := 0.0
+	for w in WeaponDrops.TIERS_ELITE:
+		sum += w
+	assert_near(sum, 100.0, 0.0001, "합이 딱 100%")
+	assert_eq(WeaponDrops.TIERS_ELITE.size(), WeaponDrops.TIERS_COMMON.size())
+	for t in WeaponDrops.TIERS_COMMON.size():
+		var c := WeaponDrops.TIERS_COMMON[t]
+		var e := WeaponDrops.TIERS_ELITE[t]
+		if t <= ItemRarity.Tier.IMPROVED:
+			assert_lt(e, c, "%s는 정예가 덜 나온다" % ItemRarity.tier_name(t))
+		elif c > 0.0:
+			assert_gt(e, c, "%s는 정예가 더 잘 나온다" % ItemRarity.tier_name(t))
+		else:
+			assert_eq(e, 0.0, "%s는 안 나온다" % ItemRarity.tier_name(t))
