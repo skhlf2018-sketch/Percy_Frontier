@@ -1712,7 +1712,7 @@ func _update_free_hand(_delta: float) -> void:
 	var bounce := _arm_bounce()
 	# 뒤(화면 밖 아래) → 앞(화면 왼쪽 아래 안). 주먹 등이 앞을 보도록 세운다.
 	var fwd := smoothstep(-0.6, 1.0, arm)
-	var p := Vector3(-0.3, -0.62, -0.26).lerp(Vector3(-0.17, -0.27, -0.42), fwd)
+	var p := Vector3(-0.3, -0.5, -0.26).lerp(Vector3(-0.2, -0.19, -0.4), fwd)
 	p.y += -0.012 * bounce
 	p.y -= (1.0 - amount) * 0.4
 	var r := Vector3(lerpf(-20.0, 40.0, fwd), lerpf(-10.0, 20.0, fwd), lerpf(-35.0, -10.0, fwd))

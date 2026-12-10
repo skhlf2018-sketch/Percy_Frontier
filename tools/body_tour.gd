@@ -43,8 +43,10 @@ static func run(tour: Variant) -> void:
 		Input.action_press(&"move_forward")
 		Input.action_press(&"sprint")
 		await tour._frames(40)
+		# 미끄러지기는 앉기 키를 "누르는 순간"에만 시작하므로(입력 이벤트) 여기서는 바로 부른다.
+		pl.try_slide()
 		Input.action_press(&"crouch")
-		await tour._frames(12)
+		await tour._frames(14)
 		await tour._shot("b08_slide_down")
 		Input.action_release(&"crouch")
 		Input.action_release(&"sprint")
