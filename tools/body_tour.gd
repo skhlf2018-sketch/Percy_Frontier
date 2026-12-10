@@ -14,21 +14,21 @@ static func run(tour: Variant) -> void:
 	var look := start + Vector2(30, 6)
 	# 무기: 소총(주무기)
 	pl.weapons.select_slot(WeaponManager.Slot.PRIMARY)
-	await _place(tour, start, look, 10.0, -62.0)
-	await _still(tour, "b01_stand_down", -62.0)
-	await _move(tour, "b02_walk_down", start, look, -55.0, [&"move_forward"], 50)
-	await _move(tour, "b03_run_down", start, look, -50.0, [&"move_forward", &"sprint"], 50)
-	await _move(tour, "b04_strafe_down", start, look, -55.0, [&"move_right"], 50)
-	await _move(tour, "b05_back_down", start, look, -55.0, [&"move_back"], 50)
+	await _place(tour, start, look, 10.0, -76.0)
+	await _still(tour, "b01_stand_down", -76.0)
+	await _move(tour, "b02_walk_down", start, look, -72.0, [&"move_forward"], 50)
+	await _move(tour, "b03_run_down", start, look, -70.0, [&"move_forward", &"sprint"], 50)
+	await _move(tour, "b04_strafe_down", start, look, -72.0, [&"move_right"], 50)
+	await _move(tour, "b05_back_down", start, look, -72.0, [&"move_back"], 50)
 	if _want(tour, "b06_"):
-		await _place(tour, start, look, 10.0, -60.0)
+		await _place(tour, start, look, 10.0, -74.0)
 		Input.action_press(&"crouch")
 		await tour._frames(40)
 		await tour._shot("b06_crouch_down")
 		Input.action_release(&"crouch")
 		await tour._frames(20)
 	if _want(tour, "b07_"):
-		await _place(tour, start, look, 10.0, -45.0)
+		await _place(tour, start, look, 10.0, -66.0)
 		Input.action_press(&"move_forward")
 		await tour._frames(20)
 		Input.action_press(&"jump")
@@ -39,7 +39,7 @@ static func run(tour: Variant) -> void:
 		Input.action_release(&"move_forward")
 		await tour._frames(40)
 	if _want(tour, "b08_"):
-		await _place(tour, start, look, 10.0, -40.0)
+		await _place(tour, start, look, 10.0, -62.0)
 		Input.action_press(&"move_forward")
 		Input.action_press(&"sprint")
 		await tour._frames(40)
@@ -65,26 +65,26 @@ static func run(tour: Variant) -> void:
 	await tour._frames(30)
 	await _move(tour, "b12_run_arms_twin", start, look, -4.0, [&"move_forward", &"sprint"], 46)
 	await _move(tour, "b12b_run_arms_twin", start, look, -4.0, [&"move_forward", &"sprint"], 62)
-	await _move(tour, "b13_run_down_twin", start, look, -55.0, [&"move_forward", &"sprint"], 50)
+	await _move(tour, "b13_run_down_twin", start, look, -70.0, [&"move_forward", &"sprint"], 50)
 	# 캐릭터 겉모습 두 가지(옷 색·체형·피부색)
 	var saved: Dictionary = GameState.appearance.duplicate()
 	if _want(tour, "b14_"):
 		GameState.appearance.merge({"build": 2, "skin": 3, "outfit": 3, "accent": 1}, true)
 		GameState.loadout_changed.emit()
 		await tour._frames(4)
-		await _move(tour, "b14_look_sturdy_red", start, look, -58.0, [&"move_forward"], 44)
+		await _move(tour, "b14_look_sturdy_red", start, look, -72.0, [&"move_forward"], 44)
 	if _want(tour, "b15_"):
 		GameState.appearance.merge({"build": 1, "skin": 4, "outfit": 5, "accent": 4}, true)
 		GameState.loadout_changed.emit()
 		await tour._frames(4)
-		await _move(tour, "b15_look_slim_beige", start, look, -58.0, [&"move_forward"], 44)
+		await _move(tour, "b15_look_slim_beige", start, look, -72.0, [&"move_forward"], 44)
 	GameState.appearance = saved
 	GameState.loadout_changed.emit()
 	await tour._frames(4)
 	# 밤
 	if _want(tour, "b16_"):
-		await _place(tour, start, look, 22.5, -55.0)
-		await _move(tour, "b16_night_walk_down", start, look, -55.0, [&"move_forward"], 44, 22.5)
+		await _place(tour, start, look, 22.5, -72.0)
+		await _move(tour, "b16_night_walk_down", start, look, -72.0, [&"move_forward"], 44, 22.5)
 
 
 static func _want(tour: Variant, prefix: String) -> bool:

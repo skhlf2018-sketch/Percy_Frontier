@@ -23,7 +23,7 @@ const K := CreatureMaterials.Kind
 ## 목 밑동(neck 뼈)이 눈보다 이만큼 아래에 온다(m).
 const NECK_BELOW_EYE := 0.14
 ## 목 밑동이 눈보다 이만큼 뒤에 온다: [정면을 볼 때, 끝까지 아래를 볼 때](m)
-const NECK_BEHIND := Vector2(0.07, 0.22)
+const NECK_BEHIND := Vector2(0.06, 0.19)
 ## 발목이 발바닥보다 이만큼 높다(m)
 const ANKLE_HEIGHT := 0.095
 ## 걸음 한 주기(두 걸음)의 길이: 속도(m/s)에 따라 STRIDE_BASE + 속도 × STRIDE_PER_SPEED, 이 범위 안
@@ -68,6 +68,10 @@ var _speed: float = 0.0
 var _ground := {&"l": 0.0, &"r": 0.0}
 var _wall_limit: float = 9.0
 var _ray_tick: int = 0
+## 하체가 바라보는 방향(라디안). 서서 고개만 돌리면 하체는 늦게 따라오고(최대 TWIST_MAX) 상체가 비틀어 시선을 따른다.
+var body_yaw: float = 0.0
+## 서 있을 때 상체가 하체보다 더 돌 수 있는 각(이보다 더 돌리면 발이 따라 돈다)
+const TWIST_MAX := deg_to_rad(40.0)
 
 
 func setup(p: Player) -> void:
@@ -228,6 +232,16 @@ func _update_state(delta: float) -> void:
 	var v := player.velocity
 	var hv := Vector2(v.x, v.z)
 	var speed := hv.length()
+	# 하체 방향: 움직이면 금방 시선을 따르고, 서 있으면 늦게(그리고 너무 비틀리면 끌려) 따라온다.
+	var twist := wrapf(player.yaw - body_yaw, -PI, PI)
+	if teleported:
+		body_yaw = player.yaw
+	else:
+		var rate := 10.0 if speed > 0.45 else 1.6
+		body_yaw = wrapf(body_yaw + twist * (1.0 - exp(-rate * delta)), -PI, PI)
+		twist = wrapf(player.yaw - body_yaw, -PI, PI)
+		if absf(twist) > TWIST_MAX:
+			body_yaw = wrapf(player.yaw - signf(twist) * TWIST_MAX, -PI, PI)
 	if teleported:
 		_last_pos = pos
 		_land_dip = 0.0
@@ -235,7 +249,7 @@ func _update_state(delta: float) -> void:
 		air_blend = 0.0
 		speed = 0.0
 	# 모델 공간(앞 +Z)의 움직임 방향: 몸을 yaw+PI만큼 돌려 두므로 거꾸로 돌려 읽는다.
-	var local := Basis(Vector3.UP, player.yaw + PI).inverse() * Vector3(v.x, 0.0, v.z)
+	var local := Basis(Vector3.UP, body_yaw + PI).inverse() * Vector3(v.x, 0.0, v.z)
 	if speed > 0.3:
 		var d := Vector2(local.x, local.z).normalized()
 		_dir = _dir.slerp(d, 1.0 - exp(-12.0 * delta)) if _dir.dot(d) > -0.5 else d
@@ -275,7 +289,8 @@ func _pose(delta: float) -> void:
 	var w := _width
 	var eye_pos := player.head.global_position + Vector3.UP * player.camera_rig.position.y
 	var feet := player.get_global_transform_interpolated().origin
-	var body_basis := Basis(Vector3.UP, player.yaw + PI)
+	var body_basis := Basis(Vector3.UP, body_yaw + PI)
+	var twist := wrapf(player.yaw - body_yaw, -PI, PI)
 	global_transform = Transform3D(body_basis, feet)
 	var down := clampf(-player.pitch / deg_to_rad(80.0), 0.0, 1.0)
 	var run := run_blend * move_blend
@@ -293,14 +308,14 @@ func _pose(delta: float) -> void:
 	var step := sin(gait_phase * TAU)
 	var g_root := Basis(Vector3.UP, _pelvis_yaw) * Basis(Vector3.RIGHT, lean * 0.6) \
 		* Basis(Vector3.FORWARD, step * 0.05 * move_blend)
-	var l_spine := Basis(Vector3.RIGHT, lean * 0.25 + breath * 0.01) * Basis(Vector3.UP, -_pelvis_yaw * 0.45 - step * 0.06 * move_blend)
-	var l_chest := Basis(Vector3.RIGHT, lean * 0.15) * Basis(Vector3.UP, -_pelvis_yaw * 0.55 - step * 0.05 * move_blend)
+	var l_spine := Basis(Vector3.RIGHT, lean * 0.25 + breath * 0.01) * Basis(Vector3.UP, twist * 0.4 - _pelvis_yaw * 0.45 - step * 0.06 * move_blend)
+	var l_chest := Basis(Vector3.RIGHT, lean * 0.15) * Basis(Vector3.UP, twist * 0.6 - _pelvis_yaw * 0.55 - step * 0.05 * move_blend)
 	var g_spine := g_root * l_spine
 	var g_chest := g_spine * l_chest
 	# 2) 목 밑동을 카메라 아래에 두고 골반 자리를 거꾸로 구한다.
 	var eye_local := global_transform.affine_inverse() * eye_pos
 	var behind := lerpf(NECK_BEHIND.x, NECK_BEHIND.y, down) - 0.05 * crouch
-	var neck_target := eye_local + Vector3(0.0, -NECK_BELOW_EYE - _land_dip * 0.5, -behind)
+	var neck_target := eye_local + Basis(Vector3.UP, twist) * Vector3(0.0, -NECK_BELOW_EYE - _land_dip * 0.5, -behind)
 	var r_root: Vector3 = _rest[&"root"]
 	var r_spine: Vector3 = _rest[&"spine"]
 	var r_chest: Vector3 = _rest[&"chest"]
@@ -349,7 +364,7 @@ func _leg(side: StringName, g_root: Basis, root_pos: Vector3, dir3: Vector3, _do
 	var run := run_blend * move_blend
 	var pelvis := Basis(Vector3.UP, _pelvis_yaw)
 	var spread := 0.105 * _width + 0.05 * crouch
-	var base := Vector3(root_pos.x, 0.0, root_pos.z) + pelvis * Vector3(lateral * spread, 0.0, 0.02 - 0.06 * crouch)
+	var base := Vector3(root_pos.x, 0.0, root_pos.z) + pelvis * Vector3(lateral * spread, 0.0, 0.04 - 0.06 * crouch)
 	var foot_yaw := _pelvis_yaw * 0.8 + lateral * deg_to_rad(7.0 + 10.0 * crouch)
 	# 서 있기: 발을 어깨너비로 디디고 몸무게를 조금씩 옮긴다.
 	var idle := base + Vector3(0.0, ANKLE_HEIGHT, 0.0)

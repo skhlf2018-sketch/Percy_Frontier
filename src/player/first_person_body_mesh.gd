@@ -183,17 +183,17 @@ static func _chest_details(b: RigBuilder, w: float, coat: Color, coat_dark: Colo
 			var e := maxf(absf(v.x - x) / 0.044, absf(v.y - 1.27) / 0.05)
 			col = _stitch(col, e - 0.86, v.x + v.y, 0.03, 300.0)
 			return col
-		b.ellipsoid(Vector3(x, 1.268, zp - 0.001), Vector3(0.046, 0.052, 0.0085), &"chest", K.CLOTH, coat, coat_dark, seg,
+		b.ellipsoid(Vector3(x, 1.268, zp - 0.003), Vector3(0.046, 0.052, 0.007), &"chest", K.CLOTH, coat, coat_dark, seg,
 			Basis(), pocket_fn)
 		var zf := _torso_front_z(w, x, 1.318)
-		b.ellipsoid(Vector3(x, 1.318, zf + 0.002), Vector3(0.05, 0.016, 0.01), &"chest", K.CLOTH, coat_dark, coat_dark.darkened(0.2), seg)
-		b.ellipsoid(Vector3(x, 1.31, zf + 0.011), Vector3(0.007, 0.007, 0.004), &"chest", K.METAL, brass, brass.darkened(0.3), 8)
+		b.ellipsoid(Vector3(x, 1.318, zf - 0.001), Vector3(0.05, 0.016, 0.007), &"chest", K.CLOTH, coat_dark, coat_dark.darkened(0.2), seg)
+		b.ellipsoid(Vector3(x, 1.31, zf + 0.006), Vector3(0.007, 0.007, 0.003), &"chest", K.METAL, brass, brass.darkened(0.3), 8)
 	# 공명 장치(오른가슴, 모델 -X): 쇠 틀 + 빛나는 판 + 나사 넷
 	var px := -0.088 * w
 	var pz := _torso_front_z(w, px, 1.372)
-	var plate := Vector3(px, 1.372, pz + 0.004)
-	b.ellipsoid(plate, Vector3(0.034, 0.024, 0.009), &"chest", K.METAL, iron.lightened(0.1), iron.darkened(0.2), seg)
-	b.ellipsoid(plate + Vector3(0, 0, 0.0065), Vector3(0.024, 0.014, 0.005), &"chest", K.GLOW, accent.lightened(0.35), accent, seg)
+	var plate := Vector3(px, 1.372, pz)
+	b.ellipsoid(plate, Vector3(0.034, 0.024, 0.007), &"chest", K.METAL, iron.lightened(0.1), iron.darkened(0.2), seg)
+	b.ellipsoid(plate + Vector3(0, 0, 0.004), Vector3(0.024, 0.014, 0.005), &"chest", K.GLOW, accent.lightened(0.35), accent, seg)
 	if lod >= 1:
 		for sx: float in [-1.0, 1.0]:
 			for sy: float in [-1.0, 1.0]:
@@ -201,8 +201,8 @@ static func _chest_details(b: RigBuilder, w: float, coat: Color, coat_dark: Colo
 					brass, brass, 6)
 	# 가방끈(왼어깨 → 오른허리, 모델 +X 어깨에서 -X 허리로): 가장자리 박음질, 죔쇠, D고리
 	var strap_pts: Array[Vector3] = [
-		Vector3(0.12 * w, 1.47, -0.02),
-		Vector3(0.075 * w, 1.425, 0.0),
+		Vector3(0.1 * w, 1.432, 0.0),
+		Vector3(0.068 * w, 1.39, 0.0),
 		Vector3(0.0, 1.29, 0.0),
 		Vector3(-0.1 * w, 1.13, 0.0),
 		Vector3(-0.162 * w, 0.99, 0.0),
@@ -211,8 +211,7 @@ static func _chest_details(b: RigBuilder, w: float, coat: Color, coat_dark: Colo
 	var bones: Array[StringName] = [&"chest", &"chest", &"chest", &"spine", &"root"]
 	for i in strap_pts.size():
 		var p := strap_pts[i]
-		if i >= 1:
-			p.z = _torso_front_z(w, p.x, p.y) + 0.007
+		p.z = _torso_front_z(w, p.x, p.y) + 0.004
 		strap.append(RigBuilder.pt(p, 0.024, 0.0065, bones[i]))
 	var strap_fn := func(v: Vector3, n: Vector3, c: Color) -> Color:
 		var col := c
@@ -389,6 +388,9 @@ static func _legs(b: RigBuilder, w: float, pants: Color, sides: int, sub: int, l
 			return col
 		b.loft(leg, K.CLOTH, pants, pants.darkened(0.15), sides, sub + 1, Vector3.BACK, false, false, leg_fn)
 		b.section = Callable()
+		# 무릎: 굽혀도 둥글게 남도록 정강이 뼈에 붙은 둥근 덩어리(두 뼈 사이에서 살이 꺼지는 것을 메운다)
+		b.ellipsoid(l1 + Vector3(0, 0.005, 0.006), Vector3(0.056 * w, 0.058, 0.062), ll, K.CLOTH, pants, pants.darkened(0.15),
+			sides, Basis(), leg_fn)
 		# 허벅지 주머니 덮개와 단추
 		if lod >= 1:
 			var py := knee_y + 0.265
