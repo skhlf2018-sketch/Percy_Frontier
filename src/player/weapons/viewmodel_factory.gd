@@ -523,6 +523,9 @@ static func _karambit(data: MeleeData, rarity: int) -> Dictionary:
 		match part:
 			&"blade":
 				mat = steel
+			&"ring":
+				# 키람키의 고리는 놋쇠 열쇠 머리다.
+				mat = steel if data.viewmodel_style == &"kiramki" else scales
 			&"liner", &"ring_liner":
 				mat = liner
 		_add(knife, parts[&"body"], Vector3.ZERO, mat, Vector3.ZERO)
@@ -537,20 +540,19 @@ static func _karambit(data: MeleeData, rarity: int) -> Dictionary:
 
 ## 키람키(열쇠 카람빗, 오리지널): 놋쇠 열쇠처럼 보이게 한다.
 ##  - 열쇠 머리: 손가락 고리 바깥에 구멍 뚫린 둥근 잎 세 장(클로버 모양 열쇠 머리)
-##  - 열쇠 목: 고리 쪽과 날 밑동 쪽 자루에 두른 띠(열쇠 자루의 마디)
+##  - 열쇠 목: 날 밑동 쪽 자루에 두른 띠(열쇠 자루의 마디)
 ##  - 열쇠 이빨: 휜 날의 등(볼록한 쪽) 가운데에 받침판과 길이가 다른 네모 이빨 넷(옛날 열쇠의 날개처럼 띄엄띄엄)
 static func _key_parts(knife: Node3D, data: MeleeData, _rarity: int) -> void:
 	var brass := _mat(data.body_color.lightened(0.12), 0.3, 0.95, Color.BLACK, 0.0, &"metal")
 	var dark := _mat(data.body_color.darkened(0.6), 0.45, 0.85, Color.BLACK, 0.0, &"metal")
-	# 열쇠 머리: 자루 반대쪽으로 세 잎. 잎 가운데의 어두운 구멍.
+	# 열쇠 머리: 자루 반대쪽으로 세 잎(놋쇠 고리 테에 붙어 클로버 모양이 된다). 잎 가운데의 어두운 구멍.
 	var handle_dir := (Vector2(-0.004, -0.008) - KARAMBIT_RING).angle()
 	for k in 3:
 		var ang := handle_dir + PI + deg_to_rad(-75.0 + 75.0 * float(k))
-		var at := KARAMBIT_RING + Vector2.from_angle(ang) * (KARAMBIT_RING_OUT + 0.0035)
-		_cyl(knife, 0.0078, 0.0058, Vector3(at.x, at.y, 0.0), brass, Vector3(90, 0, 0))
-		_cyl(knife, 0.0029, 0.0066, Vector3(at.x, at.y, 0.0), dark, Vector3(90, 0, 0))
-	# 열쇠 목의 띠: 고리 바로 위, 날 밑동
-	_bbox(knife, Vector3(0.026, 0.0042, 0.0142), Vector3(-0.0115, -0.0175, 0.0), brass, Vector3(0, 0, -38.0), 0.0012)
+		var at := KARAMBIT_RING + Vector2.from_angle(ang) * (KARAMBIT_RING_OUT + 0.001)
+		_cyl(knife, 0.0085, 0.0058, Vector3(at.x, at.y, 0.0), brass, Vector3(90, 0, 0))
+		_cyl(knife, 0.0026, 0.0066, Vector3(at.x, at.y, 0.0), dark, Vector3(90, 0, 0))
+	# 열쇠 목의 띠: 날 밑동
 	_bbox(knife, Vector3(0.029, 0.0046, 0.0142), Vector3(-0.0062, 0.0545, 0.0), brass, Vector3.ZERO, 0.0012)
 	# 열쇠 이빨: 날 등을 따라 받침판(작은 토막을 이어 곡선을 따른다)과 그 위의 이빨
 	var base_h := 0.0032
