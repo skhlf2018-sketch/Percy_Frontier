@@ -6,8 +6,8 @@ extends DayNight
 ## 사장님 말 "좀 밝게하고": 주변광·달빛을 올리고 안개를 옅게 했다(길·물건·벽이 보이게). 손전등 불빛과 경보의 붉은빛은
 ## 여전히 눈에 띄게 대비를 남긴다.
 
-const AMBIENT := Color(0.5, 0.54, 0.64)
-const AMBIENT_ENERGY := 0.95
+const AMBIENT := Color(0.54, 0.58, 0.68)
+const AMBIENT_ENERGY := 1.45
 const FOG := Color(0.04, 0.045, 0.06)
 const MOON := Color(0.55, 0.62, 0.85)
 
@@ -32,7 +32,7 @@ func _apply() -> void:
 	# 실내(천장 밑)에 달빛이 새지 않게 그림자를 늘 켠다.
 	moon.shadow_enabled = true
 	moon.light_color = MOON
-	moon.light_energy = 0.95
+	moon.light_energy = 1.15
 	moon.rotation = Vector3(deg_to_rad(-52.0), deg_to_rad(28.0), 0.0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = AMBIENT

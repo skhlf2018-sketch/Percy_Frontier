@@ -86,8 +86,8 @@ func rush() -> int:
 		Sfx.play(&"prison_siren", -3.0, 0.9)
 		for k in mini(n, 4):
 			Sfx.play_at(&"goblin_whistle", spots[k] + Vector3.UP * 1.6, 4.0, 1.1 + 0.1 * k)
-		GameEvents.announce("전원 추격!", "감옥의 모든 교도관 %d명이 뒤에서 몰려온다 — 멈추지 말고 정문 철문까지 곧장 달려라!" % n,
-			GameEvents.AnnounceKind.SYSTEM)
+		GameEvents.notify("감옥의 모든 교도관 %d명이 뒤에서 몰려온다! 멈추면 붙잡힌다 — 정문 철문 안까지 달려라" % n,
+			GameEvents.NoticeKind.WARNING)
 	rushed.emit(n)
 	return n
 

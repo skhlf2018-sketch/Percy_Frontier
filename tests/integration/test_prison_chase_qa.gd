@@ -598,3 +598,51 @@ func test_qa_caught_while_tripped_guard_lies_near() -> void:
 	await wait_seconds(3.0)
 	assert_true(p.alive)
 	print("[추격QA] 넘어진 교도관이 있는 채 붙잡힘: 멀쩡 (붙잡힌 데까지 %.1fs, 넘어진 교도관 아직 있음 %s)" % [t, is_instance_valid(behind)])
+
+
+# --- 곧은 정문 길 전원 추격(사장님 결정) ---
+
+## Lv 130: 들머리 옆(숨 고르는 환기구 구멍 앞)에서 스태미나를 채운 뒤 곧은 정문 길을 진짜 달리기로 달린다.
+## 감옥의 교도관이 모두 뒤에서 몰려오지만, 멈추지 않으면 철문 안까지 닿는다(아슬아슬하게). 멈추면 붙잡힌다.
+func test_qa_lv130_straight_road_rush() -> void:
+	await _start(130, {}, false)
+	var pr := game.prison
+	var p := game.player
+	var guards := _guard_count()
+	var mouth := PrisonLayout.cell_center(PrisonLayout.ROAD_MOUTH)
+	var nook := PrisonLayout.cell_center(Vector2i(6, 11))
+	_put(p, nook + Vector2(-1.0, 2.0))
+	p.set_meta(PrisonGuard.RESPAWN_GRACE_META, true)
+	p.stats.stamina = p.stats.max_stamina
+	await wait_physics_frames(2)
+	var g := PrisonLayout.gate_point()
+	var pts: Array = [mouth, _cc(Vector2i(7, 9)), Vector2(g.x, g.y + 1.0), Vector2(g.x, g.y - 4.0)]
+	var r := await _run(pts, {"sprint": true, "timeout": 20.0})
+	var nearest := INF
+	for e in pr.rush.rushers():
+		nearest = minf(nearest, e.global_position.distance_to(p.global_position))
+	print(_summary("Lv 130 곧은 정문 길 전원 추격(%d명 중 %d명 몰려옴, 길 %.0fm)" % [guards, pr.rush.last_count,
+		mouth.distance_to(g)], r))
+	print("[추격QA] 곧은 길: 철문 안에 들어섰을 때 가장 가까운 교도관 %.1fm (약 %.1f초 뒤)" % [nearest, nearest / (Player.SPRINT_SPEED * 0.96)])
+	assert_eq(pr.rush.rush_count, 1, "곧은 길에 들어서면 전원 추격")
+	assert_ge(pr.rush.last_count, guards - 2, "감옥의 교도관이 (감시탑 사수 빼고) 모두 몰려온다")
+	assert_true(bool(r.arrived), "멈추지 않고 달리면 철문 안까지 닿는다")
+	assert_false(bool(r.caught))
+	# 멈추면 붙잡힌다(곧은 길 중간에서 섰다).
+	game.queue_free()
+	await wait_frames(3)
+	GameState.reset_session()
+	await _start(130, {}, false)
+	pr = game.prison
+	p = game.player
+	_put(p, nook + Vector2(-1.0, 2.0))
+	p.set_meta(PrisonGuard.RESPAWN_GRACE_META, true)
+	await wait_physics_frames(2)
+	var r2 := await _run([mouth, _cc(Vector2i(7, 9))], {"sprint": true, "timeout": 10.0})
+	var t := 0.0
+	while pr.caught_count == 0 and t < 8.0:
+		await wait_physics_frames(6)
+		t += 0.1
+	print("[추격QA] 곧은 길 중간에서 멈추면 %.1f초 뒤 붙잡힌다" % t)
+	assert_true(bool(r2.arrived) or bool(r2.caught))
+	assert_eq(pr.caught_count, 1, "곧은 길에서 멈추면 붙잡힌다")

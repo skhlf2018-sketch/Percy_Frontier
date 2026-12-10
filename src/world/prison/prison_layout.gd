@@ -91,6 +91,10 @@ const LAMPS := [
 	[1, 17, false], [4, 17, true], [7, 17, false], [2, 19, true], [6, 19, false],
 	[8, 13, false], [12, 15, true], [10, 14, false],
 ]
+## 희미한 보조 등(사장님 말 "좀 밝게": 길과 물건이 보이게만 한다). 들키는 「밝은 곳」으로 치지 않는다
+## (눈에 보이는 것보다 판정이 불리하지 않게: 보조 등 밑은 보이지만 들키지 않는다).
+const FILL_LAMPS: Array[Vector2i] = [Vector2i(4, 19), Vector2i(7, 18), Vector2i(1, 18), Vector2i(12, 13), Vector2i(8, 15),
+	Vector2i(10, 16), Vector2i(12, 18)]
 const LAMP_POOL := 3.4 * SCALE
 
 ## 숨을 곳: [x, z, 너비, 깊이, 웅크려야 하는지, 이름]. 환기구·은신처는 칸 전체가 숨을 곳이다(hide_kind_at).

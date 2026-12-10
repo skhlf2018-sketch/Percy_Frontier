@@ -77,7 +77,7 @@ func test_each_guard_species_fights_and_drops_loot() -> void:
 	await _quiet()
 	game.prison.alarm.process_mode = Node.PROCESS_MODE_DISABLED
 	_tough()
-	var yard := PrisonLayout.cell_center(Vector2i(7, 9))
+	var yard := PrisonLayout.cell_center(Vector2i(3, 9))
 	for id in PrisonSpecies.ALL:
 		_tough()
 		var g := EnemyBody.create(id) as PrisonGuard

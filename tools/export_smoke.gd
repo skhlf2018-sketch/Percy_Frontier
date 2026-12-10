@@ -705,16 +705,18 @@ func _check_prison(game: Node, den: Node) -> void:
 		e.queue_free()
 	await _frames(3)
 	# 손전등: 어두운 작업장에서 앞(불빛 안)은 보고 등 뒤는 못 본다.
+	var layout: Script = load("res://src/world/prison/prison_layout.gd")
+	var dark: Vector2 = layout.call("cell_center", Vector2i(11, 15))
 	var g: Node3D = load("res://src/enemies/enemy_body.gd").call("create", &"patrol_guard")
 	pr.add_child(g)
-	g.global_position = Vector3(24.0, 0.1, 25.0)
+	g.global_position = Vector3(dark.x, 0.1, dark.y)
 	g.rotation.y = 0.0
 	await _frames(3)
-	p.global_position = Vector3(24.0, 0.1, 17.0)
+	p.global_position = Vector3(dark.x, 0.1, dark.y - 8.0)
 	p.reset_physics_interpolation()
 	await _frames(2)
 	var seen_front := bool(g.can_see(p))
-	p.global_position = Vector3(24.0, 0.1, 29.0)
+	p.global_position = Vector3(dark.x, 0.1, dark.y + 3.5)
 	p.reset_physics_interpolation()
 	await _frames(2)
 	var seen_back := bool(g.can_see(p))
@@ -735,26 +737,33 @@ func _check_prison(game: Node, den: Node) -> void:
 		if d != null and d.id != &"warden_chief":
 			e.queue_free()
 	await _frames(3)
-	# 정문 길(마지막 달리기)
-	p.global_position = Vector3(-18.0, 0.1, -27.0)
+	# 곧은 정문 길(마지막 달리기, 들어서면 모든 교도관이 뒤에서 몰려온다)
+	var road: Vector2 = layout.call("cell_center", Vector2i(7, 8))
+	p.global_position = Vector3(road.x, 0.1, road.y)
 	p.reset_physics_interpolation()
 	await _frames(4)
 	if not alarm.is_active() or not bool(alarm.get("forced")):
 		_failures.append("정문 길에서 경보가 울리지 않습니다(마지막 달리기)")
+	var rush: Node = pr.get("rush")
+	if rush == null or not bool(rush.get("triggered")):
+		_failures.append("곧은 정문 길에 들어섰는데 전원 추격이 걸리지 않았습니다")
 	var arena: Node = pr.get("arena")
-	var boss: Node = arena.get("boss") if arena else null
-	if boss == null or int(boss.get("data").level) != 190 or absf(float(boss.get("data").max_hp) - 500000.0) > 0.5:
-		_failures.append("정문 앞 광장에 「교도관 대표」(Lv 190, 체력 500,000)가 없습니다")
+	if arena == null or arena.call("active_boss") != null:
+		_failures.append("정문 앞 광장에 처음부터 교도관 대표가 서 있습니다(들어가 철문이 닫힌 뒤 나타나야 합니다)")
 		return
 	if pr.boss_marker() == Vector2.INF:
-		_failures.append("감옥에서 해골 표식이 교도관 대표를 가리키지 않습니다")
+		_failures.append("감옥에서 해골 표식이 정문 앞 광장을 가리키지 않습니다")
 	p.global_position = arena.center + Vector3(0, 0.3, 6.0)
 	p.reset_physics_interpolation()
-	for i in 120:
+	for i in 480:
 		await _frames(1)
 		p.stats.hp = p.stats.max_hp
 		if arena.fighting:
 			break
+	var boss: Node = arena.call("active_boss")
+	if boss == null or int(boss.get("data").level) != 190 or absf(float(boss.get("data").max_hp) - 500000.0) > 0.5:
+		_failures.append("광장에 들어가 철문이 닫혀도 「교도관 대표」(Lv 190, 체력 500,000)가 나타나지 않습니다")
+		return
 	if not arena.fighting or not arena.is_gate_locked():
 		_failures.append("광장에 들어가도 교도관 대표와의 싸움이 시작되지 않았거나 철문이 잠기지 않았습니다")
 	if alarm.is_active():
@@ -762,14 +771,15 @@ func _check_prison(game: Node, den: Node) -> void:
 	for i in 90:
 		await _frames(1)
 		p.stats.hp = p.stats.max_hp
-	p.global_position = Vector3(0.0, 0.3, -6.0)
+	var yard: Vector2 = layout.call("cell_center", Vector2i(4, 10))
+	p.global_position = Vector3(yard.x, 0.3, yard.y)
 	p.reset_physics_interpolation()
 	arena.reset_fight()
 	await _frames(4)
-	if arena.fighting or arena.is_gate_locked() or not boss.is_alive() or absf(boss.health_ratio() - 1.0) > 0.001:
-		_failures.append("광장 싸움이 처음으로 돌아가지 않았습니다")
+	if arena.fighting or arena.is_gate_locked() or arena.call("active_boss") != null:
+		_failures.append("광장 싸움이 처음으로 돌아가지 않았습니다(대표가 사라지고 철문이 열려야 합니다)")
 	else:
-		print("세비 점검: 둥지의 감옥 포탈, 감방 도입, 교도관 Lv 145~180, 손전등 시야, 경보·지원 상한, 정문 길 경보, 교도관 대표(500,000) 싸움·되돌리기")
+		print("세비 점검: 둥지의 감옥 포탈, 감방 도입, 교도관 Lv 145~180, 손전등 시야, 경보·지원 상한, 곧은 정문 길 경보·전원 추격, 철문 연출 뒤 교도관 대표(500,000) 싸움·되돌리기")
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:

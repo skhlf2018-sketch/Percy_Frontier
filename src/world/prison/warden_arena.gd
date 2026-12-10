@@ -25,7 +25,9 @@ const LEAVE_TIME := 6.0
 const FIRST_KILL_SILVER := 9000
 ## 철문이 천천히 내려오는 시간(이만큼 지나면 쫓아오는 교도관이 없어도 쾅 닫힌다)과 그동안 내려오는 정도(끝까지는 쾅에서)
 const CLOSE_TIME := 4.0
-const CREEP_MAX := 0.72
+const CREEP_MAX := 0.7
+## 철문이 CREEP_MAX까지 내려오는 시간(처음에 눈에 띄게 내려오고, 그 뒤 쾅을 기다린다)
+const CREEP_TIME := 2.0
 ## 교도관이 철문 한가운데에서 이만큼 안에 오면 쾅(m)
 const SLAM_REACH := 2.4
 ## 쾅 하려면 플레이어가 광장 안쪽으로 이만큼 들어와 있어야 한다(m, 철문에 끼지 않게)
@@ -211,7 +213,7 @@ func _run_closing(delta: float) -> void:
 		return
 	_close_t += delta
 	if gate:
-		gate.creep = minf(_close_t / CLOSE_TIME, 1.0) * CREEP_MAX
+		gate.creep = minf(_close_t / CREEP_TIME, 1.0) * CREEP_MAX
 	var deep := contains(player.global_position, SLAM_INSET)
 	if deep and (_close_t >= CLOSE_TIME or guard_at_gate()):
 		slam_gate()

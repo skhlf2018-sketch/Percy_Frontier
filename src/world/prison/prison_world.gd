@@ -23,8 +23,8 @@ const INTRO_FLAG := &"prison_intro_seen"
 const RESPAWN_GRACE := 5.0
 ## 천장 등 밝기와 닿는 거리(사장님 말 "좀 밝게": 1.6·7.5m에서 올렸다). 들키는 밝은 곳(PrisonLayout.LAMP_POOL)은
 ## 눈에 환하게 보이는 둘레보다 좁다(보이는 것보다 판정이 불리하지 않게).
-const LAMP_ENERGY := 2.6
-const LAMP_RANGE := 11.0
+const LAMP_ENERGY := 3.2
+const LAMP_RANGE := 13.0
 const WALL_LOW := Color(0.2, 0.26, 0.25)
 const WALL_HIGH := Color(0.5, 0.52, 0.5)
 const OUTER_WALL := Color(0.36, 0.36, 0.37)
@@ -168,11 +168,14 @@ func _build_floors_and_ceilings() -> void:
 			var k := PrisonLayout.kind_at(cc)
 			match k:
 				"M":
-					# 식당: 3m 바둑판 타일
-					for dz in 2:
-						for dx in 2:
-							var col := TILE_A if (c * 2 + dx + r * 2 + dz) % 2 == 0 else TILE_B
-							floors.box(Vector3(p.x - 1.5 + dx * 3.0, -0.1, p.y - 1.5 + dz * 3.0), Vector3(2.98, 0.2, 2.98), col)
+					# 식당: 바둑판 타일(칸을 빈틈없이 채운다)
+					var n := maxi(2, roundi(cell / 3.0))
+					var tw := cell / float(n)
+					for dz in n:
+						for dx in n:
+							var col := TILE_A if (c * n + dx + r * n + dz) % 2 == 0 else TILE_B
+							floors.box(Vector3(p.x - cell * 0.5 + tw * (float(dx) + 0.5), -0.1, p.y - cell * 0.5 + tw * (float(dz) + 0.5)),
+								Vector3(tw - 0.02, 0.2, tw - 0.02), col)
 				"H":
 					floors.box(Vector3(p.x, -0.1, p.y), Vector3(cell, 0.2, cell), WOOD.darkened(_rng.randf() * 0.2))
 				"Y", "R", "A", "G":
@@ -462,8 +465,8 @@ func _build_lamps() -> void:
 			var p := PrisonLayout.cell_center(Vector2i(c, r))
 			var l := OmniLight3D.new()
 			l.light_color = Color(0.92, 0.96, 1.0)
-			l.light_energy = 2.8
-			l.omni_range = 12.0
+			l.light_energy = 3.4
+			l.omni_range = 14.0
 			l.shadow_enabled = false
 			l.position = Vector3(p.x, PrisonLayout.INDOOR_H - 0.5, p.y)
 			add_child(l)
@@ -480,6 +483,19 @@ func _build_lamps() -> void:
 		fl.position = Vector3(at.x, 6.6, at.y)
 		add_child(fl)
 		fixtures.box(Vector3(at.x, 6.35, at.y), Vector3(0.7, 0.3, 0.7), Color(0.95, 0.97, 1.0))
+	# 희미한 보조 등(들키는 밝은 곳은 아니다): 길과 물건이 보이게
+	for fc: Vector2i in PrisonLayout.FILL_LAMPS:
+		if not PrisonLayout.is_floor(fc):
+			continue
+		var fp := PrisonLayout.cell_center(fc)
+		var fl := OmniLight3D.new()
+		fl.light_color = Color(0.95, 0.88, 0.75)
+		fl.light_energy = 1.1
+		fl.omni_range = 11.0
+		fl.shadow_enabled = false
+		fl.position = Vector3(fp.x, PrisonLayout.INDOOR_H - 0.7, fp.y)
+		add_child(fl)
+		fixtures.box(Vector3(fp.x, PrisonLayout.INDOOR_H - 0.3, fp.y), Vector3(0.35, 0.1, 0.35), Color(0.9, 0.82, 0.65))
 	# 환기구: 배관 틈으로 새는 희미한 푸른빛(기어가는 길이 보이게, 사장님 말 "좀 밝게")
 	for r in PrisonLayout.ROWS:
 		for c in PrisonLayout.COLS:
@@ -787,10 +803,17 @@ func _bake_navigation() -> void:
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, source, self)
 	_baking = 1
-	NavigationServer3D.bake_from_source_geometry_data_async(nm, source, func() -> void:
-		if is_instance_valid(nav_region):
-			nav_region.navigation_mesh = nm
-		_baking = 0)
+	# 넓은 맵은 굽는 데 오래 걸린다: 다 굽기 전에 지역이 사라져도(다른 지역으로 옮김·시험 끝) 안전하게 정적 함수로 받는다.
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, source, PrisonWorld._on_baked.bind(weakref(self), nm))
+
+
+static func _on_baked(me: WeakRef, nm: NavigationMesh) -> void:
+	var w := me.get_ref() as PrisonWorld
+	if w == null:
+		return
+	if is_instance_valid(w.nav_region):
+		w.nav_region.navigation_mesh = nm
+	w._baking = 0
 
 
 func is_baked() -> bool:
