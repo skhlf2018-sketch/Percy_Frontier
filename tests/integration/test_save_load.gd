@@ -55,6 +55,24 @@ func test_save_file_round_trip_and_backup() -> void:
 	assert_eq(SaveSystem.latest_slot(), "1")
 
 
+## 「봉합」·「정화」가 있던 예전 저장: 남은 개수를 예전 시장가치(봉합 175, 정화 250)로 은화로 돌려준다(한 번만).
+func test_old_save_consumables_become_silver() -> void:
+	await _start({"name": "서린"})
+	game.intro.skip()
+	await wait_seconds(IntroSequence.FADE_TIME + 0.3)
+	GameState.silver = 1000
+	assert_true(game.save_to("1"))
+	var doc := SaveSystem.read("1")
+	doc.game.player["consumables"] = {"field_suture": 2, "purge_ampoule": 1}
+	game.queue_free()
+	await wait_frames(2)
+	GameState.reset_session()
+	await _start({}, doc)
+	assert_eq(GameState.silver, 1000 + 2 * 175 + 250, "봉합 2·정화 1 → 은화 600")
+	assert_true(game.save_to("1"))
+	assert_false(SaveSystem.read("1").game.player.has("consumables"), "다시 저장하면 소모품 기록이 없어진다(돌려주기는 한 번)")
+
+
 func test_new_character_plays_intro_and_blocks_input() -> void:
 	await _start({"name": "하람", "origin": &"blade", "appearance": {"hair_color": 3}})
 	assert_eq(GameState.progress.character_name, "하람")
