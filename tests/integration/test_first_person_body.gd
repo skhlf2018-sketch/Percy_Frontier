@@ -169,3 +169,10 @@ func test_appearance_rebuilds_body() -> void:
 	GameState.loadout_changed.emit()
 	await wait_frames(2)
 	assert_ne(p.fp_body.body_mesh.mesh, before, "캐릭터 겉모습(옷 색·체형)을 바꾸면 몸을 다시 만든다")
+
+
+func test_low_quality_keeps_body_with_less_detail() -> void:
+	var low: RigTemplate = FirstPersonBody.parts_for(GameState.appearance, 0).visible
+	var high: RigTemplate = FirstPersonBody.parts_for(GameState.appearance, 2).visible
+	assert_gt(low.vertex_count, 1000, "화질 낮음에서도 몸이 있다")
+	assert_lt(low.vertex_count, high.vertex_count * 0.7, "화질 낮음은 세부를 줄인다")
