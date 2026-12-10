@@ -109,23 +109,6 @@ func test_ammo_shape_follows_weapons_and_refills() -> void:
 	assert_true(joined.contains("산탄 +"), "알림: %s" % joined)
 
 
-func test_consumable_rests_and_adds_one() -> void:
-	var p := world.spawn_player(Vector3(0, 0, 0))
-	await wait_physics_frames(3)
-	p.consumable_counts[&"field_suture"] = 0
-	var pk := Pickup.spawn_consumable(world.root, Vector3(12, 1.5, 0), &"field_suture")
-	await _settle(pk)
-	await _check_resting(pk, "응급 봉합제")
-	var notices: Array[String] = []
-	var on_notice := func(text: String, _k: int) -> void: notices.append(text)
-	GameEvents.notice.connect(on_notice)
-	await _walk_to(p, pk)
-	GameEvents.notice.disconnect(on_notice)
-	assert_false(is_instance_valid(pk), "주웠다")
-	assert_eq(int(p.consumable_counts.get(&"field_suture", 0)), 1, "봉합제 1개")
-	assert_true(notices.has("응급 봉합제 +1"), "알림")
-
-
 ## 비탈에 떨어지면 모양이 땅의 기울기에 맞춰 눕는다.
 func test_lies_along_slope() -> void:
 	world.spawn_player(Vector3(0, 0, 0))

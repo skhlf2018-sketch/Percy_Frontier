@@ -36,7 +36,7 @@ var _grounded: bool = false
 var _mesh: Node3D
 ## 은화의 모양(양에 따라 다르다). 은화가 아니면 null.
 var _silver: SilverLoot.View = null
-## 재료·탄약·회복품의 모양. 은화면 null.
+## 재료·탄약의 모양. 은화면 null.
 var _view: LootMesh.View = null
 ## 탄약 모양이 보여 주는 탄 종류(줍는 사람이 총을 바꾸면 모양도 바뀐다)
 var _view_ammo: Array[StringName] = []

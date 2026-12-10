@@ -81,15 +81,15 @@ func test_save_and_load_restores_progress_and_place() -> void:
 	game.player.global_position = target + Vector3.UP * 0.2
 	game.player.reset_physics_interpolation()
 	game.field.day_night.advance_to(21.5)
-	game.player.consumable_counts[&"field_suture"] = 1
 	game.player.ammo.counts[&"rifle"] = 42
 	await wait_physics_frames(10)
 	var camp := game.field.supply_point_by_name("Supply_camp")
 	game.rest_at(game.player, camp)
 	await wait_frames(2)
 	assert_true(SaveSystem.exists(SaveSystem.AUTO), "휴식하면 자동 저장된다")
-	game.player.consumable_counts[&"field_suture"] = 1
 	game.player.ammo.counts[&"rifle"] = 42
+	GameState.debug_set_skill_stage(&"frost_pulse", 2)
+	GameState.debug_set_skill_stage(GameState.HEAL_SKILL, 1)
 	assert_true(game.save_to("2"), "수동 저장")
 	var saved_pos := game.player.global_position
 	var saved_level := GameState.progress.level
@@ -106,8 +106,11 @@ func test_save_and_load_restores_progress_and_place() -> void:
 	assert_true(GameState.is_skill_unlocked(&"ambush_leap"), "해금한 스킬이 남는다")
 	assert_near(game.player.global_position.distance_to(saved_pos), 0.0, 0.6, "저장한 곳에서 다시 시작한다")
 	assert_near(game.field.day_night.hour, 21.5, 0.2, "시각도 이어진다")
-	assert_eq(int(game.player.consumable_counts[&"field_suture"]), 1)
 	assert_eq(game.player.ammo.get_count(&"rifle"), 42)
+	assert_eq(GameState.skill_stage(&"frost_pulse"), 2, "스킬 진화 단계가 남는다")
+	assert_eq(GameState.skill_stage(GameState.HEAL_SKILL), 1)
+	assert_eq(GameState.skill_stage(&"parry"), 0)
+	assert_false(doc.game.player.has("consumables"), "소모품은 더 저장하지 않는다")
 	assert_eq(String(game.checkpoint_point.name), "Supply_camp", "마지막 거점이 부활 지점이다")
 	assert_false(game.is_intro_playing(), "불러오면 도입부가 없다")
 

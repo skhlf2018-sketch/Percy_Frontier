@@ -15,7 +15,6 @@ func test_ids_are_unique() -> void:
 	_assert_unique_ids(GameDB.MELEE, "근접")
 	_assert_unique_ids(GameDB.SKILLS, "스킬")
 	_assert_unique_ids(GameDB.ENEMIES, "적")
-	_assert_unique_ids(GameDB.CONSUMABLES, "소모품")
 
 
 func test_lookup_by_id() -> void:
@@ -23,7 +22,9 @@ func test_lookup_by_id() -> void:
 	assert_not_null(GameDB.melee(&"karambit_hook"))
 	assert_not_null(GameDB.skill(&"frost_pulse"))
 	assert_not_null(GameDB.enemy(&"spore_spitter"))
-	assert_not_null(GameDB.consumable(&"field_suture"))
+	assert_not_null(GameDB.skill(GameState.HEAL_SKILL), "치유 스킬")
+	assert_false(ResourceLoader.exists("res://data/consumables/field_suture.tres"), "봉합은 없앴다")
+	assert_false(ResourceLoader.exists("res://data/consumables/purge_ampoule.tres"), "정화는 없앴다")
 	assert_null(GameDB.weapon(&"missing"))
 
 

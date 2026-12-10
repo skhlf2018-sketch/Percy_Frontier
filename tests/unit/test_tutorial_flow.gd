@@ -152,7 +152,7 @@ func test_panel_text_fits_without_extra_wrapping() -> void:
 	await wait_frames(1)
 	var texts: Array[String] = []
 	for s in TutorialFlow.STEPS:
-		texts.append(String(s.text).replace("{heal}", "응급 봉합제"))
+		texts.append(String(s.text).replace("{heal}", "완전회복"))
 	texts.append(TutorialFlow.FINISH_TEXT)
 	for t in texts:
 		p.show_step("1 / 14", t, ["Alt"] as Array[String], 0.5, "1/2", "건너뛰기: Enter 길게 누르기", 0.0)

@@ -509,7 +509,7 @@ static func _core(p: LootMesh.Parts) -> void:
 		LootMesh.tube(wet, Transform3D.IDENTITY, arc, ar, 10, VESSEL.lightened(0.1), false, true, VESSEL.darkened(0.5))
 
 
-## 두루마리(붕대·천·실): X축으로 누운 둥근 말이와 땅으로 풀려 나온 자락. 다른 곳(회복품)에서도 쓴다.
+## 두루마리(붕대·천·실): X축으로 누운 둥근 말이와 땅으로 풀려 나온 자락. 다른 곳에서도 쓸 수 있다.
 ## r: 말이 반지름, w: 폭, tail: 풀린 자락 길이, col: 정점 색(물들이는 칸이면 회색 음영에 곱해진다)
 static func roll(p: LootMesh.Parts, mat: int, tinted: bool, xf: Transform3D, r: float, w: float, tail: float, col: Color) -> void:
 	var st := p.st(mat, tinted)

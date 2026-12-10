@@ -139,21 +139,22 @@ func test_herb_basket_quest() -> void:
 	await wait_frames(1)
 	assert_false(basket.visible, "주우면 사라진다")
 	assert_eq(q.step_of(&"herb_basket"), 1)
-	game.player.consumable_counts[&"field_suture"] = 0
+	var silver_before := GameState.silver
 	game.services.talk(_npc(&"innkeeper"))
 	assert_true(q.is_done(&"herb_basket"))
 	assert_eq(GameState.item_count(&"herb_basket"), 0, "바구니를 돌려준다")
-	assert_eq(int(game.player.consumable_counts[&"field_suture"]), 2, "보상으로 봉합제를 받는다")
+	assert_eq(GameState.silver, silver_before + 500, "보상 은화 500(예전 봉합제 2개 값을 은화로)")
 
 
 func test_shop_buy_and_sell() -> void:
 	var p := game.player
 	GameState.add_silver(300)
-	p.consumable_counts[&"field_suture"] = 0
 	game.services.open_shop(_npc(&"merchant"))
-	assert_true(_press_choice("응급 봉합제") or _press_choice(GameDB.consumable(&"field_suture").display_name))
-	assert_eq(GameState.silver, 125, "봉합제 값은 시장가치 은화 175")
-	assert_eq(int(p.consumable_counts[&"field_suture"]), 1)
+	assert_false(_press_choice("응급 봉합제"), "봉합제는 팔지 않는다")
+	assert_false(_press_choice("정화 앰플"), "정화 앰플도 팔지 않는다")
+	p.ammo.counts[&"pistol"] = 0
+	assert_true(_press_choice(AmmoInventory.type_name(&"pistol")))
+	assert_lt(GameState.silver, 300, "탄약을 산다")
 	GameState.add_item(&"rabbit_fur", 3)
 	game.services.open_sell(_npc(&"merchant"))
 	assert_true(_press_choice(ItemDB.name_of(&"rabbit_fur")))

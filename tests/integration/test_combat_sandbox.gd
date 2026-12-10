@@ -398,7 +398,6 @@ func test_player_death_and_respawn_keeps_progress() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 0))
 	await wait_physics_frames(2)
 	GameState.unlock_skill(&"fire_spore")
-	p.consumable_counts[&"field_suture"] = 0
 	p.ammo.counts[&"rifle"] = 0
 	p.stats.take_damage(500.0)
 	assert_false(p.alive)
@@ -407,19 +406,20 @@ func test_player_death_and_respawn_keeps_progress() -> void:
 	assert_true(p.alive)
 	assert_near(p.stats.hp, p.stats.max_hp)
 	assert_true(GameState.is_skill_unlocked(&"fire_spore"), "스킬은 잃지 않는다")
-	assert_eq(p.consumable_counts[&"field_suture"], 1, "기본 회복 수단 보장")
 	assert_ge(p.ammo.get_count(&"rifle"), AmmoInventory.TYPES[&"rifle"].emergency, "비상 탄약 보장")
 
 
-func test_consumable_heals_over_time() -> void:
+## 치유 스킬 「재생」(진화 0): 6초에 걸쳐 최대 HP의 40%를 회복한다. 전투 밖이면 공명 없이 쓴다.
+func test_heal_skill_regenerates_over_time() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 0))
 	await wait_physics_frames(2)
 	p.stats.take_damage(60.0)
-	var count: int = p.consumable_counts[&"field_suture"]
-	assert_true(p.use_consumable(0))
-	await wait_seconds(2.0)
-	assert_near(p.stats.hp, 85.0, 0.5, "40 + 45")
-	assert_eq(p.consumable_counts[&"field_suture"], count - 1)
+	assert_eq(p.stats.resonance, 0.0)
+	assert_true(p.skills.cast_heal(), "전투 밖에서는 공명 없이 쓴다")
+	assert_true(p.is_busy_healing(), "시전 동작 중")
+	await wait_seconds(6.3)
+	assert_near(p.stats.hp, 80.0, 0.5, "40 + 40")
+	assert_false(p.skills.cast_heal(), "재사용 대기")
 
 
 func test_mantle_onto_low_ledge() -> void:

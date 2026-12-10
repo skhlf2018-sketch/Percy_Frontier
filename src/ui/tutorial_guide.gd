@@ -251,7 +251,7 @@ func _on_finished(skipped: bool) -> void:
 	ended.emit(false)
 
 
-## 새 단계에 들어갈 때 준비한다(허수아비 모양, 무기, 탄창, 회복약, 은화).
+## 새 단계에 들어갈 때 준비한다(허수아비 모양, 무기, 탄창, 치유 스킬, 은화).
 func _prepare_step() -> void:
 	if not flow.is_active() or _prepared == flow.index:
 		return

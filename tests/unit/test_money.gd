@@ -61,8 +61,6 @@ func test_sell_price_is_half_of_market_value() -> void:
 		else:
 			assert_gt(ItemDB.value_of(id), 0, "%s: 재료는 시장가치가 있다" % id)
 			assert_eq(ItemDB.sell_price_of(id), Money.sell_price(ItemDB.value_of(id)))
-	for c: ConsumableData in GameDB.CONSUMABLES:
-		assert_gt(c.value, 0, "%s: 소모품은 시장가치가 있다" % c.id)
 
 
 func test_hud_money_text_stays_short() -> void:

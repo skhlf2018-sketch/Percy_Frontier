@@ -162,8 +162,19 @@ func cast_skill(base: SkillData, slot: int) -> bool:
 			_cast_heal(skill)
 	skill_cast.emit(slot, skill)
 	# 스킬 진화(사장님 결정): 실제로 시전된 스킬마다 한 번 굴린다(모든 스킬 같은 확률, SkillEvolution.CHANCES).
-	GameState.on_skill_used(skill.id)
+	# 알림 띠와 소리는 GameState가 띄우고, 여기서는 몸 둘레에 금빛 고리를 두 번 퍼뜨린다.
+	if GameState.on_skill_used(skill.id):
+		_evolve_fx()
 	return true
+
+
+## 스킬이 진화한 순간의 연출: 금빛 고리 두 겹과 레벨업 소리
+func _evolve_fx() -> void:
+	var gold := Color(1.0, 0.84, 0.3)
+	CombatFx.ring(player, player.global_position + Vector3.UP * 0.1, 2.2, gold, 0.8)
+	CombatFx.ring(player, player.global_position + Vector3.UP * 1.0, 1.4, gold, 0.6)
+	Sfx.play(&"level_up", -6.0)
+	player.camera_rig.add_trauma(0.1)
 
 
 ## 시전하기 전에 확인한다. 쓸 수 없으면 그 이유(이때는 공명과 재사용 시간을 쓰지 않는다).

@@ -144,19 +144,3 @@ func test_ammo_shapes_per_type() -> void:
 	assert_eq(v.shapes, [SupplyLoot.Ammo.PISTOL, SupplyLoot.Ammo.RIFLE] as Array[int])
 	assert_eq(v.model.get_child_count(), 2, "탄 종류마다 하나씩 나란히")
 	v.free()
-
-
-## 회복품: 종류마다 실제 물건(봉합제 튜브와 붕대, 정화 앰플). 이름표는 소모품 이름.
-func test_consumable_shapes() -> void:
-	var meshes := {}
-	for c: ConsumableData in GameDB.CONSUMABLES:
-		var sh := SupplyLoot.consumable_shape(c.id)
-		var tris := sh.triangle_count()
-		assert_gt(tris, 40, "%s: 모양이 있다" % c.display_name)
-		assert_lt(tris, MAX_TRIS, "%s: 삼각형 %d개" % [c.display_name, tris])
-		assert_false(meshes.has(sh.mesh), "%s: 종류마다 다른 모양" % c.display_name)
-		meshes[sh.mesh] = true
-		assert_true(SupplyLoot.consumable_shape(c.id) == sh, "메시를 나눠 쓴다")
-		var v := SupplyLoot.build_consumable(c.id)
-		assert_eq(v.label.text, c.display_name)
-		v.free()

@@ -125,18 +125,27 @@ func test_percy_money_changer() -> void:
 	game.menus.close_all()
 	await wait_frames(3)
 	assert_eq(game.hud._silver_label.text, "다이화 1 · 플레탄화 0 · 금화 2 · 은화 50")
-	# 잡화점에서 사면 지갑에서 알아서 내고 거슬러 받는다.
-	game.player.consumable_counts[&"field_suture"] = 0
+	# 잡화점에서 사면 지갑에서 알아서 내고 거슬러 받는다(탄약 한 묶음).
+	game.player.ammo.counts[&"rifle"] = 0
 	game.services.open_shop(game.field.npcs[&"merchant"])
-	assert_true(_press_choice(GameDB.consumable(&"field_suture").display_name))
-	assert_eq(GameState.silver, 10_250 - GameDB.consumable(&"field_suture").value)
+	var price := _ammo_price(&"rifle")
+	assert_true(_press_choice(AmmoInventory.type_name(&"rifle")))
+	assert_eq(GameState.silver, 10_250 - price)
 	# 가게에 팔면 큰 돈으로 받는다.
 	GameState.add_item(&"gold_horn", 1)
 	var before := GameState.wallet.to_array()
 	game.services.open_sell(game.field.npcs[&"merchant"])
 	assert_true(_press_choice(ItemDB.name_of(&"gold_horn")))
-	assert_eq(GameState.silver, 10_250 - GameDB.consumable(&"field_suture").value + 750, "황금뿔은 750에 팔린다")
+	assert_eq(GameState.silver, 10_250 - price + 750, "황금뿔은 750에 팔린다")
 	assert_eq(GameState.wallet.count(Money.GOLD_UNIT), before[Money.GOLD_UNIT] + 7, "판 돈은 큰 돈으로 받는다(금화 7 · 은화 50)")
+
+
+## 잡화점의 탄약 한 묶음 값
+func _ammo_price(type: StringName) -> int:
+	for item in TownServices.SHOP_AMMO:
+		if item[0] == type:
+			return int(item[2])
+	return 0
 
 
 ## 글자로 시작하는 버튼(눌리지 않는 줄 포함)이 있는지

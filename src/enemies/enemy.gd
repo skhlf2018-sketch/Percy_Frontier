@@ -1507,7 +1507,7 @@ func _on_died() -> void:
 	pass
 
 
-## 처치 보상: 도감 기록, 처치 공명, 스킬 핵 판정, 탄약·회복품·재료·은화·무기 드롭.
+## 처치 보상: 도감 기록, 처치 공명, 스킬 핵 판정, 탄약·재료·은화·무기 드롭(회복약은 없앴다).
 func _reward(info: DamageInfo, zone: int) -> void:
 	var p := _find_player()
 	var weak_kill := info != null and zone == Hurtbox.Zone.WEAK_POINT \

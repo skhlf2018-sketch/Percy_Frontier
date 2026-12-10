@@ -406,7 +406,9 @@ func test_percent_text() -> void:
 
 ## 가게에서 재료와 무기를 팔지 않는다(무기는 드롭과 제작으로만).
 func test_shops_sell_no_materials_or_weapons() -> void:
-	for id: StringName in TownServices.SHOP_CONSUMABLES:
+	for item: Array in TownServices.SHOP_AMMO:
+		var id: StringName = item[0]
+		assert_true(AmmoInventory.TYPES.has(id), "잡화점은 탄약만 판다: %s" % id)
 		assert_false(ItemDB.has_item(id), "잡화점은 재료를 팔지 않는다: %s" % id)
 		assert_null(GameDB.weapon(id))
 		assert_null(GameDB.melee(id))

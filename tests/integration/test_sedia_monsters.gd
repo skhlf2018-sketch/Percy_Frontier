@@ -1,5 +1,5 @@
 extends TestCase
-## 세디아 몬스터: 절차적 모델과 피격 부위, 선인장 괴물의 위장과 깨어남, 독전갈의 독(정화 앰플로 풀림),
+## 세디아 몬스터: 절차적 모델과 피격 부위, 선인장 괴물의 위장과 깨어남, 독전갈의 독(걸려 있는 동안 꾸준히 피해, 저절로 풀림),
 ## 습힝킁승의 쉬운 퀴즈, 모래굴 벌레의 솟구치기, 스핑크스의 「퀴즈타임」(30초마다, 키·클릭으로 답한다).
 
 const SPECIES: Array[StringName] = [
@@ -113,7 +113,7 @@ func test_cactus_wakes_when_shot_from_afar() -> void:
 	assert_eq(c.target, p)
 
 
-func test_scorpion_sting_poisons_and_purge_cures() -> void:
+func test_scorpion_sting_poisons_and_wears_off() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 0))
 	var s := world.spawn_species(&"venom_scorpion", Vector3(0, 0, -2.0), 0.0)
 	await wait_physics_frames(3)
@@ -130,13 +130,12 @@ func test_scorpion_sting_poisons_and_purge_cures() -> void:
 	p.receive_enemy_attack(info)
 	p.receive_enemy_attack(info)
 	assert_true(p.status.is_active(StatusEffects.Type.POISON), "독에 걸린다")
-	var hp := p.stats.hp
-	await wait_seconds(1.0)
-	assert_lt(p.stats.hp, hp - 2.0, "시간이 지나며 HP가 준다")
-	var purge := p.consumables.find(GameDB.consumable(&"purge_ampoule"))
-	assert_true(p.use_consumable(purge), "정화 앰플")
-	assert_false(p.status.is_active(StatusEffects.Type.POISON), "독이 풀린다")
 	s.queue_free()
+	var hp := p.stats.hp
+	await wait_seconds(1.1)
+	assert_lt(p.stats.hp, hp - 1.0, "걸려 있는 동안 HP가 꾸준히 준다")
+	await wait_seconds(StatusEffects.PLAYER_DOT[StatusEffects.Type.POISON].duration)
+	assert_false(p.status.is_active(StatusEffects.Type.POISON), "시간이 지나면 저절로 풀린다")
 
 
 func test_baby_sphinx_asks_easy_quiz_and_keys_answer() -> void:
