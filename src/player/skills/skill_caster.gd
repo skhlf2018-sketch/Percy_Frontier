@@ -76,12 +76,10 @@ func cooldown_ratio(skill: SkillData) -> float:
 	return clampf(cooldown_left(skill) / e.cooldown, 0.0, 1.0)
 
 
-## 지금 쓰면 드는 공명. 치유 스킬은 전투 밖이면 공명 없이 쓴다(쉬거나 부활하면 공명이 0이라 회복을 못 하는 일이 없게).
+## 지금 쓰면 드는 공명. 치유 스킬도 다른 스킬처럼 늘 공명이 든다(사장님 결정: 공명 없이 쓰는 회복은 없다 — 봉합을 없앤 이유).
 func resonance_cost(skill: SkillData) -> float:
 	var e := evolved(skill)
 	if e == null:
-		return 0.0
-	if e.kind == SkillData.Kind.HEAL and not player.is_in_combat():
 		return 0.0
 	return e.resonance_cost
 

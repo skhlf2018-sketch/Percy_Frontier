@@ -409,13 +409,16 @@ func test_player_death_and_respawn_keeps_progress() -> void:
 	assert_ge(p.ammo.get_count(&"rifle"), AmmoInventory.TYPES[&"rifle"].emergency, "비상 탄약 보장")
 
 
-## 치유 스킬 「재생」(진화 0): 6초에 걸쳐 최대 HP의 40%를 회복한다. 전투 밖이면 공명 없이 쓴다.
+## 치유 스킬 「재생」(진화 0): 6초에 걸쳐 최대 HP의 40%를 회복한다. 공명이 꼭 있어야 한다(사장님 결정).
 func test_heal_skill_regenerates_over_time() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 0))
 	await wait_physics_frames(2)
 	p.stats.take_damage(60.0)
 	assert_eq(p.stats.resonance, 0.0)
-	assert_true(p.skills.cast_heal(), "전투 밖에서는 공명 없이 쓴다")
+	assert_false(p.skills.cast_heal(), "전투 밖이어도 공명이 없으면 못 쓴다")
+	p.stats.resonance = 30.0
+	assert_true(p.skills.cast_heal(), "공명 30을 쓰고 시전")
+	assert_eq(p.stats.resonance, 0.0, "공명이 줄었다")
 	assert_true(p.is_busy_healing(), "시전 동작 중")
 	await wait_seconds(6.3)
 	assert_near(p.stats.hp, 80.0, 0.5, "40 + 40")

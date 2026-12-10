@@ -31,6 +31,8 @@ func _press(action: StringName) -> void:
 
 func test_key_8_casts_heal_and_every_cast_rolls_evolution() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 0))
+	# 치유 스킬은 늘 공명이 든다(사장님 결정). 시험에서는 공명을 채워 두고 쓴다.
+	p.stats.resonance = p.stats.max_resonance
 	await wait_physics_frames(2)
 	p.stats.take_damage(50.0)
 	var rolled: Array = []
@@ -48,6 +50,7 @@ func test_heal_stages_behave_by_name() -> void:
 	# 회복(진화 1): 바로 45%
 	GameState.debug_set_skill_stage(GameState.HEAL_SKILL, 1)
 	p.stats.hp = 30.0
+	p.stats.resonance = p.stats.max_resonance
 	assert_true(p.skills.cast_heal())
 	assert_near(p.stats.hp, 75.0, 0.01, "바로 최대 HP의 45%")
 	# 완전회복(진화 3): HP 전부
@@ -55,6 +58,7 @@ func test_heal_stages_behave_by_name() -> void:
 	p.skills.reset_cooldowns()
 	await wait_seconds(0.7)
 	p.stats.hp = 5.0
+	p.stats.resonance = p.stats.max_resonance
 	assert_true(p.skills.cast_heal())
 	assert_near(p.stats.hp, p.stats.max_hp, 0.01, "완전회복")
 	# 가득 차 있으면 쓰지 않는다(공명·재사용을 쓰지 않음)
@@ -68,6 +72,7 @@ func test_revive_stage_survives_one_lethal_hit() -> void:
 	await wait_physics_frames(2)
 	GameState.debug_set_skill_stage(GameState.HEAL_SKILL, 2)
 	p.stats.hp = 20.0
+	p.stats.resonance = p.stats.max_resonance
 	assert_true(p.skills.cast_heal())
 	assert_near(p.stats.hp, 85.0, 0.01, "부활: 바로 65%")
 	assert_true(p.has_last_stand())
@@ -81,12 +86,12 @@ func test_revive_stage_survives_one_lethal_hit() -> void:
 	assert_false(p.alive, "두 번째는 쓰러진다")
 
 
-func test_heal_costs_resonance_in_combat() -> void:
+func test_heal_always_costs_resonance() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 0))
 	await wait_physics_frames(2)
 	p.stats.take_damage(50.0)
 	p.mark_combat()
-	assert_false(p.skills.cast_heal(), "전투 중에는 공명이 있어야 한다")
+	assert_false(p.skills.cast_heal(), "공명이 있어야 한다")
 	p.stats.add_resonance(100.0)
 	assert_true(p.skills.cast_heal())
 	assert_near(p.stats.resonance, 100.0 - SkillEvolution.HEAL_STAGES[0].cost, 0.01)

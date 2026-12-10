@@ -38,7 +38,7 @@ const DURATION_KINDS: Array[int] = [SkillData.Kind.SHIELD, SkillData.Kind.THORNS
 const LINGER_KINDS: Array[int] = [SkillData.Kind.HOWL, SkillData.Kind.TRAP, SkillData.Kind.SONAR, SkillData.Kind.MINE]
 
 ## 치유 스킬 단계표(사장님이 지은 이름: 재생 → 회복 → 부활 → 완전회복). 회복량은 최대 HP에 대한 비율.
-## instant 바로 회복, over_time·time 시간에 걸쳐 회복, cost 공명(전투 밖에서는 공명 없이 쓴다), cooldown 재사용,
+## instant 바로 회복, over_time·time 시간에 걸쳐 회복, cost 공명(늘 든다), cooldown 재사용,
 ## cast 시전 동작(그동안 사격할 수 없다), last_stand 그 시간 동안 쓰러질 피해를 한 번 HP 1로 버틴다(부활).
 const HEAL_STAGES: Array[Dictionary] = [
 	{"name": "재생", "instant": 0.0, "over_time": 0.4, "time": 6.0, "cost": 30.0, "cooldown": 20.0, "cast": 0.6, "last_stand": 0.0},
