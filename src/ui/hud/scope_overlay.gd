@@ -23,8 +23,25 @@ var amount: float = 1.0
 ## 야간투시 조준경으로 그릴지(HUD가 지역·시각을 보고 정한다)
 var night: bool = false
 var _time: float = 0.0
+## 렌즈 안쪽 가장자리 그늘(가운데 투명 → 테두리 검정, 부드러운 방사 그라데이션)
+var _edge_tex: GradientTexture2D
 var _kick: float = 0.0
 var _kick_side: float = 0.0
+
+
+func _ready() -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(0, 0, 0, 0))
+	g.set_color(1, Color(0, 0, 0, 1))
+	g.add_point(0.72, Color(0, 0, 0, 0))
+	g.add_point(0.9, Color(0, 0, 0, 0.35))
+	_edge_tex = GradientTexture2D.new()
+	_edge_tex.gradient = g
+	_edge_tex.fill = GradientTexture2D.FILL_RADIAL
+	_edge_tex.fill_from = Vector2(0.5, 0.5)
+	_edge_tex.fill_to = Vector2(1.0, 0.5)
+	_edge_tex.width = 512
+	_edge_tex.height = 512
 
 
 ## 쏠 때 HUD가 부른다: 렌즈가 반동으로 위로 튄다.
@@ -71,12 +88,9 @@ func _draw() -> void:
 		var d1 := Vector2(cos(t1), sin(t1))
 		draw_colored_polygon(PackedVector2Array([c + d0 * radius, c + d0 * far, c + d1 * far, c + d1 * radius]), dark)
 	# 렌즈 가장자리의 그늘: 안쪽으로 갈수록 옅어지는 띠(부드럽게 어두워짐)
-	var bands := 18
-	for k in bands:
-		var f := float(k) / bands
-		var w := radius * 0.016
-		var r := radius - w * (float(k) + 0.5)
-		draw_arc(c, r, 0.0, TAU, SEGMENTS, Color(0, 0, 0, a * (0.35 if night else 0.5) * pow(1.0 - f, 2.0)), w + 1.0)
+	if _edge_tex:
+		draw_texture_rect(_edge_tex, Rect2(c - Vector2.ONE * (radius + 1.0), Vector2.ONE * (radius + 1.0) * 2.0), false,
+			Color(1, 1, 1, a * (0.7 if night else 1.0)))
 	if night:
 		# 빛나는 테두리 두 겹(넓고 옅은 빛 위에 밝은 선)
 		for ring: float in [0.985, 0.93]:
