@@ -446,9 +446,19 @@ func open_pause() -> void:
 	menus.open_pause()
 
 
+## 저격 조준경 야간투시의 세기: 어두울 때(NightVisionRule.scope_wanted) 조준경을 들여다보는 정도.
+func scope_night_vision_amount() -> float:
+	if player == null or not is_instance_valid(player) or not player.alive or region == null or region.day_night == null:
+		return 0.0
+	if not NightVisionRule.scope_wanted(region.region_id(), region.day_night.hour):
+		return 0.0
+	return smoothstep(0.55, 1.0, player.weapons.scope_amount())
+
+
 func _process(delta: float) -> void:
 	world.track_player(player)
 	if night_vision and region:
+		night_vision.scope_amount = scope_night_vision_amount()
 		night_vision.update(region, delta)
 	if not get_tree().paused:
 		GameState.play_time += delta

@@ -567,6 +567,8 @@ func _update_center(delta: float) -> void:
 	var scope := w.scope_amount() if player.alive else 0.0
 	_scope.visible = scope > 0.001
 	_scope.amount = scope
+	_scope.night = scope > 0.001 and _region != null and is_instance_valid(_region) and _region.day_night != null \
+		and NightVisionRule.scope_wanted(_region.region_id(), _region.day_night.hour)
 	_crosshair.aim_fade = 0.0
 	if not player.alive or scope > 0.001:
 		_crosshair.mode = Crosshair.Mode.HIDDEN
