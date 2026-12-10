@@ -14,7 +14,7 @@ extends RefCounted
 
 const K := CreatureMaterials.Kind
 const SOLE := Color(0.09, 0.085, 0.08)
-const LACE := Color(0.6, 0.54, 0.44)
+const LACE := Color(0.3, 0.24, 0.18)
 
 ## 몸통 단면 제어점: [높이, 너비 반지름(체형 배율 곱함), 앞뒤 반지름, 앞뒤 중심, 뼈]
 const TORSO := [
@@ -224,16 +224,6 @@ static func _chest_details(b: RigBuilder, w: float, coat: Color, coat_dark: Colo
 	mid.z = _torso_front_z(w, mid.x, mid.y) + 0.016
 	b.ellipsoid(mid, Vector3(0.03, 0.012, 0.005), &"chest", K.METAL, iron.lightened(0.2), iron, 8,
 		Basis(Vector3.FORWARD, deg_to_rad(-48.0)))
-	if lod >= 1:
-		var dr := Vector3(0.045 * w, 1.37, 0.0)
-		dr.z = _torso_front_z(w, dr.x, dr.y) + 0.012
-		b.loft([
-			RigBuilder.pt(dr + Vector3(-0.012, 0.0, 0.0), 0.003, 0.003, &"chest"),
-			RigBuilder.pt(dr + Vector3(-0.009, -0.014, 0.003), 0.003, 0.003, &"chest"),
-			RigBuilder.pt(dr + Vector3(0.0, -0.019, 0.004), 0.003, 0.003, &"chest"),
-			RigBuilder.pt(dr + Vector3(0.009, -0.014, 0.003), 0.003, 0.003, &"chest"),
-			RigBuilder.pt(dr + Vector3(0.012, 0.0, 0.0), 0.003, 0.003, &"chest"),
-		] as Array[RigBuilder.P], K.METAL, brass, brass.darkened(0.3), 6, 2)
 
 
 # --- 허리 ---
@@ -405,7 +395,8 @@ static func _legs(b: RigBuilder, w: float, pants: Color, sides: int, sub: int, l
 # --- 장화 ---
 
 static func _boots(b: RigBuilder, w: float, sides: int, sub: int, lod: int) -> void:
-	var boot := HumanoidModel.BOOT
+	# 캐릭터 모델과 같은 장화 색을 조금 짙고 따뜻하게(위에서 내려다보면 하늘빛을 받아 바래 보인다)
+	var boot := HumanoidModel.BOOT.darkened(0.2).lerp(Color(0.2, 0.12, 0.07), 0.25)
 	var bw := 0.5 + 0.5 * w
 	for side: float in [-1.0, 1.0]:
 		var sn := "l" if side < 0.0 else "r"

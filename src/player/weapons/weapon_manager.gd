@@ -1672,8 +1672,8 @@ func _run_offset(is_gun: bool) -> Array:
 			pos += Vector3(-0.03, -0.08, 0.05) * r + Vector3(0.0, 0.03 * arm, -0.06 * arm) * r
 			rot += Vector3(-22.0 + 14.0 * arm, 18.0, 10.0) * r
 		else:
-			pos += Vector3(-0.12, -0.075, 0.07) * r + Vector3(0.018 * arm, -0.016 * bounce, 0.012 * arm) * r
-			rot += Vector3(14.0, 36.0, 30.0) * r + Vector3(3.0 * bounce, 2.5 * arm, 5.0 * arm) * r
+			pos += Vector3(-0.08, -0.09, 0.06) * r + Vector3(0.018 * arm, -0.016 * bounce, 0.012 * arm) * r
+			rot += Vector3(14.0, 34.0, 30.0) * r + Vector3(3.0 * bounce, 2.5 * arm, 5.0 * arm) * r
 		pos += Vector3(0.006 * arm, -0.006 * bounce, 0.0) * wk
 		rot += Vector3(0.8 * bounce, 0.8 * arm, 1.2 * arm) * wk
 	else:

@@ -341,7 +341,11 @@ func _pose(delta: float) -> void:
 	# 외투 자락이 허벅지를 반쯤 따라간다(다리가 천을 뚫지 않게).
 	for side: StringName in [&"l", &"r"]:
 		var thigh_q := skeleton.get_bone_pose_rotation(_bones[StringName("leg_upper_" + String(side))])
-		var follow := Quaternion.IDENTITY.slerp(thigh_q, 0.7)
+		var follow := Quaternion.IDENTITY.slerp(thigh_q, 0.5)
+		# 너무 들리면(깊이 웅크림·무릎 올리기) 천이 판자처럼 솟지 않게 각을 줄인다.
+		var ang := follow.get_angle()
+		if ang > 0.5:
+			follow = Quaternion.IDENTITY.slerp(follow, 0.5 / ang)
 		skeleton.set_bone_pose_rotation(_bones[StringName("skirt_" + String(side))], follow)
 
 
