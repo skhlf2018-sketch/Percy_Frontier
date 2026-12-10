@@ -486,6 +486,8 @@ func _fire(gun: GunState) -> void:
 		randf_range(-1.0, 1.0) * data.recoil_yaw_deg * recoil_mult,
 		data.recoil_return_ratio, data.recoil_recovery)
 	_kick = minf(_kick + 1.0, 1.6)
+	# 화면 튐(보이는 것만): 반동이 센 총일수록 크게. 조준 방향은 위의 add_recoil만 바꾼다.
+	player.camera_rig.gun_kick(data.recoil_pitch_deg * 0.9 + data.shake * 2.0, randf_range(-0.6, 0.6) * data.shake * 2.0)
 	_show_flash(data)
 	Sfx.play(data.sound, -2.0)
 	player.camera_rig.add_trauma(data.shake)
@@ -567,6 +569,9 @@ func _hitscan(data: WeaponData, origin: Vector3, dir: Vector3, muzzle_pos: Vecto
 			end_point = hit.position
 			break
 		pierce_left -= 1
+	if end_point == to:
+		# 사거리(max_range) 끝까지 아무것도 못 맞혔다: 탄이 힘을 잃고 흩어진다(그보다 먼 것은 맞지 않는다).
+		CombatFx.impact(self, to, Color(0.7, 0.7, 0.72, 0.5), 0.12, 0.35)
 	var from := muzzle_pos
 	if ads_blend > 0.5:
 		# 정조준: 총구는 조준선 바로 아래라 예광선이 조준기 앞을 세로로 긋는 흰 선이 된다. 탄이 나가는 축 위의 먼 곳에서 시작한다.
@@ -1409,9 +1414,10 @@ func _process(delta: float) -> void:
 	var loose := 1.0 - aim_w
 	pos += Vector3(-_sway.x, _sway.y, 0.0) * 0.0004 * loose
 	rot += Vector3(_sway.y * 0.02, _sway.x * 0.02, 0.0) * loose
-	rot.x += 4.0 * _kick * loose
+	rot.x += 6.5 * _kick * loose
+	pos.y += 0.012 * _kick * loose
 	# 반동으로 뒤로 밀리는 움직임은 카메라 정면 축을 따르므로 정조준 중에도 그대로 둔다.
-	pos.z += 0.04 * _kick
+	pos.z += 0.06 * _kick
 	var target := Transform3D(Basis.from_euler(rot * (PI / 180.0)) * base.basis, base.origin + pos)
 	# 정조준 중의 흔들림: 조준 축(화면 정중앙을 지나는 카메라 정면 축)을 중심으로 살짝 기울기만 한다.
 	if aim_w > 0.0:

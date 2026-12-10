@@ -28,6 +28,21 @@ func _process(delta: float) -> void:
 	_kill_sound_cooldown = maxf(0.0, _kill_sound_cooldown - delta)
 
 
+## 조준선이 가리키는 적이 range_m보다 멀리 있는지(그 사이에 벽이 있으면 false). 「너무 멀다」 표시에 쓴다.
+static func target_beyond_range(p: Player, range_m: float, look_m: float = 600.0) -> bool:
+	if p == null or not p.is_inside_tree():
+		return false
+	var aim := p.get_aim_transform()
+	var from := aim.origin
+	var fwd := -aim.basis.z
+	var q := PhysicsRayQueryParameters3D.create(from, from + fwd * look_m, CombatLayers.PLAYER_ATTACK_MASK, [p.get_rid()])
+	q.collide_with_areas = true
+	var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or not (hit.collider is Hurtbox):
+		return false
+	return from.distance_to(hit.position) > range_m
+
+
 ## 맞은 세기(0~1): 적 최대 체력에 견준 이번 피해. 보스처럼 체력이 큰 적도 약점·처치는 크게 보인다.
 static func strength_of(result: HitResult) -> float:
 	var target := result.target as Enemy
@@ -75,7 +90,7 @@ func _on_hit(result: HitResult) -> void:
 	var dir := _hit_direction(result, melee)
 	var s := strength_of(result)
 	# 조각: 맞은 자리에서 맞은 방향(공격이 들어온 쪽의 반대)으로 튄다.
-	var size := lerpf(0.055, 0.1, s)
+	var size := lerpf(0.085, 0.15, s)
 	var speed := lerpf(2.4, 4.2, s) + (0.8 if melee else 0.0)
 	HoloShards.burst(target, result.position, dir, shard_count(result), size, speed, 0.55)
 	if result.killed:
@@ -89,8 +104,9 @@ func _on_hit(result: HitResult) -> void:
 	if player and is_instance_valid(player) and player.camera_rig:
 		if result.killed:
 			player.camera_rig.add_trauma(0.14)
-		elif result.is_weak_point() and not melee:
-			player.camera_rig.add_trauma(0.04)
+		elif not melee:
+			# 총 명중: 화면이 아주 살짝 흔들린다(근접은 WeaponManager가 이미 흔든다).
+			player.camera_rig.add_trauma(0.06 if result.is_weak_point() else 0.035)
 
 
 ## 조각이 튈 쪽: 플레이어 눈에서 맞은 자리로 가는 방향(총알이 들어온 쪽의 반대). 근접은 휘두른 쪽으로 옆으로 조금 흩는다.
@@ -116,7 +132,7 @@ func _kill_burst(target: Node3D, enemy: Enemy, dir: Vector3) -> void:
 	var big := 1.0
 	if enemy and enemy.is_boss():
 		big = 2.0
-	HoloShards.burst(target, center, dir * 0.6 + Vector3.UP * 0.4, roundi(18 * big), 0.09 * sqrt(big),
+	HoloShards.burst(target, center, dir * 0.6 + Vector3.UP * 0.4, roundi(18 * big), 0.13 * sqrt(big),
 		3.6 * sqrt(big), 1.0)
 
 
@@ -129,9 +145,8 @@ func _play_sounds(result: HitResult, target: Node3D, melee: bool, s: float) -> v
 	if _sound_cooldown > 0.0:
 		return
 	_sound_cooldown = SOUND_COOLDOWN
-	# 묵직한 저음 한 겹(근접·센 타격)
-	if melee or s >= 0.5:
-		Sfx.play(&"hit_thump", lerpf(-9.0, -3.0, s), randf_range(0.92, 1.08))
+	# 묵직한 저음 한 겹: 모든 명중에 깔고, 근접·센 타격일수록 크게
+	Sfx.play(&"hit_thump", lerpf(-10.0, -2.0, s) + (2.0 if melee else 0.0), randf_range(0.92, 1.08))
 	match material_of(target):
 		Surface.METAL:
 			Sfx.play(&"hit_metal", -8.0, randf_range(0.9, 1.1))

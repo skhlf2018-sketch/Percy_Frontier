@@ -26,6 +26,9 @@ var _crosshair: Crosshair
 var _hit_markers: HitMarkers
 var _damage_indicator: DamageIndicator
 var _hit_shards: HitShardOverlay
+## 조준한 적이 총의 사거리 밖이면 조준선 아래에 작게 「너무 멀다」
+var _range_hint: Label
+var _range_check_left: float = 0.0
 ## 타격감(홀로그램 조각, 적의 움찔, 재질 소리). bind에서 만든다.
 var hit_feel: HitFeel
 var _enemy_overlay: EnemyOverlay
@@ -107,6 +110,12 @@ func _build() -> void:
 	_full(_crosshair)
 	_hit_markers = HitMarkers.new()
 	_full(_hit_markers)
+	_range_hint = _label("너무 멀다", 15, &"HudLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_range_hint.add_theme_color_override("font_color", Color(1.0, 0.62, 0.45, 0.95))
+	_range_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_range_hint.add_theme_constant_override("outline_size", 4)
+	_place(_range_hint, Vector2(0.5, 0.5), Vector2(-80, 26), Vector2(160, 22))
+	_range_hint.visible = false
 
 	# 왼쪽 아래: 레벨과 이름, 상태이상, HP, 스태미나, 공명, 경험치
 	_level_label = _label("", 22, &"HudLabel", HORIZONTAL_ALIGNMENT_LEFT)
@@ -345,6 +354,9 @@ func bind(p: Player) -> void:
 			flash_center("반격!", Color(1.0, 0.85, 0.4))
 		else:
 			flash_center("기술 · " + technique_name, Color(0.6, 0.92, 1.0)))
+	p.weapons.fired.connect(func(_d: WeaponData) -> void:
+		if _scope.visible:
+			_scope.on_fired())
 	p.weapons.guard_broken.connect(func() -> void: flash_center("방어 붕괴", WARNING_COLOR))
 	p.weapons.overheated.connect(func() -> void: flash_center("과열", Color(1.0, 0.6, 0.25)))
 	p.skills.cast_failed.connect(func(_slot: int, reason: String) -> void:
@@ -423,6 +435,7 @@ func _process(delta: float) -> void:
 		return
 	_update_vitals(delta)
 	_update_weapon()
+	_update_range_hint(delta)
 	_update_skills()
 	_update_center(delta)
 	if _region and is_instance_valid(_region):
@@ -451,6 +464,20 @@ func _update_vitals(delta: float) -> void:
 	_damage_flash = maxf(0.0, _damage_flash - delta * 1.6)
 	var low := clampf((0.35 - s.hp / s.max_hp) / 0.35, 0.0, 1.0) if player.alive else 0.0
 	_vignette.modulate.a = clampf(low * 0.55 + _damage_flash, 0.0, 1.0)
+
+
+## 총을 든 채 조준선이 사거리(WeaponData.max_range) 밖의 적을 가리키면 「너무 멀다」를 띄운다(맞지 않는다).
+func _update_range_hint(delta: float) -> void:
+	_range_check_left -= delta
+	if _range_check_left > 0.0:
+		return
+	_range_check_left = 0.1
+	var w := player.weapons
+	var gun := w.current_gun() if not w.is_melee_equipped() else null
+	if gun == null or not player.alive:
+		_range_hint.visible = false
+		return
+	_range_hint.visible = HitFeel.target_beyond_range(player, gun.data.max_range)
 
 
 func _update_weapon() -> void:
@@ -707,6 +734,7 @@ static func compare_deltas(new_it: WeaponItem, cur: WeaponItem) -> String:
 	if ng and cg:
 		parts.append(_delta("한 번 쏠 때 피해", ng.damage * ng.pellets * new_it.damage_mult(), cg.damage * cg.pellets * cur.damage_mult()))
 		parts.append(_delta("분당 발사", ng.rounds_per_minute, cg.rounds_per_minute))
+		parts.append(_delta("사거리", ng.max_range, cg.max_range, "%dm"))
 		if not ng.uses_heat and not cg.uses_heat:
 			parts.append(_delta("탄창", new_it.mag_capacity(), cur.mag_capacity()))
 	else:
