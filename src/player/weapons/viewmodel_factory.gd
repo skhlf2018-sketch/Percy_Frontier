@@ -510,8 +510,8 @@ static func _karambit(data: MeleeData, rarity: int) -> Dictionary:
 
 
 ## 키람키(열쇠 카람빗): 굽은 날 안쪽(오목한 날)에 열쇠 이빨, 손가락 고리 둘레에 열쇠 머리 테와 구멍 장식, 날 밑동에 열쇠 목 턱.
-static func _key_parts(knife: Node3D, data: MeleeData, rarity: int) -> void:
-	var brass := _accent(data.body_color, rarity, 0.3, 0.95, &"metal")
+static func _key_parts(knife: Node3D, data: MeleeData, _rarity: int) -> void:
+	var brass := _mat(data.body_color.lightened(0.12), 0.3, 0.95, Color.BLACK, 0.0, &"metal")
 	var dark := _mat(data.body_color.darkened(0.45), 0.4, 0.9, Color.BLACK, 0.0, &"metal")
 	# 열쇠 이빨: 날 오목한 쪽을 따라 크고 작은 네모 이빨
 	var sizes := [0.009, 0.006, 0.011, 0.007, 0.009]
