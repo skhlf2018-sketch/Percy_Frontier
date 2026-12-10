@@ -500,7 +500,7 @@ SPECIES += [
     dict(
         id="venom_scorpion", display_name="독전갈", family="전갈류", threat_tier=NORMAL, combat_role="견제",
         description="바위 그늘에 숨어 사는 커다란 전갈. 집게로 붙잡고 등 위로 치켜든 꼬리의 독침으로 찌른다. "
-        "독침이 꽂히면 독이 오른다(시간이 지나며 HP가 준다 · 정화 앰플로 푼다). 꼬리 끝 독주머니가 약점이고, "
+        "독침이 꽂히면 독이 오른다(걸려 있는 동안 HP가 꾸준히 준다 · 시간이 지나면 풀린다). 꼬리 끝 독주머니가 약점이고, "
         "등딱지는 단단하다. 독을 뱉어 웅덩이를 만들기도 한다.",
         level=22, max_hp=120, defense=0.12, walk_speed=2.6, run_speed=6.0, turn_speed_deg=360, poise=35,
         stagger_duration=0.8, mass_kg=50, sight_range=22, sight_fov_deg=160, proximity_sense=3.5, hearing_mult=1.2,

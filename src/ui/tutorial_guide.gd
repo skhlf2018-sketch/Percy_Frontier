@@ -40,7 +40,6 @@ var _prev_yaw: float = 0.0
 var _prev_pitch: float = 0.0
 var _was_on_floor: bool = true
 var _was_dodging: bool = false
-var _suture_before: int = 0
 var _silver_before: int = 0
 var _loot: Pickup = null
 ## 진짜 적(연습 허수아비 말고)이 플레이어와 싸우는 중인지. 그동안은 HP를 받쳐 주지 않는다(보스 앞에서 다시 하기로 버티는 일이 없게).
@@ -64,6 +63,7 @@ func begin(g: Game, start_index: int = 0) -> void:
 	GameEvents.player_damaged.connect(_on_player_damaged)
 	GameEvents.parry_succeeded.connect(_on_parried)
 	player.weapons.reload_started.connect(_on_reload_started)
+	player.skills.skill_cast.connect(_on_skill_cast)
 	if g.menus:
 		g.menus.status_window.visibility_changed.connect(_on_status_window)
 	_reset_trackers()
@@ -123,6 +123,12 @@ func _on_reload_started(_duration: float) -> void:
 	_feed(&"reload")
 
 
+## 치유 스킬(키 8)을 쓰면 회복 단계가 넘어간다(예전에는 회복약 「봉합」).
+func _on_skill_cast(_slot: int, skill: SkillData) -> void:
+	if skill and skill.kind == SkillData.Kind.HEAL:
+		_feed(&"heal")
+
+
 func _on_status_window() -> void:
 	if game and game.menus and game.menus.status_window.visible:
 		_feed(&"device")
@@ -134,11 +140,10 @@ func _reset_trackers() -> void:
 	_prev_pitch = player.pitch
 	_was_on_floor = player.is_on_floor()
 	_was_dodging = player.is_dodging()
-	_suture_before = player.consumable_count(0)
 	_silver_before = GameState.silver
 
 
-## 움직임·시선·점프·구르기·회복약·줍기는 매 물리 프레임 상태를 보고 사건으로 바꾼다.
+## 움직임·시선·점프·구르기·줍기는 매 물리 프레임 상태를 보고 사건으로 바꾼다(치유 스킬은 _on_skill_cast).
 func _physics_process(_delta: float) -> void:
 	if player == null or not is_instance_valid(player) or not flow.is_active():
 		return
@@ -163,10 +168,6 @@ func _physics_process(_delta: float) -> void:
 	if dodging and not _was_dodging:
 		_feed(&"dodge")
 	_was_dodging = dodging
-	var sutures := player.consumable_count(0)
-	if sutures < _suture_before:
-		_feed(&"heal")
-	_suture_before = sutures
 	var silver := GameState.silver
 	if silver > _silver_before and flow.current_id() == &"loot":
 		_feed(&"pickup")
@@ -330,15 +331,14 @@ func _ensure_parry_slot() -> void:
 		GameState.assign_skill(GameState.PARRY_SKILL, free)
 
 
-## 회복약 단계: 회복약이 없으면 하나 주고, HP가 거의 차 있으면 조금 깎아 둔다(가득 차면 쓸 수 없다).
+## 치유 스킬 단계: 재사용 대기를 풀고 공명을 채워 두고, HP가 거의 차 있으면 조금 깎아 둔다(가득 차면 쓸 수 없다).
 func _prepare_heal() -> void:
-	if player.consumable_count(0) <= 0 and not player.consumables.is_empty():
-		player.add_consumable(player.consumables[0].id, 1)
+	player.skills.cooldowns.erase(GameState.HEAL_SKILL)
 	var st := player.stats
+	st.add_resonance(st.max_resonance - st.resonance)
 	if st.hp > st.max_hp * 0.7:
 		st.hp = st.max_hp * 0.55
 		st.changed.emit()
-	_suture_before = player.consumable_count(0)
 
 
 # --- 연습 허수아비·은화 ---
@@ -452,5 +452,6 @@ func _key_text(k: Variant) -> String:
 
 
 func _fill(text: String) -> String:
-	var heal_name := player.consumables[0].display_name if not player.consumables.is_empty() else "회복약"
+	var heal := GameState.evolved_skill(GameState.HEAL_SKILL)
+	var heal_name := heal.display_name if heal else "재생"
 	return text.replace("{heal}", heal_name)

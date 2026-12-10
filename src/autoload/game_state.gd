@@ -24,8 +24,11 @@ const GAME_NAME_EN := "First Lighting"
 const STARTER_SKILL := &"frost_pulse"
 ## 스킬 「패리」(사장님 결정): 공명 50. 처음부터 가지고 슬롯 2(키 5)에 들어 있다. 예전 저장을 열어도 생긴다.
 const PARRY_SKILL := &"parry"
+## 치유 스킬(사장님 결정: 「봉합」을 없애고 넣음). 모든 캐릭터가 처음부터 가지고, 따로 된 키 8 칸에서 쓴다.
+## 진화 단계마다 이름이 바뀐다: 재생 → 회복 → 부활 → 완전회복(SkillEvolution.HEAL_STAGES). 예전 저장을 열어도 생긴다.
+const HEAL_SKILL := &"healing"
 ## 처음부터 가진 기본 기록 스킬(분석으로 배우지 않는다)
-const BASE_SKILLS: Array[StringName] = [STARTER_SKILL, PARRY_SKILL]
+const BASE_SKILLS: Array[StringName] = [STARTER_SKILL, PARRY_SKILL, HEAL_SKILL]
 const SKILL_SLOT_COUNT := 4
 
 var bestiary: Bestiary
@@ -35,6 +38,8 @@ var discovered_areas: Array[StringName] = []
 var unlocked_skills: Array[StringName] = []
 ## 장착 슬롯(키 4~7). 빈 슬롯은 &""
 var skill_slots: Array[StringName] = []
+## 스킬 진화 단계(사장님 결정: 스킬을 쓸 때마다 굴려 0→3, SkillEvolution)
+var skill_evolution := SkillEvolution.new()
 ## 든 무기(기획서 §9.1·§11.5): WeaponItem.Slot → WeaponItem. 칸마다 한 자루씩만 든다.
 var equipped: Dictionary = {}
 ## 가방(인벤토리, VRMMO식 아이템 상자): 주운 무기가 들어간다. 어디서든 공명 장치(Tab)로 꺼내 들거나 버린다.
@@ -139,6 +144,8 @@ func reset_session() -> void:
 	bestiary.entry_discovered.connect(_on_entry_discovered)
 	unlocked_skills = BASE_SKILLS.duplicate()
 	skill_slots = [STARTER_SKILL, PARRY_SKILL, &"", &""]
+	skill_evolution = SkillEvolution.new()
+	skill_evolution.stage_raised.connect(_on_skill_evolved)
 	equipped = {
 		WeaponItem.Slot.PRIMARY: WeaponItem.create(&"rifle_bfa3"),
 		WeaponItem.Slot.SECONDARY: WeaponItem.create(&"pistol_bf9"),
@@ -208,6 +215,7 @@ func to_dict() -> Dictionary:
 		"bestiary": bestiary.to_dict(),
 		"unlocked_skills": unlocked,
 		"skill_slots": slots,
+		"skill_evolution": skill_evolution.to_dict(),
 		"equipped": _equipped_dict(),
 		"warehouse": warehouse.map(func(it: WeaponItem) -> Dictionary: return it.to_dict()),
 		"bag": bag.map(func(it: WeaponItem) -> Dictionary: return it.to_dict()),
@@ -280,6 +288,8 @@ func from_dict(d: Dictionary) -> void:
 		var free := skill_slots.find(&"")
 		if free >= 0:
 			skill_slots[free] = PARRY_SKILL
+	# 스킬 진화 단계(진화가 생기기 전의 저장은 기록이 없어 모두 0)
+	skill_evolution.from_dict(d.get("skill_evolution", {}))
 	_load_weapons(d)
 	discovered_areas = []
 	for a in d.get("areas", []):
@@ -1079,9 +1089,6 @@ func _on_quest_completed(id: StringName) -> void:
 	var reward: Dictionary = q.get("reward", {})
 	if int(reward.get("silver", 0)) > 0:
 		receive_money(int(reward.silver))
-	var cons: Dictionary = reward.get("consumables", {})
-	for cid in cons:
-		GameEvents.consumable_granted.emit(cid, int(cons[cid]))
 	GameEvents.announce("의뢰 완료 · %s" % QuestDB.title(id), QuestDB.reward_text(reward), GameEvents.AnnounceKind.QUEST)
 	if q.has("done_text"):
 		GameEvents.notify(String(q.done_text), GameEvents.NoticeKind.INFO)
@@ -1138,6 +1145,49 @@ func _on_skill_unlocked(skill_id: StringName, enemy_id: StringName, via_core: bo
 	GameEvents.announce("스킬 습득 · %s" % skill.display_name,
 		"%s %s%s" % [enemy.display_name, how, " · 슬롯 %d에 장착" % (slot + 1) if slot >= 0 else ""],
 		GameEvents.AnnounceKind.SKILL)
+
+
+## 스킬을 실제로 썼다(SkillCaster가 부른다): 진화할지 굴린다. 올랐으면 true.
+func on_skill_used(skill_id: StringName) -> bool:
+	return skill_evolution.roll(skill_id)
+
+
+func skill_stage(skill_id: StringName) -> int:
+	return skill_evolution.stage_of(skill_id)
+
+
+## 진화 단계에 맞게 고친 스킬 자료(시전·HUD가 쓴다)
+func evolved_skill(skill_id: StringName) -> SkillData:
+	return SkillEvolution.evolved(GameDB.skill(skill_id), skill_stage(skill_id))
+
+
+## 검사용: 스킬 진화 단계를 바로 정한다(0~3). 올랐으면 진화 알림도 띄운다.
+func debug_set_skill_stage(skill_id: StringName, stage: int) -> void:
+	if GameDB.skill(skill_id) == null:
+		push_error("알 수 없는 스킬: %s" % skill_id)
+		return
+	skill_evolution.set_stage(skill_id, stage, true)
+	skills_changed.emit()
+
+
+## 스킬이 진화했다: 알림 띠(효과음은 띠가 낸다)와 알림 줄
+func _on_skill_evolved(skill_id: StringName, stage: int) -> void:
+	var skill := GameDB.skill(skill_id)
+	if skill == null:
+		return
+	var before := skill.name_at(stage - 1)
+	var now := skill.name_at(stage)
+	var title := "「%s」이(가) 진화했다!" % before
+	var sub := "진화 %d단계" % stage
+	if now != before:
+		sub = "「%s」 → 「%s」 · 진화 %d단계" % [before, now, stage]
+	var effect := SkillEvolution.effect_text(skill, stage)
+	if effect != "":
+		sub += " · " + effect
+	GameEvents.announce(title, sub, GameEvents.AnnounceKind.SKILL)
+	GameEvents.notify("%s — 진화 %d단계 (%s)" % [title, stage, effect], GameEvents.NoticeKind.UNLOCK)
+	GameEvents.skill_evolved.emit(skill_id, stage)
+	skills_changed.emit()
 
 
 func _on_analysis_changed(enemy_id: StringName, analysis: float, gained: float) -> void:

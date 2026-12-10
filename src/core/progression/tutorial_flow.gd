@@ -6,7 +6,7 @@ extends RefCounted
 ## 사건 이름과 양:
 ##   move(걸은 m) · look(둘러본 각도, 라디안) · sprint(달린 m) · jump(번) · dodge(번) · evade(연습 적의 공격을 구르기로 피한 번)
 ##   gun_hit(총으로 맞힌 번) · aim_hit(정조준한 채 맞힌 번) · reload(번) · melee_hit(근접 무기로 맞힌 번) · block(막은 번)
-##   parry(패리로 받아친 번) · heal(회복약을 쓴 번) · pickup(주운 번) · device(공명 장치를 연 번)
+##   parry(패리로 받아친 번) · heal(치유 스킬을 쓴 번) · pickup(주운 번) · device(공명 장치를 연 번)
 
 signal step_passed(index: int)
 signal finished(skipped: bool)
@@ -58,7 +58,7 @@ const STEPS: Array[Dictionary] = [
 		"text": "노란 ◇가 뜨면 조금 기다렸다가, 맞기 바로 전에 패리!\n나는 안 다치고 상대가 조금 다쳐요. (보스에게는 안 통해요)",
 		"keys": ["{parry}"]},
 	{"id": &"heal", "need": {&"heal": 1.0}, "dummy": &"",
-		"text": "다쳤어요! 회복약({heal})을 써요.",
+		"text": "다쳤어요! 치유 스킬 「{heal}」을 써요.\n공명 장치가 몸을 낫게 해요.",
 		"keys": [&"consumable_1"]},
 	{"id": &"loot", "need": {&"pickup": 1.0}, "dummy": &"",
 		"text": "앞에 떨어진 은화를 주워요. 가까이 가면 저절로 주워요.",

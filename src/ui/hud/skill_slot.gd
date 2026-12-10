@@ -1,6 +1,6 @@
 class_name SkillSlot
 extends Control
-## 스킬·소모품 빠른 슬롯 하나. 키, 이름, 비용 또는 개수, 재사용 대기를 그린다.
+## 스킬 빠른 슬롯 하나. 키, 이름, 공명 비용, 재사용 대기, 진화 단계(오른쪽 위 별 3개)를 그린다.
 ## 빈 슬롯은 '비어 있음'으로 정직하게 표시한다.
 
 var key_text: String = ""
@@ -13,6 +13,8 @@ var cooldown_text: String = ""
 var available: bool = true
 var empty: bool = false
 var highlight: float = 0.0
+## 스킬 진화 단계(0~3): 오른쪽 위에 별 3개 가운데 채운 별로 보인다(글꼴에 기대지 않고 직접 그린다).
+var stage: int = 0
 
 
 func flash() -> void:
@@ -46,6 +48,24 @@ func _draw() -> void:
 		draw_rect(r, Color(accent, highlight * 0.5))
 	draw_rect(r, Color(border, 0.55), false, 1.5)
 	_text(font, Vector2(6, 17), key_text, 15, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
+	if stage > 0:
+		for i in SkillEvolution.MAX_STAGE:
+			var c := Vector2(size.x - 10.0 - (SkillEvolution.MAX_STAGE - 1 - i) * 13.0, 11.0)
+			var filled := i < stage
+			_star(c, 6.0, Color(1.0, 0.84, 0.3, 1.0) if filled else Color(1, 1, 1, 0.3), filled)
+
+
+## 다섯 꼭짓점 별
+func _star(c: Vector2, radius: float, col: Color, filled: bool) -> void:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var a := -PI * 0.5 + k * PI / 5.0
+		var rr := radius if k % 2 == 0 else radius * 0.45
+		pts.append(c + Vector2(cos(a), sin(a)) * rr)
+	if filled:
+		draw_colored_polygon(pts, col)
+	pts.append(pts[0])
+	draw_polyline(pts, Color(0, 0, 0, 0.7) if filled else col, 1.0)
 
 
 func _text(font: Font, pos: Vector2, text: String, fs: int, col: Color, align: HorizontalAlignment) -> void:

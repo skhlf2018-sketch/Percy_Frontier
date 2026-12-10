@@ -127,7 +127,7 @@ func _play_game() -> Dictionary:
 				p.stats.add_resonance(40.0)
 				p.skills.cast_slot((f / 240) % 4)
 			if f % 400 == 200:
-				p.use_consumable(0)
+				p.skills.cast_heal()
 			if f % 350 == 30:
 				p.try_dodge()
 		if f == SIM_FRAMES / 2:

@@ -35,6 +35,8 @@ const SKILLS := [
 	preload("res://data/skills/frost_pulse.tres"),
 	# 공명 장치 기본 기록: 처음부터 가진 받아치기(사장님 결정, 공명 50)
 	preload("res://data/skills/parry.tres"),
+	# 공명 장치 기본 기록: 치유 스킬(사장님 결정: 「봉합」 대신, 키 8). 진화하면 재생 → 회복 → 부활 → 완전회복
+	preload("res://data/skills/healing.tres"),
 	preload("res://data/skills/ambush_leap.tres"),
 	preload("res://data/skills/carapace_guard.tres"),
 	preload("res://data/skills/fire_spore.tres"),
@@ -101,10 +103,6 @@ const ENEMIES := [
 	preload("res://data/enemies/sand_lizard.tres"),
 	preload("res://data/enemies/dune_fox.tres"),
 ] + JungleSpecies.ENEMIES + CitySpecies.ENEMIES + ParegoSpecies.ENEMIES + SikSpecies.ENEMIES + PrisonSpecies.ENEMIES
-const CONSUMABLES := [
-	preload("res://data/consumables/field_suture.tres"),
-	preload("res://data/consumables/purge_ampoule.tres"),
-]
 
 
 static func _find(list: Array, id: StringName) -> Resource:
@@ -128,10 +126,6 @@ static func skill(id: StringName) -> SkillData:
 
 static func enemy(id: StringName) -> EnemyData:
 	return _find(ENEMIES, id)
-
-
-static func consumable(id: StringName) -> ConsumableData:
-	return _find(CONSUMABLES, id)
 
 
 static func weapons_for_slot(slot: WeaponData.Slot) -> Array[WeaponData]:

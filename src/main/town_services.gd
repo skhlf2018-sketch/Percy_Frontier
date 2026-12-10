@@ -7,7 +7,6 @@ extends RefCounted
 
 ## 잡화점이 파는 소모품. 값은 소모품의 시장가치(ConsumableData.value). 무기는 팔지 않는다.
 ## 돈 표기는 Money(은화 100 = 금화 1 …), 값 표: docs/design/아이템_등급_화폐_시장가치.md
-const SHOP_CONSUMABLES: Array[StringName] = [&"field_suture", &"purge_ampoule"]
 ## 탄약 묶음: [종류, 양, 값(은화)]
 const SHOP_AMMO := [[&"pistol", 36, 60], [&"rifle", 60, 100], [&"shell", 12, 90], [&"sniper", 10, 125]]
 ## 강화 단계별 은화(+1·+2·+3). 무기를 팔 때 이 은화의 절반을 더 쳐 준다(WeaponItem.sell_value).
@@ -107,7 +106,7 @@ func _clerk(npc: TownNpc, progressed: Array[StringName]) -> void:
 func _innkeeper(npc: TownNpc, progressed: Array[StringName]) -> void:
 	var text := "어서 와요, 첫 등불에. 여기서 쉬고 가면 다음에 쓰러져도 여기서 눈을 뜨게 될 거예요."
 	if progressed.has(&"herb_basket"):
-		text = "어머, 내 바구니! 연못가 그 버섯 녀석들 때문에 다시는 못 찾을 줄 알았어요. 이걸로 봉합제를 만들어 뒀으니 가져가요."
+		text = "어머, 내 바구니! 연못가 그 버섯 녀석들 때문에 다시는 못 찾을 줄 알았어요. 약초 값은 넉넉히 쳐 줄게요."
 	elif GameState.quests.is_active(&"herb_basket"):
 		text = "바구니는 남서쪽 늪 연못가에 두고 왔어요. 불붙는 포자를 쏘는 녀석들이 있으니 조심해요."
 	var entries: Array = []
@@ -116,7 +115,7 @@ func _innkeeper(npc: TownNpc, progressed: Array[StringName]) -> void:
 		entries.append({"text": "휴식하고 저장한다", "detail": "HP·스태미나 회복, 탄약 보급, 이곳이 부활 지점이 됩니다. 야외 무리가 다시 나타납니다.",
 			"keep_open": true, "action": func() -> void: game.open_rest_menu(game.player, inn)})
 	_quest_offer(entries, &"herb_basket",
-		"약초를 캐러 갔다가 남서쪽 늪 연못가에 바구니를 두고 왔어요. 찾아 주면 약초로 만든 봉합제를 드릴게요. (보상: %s)"
+		"약초를 캐러 갔다가 남서쪽 늪 연못가에 바구니를 두고 왔어요. 찾아 주면 약초 값을 넉넉히 쳐 드릴게요. (보상: %s)"
 			% QuestDB.reward_text_of(&"herb_basket"))
 	_say(npc, text, entries)
 
@@ -201,21 +200,8 @@ func _hunter(npc: TownNpc, progressed: Array[StringName]) -> void:
 
 func open_shop(npc: TownNpc) -> void:
 	var p := game.player
-	var entries: Array = [{"header": true, "text": "소모품"}]
-	for id in SHOP_CONSUMABLES:
-		var c := GameDB.consumable(id)
-		var price := c.value
-		var have := int(p.consumable_counts.get(id, 0))
-		var full := have >= c.max_carry
-		entries.append({"text": "%s  ·  %s  (가진 수 %d/%d)" % [c.display_name, Money.text(price), have, c.max_carry],
-			"detail": ("%s\n%s" % [c.description, Money.market_text(price)]) if not full else "더 들 수 없습니다.",
-			"enabled": not full and GameState.silver >= price, "keep_open": true,
-			"action": func() -> void:
-				if GameState.spend_silver(price):
-					p.add_consumable(id, 1)
-					Sfx.play_ui(&"pickup")
-				open_shop(npc)})
-	entries.append({"header": true, "text": "탄약"})
+	# 회복약 「응급 봉합제」·해독약 「정화 앰플」은 없앴다(사장님 결정: 회복은 치유 스킬, 상태이상은 시간이 지나면 풀린다).
+	var entries: Array = [{"header": true, "text": "탄약"}]
 	for item in SHOP_AMMO:
 		var type: StringName = item[0]
 		var amount: int = item[1]

@@ -54,8 +54,9 @@ const QUESTS := {
 			{"text": "여관 주인 마르타에게 바구니를 돌려준다", "type": &"talk", "target": &"innkeeper", "need": 1,
 				"consume": {&"herb_basket": 1}, "hint": FieldLayout.TOWN_CENTER + Vector2(-15, -10)},
 		],
-		"reward": {"xp": 380, "silver": 150, "consumables": {&"field_suture": 2}},
-		"done_text": "마르타가 약초로 만든 봉합제를 나눠 주었다.",
+		# 예전 보상 봉합제 2개(은화 350)는 「봉합」을 없애며 은화로 바꿨다(사장님 결정: 치유 스킬로 대신).
+		"reward": {"xp": 380, "silver": 500},
+		"done_text": "마르타가 약초 값을 넉넉히 쳐 주었다.",
 	},
 }
 
@@ -76,17 +77,13 @@ static func steps(id: StringName) -> Array:
 	return QUESTS[id].steps if QUESTS.has(id) else []
 
 
-## 보상 한 줄: "경험치 90 · 금화 4 · 은화 0" (은화는 큰 단위부터, 소모품은 이름과 개수)
+## 보상 한 줄: "경험치 90 · 금화 4 · 은화 0" (은화는 큰 단위부터)
 static func reward_text(reward: Dictionary) -> String:
 	var parts: Array[String] = []
 	if int(reward.get("xp", 0)) > 0:
 		parts.append("경험치 %d" % int(reward.xp))
 	if int(reward.get("silver", 0)) > 0:
 		parts.append(Money.text(int(reward.silver)))
-	var cons: Dictionary = reward.get("consumables", {})
-	for cid in cons:
-		var c := GameDB.consumable(cid)
-		parts.append("%s %d" % [c.display_name if c else String(cid), int(cons[cid])])
 	return " · ".join(parts) if not parts.is_empty() else "없음"
 
 

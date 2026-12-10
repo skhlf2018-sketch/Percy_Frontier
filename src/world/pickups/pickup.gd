@@ -5,10 +5,11 @@ extends Node3D
 ## 은화는 양에 따라 모양이 다르다(사장님 결정, SilverLoot): 은화 한 닢 · 쌓아 놓은 은화 · 은화 주머니 · 은화 보물상자 · 회색 지폐 ·
 ## 무지개 동전. 떠서 돌지 않고 땅에 놓여 있으며(땅의 기울기에 맞춰 눕는다), 주우면 그 양이 모두 은화로 들어온다.
 ## 다른 전리품도 실제 물건처럼 땅에 놓인다(사장님 결정): 재료는 형태군별 모양에 재료 색(MaterialLoot),
-## 탄약은 줍는 사람의 총이 쓰는 탄 종류의 모양(SupplyLoot: 종이 상자·탄창·산탄·클립, 없으면 탄약통), 회복품은 튜브·앰플.
+## 탄약은 줍는 사람의 총이 쓰는 탄 종류의 모양(SupplyLoot: 종이 상자·탄창·산탄·클립, 없으면 탄약통).
+## (회복품 「응급 봉합제」·「정화 앰플」은 없앴다: 사장님 결정, 치유 스킬로 대신)
 ## 모양만 바뀐다: 줍는 방법·양·알림은 그대로다.
 
-enum Kind { AMMO, CONSUMABLE, MATERIAL, SILVER }
+enum Kind { AMMO, MATERIAL, SILVER }
 
 const MAGNET_RADIUS := 4.0
 const COLLECT_RADIUS := 1.1
@@ -20,7 +21,6 @@ const REST_LIFT := 0.15
 const AMMO_FRACTION := 0.35
 
 var kind: int = Kind.AMMO
-var consumable_id: StringName = &""
 ## 재료 id(MATERIAL)
 var item_id: StringName = &""
 ## 재료 개수 또는 은화 양
@@ -67,15 +67,6 @@ static func spawn_ammo(ctx: Node, position: Vector3) -> Pickup:
 		return null
 	var p := Pickup.new()
 	p.kind = Kind.AMMO
-	return p._place(ctx, position)
-
-
-static func spawn_consumable(ctx: Node, position: Vector3, id: StringName) -> Pickup:
-	if ctx == null or not ctx.is_inside_tree():
-		return null
-	var p := Pickup.new()
-	p.kind = Kind.CONSUMABLE
-	p.consumable_id = id
 	return p._place(ctx, position)
 
 
@@ -210,11 +201,9 @@ func _ready() -> void:
 	elif kind == Kind.MATERIAL:
 		# 형태군별 모양(털가죽 뭉치·비늘판·뿔·주머니·깃털·열매·돌·핵·두루마리·톱니·회로판·전지·블록·메달)에 재료 색
 		_set_view(MaterialLoot.build(item_id, amount))
-	elif kind == Kind.AMMO:
+	else:
 		_view_ammo = _current_ammo_types()
 		_set_view(SupplyLoot.build_ammo(_view_ammo))
-	else:
-		_set_view(SupplyLoot.build_consumable(consumable_id))
 	if _grounded:
 		_settle(_floor_normal())
 
@@ -295,9 +284,6 @@ func _can_accept(player: Player) -> bool:
 	if kind == Kind.MATERIAL or kind == Kind.SILVER:
 		# 재료 보관함에는 무게·개수 제한이 없다(기획서 §11.5).
 		return true
-	if kind == Kind.CONSUMABLE:
-		var c := GameDB.consumable(consumable_id)
-		return c != null and player.consumable_counts.get(consumable_id, 0) < c.max_carry
 	for type in _ammo_types(player):
 		if player.ammo.get_count(type) < player.ammo.get_max(type):
 			return true
@@ -321,10 +307,6 @@ func _give(player: Player) -> void:
 		# 모양이 무엇이든(주머니·보물상자·지폐·무지개 동전) 그 양이 모두 은화로 들어온다.
 		GameState.add_silver(amount)
 		parts.append(silver_notice(amount))
-	elif kind == Kind.CONSUMABLE:
-		var c := GameDB.consumable(consumable_id)
-		if player.add_consumable(consumable_id, 1) > 0:
-			parts.append("%s +1" % c.display_name)
 	else:
 		var supply := float(Settings.difficulty_params().supply_mult)
 		for type in _ammo_types(player):

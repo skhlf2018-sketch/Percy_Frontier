@@ -1531,9 +1531,8 @@ func _reward(info: DamageInfo, zone: int) -> void:
 	var drops: Array[Node] = []
 	if randf() < data.ammo_drop_chance * luck:
 		drops.append(Pickup.spawn_ammo(self, drop_origin))
-	if randf() < data.heal_drop_chance * luck:
-		drops.append(Pickup.spawn_consumable(self, drop_origin + Vector3(0.4, 0.0, 0.0), &"field_suture"))
-	# 재료와 은화(기획서 §11.1: 일반 몬스터는 탄약·회복 재료·몬스터 재료 중심)
+	# 회복약(「응급 봉합제」)은 없앴다(사장님 결정: 치유 스킬로 대신). 그 자리는 비운다.
+	# 재료와 은화(기획서 §11.1: 일반 몬스터는 탄약·몬스터 재료 중심)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	for drop in ItemDB.roll_drops(data.id, luck, rng):

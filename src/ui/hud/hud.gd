@@ -20,7 +20,8 @@ var _reserve: Label
 var _heat: StatBar
 var _slot_labels: Array[Label] = []
 var _skill_slots: Array[SkillSlot] = []
-var _consumable_slots: Array[SkillSlot] = []
+## 치유 스킬 칸(키 8, 예전 「봉합」 칸. 키 9 「정화」 칸은 없앴다)
+var _heal_slot: SkillSlot
 var _quick_label: Label
 var _crosshair: Crosshair
 var _hit_markers: HitMarkers
@@ -159,18 +160,16 @@ func _build() -> void:
 		_place(l, Vector2(1, 1), Vector2(-600, -82 + i * 22), Vector2(560, 22))
 		_slot_labels.append(l)
 
-	# 아래 가운데: 스킬 4칸 + 소모품 2칸
+	# 아래 가운데: 스킬 4칸 + 치유 스킬 1칸(키 8)
 	var slot_size := Vector2(86, 86)
-	var total_w := slot_size.x * 6 + 8 * 5 + 18
+	var total_w := slot_size.x * 5 + 8 * 4 + 18
 	var x0 := -total_w * 0.5
 	for i in 4:
 		var s := SkillSlot.new()
 		_place(s, Vector2(0.5, 1), Vector2(x0 + i * (slot_size.x + 8), -118), slot_size)
 		_skill_slots.append(s)
-	for i in 2:
-		var s := SkillSlot.new()
-		_place(s, Vector2(0.5, 1), Vector2(x0 + 18 + (4 + i) * (slot_size.x + 8), -118), slot_size)
-		_consumable_slots.append(s)
+	_heal_slot = SkillSlot.new()
+	_place(_heal_slot, Vector2(0.5, 1), Vector2(x0 + 18 + 4 * (slot_size.x + 8), -118), slot_size)
 	_quick_label = _label("", 17, &"HudSmallLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_quick_label.add_theme_color_override("font_color", MUTED)
 	_place(_quick_label, Vector2(0.5, 1), Vector2(-300, -146), Vector2(600, 24))
@@ -361,7 +360,11 @@ func bind(p: Player) -> void:
 	p.weapons.overheated.connect(func() -> void: flash_center("과열", Color(1.0, 0.6, 0.25)))
 	p.skills.cast_failed.connect(func(_slot: int, reason: String) -> void:
 		_notices.push(reason, GameEvents.NoticeKind.WARNING))
-	p.skills.skill_cast.connect(func(slot: int, _skill: SkillData) -> void: _skill_slots[slot].flash())
+	p.skills.skill_cast.connect(func(slot: int, _skill: SkillData) -> void:
+		if slot >= 0 and slot < _skill_slots.size():
+			_skill_slots[slot].flash()
+		elif slot < 0 and _skill.kind == SkillData.Kind.HEAL:
+			_heal_slot.flash())
 	GameEvents.xp_gained.connect(func(amount: int, reason: String) -> void:
 		_notices.push("경험치 +%d%s" % [amount, " · " + reason if reason != "" else ""], GameEvents.NoticeKind.INFO))
 	p.quiz_posed.connect(func(session: QuizSession) -> void: quiz_panel.show_quiz(session, p))
@@ -540,26 +543,28 @@ func _update_skills() -> void:
 		slot.empty = skill == null
 		if skill == null:
 			continue
-		var left := sc.cooldown_left(skill)
-		slot.title = skill.short_name
-		slot.sub_text = "공명 %d" % int(skill.resonance_cost)
-		slot.accent = skill.color
-		slot.available = left <= 0.0 and sc.can_afford(skill)
-		slot.cooldown_ratio = sc.cooldown_ratio(skill)
-		slot.cooldown_text = "%.1f" % left if left > 0.0 else ""
+		_fill_skill_slot(slot, skill)
 	var quick := sc.skill_in_slot(sc.last_slot) if sc.last_slot >= 0 else null
 	_quick_label.text = "%s  마지막 스킬 다시 사용: %s" % [Settings.binding_text(&"skill_quick"),
 		quick.display_name if quick else "없음"]
-	for i in _consumable_slots.size():
-		var slot := _consumable_slots[i]
-		var c := player.consumables[i]
-		var count := player.consumable_count(i)
-		slot.key_text = Settings.binding_text(StringName("consumable_%d" % (i + 1)))
-		slot.title = c.short_name
-		slot.sub_text = "%d개" % count
-		slot.accent = c.color
-		slot.available = count > 0
-		slot.empty = false
+	_heal_slot.key_text = Settings.binding_text(&"consumable_1")
+	_heal_slot.empty = false
+	_fill_skill_slot(_heal_slot, sc.heal_skill())
+
+
+## 스킬 칸 하나: 진화 단계에 맞는 이름·공명, 재사용 대기, 진화 표시(별)
+func _fill_skill_slot(slot: SkillSlot, skill: SkillData) -> void:
+	var sc := player.skills
+	var e := sc.evolved(skill)
+	var left := sc.cooldown_left(skill)
+	var cost := sc.resonance_cost(skill)
+	slot.title = e.short_name
+	slot.sub_text = "공명 %d" % int(cost) if cost > 0.0 else "공명 0"
+	slot.accent = e.color
+	slot.stage = GameState.skill_stage(skill.id)
+	slot.available = left <= 0.0 and sc.can_afford(skill)
+	slot.cooldown_ratio = sc.cooldown_ratio(skill)
+	slot.cooldown_text = "%.1f" % left if left > 0.0 else ""
 
 
 func _update_center(delta: float) -> void:

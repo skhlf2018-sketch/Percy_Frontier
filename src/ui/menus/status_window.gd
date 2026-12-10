@@ -580,16 +580,12 @@ func _build_items() -> void:
 			_text(_items_box, "%s — %s" % [ItemDB.name_of(id), String(ItemDB.ITEMS[id].desc)], 19, GOLD)
 	if player == null:
 		return
-	_section(_items_box, "소모품과 탄약")
-	var items: Array[String] = []
-	for c in player.consumables:
-		items.append("%s %d/%d" % [c.display_name, int(player.consumable_counts.get(c.id, 0)), c.max_carry])
-	_text(_items_box, "  ·  ".join(items), 19)
+	_section(_items_box, "탄약")
 	var ammo: Array[String] = []
 	for t in AmmoInventory.TYPES:
 		ammo.append("%s %d/%d" % [AmmoInventory.type_name(t), player.ammo.get_count(t), player.ammo.get_max(t)])
 	_text(_items_box, "  ·  ".join(ammo), 19, MUTED)
-	_text(_items_box, "재료는 퍼시 잡화점에서 팔거나 무기 공방에서 강화에 씁니다. 소모품과 탄약은 거점에서 쉬면 보급됩니다.", 17, MUTED)
+	_text(_items_box, "재료는 퍼시 잡화점에서 팔거나 무기 공방에서 강화에 씁니다. 탄약은 거점에서 쉬면 보급됩니다. 회복은 치유 스킬(키 8)로 합니다.", 17, MUTED)
 
 
 # --- 스킬 ---
@@ -603,11 +599,16 @@ func _build_skills() -> void:
 		var sk := GameDB.skill(sid) if sid != &"" else null
 		slots.append("%d: %s" % [i + 1, sk.display_name if sk else "비어 있음"])
 	_text(_skills_box, "   ".join(slots), 20)
-	_section(_skills_box, "습득한 몬스터 스킬")
+	var heal := GameState.evolved_skill(GameState.HEAL_SKILL)
+	if heal:
+		_text(_skills_box, "치유 스킬 (키 8): %s  %s" % [heal.display_name, _stage_mark(GameState.skill_stage(GameState.HEAL_SKILL))], 20)
+	_section(_skills_box, "습득한 스킬")
 	for sid in GameState.unlocked_skills:
-		var sk := GameDB.skill(sid)
-		if sk == null:
+		var base := GameDB.skill(sid)
+		if base == null:
 			continue
+		var stage := GameState.skill_stage(sid)
+		var sk := SkillEvolution.evolved(base, stage)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		_skills_box.add_child(row)
@@ -615,7 +616,10 @@ func _build_skills() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
 		var slot := GameState.skill_slots.find(sid)
-		_text(info, "%s  ·  %s%s" % [sk.display_name, sk.role_label(), "  ·  슬롯 %d" % (slot + 1) if slot >= 0 else ""], 21)
+		_text(info, "%s  %s  ·  %s%s" % [sk.display_name, _stage_mark(stage), sk.role_label(), "  ·  슬롯 %d" % (slot + 1) if slot >= 0 else ""], 21)
+		var effect := SkillEvolution.effect_text(base, stage)
+		if effect != "":
+			_text(info, "진화 %d단계 효과: %s" % [stage, effect], 17, GOLD)
 		_text(info, "공명 %d · 재사용 %.1f초 — %s" % [int(sk.resonance_cost), sk.cooldown, sk.description], 17, MUTED)
 		for i in GameState.SKILL_SLOT_COUNT:
 			var idx := i
@@ -626,7 +630,13 @@ func _build_skills() -> void:
 			b.custom_minimum_size = Vector2(48, 0)
 			b.disabled = slot == i
 			b.tooltip_text = "슬롯 %d에 넣기" % (i + 1)
-	_text(_skills_box, "몬스터를 관찰·처치·약점 공격·패리·회피하면 분석도가 오르고, 100%가 되면 그 몬스터의 스킬을 얻습니다. 서리 파동과 패리는 공명 장치 기본 기록이라 처음부터 가지고 있습니다.", 17, MUTED)
+	_text(_skills_box, "몬스터를 관찰·처치·약점 공격·패리·회피하면 분석도가 오르고, 100%가 되면 그 몬스터의 스킬을 얻습니다. 서리 파동·패리·치유 스킬은 공명 장치 기본 기록이라 처음부터 가지고 있습니다.", 17, MUTED)
+	_text(_skills_box, "스킬 진화: 스킬을 쓸 때마다 아주 드물게 진화합니다(진화 0→1 1%, 1→2 0.3%, 2→3 0.1%, 모든 스킬 같은 확률). 진화할수록 세지고, 치유 스킬은 재생 → 회복 → 부활 → 완전회복으로 바뀝니다.", 17, MUTED)
+
+
+## 진화 단계 표시 「[진화 2]」(글꼴에 별 글자가 없을 수 있어 글로 적는다. HUD 칸에는 별을 그린다)
+func _stage_mark(stage: int) -> String:
+	return "[진화 %d]" % stage
 
 
 # --- 도감 ---

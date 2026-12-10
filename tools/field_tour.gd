@@ -381,7 +381,6 @@ func _town_shots() -> void:
 	game.services.talk(npcs[&"clerk"])
 	await _menu_shot("45_dialogue_clerk")
 	GameState.add_silver(260)
-	game.player.consumable_counts[&"field_suture"] = 1
 	game.services.open_shop(npcs[&"merchant"])
 	await _menu_shot("46_shop_buy")
 	GameState.add_item(&"rabbit_fur", 7)

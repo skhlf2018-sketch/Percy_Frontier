@@ -64,6 +64,7 @@ const TIER_NAMES := ["일반", "강화", "희귀", "정예", "보스"]
 @export var xp_reward: int = 10
 @export var resonance_on_kill: float = 4.0
 @export_range(0.0, 1.0) var ammo_drop_chance: float = 0.35
+## 쓰지 않는다: 회복약 「응급 봉합제」를 없앴다(사장님 결정). 예전 자료를 그대로 읽으려고 남겨 둔다.
 @export_range(0.0, 1.0) var heal_drop_chance: float = 0.05
 
 @export_group("분석")

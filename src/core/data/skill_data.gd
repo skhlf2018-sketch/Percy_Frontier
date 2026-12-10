@@ -9,8 +9,9 @@ extends Resource
 ## REGEN 지혈과 지속 회복, SLASH 전방 부채꼴 연속 베기,
 ## THORNS 가시 갑옷(근접으로 때린 적에게 피해와 출혈을 되돌린다), VENOM 조준한 적 하나에 곧게 꽂히는 독침(약점 배율 적용),
 ## BURROW 모래 속에 숨어(무적, 적의 눈에 보이지 않음) 빠르게 움직이다 끝나면 솟구쳐 둘레를 쳐 올린다,
-## PARRY 짧은 패리 자세(duration초): 그 사이 들어온 보스가 아닌 적의 공격은 피해 없이 받아치고 그 피해의 20%를 공격한 적에게 돌려준다
-enum Kind { PULSE, DASH, SHIELD, PROJECTILE, HOWL, PULL, TRAP, CHARGE, SONAR, MINE, REGEN, SLASH, THORNS, VENOM, BURROW, PARRY }
+## PARRY 짧은 패리 자세(duration초): 그 사이 들어온 보스가 아닌 적의 공격은 피해 없이 받아치고 그 피해의 20%를 공격한 적에게 돌려준다,
+## HEAL 치유 스킬(사장님 결정: 「봉합」 대신): 진화 단계마다 이름과 회복 방식이 바뀐다(재생 → 회복 → 부활 → 완전회복, SkillEvolution.HEAL_STAGES)
+enum Kind { PULSE, DASH, SHIELD, PROJECTILE, HOWL, PULL, TRAP, CHARGE, SONAR, MINE, REGEN, SLASH, THORNS, VENOM, BURROW, PARRY, HEAL }
 enum Role { DAMAGE, MOBILITY, CONTROL, DEFENSE, SUPPORT }
 
 const ROLE_NAMES := ["피해", "이동", "제어", "방어", "탐지"]
@@ -19,6 +20,8 @@ const ROLE_NAMES := ["피해", "이동", "제어", "방어", "탐지"]
 @export var display_name: String = ""
 ## HUD 슬롯에 표시할 짧은 이름
 @export var short_name: String = ""
+## 진화 단계(0~3)마다 바뀌는 이름(치유 스킬만). 비어 있으면 display_name 그대로 쓴다.
+@export var stage_names: PackedStringArray = PackedStringArray()
 @export_multiline var description: String = ""
 ## 분석 대상 몬스터 id. 비어 있으면 공명 장치 기본 기록.
 @export var source_enemy: StringName
@@ -52,6 +55,16 @@ const ROLE_NAMES := ["피해", "이동", "제어", "방어", "탐지"]
 ## 남아 있는 시간(TRAP 덫, MINE 포자낭), 효과 지속 시간(HOWL 경직, SONAR 노출)
 @export var linger: float = 0.0
 
+@export_group("치유(HEAL)")
+## 바로 회복하는 양(최대 HP에 대한 비율)
+@export var heal_instant_ratio: float = 0.0
+## 시간에 걸쳐 회복하는 양(최대 HP에 대한 비율)과 그 시간은 heal_amount·duration을 쓰지 않고 이 값을 쓴다
+@export var heal_over_time_ratio: float = 0.0
+## 시전 동작 시간(그동안 사격할 수 없다)
+@export var cast_time: float = 0.0
+## 버팀(부활): 이 시간 동안 쓰러질 피해를 한 번 받아도 HP 1로 버틴다
+@export var last_stand_time: float = 0.0
+
 @export_group("상태이상 축적")
 @export var burn_buildup: float = 0.0
 @export var chill_buildup: float = 0.0
@@ -62,6 +75,13 @@ const ROLE_NAMES := ["피해", "이동", "제어", "방어", "탐지"]
 
 func role_label() -> String:
 	return ROLE_NAMES[role]
+
+
+## 진화 단계에 맞는 이름(치유 스킬은 단계마다 이름이 다르다)
+func name_at(stage: int) -> String:
+	if stage_names.is_empty():
+		return display_name
+	return stage_names[clampi(stage, 0, stage_names.size() - 1)]
 
 
 func status_buildup() -> Dictionary:

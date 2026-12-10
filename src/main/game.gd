@@ -141,8 +141,6 @@ func _ready() -> void:
 		night_vision.switched.connect(_on_night_vision_switched)
 		services = TownServices.new(self)
 		GameEvents.enemy_killed.connect(_on_enemy_killed)
-		GameEvents.consumable_granted.connect(func(consumable_id: StringName, count: int) -> void:
-			player.add_consumable(consumable_id, count))
 		GameState.quests.completed.connect(_on_quest_completed)
 		GameState.weapon_bagged.connect(_on_weapon_bagged)
 		GameState.discover_region(region.region_id())
@@ -764,9 +762,6 @@ func save_summary() -> Dictionary:
 
 func collect_save() -> Dictionary:
 	var p := player
-	var cons := {}
-	for id in p.consumable_counts:
-		cons[String(id)] = int(p.consumable_counts[id])
 	var ammo := {}
 	for t in p.ammo.counts:
 		ammo[String(t)] = int(p.ammo.counts[t])
@@ -782,7 +777,7 @@ func collect_save() -> Dictionary:
 		"player": {
 			"pos": [p.global_position.x, p.global_position.y, p.global_position.z],
 			"yaw": p.yaw, "hp": p.stats.hp, "stamina": p.stats.stamina,
-			"consumables": cons, "ammo": ammo, "mags": mags,
+			"ammo": ammo, "mags": mags,
 		},
 		"checkpoint": String(checkpoint_point.name) if checkpoint_point else "",
 		"time": region.day_night.hour if region else 12.0,
@@ -818,11 +813,7 @@ func _apply_loaded(game_data: Dictionary) -> void:
 	player.reset_physics_interpolation()
 	player.stats.hp = clampf(float(pd.get("hp", player.stats.max_hp)), 1.0, player.stats.max_hp)
 	player.stats.stamina = clampf(float(pd.get("stamina", player.stats.max_stamina)), 0.0, player.stats.max_stamina)
-	var cons: Dictionary = pd.get("consumables", {})
-	for id in cons:
-		var sid := StringName(id)
-		if player.consumable_counts.has(sid):
-			player.consumable_counts[sid] = maxi(int(cons[id]), 0)
+	_refund_legacy_consumables(pd.get("consumables", {}))
 	var ammo: Dictionary = pd.get("ammo", {})
 	for t in ammo:
 		var st := StringName(t)
@@ -839,8 +830,25 @@ func _apply_loaded(game_data: Dictionary) -> void:
 		checkpoint = sp.respawn_transform()
 	region.day_night.advance_to(float(game_data.get("time", 9.0)))
 	player.stats.changed.emit()
-	player.consumables_changed.emit()
 	player.weapons.ammo_changed.emit()
+
+
+## 「봉합」·「정화」를 없애기 전의 저장(사장님 결정: 치유 스킬로 대신, 상태이상은 시간이 지나면 풀린다):
+## 남아 있던 개수만큼 예전 시장가치(봉합 은화 175, 정화 은화 250)를 은화로 돌려준다. 돌려준 은화(없으면 0).
+const LEGACY_CONSUMABLE_VALUE := {"field_suture": 175, "purge_ampoule": 250}
+
+
+func _refund_legacy_consumables(cons: Variant) -> int:
+	if not (cons is Dictionary):
+		return 0
+	var total := 0
+	for id in cons:
+		total += maxi(int(cons[id]), 0) * int(LEGACY_CONSUMABLE_VALUE.get(String(id), 0))
+	if total > 0:
+		GameState.receive_money(total)
+		hud.notify("응급 봉합제·정화 앰플이 없어져 남은 것을 %s(으)로 바꿨습니다. 회복은 치유 스킬(키 8)로 합니다." % Money.text(total),
+			GameEvents.NoticeKind.INFO)
+	return total
 
 
 func _on_manual_save(slot: String) -> void:

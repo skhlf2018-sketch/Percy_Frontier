@@ -444,7 +444,7 @@ func _update_aim(delta: float) -> void:
 
 func _update_gun() -> void:
 	var gun := current_gun()
-	if gun == null or not player.can_act() or not is_ready() or player.is_busy_with_consumable():
+	if gun == null or not player.can_act() or not is_ready() or player.is_busy_healing():
 		return
 	var data := gun.data
 	var wants := _trigger_held and (data.fire_mode == WeaponData.FireMode.AUTO or _trigger_fresh)
@@ -816,7 +816,7 @@ func _update_melee(delta: float) -> void:
 ## 공격 입력을 받아 시작한다: 상황 기술(돌진·낙하·질주)이 먼저이고, 아니면 버튼을 얼마나 누르는지 본다(짧게 약공격, 길게 강공격).
 func _begin_attack_input() -> void:
 	if not player.can_act() or not is_ready() or _guard_broken_left > 0.0 \
-			or player.is_busy_with_consumable() or is_blocking():
+			or player.is_busy_healing() or is_blocking():
 		return
 	if _try_technique():
 		return
@@ -1169,7 +1169,7 @@ func guard_break() -> void:
 
 func try_quick_melee() -> void:
 	if player == null or not player.can_act() or _quick_left > 0.0 or not is_ready() \
-			or _melee_phase != MeleePhase.NONE or player.is_busy_with_consumable():
+			or _melee_phase != MeleePhase.NONE or player.is_busy_healing():
 		return
 	if current_slot == Slot.MELEE:
 		_start_melee_attack(false)

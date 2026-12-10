@@ -27,8 +27,10 @@ signal xp_gained(amount: int, reason: String)
 signal item_collected(item_id: StringName, count: int)
 ## 주민과 이야기했다(의뢰 진행용)
 signal npc_talked(npc_id: StringName)
-## 의뢰 보상 등으로 소모품을 받는다(플레이어가 받아 넣는다)
-signal consumable_granted(consumable_id: StringName, count: int)
+## 스킬이 진화했다(SkillEvolution, 사장님 결정)
+signal skill_evolved(skill_id: StringName, stage: int)
+## 상태이상 지속 피해가 한 번 들어왔다(HUD가 작게 표시한다)
+signal status_damage(type: int, amount: float)
 
 
 func notify(text: String, kind: int = NoticeKind.INFO) -> void:

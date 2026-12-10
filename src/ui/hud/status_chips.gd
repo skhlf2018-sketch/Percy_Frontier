@@ -1,7 +1,8 @@
 class_name StatusChips
 extends Control
-## 플레이어 상태이상 표시. 발동 중이면 남은 시간, 쌓이는 중이면 축적도를 보여 준다.
+## 플레이어 상태이상 표시. 발동 중이면 남은 시간(겹쳤으면 ×겹친 수), 쌓이는 중이면 축적도를 보여 준다.
 ## 색 외에 글자로 상태 이름을 항상 표시한다(기획서 §21.3).
+## 지속 피해가 들어올 때마다 그 상태 칸 위에 작은 숫자(-3)가 떠올랐다 사라진다(GameEvents.status_damage).
 
 const COLORS := {
 	StatusEffects.Type.BURN: Color(1.0, 0.5, 0.15),
@@ -12,11 +13,29 @@ const COLORS := {
 }
 const CHIP_SIZE := Vector2(118, 28)
 
+## 떠오르는 피해 숫자의 시간(초)과 올라가는 높이
+const POP_TIME := 0.9
+const POP_RISE := 26.0
+
 var status: StatusEffects
-var immunity: float = 0.0
+## 떠오르는 피해 숫자: {"type", "amount", "t"}
+var _pops: Array[Dictionary] = []
 
 
-func _process(_delta: float) -> void:
+func _ready() -> void:
+	GameEvents.status_damage.connect(_on_status_damage)
+
+
+func _on_status_damage(type: int, amount: float) -> void:
+	_pops.append({"type": type, "amount": amount, "t": 0.0})
+	if _pops.size() > 12:
+		_pops.pop_front()
+
+
+func _process(delta: float) -> void:
+	for p in _pops:
+		p.t = float(p.t) + delta
+	_pops = _pops.filter(func(p: Dictionary) -> bool: return float(p.t) < POP_TIME)
 	queue_redraw()
 
 
@@ -26,19 +45,28 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var x := 0.0
 	var list := status.describe()
-	if status.immunity_time > 0.0:
-		_chip(font, x, "정화 %.1f초" % status.immunity_time, Color(0.35, 0.9, 0.8), 1.0, true)
-		x += CHIP_SIZE.x + 6.0
+	var chip_x := {}
 	for s in list:
 		var col: Color = COLORS.get(s.type, Color.WHITE)
 		var name := StatusEffects.type_name(s.type)
+		chip_x[s.type] = x
 		if s.active:
-			var total: float = StatusEffects.DURATIONS[s.type]
-			_chip(font, x, "%s %.1f초" % [name, s.remaining], col, s.remaining / total, true)
+			var total: float = maxf(float(s.duration), 0.01)
+			var n := int(s.stacks)
+			var label := "%s×%d" % [name, n] if n > 1 else name
+			_chip(font, x, "%s %.1f초" % [label, s.remaining], col, s.remaining / total, true)
 		else:
 			var label := "냉각" if s.type == StatusEffects.Type.CHILL else name
 			_chip(font, x, "%s %d%%" % [label, int(s.buildup)], col, s.buildup / StatusEffects.THRESHOLD, false)
 		x += CHIP_SIZE.x + 6.0
+	for p in _pops:
+		var px: float = chip_x.get(p.type, 0.0)
+		var k := float(p.t) / POP_TIME
+		var col: Color = COLORS.get(p.type, Color.WHITE)
+		var pos := Vector2(px + CHIP_SIZE.x - 34.0, -6.0 - POP_RISE * k)
+		var text := "-%d" % maxi(1, roundi(float(p.amount)))
+		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 3, Color(0, 0, 0, 0.8 * (1.0 - k)))
+		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(col.lerp(Color.WHITE, 0.35), 1.0 - k))
 
 
 func _chip(font: Font, x: float, text: String, col: Color, ratio: float, active: bool) -> void:

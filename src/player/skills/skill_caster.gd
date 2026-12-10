@@ -3,6 +3,8 @@ extends Node
 ## 몬스터 스킬 시전(기획서 §8.5). 장착 슬롯 4개(기본 키 4~7), Q는 마지막으로 쓴 스킬.
 ## 스킬은 공명을 소모하고 짧은 재사용 시간을 가진다. 역할: 피해·이동·제어·방어·탐지.
 ## 종류별 동작은 SkillData.Kind 설명을 따른다. 쓸 수 없는 상황(끌어올 대상이 없다 등)이면 공명을 쓰지 않고 알린다.
+## 치유 스킬(사장님 결정: 「봉합」 대신)은 슬롯과 따로 키 8에서 쓴다(cast_heal).
+## 스킬 진화(사장님 결정): 시전은 진화 단계에 맞게 고친 자료(SkillEvolution.evolved)로 하고, 실제로 시전되면 진화를 굴린다.
 
 ## 혀 당기기: 조준선에서 이 각도 안의 적을 고른다. 끌려온 적이 멈추는 거리
 const PULL_AIM_DEG := 9.0
@@ -53,18 +55,39 @@ func skill_in_slot(slot: int) -> SkillData:
 	return GameDB.skill(id) if id != &"" else null
 
 
+## 치유 스킬(진화 전 자료)
+func heal_skill() -> SkillData:
+	return GameDB.skill(GameState.HEAL_SKILL)
+
+
+## 진화 단계에 맞게 고친 자료(이름·위력·재사용·공명이 단계마다 다르다)
+func evolved(skill: SkillData) -> SkillData:
+	return SkillEvolution.evolved(skill, GameState.skill_stage(skill.id)) if skill else null
+
+
 func cooldown_left(skill: SkillData) -> float:
 	return cooldowns.get(skill.id, 0.0) if skill else 0.0
 
 
 func cooldown_ratio(skill: SkillData) -> float:
-	if skill == null or skill.cooldown <= 0.0:
+	var e := evolved(skill)
+	if e == null or e.cooldown <= 0.0:
 		return 0.0
-	return clampf(cooldown_left(skill) / skill.cooldown, 0.0, 1.0)
+	return clampf(cooldown_left(skill) / e.cooldown, 0.0, 1.0)
+
+
+## 지금 쓰면 드는 공명. 치유 스킬은 전투 밖이면 공명 없이 쓴다(쉬거나 부활하면 공명이 0이라 회복을 못 하는 일이 없게).
+func resonance_cost(skill: SkillData) -> float:
+	var e := evolved(skill)
+	if e == null:
+		return 0.0
+	if e.kind == SkillData.Kind.HEAL and not player.is_in_combat():
+		return 0.0
+	return e.resonance_cost
 
 
 func can_afford(skill: SkillData) -> bool:
-	return skill != null and player.stats.resonance >= skill.resonance_cost
+	return skill != null and player.stats.resonance >= resonance_cost(skill)
 
 
 func cast_slot(slot: int) -> bool:
@@ -72,8 +95,19 @@ func cast_slot(slot: int) -> bool:
 	if skill == null:
 		_fail(slot, "스킬 슬롯 %d이(가) 비어 있습니다." % (slot + 1))
 		return false
-	if not player.can_act() or player.is_busy_with_consumable():
+	return cast_skill(skill, slot)
+
+
+## 치유 스킬을 쓴다(키 8). slot은 -1로 알린다.
+func cast_heal() -> bool:
+	return cast_skill(heal_skill(), -1)
+
+
+## 스킬을 쓴다(base: 진화 전 자료). 실제로 시전되면 true이고, 그때 진화를 굴린다.
+func cast_skill(base: SkillData, slot: int) -> bool:
+	if base == null or not player.can_act() or player.is_busy_healing():
 		return false
+	var skill := evolved(base)
 	if cooldown_left(skill) > 0.0:
 		_fail(slot, "%s 재사용 대기 중" % skill.display_name)
 		return false
@@ -81,13 +115,15 @@ func cast_slot(slot: int) -> bool:
 	if why != "":
 		_fail(slot, why)
 		return false
-	if not player.stats.spend_resonance(skill.resonance_cost):
-		_fail(slot, "공명이 부족합니다 (%d 필요)" % int(skill.resonance_cost))
+	var cost := resonance_cost(base)
+	if not player.stats.spend_resonance(cost):
+		_fail(slot, "공명이 부족합니다 (%d 필요)" % int(cost))
 		return false
 	cooldowns[skill.id] = skill.cooldown
-	last_slot = slot
-	# 출혈 중 행동 피해. 이끼 재생은 상처부터 덮으므로 받지 않는다.
-	if skill.kind != SkillData.Kind.REGEN:
+	if slot >= 0:
+		last_slot = slot
+	# 출혈 중 행동 피해. 이끼 재생과 치유 스킬은 상처부터 덮으므로 받지 않는다.
+	if skill.kind != SkillData.Kind.REGEN and skill.kind != SkillData.Kind.HEAL:
 		player.apply_action_bleed()
 	match skill.kind:
 		SkillData.Kind.PULSE:
@@ -122,7 +158,11 @@ func cast_slot(slot: int) -> bool:
 			_cast_burrow(skill)
 		SkillData.Kind.PARRY:
 			_cast_parry(skill)
+		SkillData.Kind.HEAL:
+			_cast_heal(skill)
 	skill_cast.emit(slot, skill)
+	# 스킬 진화(사장님 결정): 실제로 시전된 스킬마다 한 번 굴린다(모든 스킬 같은 확률, SkillEvolution.CHANCES).
+	GameState.on_skill_used(skill.id)
 	return true
 
 
@@ -134,6 +174,9 @@ func _precheck(skill: SkillData) -> String:
 				return "%s: 끌어올 적이 없습니다 — 적을 조준하세요" % skill.display_name
 		SkillData.Kind.REGEN:
 			if player.stats.hp >= player.stats.max_hp and not player.status.is_active(StatusEffects.Type.BLEED):
+				return "HP가 이미 가득 찼습니다."
+		SkillData.Kind.HEAL:
+			if player.stats.hp >= player.stats.max_hp:
 				return "HP가 이미 가득 찼습니다."
 	return ""
 
@@ -549,6 +592,21 @@ func _burrow_erupt(skill: SkillData) -> void:
 	Sfx.play(&"mud_burst")
 	player.camera_rig.add_trauma(0.2)
 	Hearing.emit(player.get_tree(), center, 20.0, player, Hearing.Kind.IMPACT)
+
+
+# --- 공명 장치 기본 기록: 치유 스킬(사장님 결정: 「봉합」 대신) ---
+
+# 치유: 단계마다 이름과 방식이 다르다(SkillEvolution.HEAL_STAGES). 재생은 서서히, 회복은 바로, 부활은 크게 회복하고
+# 잠깐 쓰러지지 않으며, 완전회복은 HP를 모두 채운다. 화상 중에는 덜 회복한다. 상태이상은 풀지 않는다(사장님 결정: 저절로 풀림).
+func _cast_heal(skill: SkillData) -> void:
+	player.begin_heal_cast(skill.cast_time)
+	player.heal_ratio(skill.heal_instant_ratio)
+	if skill.heal_over_time_ratio > 0.0:
+		player.start_regen(player.stats.max_hp * skill.heal_over_time_ratio, skill.duration)
+	if skill.last_stand_time > 0.0:
+		player.start_last_stand(skill.last_stand_time)
+	CombatFx.ring(player, player.global_position + Vector3.UP * 0.1, 1.4, skill.color, 0.6)
+	Sfx.play(&"heal_chime")
 
 
 # --- 공명 장치 기본 기록: 패리(사장님 결정) ---

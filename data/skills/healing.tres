@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skill_data.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"healing"
+display_name = "재생"
+short_name = "재생"
+stage_names = PackedStringArray("재생", "회복", "부활", "완전회복")
+description = "공명 장치가 몸을 되살리는 치유 기록(모든 탐사자가 처음부터 가진다, 키 8). 진화할수록 이름과 회복 방식이 바뀐다: 재생(서서히 회복) → 회복(바로 회복) → 부활(크게 회복하고 잠깐 쓰러지지 않음) → 완전회복(HP 전부). 전투 중에는 공명을 쓰고, 전투 밖에서는 공명 없이 쓴다. 화상 중에는 덜 회복한다. 상태이상은 풀지 않는다."
+kind = 16
+role = 3
+resonance_cost = 30.0
+cooldown = 20.0
+color = Color(0.45, 0.95, 0.6, 1)
+damage = 0.0
+duration = 6.0
+stagger = 0.0
+knockback = 0.0
+heal_over_time_ratio = 0.4
+cast_time = 0.6

@@ -1,11 +1,11 @@
 class_name SupplyLoot
 extends RefCounted
-## 몬스터가 떨어뜨린 탄약과 회복품의 모양(사장님 결정: 전리품을 실제 물건처럼).
+## 몬스터가 떨어뜨린 탄약의 모양(사장님 결정: 전리품을 실제 물건처럼).
 ## 탄약 상자는 줍는 사람의 총이 쓰는 탄 종류만큼 채워 주므로(Pickup._give), 바닥에도 그 탄들이 놓여 보인다:
 ##   권총탄 → 뚜껑 열린 종이 상자(탄두가 줄지어 보인다)와 낱알 두 발 · 소총탄 → 굽은 탄창과 낱알 두 발
 ##   · 산탄 → 붉은 산탄 네 발(하나는 서 있다) · 저격탄 → 클립에 끼운 긴 탄 다섯 발
 ##   · 탄을 쓰는 총이 없으면(에너지 무기는 탄 대신 열을 쓴다) 국방색 탄약통.
-## 회복품: 응급 봉합제 → 봉합제 튜브(색 띠와 흰 십자)와 붕대 말이 · 정화 앰플 → 유리 앰플 두 개.
+## (회복품 「응급 봉합제」·「정화 앰플」의 모양은 두 소모품을 없애며 지웠다: 사장님 결정, 치유 스킬로 대신)
 ## 크기는 실제 물건의 1~1.5배쯤으로, 3~5m에서 무엇인지 알아보게 했다. 색은 sRGB로 적는다.
 
 enum Ammo { PISTOL, RIFLE, SHELL, SNIPER, CAN }
@@ -23,8 +23,6 @@ const PRINT := Color(0.6, 0.13, 0.1)
 const OLIVE := Color(0.27, 0.3, 0.17)
 const STENCIL := Color(0.86, 0.76, 0.3)
 const HULL := Color(0.66, 0.1, 0.08)
-const TUBE_WHITE := Color(0.92, 0.92, 0.9)
-const GAUZE := Color(0.93, 0.92, 0.88)
 ## 빛기둥 색(탄약): 놋쇠빛
 const AMMO_BEAM := Color(1.0, 0.8, 0.4)
 
@@ -78,32 +76,6 @@ static func build_ammo(types: Array[StringName]) -> LootMesh.View:
 	var v := LootMesh.View.new()
 	v.setup(root, ammo_label(types), AMMO_BEAM, Vector3(0.55, 0.06, 0.12), 0.28)
 	v.shapes = shapes
-	return v
-
-
-static func consumable_shape(id: StringName) -> LootMesh.Shape:
-	var c := GameDB.consumable(id)
-	var col := c.color if c else Color(0.95, 0.35, 0.35)
-	var ampoule := c != null and c.effect == ConsumableData.Effect.CLEANSE
-	var key := StringName("cons_%s_%s" % ["amp" if ampoule else "sut", col.to_html(false)])
-	var maker := func(p: LootMesh.Parts) -> void:
-		if ampoule:
-			_ampoules(p, col)
-		else:
-			_suture(p, col)
-	return LootMesh.shape_of(key, maker)
-
-
-## 땅에 놓인 회복품: 모양 + 그 색의 낮은 빛기둥 + 이름표
-static func build_consumable(id: StringName) -> LootMesh.View:
-	var c := GameDB.consumable(id)
-	var col := c.color if c else Color(0.95, 0.35, 0.35)
-	var root := Node3D.new()
-	var mi := LootMesh.instance(consumable_shape(id))
-	mi.name = "Mesh"
-	root.add_child(mi)
-	var v := LootMesh.View.new()
-	v.setup(root, c.display_name if c else String(id), col, Vector3(0.55, 0.06, 0.13), 0.26)
 	return v
 
 
@@ -331,75 +303,3 @@ static func _ammo_can(p: LootMesh.Parts) -> void:
 	var kit := p.kit(LootMesh.Mat.METAL)
 	kit.box(Vector3(w * 0.5 + 0.004, h * 0.8, 0.0), Vector3(0.008, 0.07, 0.04), GUNMETAL.lightened(0.15), Basis.IDENTITY,
 		Color(0, 0, 0, 0), 0.0015)
-
-
-# --- 회복품 ---
-
-## 응급 봉합제: 흰 튜브(가운데 색 띠에 흰 십자, 같은 색 뚜껑, 납작하게 눌러 접은 끝)와 풀린 붕대 말이
-static func _suture(p: LootMesh.Parts, col: Color) -> void:
-	var st := p.st(LootMesh.Mat.PLASTIC)
-	var big_r := 0.019
-	var length := 0.13
-	var x0 := -0.07
-	var ry := func(v: float) -> float:
-		return big_r * (1.0 - 0.84 * smoothstep(0.55, 1.0, v))
-	var rz := func(v: float) -> float:
-		return big_r * (1.0 + 0.3 * smoothstep(0.55, 1.0, v))
-	var body := func(u: float, v: float) -> Vector3:
-		var a := TAU * u
-		var y_r: float = ry.call(v)
-		var z_r: float = rz.call(v)
-		return Vector3(x0 + v * length, y_r + 0.0005 + sin(a) * y_r, cos(a) * z_r)
-	var paint := func(_u: float, v: float) -> Color:
-		return TUBE_WHITE.lerp(col, LootMesh.band(v, 0.08, 0.5, 0.015))
-	LootMesh.surf(st, Transform3D.IDENTITY, body, 26, 16, TUBE_WHITE, paint, true)
-	# 눌러 접은 끝(톱니 줄)
-	var kit := p.kit(LootMesh.Mat.PLASTIC)
-	var end_x := x0 + length
-	var end_w := float(rz.call(1.0)) * 2.0
-	var end_y := float(ry.call(1.0)) + 0.0005
-	kit.box(Vector3(end_x + 0.005, end_y, 0.0), Vector3(0.012, 0.0032, end_w), TUBE_WHITE.darkened(0.04))
-	for k in 3:
-		kit.box(Vector3(end_x + 0.002 + 0.003 * float(k), end_y + 0.0018, 0.0), Vector3(0.0012, 0.0008, end_w * 0.96),
-			TUBE_WHITE.darkened(0.15))
-	# 어깨와 뚜껑(같은 색, 세로 골)
-	var axis := Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x0, big_r + 0.0005, 0.0))
-	var shoulder: Array[Vector2] = [Vector2(big_r, 0.0), Vector2(big_r * 0.8, 0.004), Vector2(0.0085, 0.0065)]
-	LootMesh.lathe(st, axis, shoulder, 26, TUBE_WHITE)
-	var cap_prof: Array[Vector2] = [Vector2(0.0098, 0.006), Vector2(0.0098, 0.027), Vector2(0.0085, 0.029), Vector2(0.0, 0.029)]
-	var ribs := func(u: float, _v: float) -> Color:
-		return col * (0.82 + 0.18 * float(int(u * 16.0) % 2))
-	LootMesh.lathe_hard(st, axis, cap_prof, 16, col, -1.0, ribs)
-	# 색 띠 위의 흰 십자(튜브 위쪽)
-	var cv := 0.3
-	var top_y := float(ry.call(cv)) * 2.0 + 0.0005
-	var cx := x0 + cv * length
-	kit.box(Vector3(cx, top_y - 0.0004, 0.0), Vector3(0.018, 0.0016, 0.0052), Color(0.97, 0.97, 0.96), Basis.IDENTITY, Color(0, 0, 0, 0), 0.0)
-	kit.box(Vector3(cx, top_y - 0.0004, 0.0), Vector3(0.0052, 0.0016, 0.018), Color(0.97, 0.97, 0.96), Basis.IDENTITY, Color(0, 0, 0, 0), 0.0)
-	# 붕대 말이(튜브 옆, 자락이 앞으로 풀렸다)
-	MaterialLoot.roll(p, LootMesh.Mat.PAPER, false, Transform3D(Basis(Vector3.UP, PI - 0.35), Vector3(-0.01, 0.0, 0.05)), 0.027, 0.05, 0.09, GAUZE)
-
-
-## 유리 앰플 하나(원점 = 밑, 축 = +Y): 맑은 유리 속에 약이 차 있고, 목에 색 고리
-static func _ampoule(glass: SurfaceTool, liquid: SurfaceTool, ring: SurfaceTool, xf: Transform3D, col: Color) -> void:
-	var shell: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.006, 0.0006), Vector2(0.0105, 0.004), Vector2(0.011, 0.009),
-		Vector2(0.011, 0.06), Vector2(0.0094, 0.067), Vector2(0.0042, 0.073), Vector2(0.004, 0.077), Vector2(0.0062, 0.083),
-		Vector2(0.0066, 0.089), Vector2(0.0045, 0.097), Vector2(0.0, 0.1)]
-	LootMesh.lathe(glass, xf, shell, 16, Color.WHITE)
-	var fill: Array[Vector2] = [Vector2(0.0, 0.0016), Vector2(0.0092, 0.0045), Vector2(0.0097, 0.009), Vector2(0.0097, 0.058),
-		Vector2(0.0, 0.058)]
-	LootMesh.lathe(liquid, xf, fill, 16, col)
-	var band: Array[Vector2] = [Vector2(0.0044, 0.0705), Vector2(0.0047, 0.0715), Vector2(0.0047, 0.0745), Vector2(0.0042, 0.0755)]
-	LootMesh.lathe_hard(ring, xf, band, 16, col.darkened(0.15))
-
-
-## 정화 앰플: 약이 든 유리 앰플 두 개가 나란히 누워 있다.
-static func _ampoules(p: LootMesh.Parts, col: Color) -> void:
-	var glass := p.st(LootMesh.Mat.GLASS)
-	var liquid := p.st(LootMesh.Mat.LIQUID)
-	var ring := p.st(LootMesh.Mat.PLASTIC)
-	var scale := Basis.from_scale(Vector3(1.5, 1.5, 1.5))
-	for k in 2:
-		var at := Vector3(-0.07 + 0.012 * float(k), 0.0165, -0.018 + 0.04 * float(k))
-		var yaw := 0.15 - 0.32 * float(k)
-		_ampoule(glass, liquid, ring, Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, -PI * 0.5) * scale, at), col)

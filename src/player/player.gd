@@ -1,11 +1,10 @@
 class_name Player
 extends CharacterBody3D
 ## 1인칭 플레이어(기획서 §7 조작, §8.2 자원, §19.1 사망).
-## 이동·시야·회피·앉기·난간 넘기, 자원과 상태이상, 소모품, 적 공격 수신, 사망과 부활을 맡는다.
+## 이동·시야·회피·앉기·난간 넘기, 자원과 상태이상, 치유 스킬의 시전 동작, 적 공격 수신, 사망과 부활을 맡는다.
 ## 무기는 WeaponManager, 몬스터 스킬은 SkillCaster가 담당한다.
 
 signal interaction_changed(target: Interactable)
-signal consumables_changed
 signal died
 signal respawned
 ## 공격이 닿기 직전에 회피했다(간발의 회피). 반격 기회가 열린다.
@@ -107,8 +106,6 @@ const VOID_FRAMES := 20
 var stats := PlayerStats.new()
 var status := StatusEffects.new()
 var ammo := AmmoInventory.new()
-var consumables: Array[ConsumableData] = []
-var consumable_counts: Dictionary = {}
 
 var yaw: float = 0.0
 var pitch: float = 0.0
@@ -165,7 +162,7 @@ var _recoil_pool := Vector2.ZERO
 var _recoil_recovery: float = 7.0
 
 var _heals: Array[Dictionary] = []
-var _consumable_busy: float = 0.0
+var _heal_busy: float = 0.0
 var _last_combat: float = -100.0
 var _clock: float = 0.0
 var _tokens: Dictionary = {
@@ -182,6 +179,8 @@ var thorns_skill: SkillData = null
 var _burrow_left: float = 0.0
 ## 스킬 「패리」: 받아치기 자세가 끝나는 시각(_clock 기준). 이때까지 들어온 보스가 아닌 적의 공격을 받아친다.
 var _parry_until: float = -100.0
+## 치유 스킬 「부활」의 버팀: 이 시각(_clock 기준)까지 쓰러질 피해를 한 번 HP 1로 버틴다.
+var _last_stand_until: float = -100.0
 
 ## 벽 끼임 막기: 마지막으로 벽 밖·땅 위에 안전하게 서 있던 자리(없으면 INF), 지난 물리 프레임이 끝난 자리
 var _safe_position := Vector3.INF
@@ -206,10 +205,10 @@ func _ready() -> void:
 	_set_collision_height(STAND_HEIGHT)
 	camera.make_current()
 	stats.died.connect(_on_died)
-	for id in [&"field_suture", &"purge_ampoule"]:
-		var c := GameDB.consumable(id)
-		consumables.append(c)
-		consumable_counts[id] = c.start_count
+	# 상태이상은 플레이어 규칙(사장님 결정: 걸려 있는 동안 꾸준히 피해, 저절로 풀림, 그 피해로 쓰러질 수 있다)
+	status.player_rules = true
+	status.max_hp = stats.max_hp
+	status.dot_ticked.connect(_on_status_dot)
 	weapons.setup(self)
 	skills.setup(self)
 	yaw = global_rotation.y
@@ -226,6 +225,7 @@ func _apply_progress() -> void:
 	stats.max_hp = pr.max_hp()
 	stats.max_stamina = pr.max_stamina()
 	stats.max_resonance = pr.max_resonance()
+	status.max_hp = stats.max_hp
 	if alive:
 		stats.hp = clampf(stats.hp + maxf(hp_gain, 0.0), 0.0, stats.max_hp)
 		stats.stamina = clampf(stats.stamina + maxf(stamina_gain, 0.0), 0.0, stats.max_stamina)
@@ -291,9 +291,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact"):
 		try_interact()
 	elif event.is_action_pressed(&"consumable_1"):
-		use_consumable(0)
-	elif event.is_action_pressed(&"consumable_2"):
-		use_consumable(1)
+		# 키 8: 치유 스킬(사장님 결정: 예전 「봉합」 칸). 키 9(예전 「정화」)는 비워 둔다.
+		skills.cast_heal()
 
 
 func _look(relative: Vector2) -> void:
@@ -324,8 +323,9 @@ func is_invulnerable() -> bool:
 	return _iframes > 0.0 or story_lock
 
 
-func is_busy_with_consumable() -> bool:
-	return _consumable_busy > 0.0
+## 치유 스킬 시전 동작 중(그동안 사격·회피·점프를 못 하고 느리게 걷는다)
+func is_busy_healing() -> bool:
+	return _heal_busy > 0.0
 
 
 # --- 퀴즈(습힝킁승·스핑크스) ---
@@ -473,7 +473,7 @@ func _tick_timers(delta: float) -> void:
 	_knockback_immune = maxf(0.0, _knockback_immune - delta)
 	_move_lock = maxf(0.0, _move_lock - delta)
 	_sprint_lock = maxf(0.0, _sprint_lock - delta)
-	_consumable_busy = maxf(0.0, _consumable_busy - delta)
+	_heal_busy = maxf(0.0, _heal_busy - delta)
 	thorns_left = maxf(0.0, thorns_left - delta)
 	_burrow_left = maxf(0.0, _burrow_left - delta)
 	if is_on_floor():
@@ -530,7 +530,7 @@ func _update_sprint(input_dir: Vector2, delta: float) -> void:
 	else:
 		want = Input.is_action_pressed(&"sprint")
 	var allowed := can_act() and input_dir.y < -0.3 and not stats.exhausted and _sprint_lock <= 0.0 \
-		and not weapons.blocks_sprint() and not is_busy_with_consumable()
+		and not weapons.blocks_sprint() and not is_busy_healing()
 	if want and allowed and crouching and not _can_stand():
 		allowed = false
 	sprinting = want and allowed
@@ -555,7 +555,7 @@ func _target_speed() -> float:
 	elif crouching:
 		speed = CROUCH_SPEED
 	speed *= weapons.move_speed_multiplier() * _speed_mult
-	if is_busy_with_consumable():
+	if is_busy_healing():
 		speed *= 0.6
 	if is_burrowed():
 		speed *= 1.3
@@ -594,7 +594,7 @@ func _apply_jump() -> void:
 	if try_mantle():
 		_jump_buffer = 0.0
 		return
-	if _coyote > 0.0 and not is_busy_with_consumable():
+	if _coyote > 0.0 and not is_busy_healing():
 		# 미끄러지다 뛰면 속도를 그대로 싣는다.
 		if sliding:
 			var slide_speed := _slide_speed()
@@ -610,7 +610,7 @@ func _apply_jump() -> void:
 			_crouch_toggled = false
 			_set_collision_height(STAND_HEIGHT)
 		return
-	if is_on_floor() or is_busy_with_consumable() or _forced_time > 0.0:
+	if is_on_floor() or is_busy_healing() or _forced_time > 0.0:
 		return
 	if _try_wall_kick() or _try_air_step():
 		_jump_buffer = 0.0
@@ -656,7 +656,7 @@ func _try_wall_kick() -> bool:
 
 ## 달리다가 앉으면 미끄러진다. 미끄러지는 중에도 쏘고 벨 수 있다.
 func try_slide() -> bool:
-	if sliding or not is_on_floor() or not can_act() or is_busy_with_consumable() or _forced_time > 0.0:
+	if sliding or not is_on_floor() or not can_act() or is_busy_healing() or _forced_time > 0.0:
 		return false
 	if not stats.use_stamina(SLIDE_COST):
 		return false
@@ -741,7 +741,7 @@ func _update_recoil_return(delta: float) -> void:
 # --- 회피·강제 이동 ---
 
 func try_dodge() -> bool:
-	if not can_act() or _dodge_cooldown > 0.0 or _forced_time > 0.0 or is_busy_with_consumable():
+	if not can_act() or _dodge_cooldown > 0.0 or _forced_time > 0.0 or is_busy_healing():
 		return false
 	if not stats.use_stamina(DODGE_COST):
 		return false
@@ -1099,51 +1099,41 @@ func try_interact() -> void:
 	interaction_target.interact(self)
 
 
-# --- 소모품(기획서 §9.1: 빠른 슬롯 2개) ---
+# --- 치유 스킬(사장님 결정: 「봉합」을 없애고 넣음) ---
 
-func consumable_count(index: int) -> int:
-	if index < 0 or index >= consumables.size():
-		return 0
-	return consumable_counts.get(consumables[index].id, 0)
-
-
-func use_consumable(index: int) -> bool:
-	if index < 0 or index >= consumables.size() or not can_act() or is_busy_with_consumable():
-		return false
-	var c := consumables[index]
-	if consumable_counts.get(c.id, 0) <= 0:
-		GameEvents.notify("%s이(가) 없습니다." % c.display_name, GameEvents.NoticeKind.WARNING)
-		return false
-	match c.effect:
-		ConsumableData.Effect.HEAL:
-			if stats.hp >= stats.max_hp:
-				GameEvents.notify("HP가 이미 가득 찼습니다.", GameEvents.NoticeKind.WARNING)
-				return false
-			_heals.append({"rate": c.amount / maxf(c.duration, 0.01), "left": c.duration})
-		ConsumableData.Effect.CLEANSE:
-			if not status.has_any():
-				GameEvents.notify("해제할 상태이상이 없습니다.", GameEvents.NoticeKind.WARNING)
-				return false
-			status.clear_all()
-			status.immunity_time = c.duration
-	consumable_counts[c.id] -= 1
-	_consumable_busy = c.use_time
-	weapons.on_consumable_used(c.use_time)
+## 치유 스킬의 시전 동작을 시작한다(SkillCaster가 부른다). 그동안 사격할 수 없고 느리게 걷는다.
+func begin_heal_cast(time: float) -> void:
+	if time <= 0.0:
+		return
+	_heal_busy = time
+	weapons.on_consumable_used(time)
 	Sfx.play(&"consume")
-	consumables_changed.emit()
-	return true
 
 
-func add_consumable(id: StringName, amount: int) -> int:
-	var c := GameDB.consumable(id)
-	if c == null:
-		return 0
-	var before: int = consumable_counts.get(id, 0)
-	consumable_counts[id] = mini(c.max_carry, before + amount)
-	var added: int = consumable_counts[id] - before
-	if added > 0:
-		consumables_changed.emit()
-	return added
+## 최대 HP의 ratio만큼 바로 회복한다(화상 중에는 덜 회복한다). 실제 회복량.
+func heal_ratio(ratio: float) -> float:
+	if ratio <= 0.0:
+		return 0.0
+	return stats.heal(stats.max_hp * ratio * status.heal_multiplier())
+
+
+## 치유 스킬 「부활」: time초 동안 쓰러질 피해를 한 번 HP 1로 버틴다.
+func start_last_stand(time: float) -> void:
+	_last_stand_until = _clock + maxf(time, 0.0)
+
+
+func has_last_stand() -> bool:
+	return alive and _clock <= _last_stand_until
+
+
+## 버팀이 남아 있으면 쓰러질 피해를 HP 1이 남게 줄이고 버팀을 쓴다(보호막까지 센다).
+func _apply_last_stand(amount: float) -> float:
+	if not has_last_stand() or amount < stats.hp + stats.shield:
+		return amount
+	_last_stand_until = -100.0
+	Sfx.play(&"perfect_evade", -4.0)
+	GameEvents.notify("부활 — 쓰러지지 않고 버텼다!", GameEvents.NoticeKind.INFO)
+	return maxf(stats.hp + stats.shield - 1.0, 0.0)
 
 
 func _tick_heals(delta: float) -> void:
@@ -1162,7 +1152,7 @@ func is_healing() -> bool:
 	return not _heals.is_empty()
 
 
-## 시간에 걸쳐 HP를 회복한다(회복약과 같은 방식, 화상 중에는 효율이 준다). 스킬 「이끼 재생」 등.
+## 시간에 걸쳐 HP를 회복한다(화상 중에는 효율이 준다). 스킬 「이끼 재생」, 치유 스킬 「재생」.
 func start_regen(amount: float, duration: float) -> void:
 	if amount <= 0.0:
 		return
@@ -1213,6 +1203,7 @@ func receive_enemy_attack(info: DamageInfo) -> Dictionary:
 		buildup = halved
 	if _rescued_from(amount, attacker):
 		return result
+	amount = _apply_last_stand(amount)
 	var lost := stats.take_damage(amount)
 	result.damage = lost
 	for t in status.apply_buildup(buildup):
@@ -1247,6 +1238,7 @@ func receive_area_damage(info: DamageInfo) -> void:
 	var amount := info.amount * float(Settings.difficulty_params().damage_taken)
 	if _rescued_from(amount, info.attacker):
 		return
+	amount = _apply_last_stand(amount)
 	var lost := stats.take_damage(amount)
 	for t in status.apply_buildup(info.status_buildup):
 		_on_player_status_triggered(t)
@@ -1257,13 +1249,23 @@ func receive_area_damage(info: DamageInfo) -> void:
 	GameEvents.player_damaged.emit(lost, info.hit_position, false)
 
 
-func _take_raw_damage(amount: float) -> void:
+## 지속 피해·출혈 행동 피해·감전 같은 막을 수 없는 피해. 실제로 줄어든 HP.
+## 상태이상 지속 피해로도 쓰러질 수 있다(사장님 결정: HP 1에서 멈추지 않는다). 세비에서는 death_rescue가 감방으로 데려간다.
+func _take_raw_damage(amount: float) -> float:
 	# 이야기 연출 중(story_lock)에는 불·독·출혈 같은 지속 피해로도 다치지 않는다(식시티 유령 연출 중에 불타 죽던 것을 막는다).
 	if amount <= 0.0 or story_lock:
-		return
+		return 0.0
 	if _rescued_from(amount, null):
+		return 0.0
+	amount = _apply_last_stand(amount)
+	return stats.take_damage(amount)
+
+
+## 상태이상 지속 피해가 한 번 들어왔다: HUD가 작게 표시한다(실제 피해는 _physics_process가 받는다).
+func _on_status_dot(type: int, amount: float) -> void:
+	if story_lock or not alive:
 		return
-	stats.take_damage(amount)
+	GameEvents.status_damage.emit(type, amount)
 
 
 ## 이 피해로 쓰러질 참이면 death_rescue에게 묻는다(살렸으면 true: 피해를 받지 않는다).
@@ -1286,12 +1288,20 @@ func _on_player_status_triggered(type: int) -> void:
 			Sfx.play(&"freeze", -4.0)
 		StatusEffects.Type.SHOCK:
 			Sfx.play(&"shock", -4.0)
-			_take_raw_damage(StatusEffects.SHOCK_BURST)
+			_take_raw_damage(status.shock_burst_damage())
 		StatusEffects.Type.BLEED:
 			Sfx.play(&"bleed", -4.0)
 		StatusEffects.Type.POISON:
 			Sfx.play(&"spit_charge", -6.0, 1.4)
-	GameEvents.notify("%s 상태가 되었습니다." % StatusEffects.type_name(type), GameEvents.NoticeKind.WARNING)
+	var n := status.stack_count(type)
+	if n > 1:
+		GameEvents.notify("%s ×%d — 겹쳐서 더 아프다! (%d초 뒤 저절로 풀림)" % [StatusEffects.type_name(type), n, int(status.duration_of(type))],
+			GameEvents.NoticeKind.WARNING)
+	elif StatusEffects.PLAYER_DOT.has(type):
+		GameEvents.notify("%s 상태가 되었습니다 — %d초 동안 계속 피해 (저절로 풀림)" % [StatusEffects.type_name(type), int(status.duration_of(type))],
+			GameEvents.NoticeKind.WARNING)
+	else:
+		GameEvents.notify("%s 상태가 되었습니다." % StatusEffects.type_name(type), GameEvents.NoticeKind.WARNING)
 
 
 func _record_on_attacker(attacker: Node, event: Bestiary.Event) -> void:
@@ -1347,13 +1357,14 @@ func _on_died() -> void:
 	GameEvents.player_died.emit()
 
 
-## 거점에서 부활한다. 레벨·장비·스킬·발견 기록은 유지하고, 사용한 소모품은 되돌리지 않는다.
-## 진행 불능을 막기 위해 최소 비상 탄약과 기본 회복 수단은 보장한다.
+## 거점에서 부활한다. 레벨·장비·스킬·발견 기록은 유지한다. 진행 불능을 막기 위해 최소 비상 탄약은 보장한다
+## (회복은 치유 스킬이라 따로 보장할 것이 없다).
 func respawn_at(xform: Transform3D) -> void:
 	cancel_quiz()
 	_end_slide()
 	_counter_until = -100.0
 	_parry_until = -100.0
+	_last_stand_until = -100.0
 	_air_steps_left = AIR_STEPS
 	global_transform = Transform3D(Basis(), xform.origin)
 	yaw = xform.basis.get_euler().y
@@ -1379,9 +1390,6 @@ func respawn_at(xform: Transform3D) -> void:
 	_burrow_left = 0.0
 	var supply := float(Settings.difficulty_params().supply_mult)
 	ammo.ensure_emergency(supply)
-	if consumable_counts.get(&"field_suture", 0) < 1:
-		consumable_counts[&"field_suture"] = 1
-		consumables_changed.emit()
 	weapons.on_respawn()
 	skills.reset_cooldowns()
 	alive = true
@@ -1391,17 +1399,13 @@ func respawn_at(xform: Transform3D) -> void:
 	GameEvents.player_respawned.emit()
 
 
-## 거점 휴식: HP·스태미나 회복, 상태이상 해제, 시험장 보급.
+## 거점 휴식: HP·스태미나 회복, 상태이상 해제(예전 그대로), 탄약 보급.
 func rest() -> void:
 	stats.restore_full()
 	status.clear_all()
 	_heals.clear()
 	var supply := float(Settings.difficulty_params().supply_mult)
 	ammo.refill_to_start(supply)
-	for c in consumables:
-		if consumable_counts.get(c.id, 0) < c.start_count:
-			consumable_counts[c.id] = c.start_count
-	consumables_changed.emit()
 	weapons.on_rest()
 	skills.reset_cooldowns()
 
