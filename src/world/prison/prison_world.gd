@@ -14,13 +14,19 @@ extends RegionWorld
 ##  - 정예 「열쇠 든 간수장」을 쓰러뜨리면 은신처와 작업장 사이의 지름길 철문이 열린다(GameState 이야기 기록).
 ## 설계는 PrisonLayout(6m 칸 격자). 풍경은 모두 상자·원기둥으로 만든 오리지널이다.
 
-const MAP_REVEAL_RADIUS := 14.0
+const MAP_REVEAL_RADIUS := 18.0
 const MAP_PX := 0.5
 const RESPAWN_DISTANCE := 30.0
 const SHORTCUT_FLAG := &"prison_shortcut_open"
 const INTRO_FLAG := &"prison_intro_seen"
+## 넓힌 맵(8.4m 칸)을 본 캐릭터인지(이 기록이 없는 세비 안 저장은 예전 6m 칸 좌표다)
+const MAP_WIDE_FLAG := &"prison_map_wide"
 ## 살아난(붙잡혀 감방으로 끌려온) 직후 교도관·탐조등에 들키지 않는 시간(사장님 결정: 배수구 그늘에서 살아나자마자 들키지 않게)
 const RESPAWN_GRACE := 5.0
+## 천장 등 밝기와 닿는 거리(사장님 말 "좀 밝게": 1.6·7.5m에서 올렸다). 들키는 밝은 곳(PrisonLayout.LAMP_POOL)은
+## 눈에 환하게 보이는 둘레보다 좁다(보이는 것보다 판정이 불리하지 않게).
+const LAMP_ENERGY := 3.2
+const LAMP_RANGE := 13.0
 const WALL_LOW := Color(0.2, 0.26, 0.25)
 const WALL_HIGH := Color(0.5, 0.52, 0.5)
 const OUTER_WALL := Color(0.36, 0.36, 0.37)
@@ -34,6 +40,8 @@ const WOOD := Color(0.42, 0.3, 0.2)
 
 var alarm: PrisonAlarm
 var chase: PrisonChase
+var rush: PrisonRush
+var hints: PrisonHints
 var arena: WardenArena
 var cell_supply: SupplyPoint
 var hideout_supply: SupplyPoint
@@ -41,6 +49,8 @@ var drain_supply: SupplyPoint
 var groups: Array[EncounterGroup] = []
 var searchlights: Array[Searchlight] = []
 var nav_region: NavigationRegion3D
+## 교도관만 막는 보이지 않는 벽(감방 창살 틈, 정문 앞 광장 철문 안쪽)
+var guard_block: StaticBody3D
 ## 지름길 철문(잠겨 있으면 막는다)
 var shortcut_door: StaticBody3D
 ## 천장 등: [OmniLight3D, 깜빡이는지, 켜져 있는지, 다음 바뀔 때까지]
@@ -66,10 +76,14 @@ var _was_alive: bool = true
 var respawn_grace_left: float = 0.0
 ## 「쫓기는 중」(곧 들킴·경보·추격) 표시를 저장 칸에 적어 둔 상태인지(사장님 결정: 이때 끄면 불러온 직후 이어서 쫓긴다)
 var pursuit_marked: bool = false
+## 맵을 넓히기(6m 칸 → 8.4m 칸) 전에 세비 안에서 한 저장을 불러왔는지(그때 좌표를 새 맵으로 옮긴다)
+var _legacy_map: bool = false
 
 
 func _ready() -> void:
 	add_to_group(&"prison_world")
+	_legacy_map = not GameState.story_flag(MAP_WIDE_FLAG)
+	GameState.set_story_flag(MAP_WIDE_FLAG)
 	_rng.seed = 7707
 	day_night = PrisonDayNight.new()
 	day_night.name = "DayNight"
@@ -79,6 +93,11 @@ func _ready() -> void:
 	_body.collision_layer = CombatLayers.WORLD
 	_body.collision_mask = 0
 	add_child(_body)
+	guard_block = StaticBody3D.new()
+	guard_block.name = "GuardBlock"
+	guard_block.collision_layer = CombatLayers.GUARD_BLOCK
+	guard_block.collision_mask = 0
+	add_child(guard_block)
 	_build_floors_and_ceilings()
 	_build_walls()
 	_build_cells()
@@ -98,6 +117,13 @@ func _ready() -> void:
 	chase.alarm = alarm
 	chase.spawn_parent = self
 	add_child(chase)
+	rush = PrisonRush.new()
+	rush.name = "Rush"
+	add_child(rush)
+	hints = PrisonHints.new()
+	hints.name = "Hints"
+	hints.world = self
+	add_child(hints)
 	_place_beacons()
 	_build_shortcut()
 	_build_arena_gate_frame()
@@ -148,11 +174,14 @@ func _build_floors_and_ceilings() -> void:
 			var k := PrisonLayout.kind_at(cc)
 			match k:
 				"M":
-					# 식당: 3m 바둑판 타일
-					for dz in 2:
-						for dx in 2:
-							var col := TILE_A if (c * 2 + dx + r * 2 + dz) % 2 == 0 else TILE_B
-							floors.box(Vector3(p.x - 1.5 + dx * 3.0, -0.1, p.y - 1.5 + dz * 3.0), Vector3(2.98, 0.2, 2.98), col)
+					# 식당: 바둑판 타일(칸을 빈틈없이 채운다)
+					var n := maxi(2, roundi(cell / 3.0))
+					var tw := cell / float(n)
+					for dz in n:
+						for dx in n:
+							var col := TILE_A if (c * n + dx + r * n + dz) % 2 == 0 else TILE_B
+							floors.box(Vector3(p.x - cell * 0.5 + tw * (float(dx) + 0.5), -0.1, p.y - cell * 0.5 + tw * (float(dz) + 0.5)),
+								Vector3(tw - 0.02, 0.2, tw - 0.02), col)
 				"H":
 					floors.box(Vector3(p.x, -0.1, p.y), Vector3(cell, 0.2, cell), WOOD.darkened(_rng.randf() * 0.2))
 				"Y", "R", "A", "G":
@@ -226,8 +255,8 @@ func _build_cells() -> void:
 				if PrisonLayout.kind_at(cc + d) != ".":
 					continue
 				var z := p.y + float(d.y) * cell * 0.5
-				var gap_w := 1.3 if k == "c" else 0.95
-				var gap_x := p.x + (1.2 if k == "c" else -0.4)
+				var gap_w := PrisonLayout.cell_gap_width(cc)
+				var gap_x := p.x + PrisonLayout.cell_gap_offset(cc)
 				var x := p.x - cell * 0.5 + 0.12
 				while x < p.x + cell * 0.5:
 					if absf(x - gap_x) > gap_w * 0.5:
@@ -240,6 +269,8 @@ func _build_cells() -> void:
 				var right := (p.x + cell * 0.5) - (gap_x + gap_w * 0.5)
 				_shape(_body, Vector3(p.x - cell * 0.5 + left * 0.5, PrisonLayout.INDOOR_H * 0.5, z), Vector3(left, PrisonLayout.INDOOR_H, 0.2))
 				_shape(_body, Vector3(p.x + cell * 0.5 - right * 0.5, PrisonLayout.INDOOR_H * 0.5, z), Vector3(right, PrisonLayout.INDOOR_H, 0.2))
+				# 틈은 교도관만 막는다(사장님 결정: 교도관은 감방 안까지 못 들어온다. 플레이어는 지나간다).
+				_shape(guard_block, Vector3(gap_x, PrisonLayout.INDOOR_H * 0.5, z), Vector3(gap_w + 0.1, PrisonLayout.INDOOR_H, 0.5))
 				if k == "S":
 					# 휘어진 창살 하나
 					bars.box(Vector3(gap_x - 0.3, 1.2, z - 0.1), Vector3(0.06, 1.6, 0.06), IRON, Basis(Vector3.FORWARD, 0.35))
@@ -248,9 +279,10 @@ func _build_cells() -> void:
 					bars.box(Vector3(gap_x + gap_w * 0.5 + 0.1, PrisonLayout.INDOOR_H * 0.45, z + float(d.y) * 0.6),
 						Vector3(0.08, PrisonLayout.INDOOR_H * 0.9, 1.2), IRON)
 			# 감방 안: 철 침상과 얇은 매트
-			bars.box(Vector3(p.x - 1.8, 0.45, p.y), Vector3(0.9, 0.08, 2.0), IRON)
-			bars.box(Vector3(p.x - 1.8, 0.53, p.y), Vector3(0.8, 0.08, 1.9), Color(0.35, 0.34, 0.3))
-			_shape(_body, Vector3(p.x - 1.8, 0.28, p.y), Vector3(0.9, 0.56, 2.0))
+			var cot := p.x - 1.8 * PrisonLayout.SCALE
+			bars.box(Vector3(cot, 0.45, p.y), Vector3(0.9, 0.08, 2.0), IRON)
+			bars.box(Vector3(cot, 0.53, p.y), Vector3(0.8, 0.08, 1.9), Color(0.35, 0.34, 0.3))
+			_shape(_body, Vector3(cot, 0.28, p.y), Vector3(0.9, 0.56, 2.0))
 	_mesh(bars, "CellBars")
 
 
@@ -260,22 +292,23 @@ func _build_rooms() -> void:
 	# 식당: 긴 탁자 셋과 긴 의자
 	for i in 3:
 		for j in 2:
-			var a := PrisonLayout.cell_center(Vector2i(2 + j * 2, 13)) + Vector2(0, 2.0 + 4.0 * i)
+			var a := PrisonLayout.cell_center(Vector2i(2 + j * 2, 13)) + Vector2(0, 2.0 + 4.0 * i) * PrisonLayout.SCALE
 			b.box(Vector3(a.x, 0.76, a.y), Vector3(3.6, 0.08, 1.0), Color(0.5, 0.48, 0.44))
 			b.box(Vector3(a.x, 0.38, a.y), Vector3(3.2, 0.72, 0.2), IRON)
 			for s: float in [-0.85, 0.85]:
 				b.box(Vector3(a.x, 0.45, a.y + s), Vector3(3.4, 0.06, 0.32), Color(0.4, 0.38, 0.35))
 			_shape(_body, Vector3(a.x, 0.4, a.y), Vector3(3.6, 0.8, 1.0))
 	# 배식대: 북쪽 벽 서쪽(식당 북쪽 문 (3, 12)의 너비 -27~-21을 막지 않는다).
-	var counter := PrisonLayout.cell_center(Vector2i(1, 13)) + Vector2(2.0, -2.2)
-	b.box(Vector3(counter.x, 0.55, counter.y), Vector3(9.0, 1.1, 0.9), Color(0.55, 0.56, 0.57))
-	_shape(_body, Vector3(counter.x, 0.55, counter.y), Vector3(9.0, 1.1, 0.9))
+	var counter := PrisonLayout.cell_center(Vector2i(1, 13)) + Vector2(2.0, -2.2) * PrisonLayout.SCALE
+	var counter_w := 9.0 * PrisonLayout.SCALE
+	b.box(Vector3(counter.x, 0.55, counter.y), Vector3(counter_w, 1.1, 0.9), Color(0.55, 0.56, 0.57))
+	_shape(_body, Vector3(counter.x, 0.55, counter.y), Vector3(counter_w, 1.1, 0.9))
 	# 작업장: 기계(프레스)와 쌓인 상자, 작업대
 	var spots := [[Vector2i(8, 13), Vector2(0, 0), Vector3(2.2, 2.0, 1.6)], [Vector2i(10, 15), Vector2(0, 2.2), Vector3(2.4, 1.6, 1.4)],
 		[Vector2i(12, 13), Vector2(-1.0, 1.0), Vector3(1.4, 1.4, 1.4)], [Vector2i(9, 15), Vector2(1.5, -1.0), Vector3(1.2, 2.4, 1.2)],
 		[Vector2i(11, 15), Vector2(1.0, 1.0), Vector3(3.0, 0.9, 1.2)], [Vector2i(13, 14), Vector2(0.5, 0.0), Vector3(1.2, 1.2, 1.2)]]
 	for s: Array in spots:
-		var at: Vector2 = PrisonLayout.cell_center(s[0]) + (s[1] as Vector2)
+		var at: Vector2 = PrisonLayout.cell_center(s[0]) + (s[1] as Vector2) * PrisonLayout.SCALE
 		var size: Vector3 = s[2]
 		b.box(Vector3(at.x, size.y * 0.5, at.y), size, Color(0.3, 0.33, 0.3).darkened(_rng.randf() * 0.2))
 		b.box(Vector3(at.x, size.y + 0.05, at.y), Vector3(size.x * 0.6, 0.1, size.z * 0.6), Color(0.65, 0.5, 0.15))
@@ -296,9 +329,10 @@ func _build_rooms() -> void:
 		_shape(_body, Vector3(at.x, 3.0, at.y), Vector3(1.8, 6.0, 1.8))
 	# 은신처: 매트·상자·낡은 담요
 	var hc := PrisonLayout.HIDEOUT_CENTER
-	b.box(Vector3(hc.x - 5.0, 0.15, hc.y + 4.0), Vector3(2.0, 0.3, 1.2), Color(0.45, 0.38, 0.3))
-	b.box(Vector3(hc.x + 6.5, 0.5, hc.y + 4.5), Vector3(1.2, 1.0, 1.2), WOOD)
-	_shape(_body, Vector3(hc.x + 6.5, 0.5, hc.y + 4.5), Vector3(1.2, 1.0, 1.2))
+	var k := PrisonLayout.SCALE
+	b.box(Vector3(hc.x - 5.0 * k, 0.15, hc.y + 4.0 * k), Vector3(2.0, 0.3, 1.2), Color(0.45, 0.38, 0.3))
+	b.box(Vector3(hc.x + 6.5 * k, 0.5, hc.y + 4.5 * k), Vector3(1.2, 1.0, 1.2), WOOD)
+	_shape(_body, Vector3(hc.x + 6.5 * k, 0.5, hc.y + 4.5 * k), Vector3(1.2, 1.0, 1.2))
 	_mesh(b, "Props")
 
 
@@ -410,6 +444,8 @@ func _build_arena_gate_frame() -> void:
 	# 문 위 붉은 표지등
 	b.box(Vector3(g.x, top + 0.5, g.y + 1.02), Vector3(1.2, 0.3, 0.05), Color(0.8, 0.15, 0.1))
 	_mesh(b, "ArenaGateFrame")
+	# 철문 바로 안쪽: 교도관만 막는 보이지 않는 벽(사장님 말: 쫓아오는 교도관은 보스방에 못 들어온다. 문 중간까지만 온다).
+	_shape(guard_block, Vector3(g.x, 2.0, g.y - 0.4), Vector3(hw * 2.0 + 0.4, 4.0, 0.5))
 
 
 # --- 등·경광등 ---
@@ -421,8 +457,8 @@ func _build_lamps() -> void:
 		var p := PrisonLayout.cell_center(c)
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.92, 0.75)
-		l.light_energy = 1.6
-		l.omni_range = 7.5
+		l.light_energy = LAMP_ENERGY
+		l.omni_range = LAMP_RANGE
 		l.shadow_enabled = false
 		l.position = Vector3(p.x, PrisonLayout.INDOOR_H - 0.6, p.y)
 		add_child(l)
@@ -435,8 +471,8 @@ func _build_lamps() -> void:
 			var p := PrisonLayout.cell_center(Vector2i(c, r))
 			var l := OmniLight3D.new()
 			l.light_color = Color(0.92, 0.96, 1.0)
-			l.light_energy = 2.2
-			l.omni_range = 9.0
+			l.light_energy = 3.4
+			l.omni_range = 14.0
 			l.shadow_enabled = false
 			l.position = Vector3(p.x, PrisonLayout.INDOOR_H - 0.5, p.y)
 			add_child(l)
@@ -453,6 +489,47 @@ func _build_lamps() -> void:
 		fl.position = Vector3(at.x, 6.6, at.y)
 		add_child(fl)
 		fixtures.box(Vector3(at.x, 6.35, at.y), Vector3(0.7, 0.3, 0.7), Color(0.95, 0.97, 1.0))
+	# 희미한 보조 등(들키는 밝은 곳은 아니다): 길과 물건이 보이게
+	for fc: Vector2i in PrisonLayout.FILL_LAMPS:
+		if not PrisonLayout.is_floor(fc):
+			continue
+		var fp := PrisonLayout.cell_center(fc)
+		var fl := OmniLight3D.new()
+		fl.light_color = Color(0.95, 0.88, 0.75)
+		fl.light_energy = 1.1
+		fl.omni_range = 11.0
+		fl.shadow_enabled = false
+		fl.position = Vector3(fp.x, PrisonLayout.INDOOR_H - 0.7, fp.y)
+		add_child(fl)
+		fixtures.box(Vector3(fp.x, PrisonLayout.INDOOR_H - 0.3, fp.y), Vector3(0.35, 0.1, 0.35), Color(0.9, 0.82, 0.65))
+	# 환기구: 배관 틈으로 새는 희미한 푸른빛(기어가는 길이 보이게, 사장님 말 "좀 밝게")
+	for r in PrisonLayout.ROWS:
+		for c in PrisonLayout.COLS:
+			var vc := Vector2i(c, r)
+			if PrisonLayout.kind_at(vc) != "V":
+				continue
+			var vp := PrisonLayout.cell_center(vc)
+			var vl := OmniLight3D.new()
+			vl.light_color = Color(0.62, 0.74, 0.9)
+			vl.light_energy = 0.9
+			vl.omni_range = 5.5
+			vl.shadow_enabled = false
+			vl.position = Vector3(vp.x, PrisonLayout.VENT_H - 0.3, vp.y)
+			add_child(vl)
+			fixtures.box(Vector3(vp.x, PrisonLayout.VENT_H - 0.06, vp.y), Vector3(0.3, 0.04, 0.6), Color(0.7, 0.82, 1.0))
+	# 곧은 정문 길: 담 위 투광등(마지막 달리기가 잘 보이게)
+	for r in PrisonLayout.ROWS:
+		var rc := Vector2i(PrisonLayout.ROAD_MOUTH.x, r)
+		if not PrisonLayout.is_road(rc) or r % 2 == 0:
+			continue
+		var rp := PrisonLayout.cell_center(rc)
+		var rl := OmniLight3D.new()
+		rl.light_color = Color(1.0, 0.85, 0.65)
+		rl.light_energy = 2.0
+		rl.omni_range = 14.0
+		rl.shadow_enabled = false
+		rl.position = Vector3(rp.x, 7.0, rp.y)
+		add_child(rl)
 	# 은신처: 따뜻한 촛불빛
 	var hc := PrisonLayout.HIDEOUT_CENTER
 	var warm := OmniLight3D.new()
@@ -478,7 +555,7 @@ func _build_lamps() -> void:
 
 func _place_beacons() -> void:
 	for c: Vector2i in [Vector2i(4, 17), Vector2i(4, 19), Vector2i(3, 14), Vector2i(10, 14), Vector2i(3, 9), Vector2i(11, 9),
-			Vector2i(4, 6), Vector2i(7, 6)]:
+			Vector2i(7, 8), Vector2i(7, 6)]:
 		var p := PrisonLayout.cell_center(c)
 		var y := PrisonLayout.INDOOR_H - 0.4 if not PrisonLayout.is_outdoor(c) else 6.0
 		alarm.add_beacon(Vector3(p.x, y, p.y))
@@ -572,11 +649,12 @@ func _supply(id: String, label: String, at: Vector2, look: Vector2) -> SupplyPoi
 
 func _place_supplies() -> void:
 	var s := PrisonLayout.cell_center(PrisonLayout.START)
-	cell_supply = _supply("prison_cell", "깨어난 감방", s + Vector2(1.6, 1.4), s + Vector2(0, -6))
+	var k := PrisonLayout.SCALE
+	cell_supply = _supply("prison_cell", "깨어난 감방", s + Vector2(1.6, 1.4) * k, s + Vector2(0, -6))
 	var hc := PrisonLayout.HIDEOUT_CENTER
-	hideout_supply = _supply("prison_hideout", "죄수 은신처", hc + Vector2(0, 3.0), hc)
+	hideout_supply = _supply("prison_hideout", "죄수 은신처", hc + Vector2(0, 3.0) * k, hc)
 	var d := PrisonLayout.cell_center(Vector2i(1, 8))
-	drain_supply = _supply("prison_drain", "배수구 그늘", d + Vector2(-1.4, -1.4), d + Vector2(6, 0))
+	drain_supply = _supply("prison_drain", "배수구 그늘", d + Vector2(-1.4, -1.4) * k, d + Vector2(6, 0))
 
 
 # --- 교도관 ---
@@ -668,7 +746,7 @@ func _flicker(delta: float) -> void:
 		l[2] = on
 		l[3] = _rng.randf_range(1.5, 5.0) if on else _rng.randf_range(0.08, 1.2)
 		var light := l[0] as OmniLight3D
-		light.light_energy = 1.6 if on else 0.0
+		light.light_energy = LAMP_ENERGY if on else 0.0
 
 
 ## 긴장감: 교도관이 가까우면 심장 소리, 가끔 멀리서 호루라기·철문 소리.
@@ -731,10 +809,17 @@ func _bake_navigation() -> void:
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, source, self)
 	_baking = 1
-	NavigationServer3D.bake_from_source_geometry_data_async(nm, source, func() -> void:
-		if is_instance_valid(nav_region):
-			nav_region.navigation_mesh = nm
-		_baking = 0)
+	# 넓은 맵은 굽는 데 오래 걸린다: 다 굽기 전에 지역이 사라져도(다른 지역으로 옮김·시험 끝) 안전하게 정적 함수로 받는다.
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, source, PrisonWorld._on_baked.bind(weakref(self), nm))
+
+
+static func _on_baked(me: WeakRef, nm: NavigationMesh) -> void:
+	var w := me.get_ref() as PrisonWorld
+	if w == null:
+		return
+	if is_instance_valid(w.nav_region):
+		w.nav_region.navigation_mesh = nm
+	w._baking = 0
 
 
 func is_baked() -> bool:
@@ -806,7 +891,7 @@ func area_labels() -> Dictionary:
 		&"mess_hall": PrisonLayout.cell_center(Vector2i(3, 14)),
 		&"workshop": PrisonLayout.cell_center(Vector2i(10, 14)),
 		&"yard": PrisonLayout.cell_center(Vector2i(7, 10)),
-		&"gate_road": PrisonLayout.cell_center(Vector2i(4, 6)),
+		&"gate_road": PrisonLayout.cell_center(Vector2i(7, 8)),
 		&"warden_court": PrisonLayout.arena_rect().get_center(),
 	}
 
@@ -874,6 +959,8 @@ func reset_all_encounters() -> void:
 	super.reset_all_encounters()
 	if chase:
 		chase.reset()
+	if rush:
+		rush.reset()
 	if alarm:
 		alarm.clear_reinforcements()
 		alarm.calm(true)
@@ -884,6 +971,8 @@ func reset_all_encounters() -> void:
 func on_leave() -> void:
 	_mark_pursuit(false)
 	respawn_grace_left = 0.0
+	if _player and is_instance_valid(_player) and _player.death_rescue == Callable(self, &"_rescue_from_death"):
+		_player.death_rescue = Callable()
 	if _player and is_instance_valid(_player) and _player.has_meta(PrisonGuard.RESPAWN_GRACE_META):
 		_player.remove_meta(PrisonGuard.RESPAWN_GRACE_META)
 	if chase:
@@ -897,16 +986,26 @@ func on_leave() -> void:
 const CAUGHT_FADE := 1.8
 ## 붙잡힌 횟수(시험용)
 var caught_count: int = 0
+## 그 가운데 교도관에게 쓰러질 뻔해서 끌려온 횟수(시험용)
+var knocked_down_count: int = 0
+var _rescuing: bool = false
 var _caught_layer: CanvasLayer
 var _caught_t: float = -1.0
 
 
 ## 모퉁이 추격자에게 붙잡혔다(PrisonGuard가 부른다). 죽음이 아니라 되돌려 보내기:
 ## 가방·경험치·HP는 그대로, 경보와 교도관 자리는 처음으로 돌리고 「깨어난 감방」에서 다시 시작한다(짧은 암전과 알림).
-func on_player_caught(_by: Enemy) -> void:
+func on_player_caught(_by: Enemy, knocked_down: bool = false) -> void:
+	_rescuing = false
 	if _player == null or not is_instance_valid(_player) or not _player.alive:
 		return
 	caught_count += 1
+	if knocked_down:
+		# 교도관에게 쓰러질 뻔했다: 죽지 않고 붙잡혀 끌려온다(체력은 채워 준다).
+		knocked_down_count += 1
+		_player.stats.hp = _player.stats.max_hp
+		_player.stats.changed.emit()
+		_player.status.clear_all()
 	reset_all_encounters()
 	_mark_pursuit(false)
 	var t := arrival_transform(RegionDB.PRISON)
@@ -919,8 +1018,26 @@ func on_player_caught(_by: Enemy) -> void:
 	_start_respawn_grace()
 	_start_caught_fade()
 	Sfx.play(&"cell_clang", -2.0, 0.6)
-	GameEvents.announce("붙잡혔다", "감방으로 끌려왔다 — 가방과 경험치는 그대로다. 다시 빠져나가라",
+	GameEvents.announce("붙잡혔다", ("교도관에게 쓰러져 " if knocked_down else "") + "감방으로 끌려왔다 — 가방과 경험치는 그대로다. 다시 빠져나가라",
 		GameEvents.AnnounceKind.SYSTEM)
+	if hints:
+		hints.on_caught()
+
+
+## 세비에서 교도관 때문에 체력이 0이 될 뻔했다(Player.death_rescue가 부른다): 죽지 않고 붙잡혀 「깨어난 감방」으로 끌려간다
+## (사장님 말: "경비원들 한테 잡히면 죽지 않고 처음에 시작했던데 부터 다시 시작해"). 정문 앞 광장 안(교도관 대표와의 싸움)에서는
+## 평소처럼 쓰러진다(가까운 거점에서 부활). 살렸으면 true.
+func _rescue_from_death(attacker: Node) -> bool:
+	if _player == null or not is_instance_valid(_player) or not _player.alive:
+		return false
+	if PrisonLayout.in_arena(Vector2(_player.global_position.x, _player.global_position.z), 1.0):
+		return false
+	if attacker is WardenBoss or (attacker is Enemy and (attacker as Enemy).summoned):
+		return false
+	if not _rescuing:
+		_rescuing = true
+		on_player_caught.call_deferred(attacker as Enemy, true)
+	return true
 
 
 ## 살아난 직후 몇 초 동안 들키지 않게 한다(PrisonGuard.in_respawn_grace).
@@ -970,6 +1087,8 @@ func _mark_pursuit(on: bool) -> void:
 
 ## 저장을 불러왔다(Game이 부른다). pursuit: 쫓기던 중에 꺼서 표시가 남아 있던 저장인지
 func on_loaded(player: Player, pursuit: bool) -> void:
+	if _legacy_map:
+		_move_from_legacy_map(player)
 	track_player(player)
 	if not pursuit:
 		_start_respawn_grace()
@@ -982,6 +1101,23 @@ func on_loaded(player: Player, pursuit: bool) -> void:
 	pursuit_marked = false
 	_mark_pursuit(true)
 	GameEvents.notify("쫓기던 중에 게임을 꺼서, 그대로 이어서 쫓긴다", GameEvents.NoticeKind.WARNING)
+
+
+## 예전(6m 칸) 좌표의 저장: 같은 칸 자리(× SCALE)로 옮기고, 그 자리가 벽·바뀐 곳(곧은 길·환기구)이면 가장 가까운 거점에서 시작한다.
+func _move_from_legacy_map(player: Player) -> void:
+	_legacy_map = false
+	var p := Vector2(player.global_position.x, player.global_position.z) * PrisonLayout.SCALE
+	var k := PrisonLayout.kind_at(PrisonLayout.cell_at(p))
+	if k in ["#", "R", "G", "V"]:
+		var near := nearest_supply_point(p)
+		var t := near.respawn_transform() if near else default_respawn()
+		player.global_position = t.origin + Vector3.UP * 0.1
+		player.yaw = t.basis.get_euler().y
+	else:
+		player.global_position = Vector3(p.x, player.global_position.y + 0.1, p.y)
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	GameEvents.notify("세비가 넓어져 예전에 있던 곳과 같은 자리(또는 가장 가까운 거점)에서 시작합니다.", GameEvents.NoticeKind.INFO)
 
 
 func _start_caught_fade() -> void:
@@ -1016,6 +1152,10 @@ func track_player(player: Player) -> void:
 	arena.player = player
 	alarm.player = player
 	chase.player = player
+	rush.player = player
+	hints.player = player
+	if not player.death_rescue.is_valid():
+		player.death_rescue = _rescue_from_death
 	for sl in searchlights:
 		sl.player = player
 	if _intro_pending:

@@ -139,7 +139,7 @@ func set_forced(on: bool) -> void:
 		return
 	forced = on
 	if on:
-		raise(player.global_position if player else global_position, "탐조등에 걸렸다! 정문까지 달려라 — 철문 안으로 들어가면 교도관 대표가 기다린다")
+		raise(player.global_position if player else global_position, "곧은 정문 길에 들어섰다! 멈추지 말고 정문 철문까지 곧장 달려라")
 
 
 ## 경보를 끈다(풀렸다). 싸우지 않는 지원 교도관은 돌아가 사라진다.

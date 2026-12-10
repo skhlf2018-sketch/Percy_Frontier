@@ -15,7 +15,7 @@ func test_every_weapon_has_a_drop_source() -> void:
 		all.append(w.id)
 	for m: MeleeData in GameDB.MELEE:
 		all.append(m.id)
-	assert_eq(all.size(), 20, "총 8종 · 근접 12종(피의 단검 둘·무지개 뿅망치·창세의 새벽 포함)")
+	assert_eq(all.size(), 21, "총 8종 · 근접 13종(피의 단검 둘·무지개 뿅망치·창세의 새벽·세비 보스의 키람키 포함)")
 	var end_only: Array[StringName] = []
 	for id: StringName in WeaponDrops.END_NAMED:
 		end_only.append(StringName(WeaponDrops.END_NAMED[id].base))

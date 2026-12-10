@@ -12,6 +12,11 @@ extends Enemy
 ##   30걸음 규칙으로 풀리지 않고, 사물함·그늘에 숨어도 포기하지 않는다(숨는 것을 봤다). 공격하지 않고 붙잡는다(닿으면 감방으로).
 ##   플레이어 달리기보다 아주 조금 느리다(CHASE_SPEED_RATIO). 환기구·은신처(교도관이 못 들어가는 곳)에 VENT_GIVE_UP초 있으면 놓친다.
 ##   새 추격자가 튀어나오면 뒤에서 쫓던 교도관(앞의 추격자 포함)은 넘어진다(trip): 한동안 못 일어나고 어그로가 풀린다.
+## - 감방(창살 방)과 정문 앞 광장에는 들어오지 못한다(사장님 결정): 보이지 않는 벽(CombatLayers.GUARD_BLOCK)에 막히고,
+##   그 안의 플레이어를 쫓을 때는 문턱(PrisonLayout.keep_out_doorstep)까지만 간다. 감방 안의 플레이어는 보지 못하고
+##   (감시견 냄새도 못 맡는다) 한참 뒤 놓치고 돌아간다. 광장 안의 플레이어는 붙잡거나 때리지 못한다.
+##   정문 앞 광장 교도관 대표가 호루라기로 부른 교도관(summoned)은 광장 안에서 싸운다(보스 패턴).
+## - 정문 길 전원 추격(PrisonRush): rushing이 켜지면 추격자처럼 끝까지 쫓고 닿으면 붙잡는다.
 
 const HIDE_GIVE_UP := 6.0
 const PATROL_WAIT := 1.6
@@ -42,6 +47,10 @@ var corner_chaser: bool = false
 ## 넘어져 누워 있는 남은 시간 / 일어난 뒤 멍한 남은 시간
 var trip_left: float = 0.0
 var daze_left: float = 0.0
+## 정문 길 전원 추격으로 몰려온 교도관인지(PrisonRush가 켠다)
+var rushing: bool = false
+## 정문 앞 광장 철문에 깔려 쓰러졌는지(전리품·경험치 없음)
+var crushed: bool = false
 
 var _patrol_i: int = 0
 var _patrol_dir: int = 1
@@ -57,6 +66,8 @@ var _fall: float = 0.0
 
 
 func _on_ready() -> void:
+	# 감방 창살 틈·광장 철문 안쪽의 보이지 않는 벽에 막힌다(대표가 부른 교도관은 광장 안에서 생기니 상관없다).
+	collision_mask |= CombatLayers.GUARD_BLOCK
 	if has_flashlight():
 		_build_flashlight()
 	_mark = Label3D.new()
@@ -168,8 +179,21 @@ static func in_respawn_grace(p: Player) -> bool:
 	return p != null and is_instance_valid(p) and p.has_meta(RESPAWN_GRACE_META)
 
 
+## 플레이어가 교도관이 못 들어오는 곳(감방 안, 대표가 부른 교도관이 아니면 정문 앞 광장)에 있는지
+func target_out_of_reach(p: Node3D) -> bool:
+	if p == null or not is_instance_valid(p):
+		return false
+	var at := Vector2(p.global_position.x, p.global_position.z)
+	if PrisonLayout.is_cell_room(PrisonLayout.cell_at(at)):
+		return true
+	return not summoned and PrisonLayout.in_arena(at, 0.0)
+
+
 func can_see(p: Player) -> bool:
 	if p == null or not p.alive or p.is_concealed() or in_respawn_grace(p):
+		return false
+	# 감방 안·광장 안(밖의 교도관에게)은 보이지 않는다: 창살 너머로 때리거나 쏘지 못한다.
+	if target_out_of_reach(p):
 		return false
 	var eye := global_position + Vector3.UP * eye_height
 	var point := p.get_chest_position()
@@ -204,8 +228,8 @@ func _perceive() -> void:
 	if corner_chaser:
 		_perceive_chaser(p)
 	# 숨은 뒤 한참 찾지 못하면 돌아간다(감시견은 냄새로 찾으니 예외, 모퉁이 추격자는 포기하지 않는다).
-	elif is_engaged() and target == p and not _sees_target and not is_sniffer() and player_hidden(p) \
-			and _lost_sight_time >= HIDE_GIVE_UP:
+	elif is_engaged() and target == p and not _sees_target and (not is_sniffer() or target_out_of_reach(p)) \
+			and player_hidden(p) and _lost_sight_time >= HIDE_GIVE_UP and not rushing:
 		_lose_target()
 		CombatFx.float_text(self, global_position + Vector3.UP * (eye_height + 0.5), "…어디 갔지?", Color(0.85, 0.85, 0.8))
 	_update_mark()
@@ -214,15 +238,25 @@ func _perceive() -> void:
 ## 모퉁이 추격자: 환기구·은신처(교도관이 못 들어가는 곳)에 한참 있으면 놓친다(진행이 막히지 않게).
 func _perceive_chaser(p: Player) -> void:
 	var k := PrisonLayout.kind_at(PrisonLayout.cell_at(Vector2(p.global_position.x, p.global_position.z)))
-	if k == "V" or k == "H":
+	if k == "V" or k == "H" or k == "c" or k == "S":
 		_vent_time += PERCEPTION_INTERVAL
 	else:
 		_vent_time = 0.0
 	if _vent_time >= VENT_GIVE_UP:
 		_vent_time = 0.0
 		corner_chaser = false
+		rushing = false
 		_lose_target()
-		CombatFx.float_text(self, global_position + Vector3.UP * (eye_height + 0.5), "…환기구로 빠졌군", Color(0.85, 0.85, 0.8))
+		CombatFx.float_text(self, global_position + Vector3.UP * (eye_height + 0.5),
+			"…감방에 숨었군" if k == "c" or k == "S" else "…환기구로 빠졌군", Color(0.85, 0.85, 0.8))
+
+
+## 정문 길 전원 추격으로 몰려온 교도관이 놓쳤으면(플레이어가 쓰러졌거나 숨었다) 보통 교도관으로 돌아간다.
+func _lose_target() -> void:
+	if rushing:
+		rushing = false
+		corner_chaser = false
+	super._lose_target()
 
 
 ## 모퉁이에서 튀어나온다: 곧바로 플레이어를 쫓아 달린다(멈칫하는 틈 없이).
@@ -251,6 +285,19 @@ func is_engaged() -> bool:
 	return super.is_engaged() and not is_tripped()
 
 
+## 교도관이 못 들어오는 곳(감방 안·정문 앞 광장)으로 가려 하면 그 문턱까지만 간다(대표가 부른 교도관은 광장 안에서 싸운다).
+func _move_toward(point: Vector3, speed: float, delta: float) -> void:
+	var at := Vector2(point.x, point.z)
+	if PrisonLayout.is_cell_room(PrisonLayout.cell_at(at)) or (not summoned and PrisonLayout.in_arena(at, 0.5)):
+		var step := PrisonLayout.keep_out_doorstep(at, Vector2(global_position.x, global_position.z))
+		point = Vector3(step.x, point.y, step.y)
+		if flat_distance_to(point) < 0.6:
+			_stop(delta)
+			_face_toward(Vector3(at.x, global_position.y, at.y), delta)
+			return
+	super._move_toward(point, speed, delta)
+
+
 ## 넘어진다(모퉁이 추격: 새 추격자가 튀어나오면 뒤에서 쫓던 교도관이 걸려 넘어진다).
 ## 한동안(TRIP_DOWN초) 못 일어나고 어그로가 풀린다. 일어난 뒤에도 TRIP_DAZE초는 보지도 듣지도 않고 돌아간다.
 func trip() -> void:
@@ -260,6 +307,7 @@ func trip() -> void:
 		_end_attack(false)
 	_release_token()
 	corner_chaser = false
+	rushing = false
 	target = null
 	_sees_target = false
 	_aggro_limit = INF
@@ -292,7 +340,7 @@ func releases_aggro_by_distance() -> bool:
 
 
 func display_label() -> String:
-	return super.display_label() + (" · 추격자" if corner_chaser else "")
+	return super.display_label() + (" · 추격자" if corner_chaser or rushing else "")
 
 
 func _try_start_attack() -> bool:
@@ -309,7 +357,7 @@ func _check_catch() -> void:
 	if flat_distance_to(target.global_position) > CATCH_RANGE or absf(target.global_position.y - global_position.y) > 1.6:
 		return
 	var k := PrisonLayout.kind_at(PrisonLayout.cell_at(Vector2(target.global_position.x, target.global_position.z)))
-	if k == "V" or k == "H":
+	if k == "V" or k == "H" or target_out_of_reach(target):
 		return
 	var w := _prison_world()
 	if w and w.has_method("on_player_caught"):
@@ -331,7 +379,7 @@ func _update_mark() -> void:
 		return
 	if is_engaged():
 		_mark.visible = true
-		_mark.text = "!!" if corner_chaser else "!"
+		_mark.text = "!!" if corner_chaser or rushing else "!"
 		_mark.modulate = Color(1.0, 0.2, 0.15)
 	elif awareness > 0.15 or state == State.INVESTIGATE:
 		_mark.visible = true
@@ -505,6 +553,18 @@ func muzzle_position() -> Vector3:
 	return global_position + Vector3.UP * 1.45 - global_basis.z * 0.9
 
 
+## 철문에 깔린다(사장님 말: "철문이 쾅 하고 닫혀 경비원들 다 죽고 아이템은 안나와"). 전리품·경험치 없이 쓰러진다.
+func crush() -> void:
+	if state == State.DEAD:
+		return
+	crushed = true
+	corner_chaser = false
+	rushing = false
+	target = null
+	CombatFx.float_text(self, global_position + Vector3.UP * (eye_height + 0.5), "으아악!", Color(1.0, 0.5, 0.35))
+	_die(null, Hurtbox.Zone.NORMAL)
+
+
 func _on_died() -> void:
 	super._on_died()
 	if _beam:
@@ -512,5 +572,5 @@ func _on_died() -> void:
 	if _lamp:
 		_lamp.visible = false
 	var w := _prison_world()
-	if w and w.has_method("on_guard_down"):
+	if w and w.has_method("on_guard_down") and not crushed:
 		w.call("on_guard_down", self)

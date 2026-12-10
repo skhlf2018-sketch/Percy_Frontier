@@ -212,7 +212,7 @@ func behind_point() -> Vector3:
 			if not PrisonLayout.is_floor(cc) or PrisonLayout.in_arena(a2, 1.0):
 				continue
 			var k := PrisonLayout.kind_at(cc)
-			if k == "V" or k == "H":
+			if k == "V" or k == "H" or PrisonLayout.is_cell_room(cc):
 				continue
 			# 몸 둘레(0.5m)까지 벽이 없어야 한다(벽 속에 생기지 않게).
 			var ok := _clear_between(Vector3(pp.x, 0.0, pp.z), at + dir * 0.5)

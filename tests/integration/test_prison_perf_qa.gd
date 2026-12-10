@@ -65,7 +65,7 @@ func test_print_prison_load() -> void:
 
 
 func _put_player_in_yard() -> void:
-	var c := PrisonLayout.cell_center(Vector2i(7, 10))
+	var c := PrisonLayout.cell_center(Vector2i(4, 10))
 	game.player.global_position = Vector3(c.x, 0.1, c.y)
 	game.player.reset_physics_interpolation()
 	game.player.stats.max_hp = 10000000.0

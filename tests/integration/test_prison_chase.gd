@@ -76,7 +76,7 @@ func _pursuer(at: Vector2) -> PrisonGuard:
 
 
 func test_corners_are_placed_on_routes() -> void:
-	assert_ge(PrisonLayout.CHASE_CORNERS.size(), 4, "모퉁이 추격 지점은 넷 이상")
+	assert_ge(PrisonLayout.CHASE_CORNERS.size(), 3, "모퉁이 추격 지점은 셋 이상(곧은 정문 길은 모퉁이 대신 전원 추격)")
 	var on_road := false
 	var reach := PrisonLayout.reachable_from(PrisonLayout.START)
 	for i in PrisonLayout.CHASE_CORNERS.size():
@@ -88,9 +88,8 @@ func test_corners_are_placed_on_routes() -> void:
 		var at := PrisonLayout.chase_point(i)
 		assert_true(PrisonLayout.is_floor(PrisonLayout.cell_at(Vector2(at.x, at.z))), "%s: 튀어나오는 자리는 바닥" % spec[0])
 		assert_false(PrisonLayout.kind_at(PrisonLayout.cell_at(Vector2(at.x, at.z))) in ["V", "H"], "교도관이 설 수 있는 곳")
-		if PrisonLayout.kind_at(exit) == "R":
-			on_road = true
-	assert_true(on_road, "정문 길 달리기 구간에도 모퉁이 추격이 있다")
+		on_road = on_road or PrisonLayout.kind_at(exit) == "R"
+	assert_false(on_road, "곧은 정문 길에는 모퉁이가 없다(들어서면 전원 추격, PrisonRush)")
 
 
 func test_burst_half_second_after_corner_and_trips_pursuers() -> void:
@@ -259,14 +258,14 @@ func test_chaser_vanishes_in_boss_room_and_gives_up_in_vent() -> void:
 	_put(game.player, PrisonLayout.cell_center(Vector2i(9, 18)))
 	_put(c, PrisonLayout.cell_center(Vector2i(7, 19)))
 	await wait_seconds(PrisonGuard.VENT_GIVE_UP + 0.6)
-	assert_false(c.corner_chaser, "환기구에 한참 있으면 추격이 끊긴다")
+	assert_true(not is_instance_valid(c) or not c.corner_chaser, "환기구에 한참 있으면 추격이 끊긴다(멀어지면 치운다)")
 	assert_false(pr.chase.is_active())
 	# 다시 쫓기다가 보스방에 들어가면 사라진다.
 	pr.alarm.raise(game.player.global_position, "시험")
-	await _pass_corner(3)
+	await _pass_corner(1)
 	await wait_seconds(0.65)
 	var c2 := pr.chase.chaser
-	assert_not_null(c2, "정문 길 굽이에서도 나온다")
+	assert_not_null(c2, "식당 → 마당 문에서도 나온다")
 	_put(game.player, PrisonLayout.arena_rect().get_center())
 	await wait_physics_frames(3)
 	assert_null(pr.chase.chaser, "보스방에 들어가면 추격자는 사라진다")
@@ -289,8 +288,8 @@ func test_alarm_calls_only_guards_near_the_spot() -> void:
 	await _start()
 	var pr := game.prison
 	_put(game.player, PrisonLayout.cell_center(Vector2i(1, 9)))
-	# 들킨 곳에서 30m(부른다) / 60m(안 부른다, 하지만 30m 교도관에게서는 30m)
-	var near := _idle_guard(PrisonLayout.cell_center(Vector2i(6, 9)))
+	# 들킨 곳에서 25m(부른다) / 84m(안 부른다, 불려 온 교도관이 또 울려도 번지지 않는다)
+	var near := _idle_guard(PrisonLayout.cell_center(Vector2i(4, 9)))
 	var far := _idle_guard(PrisonLayout.cell_center(Vector2i(11, 9)))
 	await wait_physics_frames(2)
 	pr.alarm.raise(game.player.global_position, "시험")

@@ -59,13 +59,17 @@ func test_boss_fight_runs_all_attacks_without_errors() -> void:
 		waited += 1
 	var p := game.player
 	var ar := pr.arena
-	var boss := ar.active_boss()
-	assert_not_null(boss)
 	p.stats.max_hp = 1000000.0
 	p.stats.hp = 1000000.0
 	var rc := PrisonLayout.arena_rect().get_center()
 	_put(p, rc + Vector2(0, 8), PI)
-	await wait_physics_frames(10)
+	# 처음엔 대표가 없다: 철문이 천천히 내려오다 쾅 닫힌 뒤 나타난다.
+	var wait_t := 0.0
+	while not ar.fighting and wait_t < WardenArena.CLOSE_TIME + WardenArena.BOSS_DELAY + 2.0:
+		await wait_physics_frames(6)
+		wait_t += 0.1
+	var boss := ar.active_boss()
+	assert_not_null(boss)
 	assert_true(ar.fighting, "싸움 시작")
 	var used := {}
 	var last_id := &""

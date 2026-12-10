@@ -394,10 +394,13 @@ static func build_melee(data: MeleeData, rarity: int = 0) -> Dictionary:
 			for i in 4:
 				_bbox(root, Vector3(0.02, 0.03, 0.014), Vector3(0.05, 0.35 + i * 0.2, 0), guard)
 			handle_r = 0.022
-		&"karambit":
+		&"karambit", &"kiramki":
 			# 카람빗(바로 쥐기): 새끼손가락을 끼운 고리가 주먹 아래에 걸리고, 새 발톱처럼 굽은 날이 주먹 위로 솟아
 			# 화면 가운데 쪽으로 휘어 내려온다. 고리를 축으로 칼만 돌릴 수 있게 "spin" 마디에 단다.
+			# 키람키(세비 보스 보상)는 같은 몸에 열쇠 머리·열쇠 이빨을 붙인 열쇠 카람빗이다.
 			var parts := _karambit(data, rarity)
+			if data.viewmodel_style == &"kiramki":
+				_key_parts(parts.knife, data, rarity)
 			root.add_child(parts.spin)
 			extra["spin"] = parts.spin
 			extra["rest_pos"] = KARAMBIT_REST_POS
@@ -504,6 +507,29 @@ static func _karambit(data: MeleeData, rarity: int) -> Dictionary:
 		for side: float in [-1.0, 1.0]:
 			_cyl(knife, 0.0031, 0.0012, Vector3(p.x, p.y, side * 0.0064), screw, Vector3(90, 0, 0))
 	return {"spin": spin, "knife": knife}
+
+
+## 키람키(열쇠 카람빗): 굽은 날 안쪽(오목한 날)에 열쇠 이빨, 손가락 고리 둘레에 열쇠 머리 테와 구멍 장식, 날 밑동에 열쇠 목 턱.
+static func _key_parts(knife: Node3D, data: MeleeData, _rarity: int) -> void:
+	var brass := _mat(data.body_color.lightened(0.12), 0.3, 0.95, Color.BLACK, 0.0, &"metal")
+	var dark := _mat(data.body_color.darkened(0.45), 0.4, 0.9, Color.BLACK, 0.0, &"metal")
+	# 열쇠 이빨: 날 오목한 쪽을 따라 크고 작은 네모 이빨
+	var sizes := [0.009, 0.006, 0.011, 0.007, 0.009]
+	for i in sizes.size():
+		var t := 0.16 + 0.11 * float(i)
+		var a := deg_to_rad(lerpf(0.0, 138.0, t))
+		var dir := Vector2(cos(a), sin(a))
+		var w := 0.025 * (1.0 + 0.08 * sin(t * PI * 0.8)) * (1.0 - pow(smoothstep(0.26, 1.0, t), 1.15))
+		var h: float = sizes[i]
+		var at := KARAMBIT_CURVE_CENTER + dir * (KARAMBIT_SPINE_R - w - h * 0.5 + 0.001)
+		_bbox(knife, Vector3(0.0055, h, 0.0032), Vector3(at.x, at.y, 0.0), brass, Vector3(0, 0, rad_to_deg(a) - 90.0), 0.0006)
+	# 열쇠 머리: 고리 바깥 테 위 두 귀와 가운데 장식 구멍 테
+	for s: float in [-1.0, 1.0]:
+		var ear := KARAMBIT_RING + Vector2(s * 0.0205, 0.004)
+		_bbox(knife, Vector3(0.007, 0.011, 0.0066), Vector3(ear.x, ear.y, 0.0), brass, Vector3(0, 0, s * 20.0), 0.0015)
+	_cyl(knife, 0.0042, 0.0072, Vector3(KARAMBIT_RING.x, KARAMBIT_RING.y - 0.0205, 0.0), dark, Vector3(90, 0, 0))
+	# 열쇠 목 턱(날 밑동)
+	_bbox(knife, Vector3(0.016, 0.0045, 0.0068), Vector3(-0.004, 0.061, 0.0), brass, Vector3.ZERO, 0.001)
 
 
 ## 카람빗 메시(한 번만 만든다): 날, 손잡이 판, 판 사이의 금속 라이너, 손가락 고리.

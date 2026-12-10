@@ -117,6 +117,9 @@ var alive: bool = true
 var input_enabled: bool = true
 ## 이야기 연출(식시티 유령 연출 등) 동안 조작을 막고 다치지 않게 한다(GochuGhostFall).
 var story_lock: bool = false
+## 체력이 0이 될 피해를 받기 직전에 부른다(attacker: 때린 적, 지속 피해면 null). true를 돌려주면 그 피해를 받지 않는다(죽지 않는다).
+## 세비(7지역)에서 교도관에게 쓰러질 뻔하면 죽지 않고 붙잡혀 감방으로 끌려가는 데 쓴다(PrisonWorld).
+var death_rescue: Callable = Callable()
 var crouching: bool = false
 var sprinting: bool = false
 var interaction_target: Interactable = null
@@ -1208,6 +1211,8 @@ func receive_enemy_attack(info: DamageInfo) -> Dictionary:
 		for t in buildup:
 			halved[t] = buildup[t] * 0.5
 		buildup = halved
+	if _rescued_from(amount, attacker):
+		return result
 	var lost := stats.take_damage(amount)
 	result.damage = lost
 	for t in status.apply_buildup(buildup):
@@ -1240,6 +1245,8 @@ func receive_area_damage(info: DamageInfo) -> void:
 	if _try_parry(info):
 		return
 	var amount := info.amount * float(Settings.difficulty_params().damage_taken)
+	if _rescued_from(amount, info.attacker):
+		return
 	var lost := stats.take_damage(amount)
 	for t in status.apply_buildup(info.status_buildup):
 		_on_player_status_triggered(t)
@@ -1254,7 +1261,16 @@ func _take_raw_damage(amount: float) -> void:
 	# 이야기 연출 중(story_lock)에는 불·독·출혈 같은 지속 피해로도 다치지 않는다(식시티 유령 연출 중에 불타 죽던 것을 막는다).
 	if amount <= 0.0 or story_lock:
 		return
+	if _rescued_from(amount, null):
+		return
 	stats.take_damage(amount)
+
+
+## 이 피해로 쓰러질 참이면 death_rescue에게 묻는다(살렸으면 true: 피해를 받지 않는다).
+func _rescued_from(amount: float, attacker: Node) -> bool:
+	if not death_rescue.is_valid() or amount < stats.hp + stats.shield:
+		return false
+	return bool(death_rescue.call(attacker))
 
 
 ## 공격·회피·스킬 같은 행동을 할 때 출혈 추가 피해를 받는다(기획서 §8.6).
