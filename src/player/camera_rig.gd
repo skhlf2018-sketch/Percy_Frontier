@@ -12,6 +12,8 @@ var trauma: float = 0.0
 ## 0 정지 ~ 1 최고 속도. 플레이어가 매 프레임 넣는다.
 var bob_speed: float = 0.0
 var bob_active: bool = false
+## 1인칭 몸의 걸음 위상(0~1, 두 걸음). 0 이상이면 걷기 흔들림을 발 디딤에 맞춘다(디딘 직후 살짝 내려앉는다). -1이면 예전대로.
+var gait_phase: float = -1.0
 
 var _noise := FastNoiseLite.new()
 var _time: float = 0.0
@@ -66,9 +68,15 @@ func _process(delta: float) -> void:
 	rot += _gun_kick
 	var pos := Vector3.ZERO
 	if bool(Settings.get_value(&"head_bob")) and bob_active and bob_speed > 0.05:
-		_bob_phase += delta * lerpf(7.0, 11.0, bob_speed)
-		pos.x = cos(_bob_phase) * BOB_AMPLITUDE.x * bob_speed
-		pos.y = absf(sin(_bob_phase)) * BOB_AMPLITUDE.y * bob_speed
+		if gait_phase >= 0.0:
+			# 발을 디딘 직후(위상 0.08, 0.58) 가장 낮고, 디딘 발 쪽으로 조금 기운다. 「화면 흔들림」 세기를 함께 따른다.
+			var k := bob_speed * clampf(_shake_scale(), 0.0, 1.0)
+			pos.x = cos(gait_phase * TAU) * BOB_AMPLITUDE.x * k
+			pos.y = (0.5 - 0.5 * cos((gait_phase - 0.08) * TAU * 2.0)) * BOB_AMPLITUDE.y * k
+		else:
+			_bob_phase += delta * lerpf(7.0, 11.0, bob_speed)
+			pos.x = cos(_bob_phase) * BOB_AMPLITUDE.x * bob_speed
+			pos.y = absf(sin(_bob_phase)) * BOB_AMPLITUDE.y * bob_speed
 	_land = lerpf(_land, 0.0, 1.0 - exp(-8.0 * delta))
 	pos.y -= _land
 	rotation_degrees = rot

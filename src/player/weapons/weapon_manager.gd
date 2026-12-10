@@ -165,6 +165,14 @@ var _sway := Vector2.ZERO
 var _anim_time: float = 0.0
 ## 스킬 「패리」 받아치기 자세의 정도(0~1). 자세가 열리면 빠르게 오르고 닫히면 천천히 내려온다.
 var _parry_pose: float = 0.0
+## 달리기 자세의 정도(0~1): 총은 가슴 앞에 비스듬히 들고, 근접 무기는 팔을 앞뒤로 힘차게 흔든다.
+## 걷는 동안은 조금만 흔든다(_walk_pose). 보이는 것만 바꾼다.
+var run_pose: float = 0.0
+var _walk_pose: float = 0.0
+## 한 손 근접 무기로 달릴 때 화면 왼쪽 아래에서 앞뒤로 흔들리는 빈 왼손(주먹)
+var _free_hand: Node3D
+## 손 모델을 만들 때의 외형(외형이 바뀌면 손·소매 색을 다시 만든다)
+var _view_look: String = ""
 
 
 func setup(p: Player) -> void:
@@ -201,8 +209,13 @@ func load_loadout() -> void:
 		st.capacity = it.mag_capacity()
 		st.mag = mini(st.mag, st.capacity)
 	var keep := {primary.id: primary_item.rarity, secondary.id: secondary_item.rarity, melee.id: melee_item.rarity}
+	var look := str(GameState.appearance.get("outfit", 0)) + "_" + str(GameState.appearance.get("accent", 0))
+	var look_changed := look != _view_look
+	_view_look = look
+	if look_changed:
+		_build_free_hand()
 	for key in _views.keys():
-		if not keep.has(key) or int(_view_rarity.get(key, -1)) != int(keep[key]):
+		if look_changed or not keep.has(key) or int(_view_rarity.get(key, -1)) != int(keep[key]):
 			_views[key].root.queue_free()
 			_views.erase(key)
 	for it: WeaponItem in [primary_item, secondary_item]:
@@ -1303,6 +1316,7 @@ func _process(delta: float) -> void:
 		return
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-12.0 * delta))
 	_sway = _sway.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
+	_update_run_pose(delta)
 	var pos := HIP_POSITION
 	var rot := Vector3.ZERO
 	# 총기: 지향 자세 → 정조준 자세(모델의 조준기 소켓에서 계산)를 섞은 바탕 자세. pos·rot는 그 위에 얹는 움직임이다.
@@ -1330,6 +1344,9 @@ func _process(delta: float) -> void:
 		var mview: Dictionary = _views.get(melee.id, {})
 		pos = mview.get("rest_pos", MELEE_POSITION)
 		rot = mview.get("rest_rot", MELEE_REST_ROT)
+		var melee_run := _run_offset(false)
+		pos += melee_run[0] as Vector3
+		rot += melee_run[1] as Vector3
 		if _inspect_left > 0.0:
 			# 살펴보기: 화면 가운데 쪽으로 조금 들어 날 옆면을 보인다(카람빗은 고리로 돌린다).
 			var ins := sin((1.0 - _inspect_left / INSPECT_TIME) * PI)
@@ -1377,9 +1394,6 @@ func _process(delta: float) -> void:
 		pos += ADS_RAISE_DIP * raise
 		rot += Vector3(ADS_RAISE_PITCH, 0.0, ADS_RAISE_ROLL) * raise
 		aim_w = ads_blend
-		if player.sprinting:
-			pos += Vector3(-0.05, -0.05, 0.03)
-			rot += Vector3(-12.0, 28.0, 8.0)
 		if gun.reloading:
 			var p := gun.reload_progress()
 			var dip := sin(p * PI)
@@ -1387,11 +1401,15 @@ func _process(delta: float) -> void:
 			rot += Vector3(-15.0 * dip, 0.0, 25.0 * dip)
 		if gun.overheated:
 			rot += Vector3(-10.0, 0.0, 10.0)
+		var gun_run := _run_offset(true)
+		pos += gun_run[0] as Vector3
+		rot += gun_run[1] as Vector3
 		var scope := scope_amount()
 		if scope > 0.0:
 			# 조준경에 눈을 대면 조준경 화면이 덮이고, 모델은 그 사이 화면 밖으로 내려 둔다.
 			base = base.interpolate_with(Transform3D(Basis.IDENTITY, SCOPED_POSITION), smoothstep(0.4, 1.0, scope))
 	# 패리(받아치기 자세): 들고 있는 무기를 비스듬히 앞으로 홱 들어 공격을 쳐 내는 몸짓.
+	_update_free_hand(delta)
 	var parrying := player.is_parrying()
 	_parry_pose = move_toward(_parry_pose, 1.0 if parrying else 0.0, delta * (16.0 if parrying else 3.5))
 	if _parry_pose > 0.0:
@@ -1559,6 +1577,14 @@ func _animate_twin(delta: float) -> void:
 		l_rot += Vector3(-6.0, 75.0, -8.0) * ins
 		r_pos += Vector3(-0.03, 0.04, 0.0) * ins
 		l_pos += Vector3(0.03, 0.04, 0.0) * ins
+	# 달리기: 두 손을 번갈아 앞뒤로 힘차게 흔든다(오른손이 앞일 때 왼손은 뒤).
+	if run_pose > 0.0 or _walk_pose > 0.0:
+		var arm := _arm_swing()
+		var amp := run_pose + _walk_pose * 0.3
+		r_pos += Vector3(-0.015 * arm, 0.05 * arm - 0.04 * run_pose, -0.11 * arm) * amp
+		r_rot += Vector3(28.0 * arm - 14.0 * run_pose, 0.0, 6.0 * arm) * amp
+		l_pos += Vector3(0.015 * arm, -0.05 * arm - 0.04 * run_pose, 0.11 * arm) * amp
+		l_rot += Vector3(-28.0 * arm - 14.0 * run_pose, 0.0, 6.0 * arm) * amp
 	var swing_right := _combo % 2 == 1
 	match _melee_phase:
 		MeleePhase.CHARGING:
@@ -1603,3 +1629,91 @@ func _animate_twin(delta: float) -> void:
 	var k := 1.0 - exp(-26.0 * delta)
 	right.transform = right.transform.interpolate_with(Transform3D(Basis.from_euler(r_rot * (PI / 180.0)), r_pos), k)
 	left.transform = left.transform.interpolate_with(Transform3D(Basis.from_euler(l_rot * (PI / 180.0)), l_pos), k)
+
+
+# --- 달리기 자세(보이는 것만) ---
+
+## 달리기·걷기 자세의 정도를 갱신한다. 공격·방어·기술·살펴보기·꺼내기 중에는 풀린다.
+func _update_run_pose(delta: float) -> void:
+	var on_ground := player.is_on_floor() and player.move_ratio() > 0.12
+	var free := _melee_phase == MeleePhase.NONE and _technique == Technique.NONE and _quick_left <= 0.0 \
+		and not is_blocking() and _inspect_left <= 0.0 and _equip_left <= 0.0 and ads_blend < 0.05 \
+		and not player.is_busy_healing() and not player.is_parrying()
+	var running := free and on_ground and player.sprinting
+	var walking := free and on_ground and not player.sprinting
+	run_pose = move_toward(run_pose, 1.0 if running else 0.0, delta * (5.0 if running else 6.0))
+	_walk_pose = move_toward(_walk_pose, 1.0 if walking else 0.0, delta * 4.0)
+
+
+## 오른팔이 앞으로 나간 정도(-1 뒤 ~ 1 앞). 왼발을 디딜 때(걸음 위상 0.5) 오른팔이 가장 앞이다.
+func _arm_swing() -> float:
+	var ph := player.fp_body.gait_phase if player.fp_body else _anim_time * 1.3
+	return -cos(ph * TAU)
+
+
+## 걸음에 맞춰 위아래로 튀는 양(-1 ~ 1, 한 주기에 두 번). 발을 디딘 직후 가장 낮다.
+func _arm_bounce() -> float:
+	var ph := player.fp_body.gait_phase if player.fp_body else _anim_time * 1.3
+	return cos((ph - 0.08) * TAU * 2.0)
+
+
+## 달리기 자세로 더할 [위치, 회전(도)].
+## 총: 가슴 앞에 비스듬히(총구는 왼쪽 위) 끌어안고 걸음마다 튄다. 한 손 근접 무기: 주먹을 앞뒤로 힘차게 흔든다.
+func _run_offset(is_gun: bool) -> Array:
+	var arm := _arm_swing()
+	var bounce := _arm_bounce()
+	var r := run_pose
+	var wk := _walk_pose * (1.0 - ads_blend)
+	var pos := Vector3.ZERO
+	var rot := Vector3.ZERO
+	if is_gun:
+		var pistol := current_gun() != null and current_gun().data.viewmodel_style == &"pistol"
+		if pistol:
+			pos += Vector3(-0.03, -0.08, 0.05) * r + Vector3(0.0, 0.03 * arm, -0.06 * arm) * r
+			rot += Vector3(-22.0 + 14.0 * arm, 18.0, 10.0) * r
+		else:
+			pos += Vector3(-0.12, -0.075, 0.07) * r + Vector3(0.018 * arm, -0.016 * bounce, 0.012 * arm) * r
+			rot += Vector3(14.0, 36.0, 30.0) * r + Vector3(3.0 * bounce, 2.5 * arm, 5.0 * arm) * r
+		pos += Vector3(0.006 * arm, -0.006 * bounce, 0.0) * wk
+		rot += Vector3(0.8 * bounce, 0.8 * arm, 1.2 * arm) * wk
+	else:
+		# 오른손(무기 든 손): 앞으로 나갈 때 높이 들고 손목을 세운다.
+		pos += Vector3(0.0, -0.035, 0.04) * r + Vector3(-0.02 * arm, 0.05 * arm - 0.012 * bounce, -0.12 * arm) * r
+		rot += Vector3(-10.0, 0.0, -6.0) * r + Vector3(26.0 * arm, 4.0 * arm, -6.0 * arm) * r
+		pos += Vector3(-0.006 * arm, -0.006 * bounce, -0.02 * arm) * wk
+		rot += Vector3(4.0 * arm, 0.0, 0.0) * wk
+	return [pos, rot]
+
+
+## 빈 왼손(주먹과 소매). 손 모델을 거울로 뒤집어 왼손으로 쓴다.
+func _build_free_hand() -> void:
+	if _free_hand:
+		_free_hand.queue_free()
+	_free_hand = Node3D.new()
+	_free_hand.name = "FreeHand"
+	add_child(_free_hand)
+	var cols := ViewmodelFactory.hand_colors()
+	var hand := ViewmodelFactory.attach_hand(_free_hand,
+		HandModel.grip(0.006, cols[0], cols[1], ViewmodelFactory.RIGHT_SLEEVE, false), Vector3.ZERO, Vector3.ZERO)
+	hand.scale = Vector3(-1.0, 1.0, 1.0)
+	_free_hand.visible = false
+
+
+## 한 손 근접 무기로 달릴 때만 빈 왼손이 화면 왼쪽 아래에서 오른손과 엇갈려 앞뒤로 흔들린다.
+func _update_free_hand(_delta: float) -> void:
+	if _free_hand == null:
+		return
+	var single := current_slot == Slot.MELEE and not melee.dual and _quick_left <= 0.0
+	var amount := run_pose if single else 0.0
+	_free_hand.visible = amount > 0.02
+	if not _free_hand.visible:
+		return
+	var arm := -_arm_swing()
+	var bounce := _arm_bounce()
+	# 뒤(화면 밖 아래) → 앞(화면 왼쪽 아래 안). 주먹 등이 앞을 보도록 세운다.
+	var fwd := smoothstep(-0.6, 1.0, arm)
+	var p := Vector3(-0.3, -0.62, -0.26).lerp(Vector3(-0.17, -0.27, -0.42), fwd)
+	p.y += -0.012 * bounce
+	p.y -= (1.0 - amount) * 0.4
+	var r := Vector3(lerpf(-20.0, 40.0, fwd), lerpf(-10.0, 20.0, fwd), lerpf(-35.0, -10.0, fwd))
+	_free_hand.transform = Transform3D(Basis.from_euler(r * (PI / 180.0)), p)

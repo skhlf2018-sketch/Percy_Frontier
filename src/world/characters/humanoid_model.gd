@@ -106,16 +106,32 @@ func rebuild() -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
-	var idx: Array[int] = [_get_idx("build", 3), _get_idx("skin", SKIN_TONES.size()), _get_idx("hair_style", HAIR_STYLES.size()),
-		_get_idx("hair_color", HAIR_COLORS.size()), _get_idx("outfit", OUTFIT_COLORS.size()),
-		_get_idx("accent", ACCENT_COLORS.size()), _get_idx("gear", GEAR_NAMES.size())]
+	_rig = template_for(appearance).instantiate()
+	add_child(_rig)
+
+
+## 외형의 모델(뼈대·피부 메시). 같은 외형은 한 번만 만든다. 1인칭 몸(FirstPersonBody)이 그림자용으로도 쓴다.
+static func template_for(look: Dictionary) -> RigTemplate:
+	var idx: Array[int] = [_idx_of(look, "build", 3), _idx_of(look, "skin", SKIN_TONES.size()),
+		_idx_of(look, "hair_style", HAIR_STYLES.size()), _idx_of(look, "hair_color", HAIR_COLORS.size()),
+		_idx_of(look, "outfit", OUTFIT_COLORS.size()), _idx_of(look, "accent", ACCENT_COLORS.size()),
+		_idx_of(look, "gear", GEAR_NAMES.size())]
 	var key := "%d_%d_%d_%d_%d_%d_%d" % idx
 	var t: RigTemplate = _templates.get(key)
 	if t == null:
 		t = _make_template(idx[0], idx[1], idx[2], idx[3], idx[4], idx[5], idx[6])
 		_templates[key] = t
-	_rig = t.instantiate()
-	add_child(_rig)
+	return t
+
+
+static func _idx_of(look: Dictionary, key: String, count: int) -> int:
+	return clampi(int(look.get(key, 0)), 0, count - 1)
+
+
+## 체형의 너비 배율(표준·호리호리·다부진)
+static func build_width(build: int) -> float:
+	var widths: Array[float] = [1.0, 0.88, 1.16]
+	return widths[clampi(build, 0, 2)]
 
 
 # --- 모델 만들기 ---

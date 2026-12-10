@@ -69,6 +69,8 @@ const DEFAULTS := {
 	&"camera_shake": 1.0,
 	&"muzzle_flash": 1.0,
 	&"head_bob": true,
+	## 1인칭에서 아래를 보면 내 몸(가슴·다리·발)이 보이고 땅에 그림자가 진다(FirstPersonBody).
+	&"fp_body": true,
 	&"damage_numbers": true,
 	## 적이 맞으면 빨간 홀로그램 정육면체 조각이 튀어나와 떨어지다 사라진다(HoloShards).
 	&"hit_shards": true,

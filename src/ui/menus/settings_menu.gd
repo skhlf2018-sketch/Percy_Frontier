@@ -88,6 +88,8 @@ func _build_display() -> void:
 	_slider(t, &"camera_shake", "화면 흔들림", 0.0, 1.0, 0.05, _percent)
 	_slider(t, &"muzzle_flash", "총구 섬광", 0.0, 1.0, 0.05, _percent)
 	_toggle(t, &"head_bob", "걷기 흔들림(헤드밥)")
+	_toggle(t, &"fp_body", "1인칭 몸 보이기")
+	_note(t, "1인칭 몸 보이기: 아래를 내려다보면 내 가슴·다리·발이 보이고, 걷고 달리는 데 맞춰 움직입니다. 땅에 내 그림자도 집니다.")
 	_toggle(t, &"damage_numbers", "피해 수치 표시")
 	_toggle(t, &"hit_shards", "타격 조각 효과")
 	_note(t, "타격 조각 효과: 적을 맞히면 빨간 홀로그램 정육면체 조각이 튀어나와 떨어지다가 사라집니다. 내가 맞을 때도 화면 가장자리에 조각이 조금 스칩니다.")

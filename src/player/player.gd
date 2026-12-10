@@ -102,6 +102,8 @@ const VOID_FRAMES := 20
 @onready var weapons: WeaponManager = $Head/CameraRig/Camera3D/WeaponManager
 @onready var skills: SkillCaster = $SkillCaster
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
+## 1인칭 몸(아래를 보면 보이는 가슴·다리·발, 땅에 지는 그림자). 보이는 것만 맡는다.
+var fp_body: FirstPersonBody
 
 var stats := PlayerStats.new()
 var status := StatusEffects.new()
@@ -211,6 +213,9 @@ func _ready() -> void:
 	status.dot_ticked.connect(_on_status_dot)
 	weapons.setup(self)
 	skills.setup(self)
+	fp_body = FirstPersonBody.new()
+	add_child(fp_body)
+	fp_body.setup(self)
 	yaw = global_rotation.y
 	_update_head()
 	GameState.progress.stats_changed.connect(_apply_progress)
@@ -392,6 +397,16 @@ func has_defeated_boss(boss_id: StringName) -> bool:
 ## 드롭·처치 기록의 주인 id. 지금은 싱글플레이라 캐릭터 하나뿐이다(멀티플레이가 되면 접속한 플레이어마다 다른 id).
 func loot_owner_id() -> StringName:
 	return &"local"
+
+
+## 지금 눈높이(발밑 기준, 웅크리면 낮아진다). 1인칭 몸이 목 자리를 맞추는 데 쓴다.
+func eye_height() -> float:
+	return _eye_height
+
+
+## 난간을 넘는 중인지
+func is_mantling() -> bool:
+	return _mantling
 
 
 func move_ratio() -> float:

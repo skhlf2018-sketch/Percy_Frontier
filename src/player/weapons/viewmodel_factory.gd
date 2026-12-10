@@ -71,7 +71,16 @@ static func _accent(color: Color, rarity: int, roughness: float, metallic: float
 	return _mat(color.lerp(rc, 0.7), roughness * 0.8, metallic, rc, 0.35 + 0.15 * rarity, surface)
 
 
-## 장갑·소매 색(캐릭터 외형을 따른다)
+## 장갑·소매 색(캐릭터 외형을 따른다). 무기 관리자의 빈 왼손도 쓴다.
+static func hand_colors() -> Array[Color]:
+	return _hand_colors()
+
+
+## 손(장갑·소매 메시)을 1인칭 재질로 root에 붙인다(무기 관리자의 빈 왼손).
+static func attach_hand(root: Node3D, parts: Dictionary, pos: Vector3, rot_deg: Vector3) -> Node3D:
+	return _hand(root, parts, pos, rot_deg)
+
+
 static func _hand_colors() -> Array[Color]:
 	var look: Dictionary = GameState.appearance
 	var sleeve: Color = HumanoidModel.OUTFIT_COLORS[clampi(int(look.get("outfit", 0)), 0, HumanoidModel.OUTFIT_COLORS.size() - 1)]

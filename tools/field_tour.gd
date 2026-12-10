@@ -144,6 +144,9 @@ func _run() -> void:
 	if only == "wide" or only.begins_with("wide:"):
 		await _wide_shots()
 		return
+	if only == "body" or only.begins_with("body:"):
+		await preload("res://tools/body_tour.gd").run(self)
+		return
 	var t := game.field.landmarks.spots["new_game"] as Transform3D
 	var start := Vector2(t.origin.x, t.origin.z)
 	await _view("01_start_morning", start, FieldLayout.DROP_SITE + Vector2(-2, -4), 8.5, -4.0)
