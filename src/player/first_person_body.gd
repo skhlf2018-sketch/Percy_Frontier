@@ -23,7 +23,11 @@ const K := CreatureMaterials.Kind
 ## 목 밑동(neck 뼈)이 눈보다 이만큼 아래에 온다(m).
 const NECK_BELOW_EYE := 0.14
 ## 목 밑동이 눈보다 이만큼 뒤에 온다: [정면을 볼 때, 끝까지 아래를 볼 때](m)
-const NECK_BEHIND := Vector2(0.06, 0.19)
+## 아래를 볼수록 몸을 뒤로 물려 카메라가 가슴 앞에 오게 한다(언리얼 1인칭 틀처럼: 가슴 조금 + 허리띠 + 두 다리 + 두 발).
+const NECK_BEHIND := Vector2(0.07, 0.25)
+## 카메라에 아주 가까운 몸(가슴 윗부분, 웅크릴 때 올라오는 무릎)은 점무늬로 스르르 지운다: [보이기 시작, 다 보임](m).
+## 카메라가 머리 속에 있어 가슴이 화면 아래를 덮던 것을 막는다(그림자는 그대로 진다).
+const NEAR_FADE := Vector2(0.3, 0.44)
 ## 발목이 발바닥보다 이만큼 높다(m)
 const ANKLE_HEIGHT := 0.095
 ## 걸음 한 주기(두 걸음)의 길이: 속도(m/s)에 따라 STRIDE_BASE + 속도 × STRIDE_PER_SPEED, 이 범위 안
@@ -37,6 +41,8 @@ const RENDER_LAYER := 1 << 19
 
 ## 외형+세부 단계 → {"visible": RigTemplate, "shadow": ArrayMesh, "skin": Skin}
 static var _cache: Dictionary = {}
+## 원래 재질 → 가까운 곳을 지우는 재질
+static var _near_materials: Dictionary = {}
 
 var player: Player
 var skeleton: Skeleton3D
@@ -142,6 +148,8 @@ func rebuild() -> void:
 		skeleton.set_bone_rest(i, Transform3D(Basis(), local))
 	skeleton.reset_bone_poses()
 	body_mesh.mesh = vis.mesh
+	for i in vis.mesh.get_surface_count():
+		body_mesh.set_surface_override_material(i, near_fade_material(vis.mesh.surface_get_material(i)))
 	body_mesh.skin = vis.skin
 	body_mesh.skeleton = NodePath("..")
 	body_mesh.custom_aabb = vis.custom_aabb
@@ -169,6 +177,21 @@ static func parts_for(look: Dictionary, lod: int) -> Dictionary:
 
 static func clear_cache() -> void:
 	_cache.clear()
+	_near_materials.clear()
+
+
+## 카메라 가까이(NEAR_FADE)에서 점무늬로 지워지는 재질(같은 재질은 한 번만 만든다)
+static func near_fade_material(m: Material) -> Material:
+	if m == null or not (m is BaseMaterial3D):
+		return m
+	if _near_materials.has(m):
+		return _near_materials[m]
+	var d := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+	d.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	d.distance_fade_min_distance = NEAR_FADE.x
+	d.distance_fade_max_distance = NEAR_FADE.y
+	_near_materials[m] = d
+	return d
 
 
 ## 캐릭터 모델에서 머리·목·팔·손에 붙은 면만 떼어 낸다(그림자로만 쓴다).
@@ -304,6 +327,8 @@ func _pose(delta: float) -> void:
 	_pelvis_yaw = lerpf(_pelvis_yaw, clampf(folded * 0.55, -0.75, 0.75) * move_blend, 1.0 - exp(-8.0 * delta))
 	var backward := clampf(-_dir.y, 0.0, 1.0) * move_blend
 	var lean := deg_to_rad(4.0 * move_blend + 9.0 * run - 4.0 * backward + 24.0 * crouch - 14.0 * _slide_blend)
+	# 아래를 볼 때는 덜 숙인다(숙일수록 골반이 뒤로 빠져 다리가 화면 밖으로 밀린다).
+	lean *= 1.0 - 0.45 * down
 	var breath := sin(_time * 1.7) * (1.0 - move_blend * 0.6)
 	var step := sin(gait_phase * TAU)
 	var g_root := Basis(Vector3.UP, _pelvis_yaw) * Basis(Vector3.RIGHT, lean * 0.6) \
@@ -350,7 +375,8 @@ func _pose(delta: float) -> void:
 
 
 ## 한 다리: 발 목표를 정하고 두 뼈 IK로 허벅지·정강이·발·발가락을 돌린다.
-func _leg(side: StringName, g_root: Basis, root_pos: Vector3, dir3: Vector3, _down: float, _delta: float) -> void:
+func _leg(side: StringName, g_root: Basis, root_pos: Vector3, dir3: Vector3, look_down: float, _delta: float) -> void:
+	var down := clampf(look_down, 0.0, 1.0)
 	var s := String(side)
 	var upper := StringName("leg_upper_" + s)
 	var lower := StringName("leg_lower_" + s)
@@ -367,9 +393,11 @@ func _leg(side: StringName, g_root: Basis, root_pos: Vector3, dir3: Vector3, _do
 	var crouch := clampf(crouch_blend, 0.0, 1.0)
 	var run := run_blend * move_blend
 	var pelvis := Basis(Vector3.UP, _pelvis_yaw)
-	var spread := 0.105 * _width + 0.05 * crouch
-	var base := Vector3(root_pos.x, 0.0, root_pos.z) + pelvis * Vector3(lateral * spread, 0.0, 0.04 - 0.06 * crouch)
-	var foot_yaw := _pelvis_yaw * 0.8 + lateral * deg_to_rad(7.0 + 10.0 * crouch)
+	# 두 발 사이를 조금 벌리고(내려다볼 때 다리 사이 틈이 보이게) 발을 골반보다 조금 앞에 둔다.
+	var spread := 0.118 * _width + 0.1 * crouch
+	# 아래를 볼수록 발을 조금 더 앞에 둔다(실제로 발을 내려다볼 때 고개와 함께 몸이 앞으로 기우는 만큼).
+	var base := Vector3(root_pos.x, 0.0, root_pos.z) + pelvis * Vector3(lateral * spread, 0.0, 0.08 + 0.1 * down - 0.07 * crouch)
+	var foot_yaw := _pelvis_yaw * 0.8 + lateral * deg_to_rad(7.0 + 16.0 * crouch)
 	# 서 있기: 발을 어깨너비로 디디고 몸무게를 조금씩 옮긴다.
 	var idle := base + Vector3(0.0, ANKLE_HEIGHT, 0.0)
 	# 걷기·달리기
@@ -393,7 +421,11 @@ func _leg(side: StringName, g_root: Basis, root_pos: Vector3, dir3: Vector3, _do
 		# 달리기는 뒤꿈치를 엉덩이 쪽으로 차올린다(처음에 높게).
 		var h := lerpf(0.11, 0.34, run) * (1.0 - crouch * 0.5)
 		lift = sin(pow(t, lerpf(1.0, 0.65, run)) * PI) * h
+		# 달리기: 발이 앞으로 나올 때 무릎을 높이 끌어올린다.
+		lift += run * 0.07 * sin(clampf((t - 0.3) / 0.7, 0.0, 1.0) * PI)
 		pitch = lerpf(deg_to_rad(lerpf(30.0, 50.0, run)), deg_to_rad(-12.0), smoothstep(0.0, 0.9, t))
+	# 달릴 때는 걸음 전체를 앞으로 당겨 발이 몸 앞으로 쭉 뻗어 나오게 한다(내려다보면 번갈아 앞으로 나오는 다리).
+	along += travel * 0.16 * run
 	along = minf(along, _wall_limit)
 	var gait := base + dir3 * along + Vector3(0.0, ANKLE_HEIGHT + lift, 0.0)
 	# 발끝으로 서면 발목이 올라간다.
@@ -432,7 +464,8 @@ func _leg(side: StringName, g_root: Basis, root_pos: Vector3, dir3: Vector3, _do
 	var dist := clampf(d.length(), 0.08, (l1 + l2) * 0.998)
 	var dn := d.normalized() if d.length_squared() > 1e-6 else Vector3.DOWN
 	var foot_pos := hip + dn * dist
-	var pole := pelvis * Vector3(lateral * (0.12 + 0.35 * crouch), 0.0, 1.0)
+	# 웅크리면 무릎을 바깥으로 벌린다(두 무릎 사이로 발과 땅이 보이게, 원통 두 개가 나란히 솟아 보이지 않게).
+	var pole := pelvis * Vector3(lateral * (0.12 + 0.75 * crouch), 0.0, 1.0)
 	pole = (pole - dn * pole.dot(dn)).normalized()
 	var a := (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
 	var h2 := sqrt(maxf(l1 * l1 - a * a, 0.0))

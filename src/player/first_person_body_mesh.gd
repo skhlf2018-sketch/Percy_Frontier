@@ -14,7 +14,14 @@ extends RefCounted
 
 const K := CreatureMaterials.Kind
 const SOLE := Color(0.09, 0.085, 0.08)
-const LACE := Color(0.3, 0.24, 0.18)
+## 밑창 둘레(웰트): 장화 가죽보다 밝은 회갈색 띠라 위에서 봐도 발의 윤곽이 또렷하다.
+const WELT := Color(0.36, 0.31, 0.25)
+## 끈: 짙은 장화 위에서 읽히도록 밝은 황갈색
+const LACE := Color(0.62, 0.5, 0.33)
+## 바지: 외투(외형 색)와 확실히 갈리는 돌빛 회색 작업 바지(외투 색을 조금만 섞는다)
+const PANTS := Color(0.3, 0.29, 0.265)
+## 무릎 보호대: 거의 검은 단단한 고무
+const KNEE_PAD := Color(0.1, 0.1, 0.105)
 
 ## 몸통 단면 제어점: [높이, 너비 반지름(체형 배율 곱함), 앞뒤 반지름, 앞뒤 중심, 뼈]
 const TORSO := [
@@ -48,7 +55,9 @@ static func build(full: RigTemplate, look: Dictionary, lod: int) -> RigTemplate:
 		b.bone(StringName("skirt_" + sn), &"root", Vector3(hp.x * 0.9, 1.0, 0.0))
 	var coat := outfit
 	var coat_dark := outfit.darkened(0.22)
-	var pants := outfit.darkened(0.5).lerp(Color(0.2, 0.18, 0.16), 0.35)
+	var pants := PANTS.lerp(outfit.darkened(0.45), 0.16)
+	# 모든 면에 주변광 가림(AO) 느낌: 아래를 보는 면, 가랑이·허리띠 밑, 무릎 뒤가 어둡다.
+	b.pattern = _ambient_occlusion
 	_torso(b, w, coat, coat_dark, sides + 6, sub)
 	_chest_details(b, w, coat, coat_dark, accent, sides, lod)
 	_belt(b, w, coat_dark, accent, sides + 4, lod)
@@ -61,6 +70,15 @@ static func build(full: RigTemplate, look: Dictionary, lod: int) -> RigTemplate:
 
 
 # --- 도움 ---
+
+## 정점 색으로 굽는 주변광 가림(AO): 아래를 보는 면과 몸 안쪽 틈을 어둡게 해 부위가 덩어리로 뭉개지지 않게 한다.
+static func _ambient_occlusion(v: Vector3, n: Vector3, c: Color) -> Color:
+	var k := 1.0 - 0.3 * smoothstep(0.05, -0.85, n.y)
+	# 가랑이(두 다리 사이 위쪽)
+	k *= 1.0 - 0.35 * smoothstep(0.06, 0.0, absf(v.x)) * smoothstep(0.6, 0.86, v.y) * smoothstep(1.0, 0.9, v.y)
+	# 허리띠 바로 밑 그늘
+	k *= 1.0 - 0.22 * smoothstep(0.03, 0.0, absf(v.y - 0.975)) * smoothstep(-0.2, 0.4, n.z)
+	return Color(c.r * k, c.g * k, c.b * k, c.a)
 
 ## 몸통 단면 모양: 위로 갈수록 모난 타원(가슴·어깨), 가슴근·견갑골·배의 볼록.
 ## theta: 0 = 옆(+X), PI/2 = 앞(+Z), 3PI/2 = 뒤.
@@ -301,8 +319,8 @@ static func _skirt(b: RigBuilder, w: float, coat: Color, coat_dark: Color, sides
 		var col: Color = folds.call(v, n, c)
 		# 트임 가장자리(앞·뒤 가운데)는 접힌 단으로 짙고, 밑단은 짙은 띠 + 박음질
 		col = col.lerp(col.darkened(0.4), smoothstep(0.022, 0.004, absf(v.x)) * 0.7)
-		col = col.lerp(coat_dark.darkened(0.2), smoothstep(0.69, 0.665, v.y) * 0.7)
-		col = _stitch(col, v.y - 0.69, atan2(n.x, n.z) * 0.2, 0.0016, 320.0)
+		col = col.lerp(coat_dark.darkened(0.2), smoothstep(0.77, 0.745, v.y) * 0.7)
+		col = _stitch(col, v.y - 0.77, atan2(n.x, n.z) * 0.2, 0.0016, 320.0)
 		return col
 	for side: float in [-1.0, 1.0]:
 		var sn := "l" if side < 0.0 else "r"
@@ -310,11 +328,13 @@ static func _skirt(b: RigBuilder, w: float, coat: Color, coat_dark: Color, sides
 		var pts: Array[RigBuilder.P] = [
 			RigBuilder.pt(Vector3(0, 1.0, 0.0), 0.154 * w, 0.109, &"root"),
 			RigBuilder.pt(Vector3(0, 0.92, 0.0), 0.166 * w, 0.12, &"root"),
-			RigBuilder.pt(Vector3(0, 0.8, -0.004), 0.182 * w, 0.133, bone),
-			RigBuilder.pt(Vector3(0, 0.66, -0.01), 0.198 * w, 0.146, bone),
+			RigBuilder.pt(Vector3(0, 0.84, -0.006), 0.178 * w, 0.13, bone),
+			RigBuilder.pt(Vector3(0, 0.74, -0.014), 0.188 * w, 0.138, bone),
 		]
-		# 아래로 내려가는 관: 각 0 = -X, PI/2 = 앞(+Z), 3PI/2 = 뒤
-		var arc := Vector2(-PI * 0.5, PI * 0.5) if side < 0.0 else Vector2(PI * 0.5, PI * 1.5)
+		# 아래로 내려가는 관: 각 0 = -X, PI/2 = 앞(+Z), 3PI/2 = 뒤.
+		# 앞은 터 두고(허리 아래에서 바로 바지가 보이게) 옆에서 뒤까지만 두른 짧은 뒷자락이다.
+		# 아래를 내려다볼 때 넓은 천 원뿔이 두 다리를 덮어 초록 덩어리로 보이던 것을 없앤다.
+		var arc := Vector2(-PI * 0.5, PI * 0.06) if side < 0.0 else Vector2(PI * 0.94, PI * 1.5)
 		b.loft(pts, K.CLOTH, coat, coat_dark, sides / 2, sub, Vector3.BACK, false, false, hem, arc)
 	b.section = Callable()
 
@@ -322,7 +342,7 @@ static func _skirt(b: RigBuilder, w: float, coat: Color, coat_dark: Color, sides
 # --- 다리 ---
 
 static func _legs(b: RigBuilder, w: float, pants: Color, sides: int, sub: int, lod: int) -> void:
-	var folds := _folds(0.12, 18.0)
+	var folds := _folds(0.2, 18.0)
 	# 엉덩이 아래(가랑이)를 채우는 바지 덩어리
 	b.ellipsoid(Vector3(0, 0.9, -0.005), Vector3(0.13 * w, 0.09, 0.095), &"root", K.CLOTH, pants, pants.darkened(0.15), sides)
 	for side: float in [-1.0, 1.0]:
@@ -381,6 +401,34 @@ static func _legs(b: RigBuilder, w: float, pants: Color, sides: int, sub: int, l
 		# 무릎: 굽혀도 둥글게 남도록 정강이 뼈에 붙은 둥근 덩어리(두 뼈 사이에서 살이 꺼지는 것을 메운다)
 		b.ellipsoid(l1 + Vector3(0, 0.005, 0.006), Vector3(0.056 * w, 0.058, 0.062), ll, K.CLOTH, pants, pants.darkened(0.15),
 			sides, Basis(), leg_fn)
+		# 무릎 보호대: 정강이 뼈에 붙은 단단한 고무 껍데기(가운데 홈, 밝게 닳은 윗면)와 위·아래 띠.
+		# 바지(회색)·장화(갈색)와 명암이 확 달라서 내려다볼 때 무릎 자리가 또렷하다.
+		var pad_c := l1 + Vector3(0.0, 0.004, 0.05)
+		var pad_fn := func(v: Vector3, n: Vector3, c: Color) -> Color:
+			var col := c
+			var groove := smoothstep(0.006, 0.0, absf(v.y - pad_c.y)) * smoothstep(0.3, 0.8, n.z)
+			col = col.darkened(0.45 * groove)
+			col = col.lerp(Color(0.32, 0.32, 0.33), smoothstep(0.55, 0.95, n.z) * smoothstep(0.0, 0.5, n.y) * 0.6)
+			return col.lerp(col.lightened(0.12), SpeciesModels.noise3(v * 120.0) * 0.25)
+		b.ellipsoid(pad_c, Vector3(0.05 * w, 0.064, 0.024), ll, K.PLASTIC, KNEE_PAD.lightened(0.12), KNEE_PAD, sides,
+			Basis(Vector3.RIGHT, deg_to_rad(-8.0)), pad_fn)
+		for k in 2:
+			var sy := 0.07 if k == 0 else -0.068
+			var sb := lu if k == 0 else ll
+			var at2 := l1 + Vector3(0.0, sy, 0.004)
+			b.loft([
+				RigBuilder.pt(at2 + Vector3(0, 0.009, 0), (0.06 if k == 0 else 0.056) * w + 0.004, 0.066, sb),
+				RigBuilder.pt(at2 + Vector3(0, -0.009, 0), (0.06 if k == 0 else 0.056) * w + 0.004, 0.066, sb),
+			] as Array[RigBuilder.P], K.CLOTH, KNEE_PAD.lightened(0.05), KNEE_PAD, sides, 2, Vector3.BACK, false, false)
+		# 바지 밑단을 장화 목 위로 접어 넣은 주름 띠(바지와 장화의 경계가 보이게)
+		var cuff_y := l2.y + 0.3
+		var cuff_fn := func(v: Vector3, n: Vector3, c: Color) -> Color:
+			return c.darkened(0.25 * (0.5 + 0.5 * sin(atan2(n.x, n.z) * 7.0 + v.y * 80.0)))
+		b.loft([
+			RigBuilder.pt(Vector3(l2.x, cuff_y + 0.035, l2.z), 0.05 * w, 0.054, ll),
+			RigBuilder.pt(Vector3(l2.x, cuff_y + 0.005, l2.z + 0.002), 0.06 * w, 0.066, ll),
+			RigBuilder.pt(Vector3(l2.x, cuff_y - 0.02, l2.z + 0.002), 0.058 * w, 0.064, ll),
+		] as Array[RigBuilder.P], K.CLOTH, pants, pants.darkened(0.2), sides, 2, Vector3.BACK, false, true, cuff_fn)
 		# 허벅지 주머니 덮개와 단추
 		if lod >= 1:
 			var py := knee_y + 0.265
@@ -396,7 +444,7 @@ static func _legs(b: RigBuilder, w: float, pants: Color, sides: int, sub: int, l
 
 static func _boots(b: RigBuilder, w: float, sides: int, sub: int, lod: int) -> void:
 	# 캐릭터 모델과 같은 장화 색을 조금 짙고 따뜻하게(위에서 내려다보면 하늘빛을 받아 바래 보인다)
-	var boot := HumanoidModel.BOOT.darkened(0.2).lerp(Color(0.2, 0.12, 0.07), 0.25)
+	var boot := HumanoidModel.BOOT.lerp(Color(0.26, 0.15, 0.08), 0.45)
 	var bw := 0.5 + 0.5 * w
 	for side: float in [-1.0, 1.0]:
 		var sn := "l" if side < 0.0 else "r"
@@ -460,6 +508,13 @@ static func _boots(b: RigBuilder, w: float, sides: int, sub: int, lod: int) -> v
 			RigBuilder.pt(l2 + Vector3(0, -0.082, 0.1), 0.054, 0.013, tb),
 			RigBuilder.pt(l2 + Vector3(0, -0.076, 0.168), 0.04, 0.012, tb),
 		] as Array[RigBuilder.P], K.PLASTIC, SOLE.lightened(0.1), SOLE, sides, sub, Vector3.UP, true, true, sole_fn)
+		# 웰트(밑창과 가죽 사이의 밝은 띠): 발 둘레의 윤곽선
+		b.loft([
+			RigBuilder.pt(l2 + Vector3(0, -0.07, -0.064), 0.05, 0.008, ft),
+			RigBuilder.pt(l2 + Vector3(0, -0.071, 0.02), 0.057, 0.008, ft),
+			RigBuilder.pt(l2 + Vector3(0, -0.071, 0.1), 0.056, 0.008, tb),
+			RigBuilder.pt(l2 + Vector3(0, -0.066, 0.166), 0.042, 0.008, tb),
+		] as Array[RigBuilder.P], K.LEATHER, WELT.lightened(0.08), WELT.darkened(0.2), sides, sub, Vector3.UP, true, true)
 		# 혀(발등에서 목 앞까지)
 		b.loft([
 			RigBuilder.pt(l2 + Vector3(0, -0.005, 0.07), 0.026, 0.01, ft),
