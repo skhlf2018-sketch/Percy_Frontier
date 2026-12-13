@@ -223,7 +223,7 @@ func _apply() -> void:
 	environment.ambient_light_color = ambient
 	# 전역 조명(SDFGI)이 켜져 있으면 되튄 빛이 주변광 몫을 맡으므로 고정 주변광을 줄인다.
 	var gi := environment.sdfgi_enabled
-	environment.ambient_light_energy = (lerpf(0.46, 0.62, night) * (1.0 - shade * 0.2) * (1.0 - eerie * 0.35) \
+	environment.ambient_light_energy = (lerpf(0.46, 0.7, night) * (1.0 - shade * 0.2) * (1.0 - eerie * 0.35) \
 		+ night * night_vision * 0.35) * (0.8 if gi else 1.0)
 	var fog_col := horizon.lerp(Color(0.1, 0.13, 0.12), shade * 0.7)
 	environment.fog_light_color = fog_col
