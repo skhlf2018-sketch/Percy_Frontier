@@ -1,7 +1,7 @@
 class_name RockKit
 extends RefCounted
 ## 바위(기획서 §23.1 사실적 재질): 매끈하게 깎인 바위 덩이를 돌 결 재질(물체 공간 삼면 투영 법선)로 만든다.
-## 윗면에는 이끼가 앉고, 땅에 묻힌 아랫부분은 짙다. 구렁의 돌기둥도 같은 방식으로 만든다.
+## 윗면에는 이끼가 앉고, 땅에 묻힌 아랫부분은 짙다. 바위 기둥(pillar)도 같은 방식으로 만든다(식시티 선돌 등).
 
 const ROCK := Color(0.42, 0.4, 0.36)
 const MOSS := Color(0.26, 0.34, 0.14)
@@ -32,7 +32,7 @@ static func boulder(seed_value: int, flat: float = 0.62) -> Mesh:
 	return b.build().mesh
 
 
-## 구렁의 돌기둥: 물에 깎여 울퉁불퉁한 바위 기둥. 물 높이 아래는 젖어 짙고, 윗면에는 이끼가 앉았다.
+## 바위 기둥: 물에 깎여 울퉁불퉁한 바위 기둥(예전 늪턱 구렁 싸움터의 돌기둥, 지금은 식시티 선돌이 쓴다). 물 높이 아래는 젖어 짙고, 윗면에는 이끼가 앉았다.
 static func pillar(seed_value: int, height: float, radius: float) -> Mesh:
 	var b := RigBuilder.new()
 	b.bone(&"root", &"", Vector3.ZERO)

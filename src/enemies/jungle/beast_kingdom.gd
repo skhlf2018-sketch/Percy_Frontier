@@ -123,7 +123,7 @@ func set_arena(center: Vector3, floor_radius: float, fight_r: float) -> void:
 
 
 func _on_body_built(rig_node: CreatureRig) -> void:
-	# 몸통 충돌체는 가슴에 있으므로 앞으로 뻗은 머리에도 충돌체를 붙인다(석상에 뿔이 박히도록).
+	# 몸통 충돌체는 가슴에 있으므로 앞으로 뻗은 머리에도 충돌체를 붙인다(뿔이 벽을 뚫고 들어가지 않게).
 	var cs := CollisionShape3D.new()
 	cs.name = "HeadCollision"
 	var cap := CapsuleShape3D.new()
