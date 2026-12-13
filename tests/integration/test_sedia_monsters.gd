@@ -304,7 +304,7 @@ func test_sphinx_quiz_timeout_counts_real_seconds() -> void:
 	assert_lt(p.stats.hp, p.stats.max_hp, "시간 초과도 벌")
 
 
-func test_sphinx_phases_and_obelisk_crash() -> void:
+func test_sphinx_phases_and_no_wall_stun() -> void:
 	var p := world.spawn_player(Vector3(0, 0, 12))
 	var sx := world.spawn_species(&"sphinx", Vector3(0, 0, -6), 0.0) as Sphinx
 	await wait_physics_frames(3)
@@ -319,10 +319,9 @@ func test_sphinx_phases_and_obelisk_crash() -> void:
 	sx._pending_summon = false
 	sx._apply_damage(sx.data.max_hp * 0.4, null, Hurtbox.Zone.NORMAL)
 	assert_eq(sx.phase, 3, "3단계")
-	sx._crash(3.0)
-	await wait_physics_frames(2)
-	assert_eq(sx.state, Enemy.State.STUNNED, "오벨리스크에 부딪히면 기절")
-	assert_true(sx.gem_exposed())
+	# 사장님 결정(2026-12): 보스는 부딪혀서 기절하지 않는다(덮치기에 벽 충돌 기절이 없다).
+	for a in sx.data.attacks:
+		assert_eq(a.wall_stun, 0.0, "%s: 벽 충돌 기절 없음" % a.id)
 
 
 func assert_between(v: float, lo: float, hi: float, message: String = "") -> void:

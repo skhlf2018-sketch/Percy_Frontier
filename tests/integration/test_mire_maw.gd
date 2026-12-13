@@ -1,7 +1,7 @@
 extends TestCase
 ## 1지역 보스 늪턱 구렁: 잠든 채 숨어 있다가 깨어나 포효하고, 정해진 패턴 없이(처음부터 모든 공격을 무작위로, 같은 공격을
-## 되풀이하지 않게) 짧은 전조로 세게 덮치지만 공정하며(사장님 결정 2026-12), 돌진이 벽에 부딪히면 기절해
-## 목 아래 약점이 드러나며, 잠수해 발밑에서 솟구친다. 싸움터 밖의 상대는 쫓지 않고 숨어서 회복한다.
+## 되풀이하지 않게) 짧은 전조로 세게 덮치지만 공정하며(사장님 결정 2026-12), 돌진이 벽에 부딪혀도 기절하지 않고 멈추며
+## (사장님 결정 2026-12), 잠수해 발밑에서 솟구친 뒤 박혀 목 아래 약점이 드러난다. 싸움터 밖의 상대는 쫓지 않고 숨어서 회복한다.
 ## 최초 처치 보상과 보스 기록, 의뢰 단계, 저장도 확인한다.
 
 ## 예전(2026-12 강화 전) 값: 공격마다 [전조, 회복, 재사용, 피해]
@@ -242,8 +242,14 @@ func test_live_fight_mixes_attacks() -> void:
 		assert_false(used[i] == used[i - 1] and used[i] == used[i - 2], "같은 공격을 세 번 잇달아 쓰지 않는다: %s" % [used])
 
 
-func test_charge_into_wall_stuns_and_exposes_throat() -> void:
+## 사장님 결정(2026-12): 보스는 부딪혀서 기절하지 않는다. 뛰어들어 물기·몸 굴려 돌진이 벽에 막히면
+## 기절하지 않고 그 자리에 멈춰 평소의 회복 동작으로 넘어간다(벽에 끼어 계속 밀지 않는다).
+func test_charge_into_wall_stops_without_stun() -> void:
 	var boss := _spawn_boss()
+	for id: StringName in [&"lunge_bite", &"death_roll"]:
+		var a := _attack(boss, id)
+		assert_not_null(a)
+		assert_eq(a.wall_stun, 0.0, "%s: 보스 공격에는 벽 충돌 기절이 없다" % id)
 	# 보스 앞 7m에 벽, 그 너머에 플레이어
 	world.add_box(Vector3(0, 2.0, -10.0), Vector3(12, 4, 1))
 	var p := world.spawn_player(Vector3(0, 0, -16))
@@ -257,23 +263,24 @@ func test_charge_into_wall_stuns_and_exposes_throat() -> void:
 	boss.rotation.y = 0.0
 	boss._force_attack(&"lunge_bite")
 	var stunned := false
+	var bumped := false
+	var recovery_frames := 0
 	for i in 200:
 		await wait_physics_frames(1)
 		p.stats.hp = p.stats.max_hp
 		if boss.state == Enemy.State.STUNNED:
 			stunned = true
+		if boss.state == Enemy.State.ATTACK and boss._attack and boss._attack.id == &"lunge_bite" \
+				and boss._attack_phase == Enemy.AttackPhase.RECOVERY:
+			bumped = true
+			recovery_frames += 1
+			assert_lt(Vector2(boss.velocity.x, boss.velocity.z).length(), 0.5, "벽 앞에서 멈춘다(계속 밀지 않는다)")
+		if bumped and boss.state != Enemy.State.ATTACK:
 			break
-	assert_true(stunned, "뛰어들어 물기가 벽에 부딪히면 정신을 잃는다")
-	await wait_physics_frames(2)
-	assert_true(boss.throat_exposed(), "기절하면 목 아래 턱살이 드러난다")
-	var throat: Hurtbox = boss.find_children("ThroatHurtbox", "Hurtbox", true, false)[0]
-	var hp_before := boss.hp
-	var info := DamageInfo.create(40.0, DamageInfo.Kind.GUN, p)
-	info.hit_position = throat.global_position
-	var r := throat.hit(info)
-	assert_not_null(r)
-	assert_eq(r.zone, Hurtbox.Zone.WEAK_POINT, "턱살은 약점")
-	assert_gt(hp_before - boss.hp, 40.0 * 1.5, "약점 배율이 크다")
+	assert_false(stunned, "벽에 부딪혀도 정신을 잃지 않는다")
+	assert_true(bumped, "벽에 막히면 회복 동작으로 넘어간다")
+	assert_gt(boss.global_position.z, -9.5, "벽을 뚫고 가지 않았다")
+	assert_false(boss.throat_exposed(), "부딪힌 것만으로는 턱살이 드러나지 않는다")
 
 
 func test_submerge_travels_underground_and_bursts_under_player() -> void:

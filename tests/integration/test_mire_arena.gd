@@ -32,12 +32,15 @@ func _put_player(at: Vector2) -> void:
 	p.reset_physics_interpolation()
 
 
-func test_arena_has_sleeping_boss_pillars_and_rest_point() -> void:
+func test_arena_has_sleeping_boss_no_pillars_and_rest_point() -> void:
 	var arena := game.field.mire_arena
 	assert_not_null(arena)
 	assert_true(arena.is_boss_alive(), "보스가 있다")
 	assert_true(arena.boss.dormant, "진흙 속에 잠들어 있다")
-	assert_eq(arena.pillars.size(), 4, "돌기둥 넷")
+	# 사장님 결정(2026-12): 보스방에 기둥이 없다(돌기둥 넷을 없앴다).
+	assert_eq(arena.pillars.size(), 0, "싸움터에 돌기둥이 없다")
+	assert_null(arena.find_child("PillarColliders", true, false), "돌기둥 충돌체도 없다")
+	assert_null(arena.find_child("Pillar0", true, false), "돌기둥 모양도 없다")
 	var floor_h := game.field.terrain.height_at(FieldLayout.MAW_CENTER.x, FieldLayout.MAW_CENTER.y)
 	assert_lt(floor_h, FieldLayout.WATER_LEVEL, "구렁 바닥에 물이 고여 있다")
 	var sp := game.field.supply_point_by_name("Supply_maw")

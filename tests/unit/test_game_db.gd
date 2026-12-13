@@ -68,6 +68,21 @@ func test_attack_windups_are_readable() -> void:
 				assert_ge(a.windup, 0.8, "%s/%s 강한 공격은 더 긴 전조" % [e.id, a.id])
 
 
+## 사장님 결정(2026-12): 보스는 기둥·벽 같은 데 부딪혀서 기절하지 않는다. 모든 보스 공격에 벽 충돌 기절(wall_stun)이 없다.
+## 보스가 부르는 정예·소환수(분신·스포츠카 등)와 일반 몬스터(멧돼지 돌진 등)의 벽 기절은 그대로 둔다.
+func test_bosses_never_get_wall_stunned() -> void:
+	var bosses := 0
+	for e: EnemyData in GameDB.ENEMIES:
+		if e.threat_tier != EnemyData.ThreatTier.BOSS:
+			continue
+		bosses += 1
+		for a in e.attacks:
+			assert_eq(a.wall_stun, 0.0, "%s/%s: 보스는 부딪혀도 기절하지 않는다" % [e.id, a.id])
+	assert_ge(bosses, 8, "보스 여덟(늪턱 구렁~교도관 대표)")
+	assert_gt(GameDB.enemy(&"thorn_boar").attacks.filter(func(a: EnemyAttackData) -> bool: return a.wall_stun > 0.0).size(), 0,
+		"일반 몬스터(가시등 멧돼지)의 벽 기절은 그대로")
+
+
 ## 보스 체력 3배(사장님 결정 2026-12): 늪턱 구렁·스핑크스·동물의 왕-국·파멸된 로봇. 「거대 렉오」는 그대로.
 ## 보스가 부르는 것(분신·정예·소환수 종)의 체력은 바꾸지 않았다.
 func test_boss_hp_and_attacks_set_by_owner() -> void:
