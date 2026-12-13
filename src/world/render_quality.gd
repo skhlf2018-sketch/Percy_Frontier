@@ -69,7 +69,7 @@ static func apply_sun(light: DirectionalLight3D, q: int = -1) -> void:
 	light.shadow_blur = 1.0 if q >= Settings.Quality.HIGH else 1.2
 	light.light_volumetric_fog_energy = 1.4
 	# 해는 점이 아니라 크기가 있다: 그림자가 물체에서 멀수록 부드럽게 번진다(높음 이상, 부드러운 그림자 거르기와 함께).
-	light.light_angular_distance = 0.55 if q >= Settings.Quality.HIGH else 0.0
+	light.light_angular_distance = 0.22 if q >= Settings.Quality.HIGH else 0.0
 
 
 ## 렌더링 서버 전체 설정(그림자 지도 크기, 부드러운 그림자, 화면 공간 효과의 품질)
