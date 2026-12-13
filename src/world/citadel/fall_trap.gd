@@ -2,8 +2,11 @@ class_name FallTrap
 extends Node3D
 ## 꺼지는 바닥(사장님 결정: 땅처럼 보이다가 갑자기 꺼지는 바닥. 떨어지면 그 안에 갇혀 즉사).
 ## - 둘레 바닥과 똑같이 생긴 2.5m 바닥판이다(같은 재질·같은 모양·같은 높이, 닫혀 있을 때는 한 장짜리 판이라 가운데 이음도 없다).
-##   단서는 하나뿐이다(사장님 결정): 판의 색이 둘레 바닥과 아주 미세하게 다르다(LOOK_TINT — 쇳빛이 아주 조금 따뜻하다).
-##   깜빡임·붉은 빛·짙은 틈은 없다. 주의 깊게 봐야 겨우 보인다(둘레 판은 밝기만 조금씩 다르고, 함정 판은 빛깔이 다르다).
+##   단서 1: 판의 색이 둘레 바닥과 아주 미세하게 다르다(LOOK_TINT — 쇳빛이 아주 조금 따뜻하다).
+##   단서 2(사장님 결정 2026-12, "진짜 1도 안 보여서"): 판마다 SPARKLE_PERIOD(1.5초)에 한 번씩 빨간 반짝임이
+##   SPARKLE_TIME(0.25초) 동안 번쩍인다(판 위의 붉은 빛무리와 작은 빛알). 빛을 받지 않는 재질(unshaded·더하기)이라
+##   어두운 성 안·밤·화질 낮음에서도 똑같이 보인다. 판마다 박자를 조금씩 어긋나게 했다(sparkle_offset, 각 판은 정확히 1.5초 주기).
+##   안전한 바닥에는 반짝임이 없다. 점프로 넘는 것이 아니라 반짝이지 않는 판만 밟아 돌아간다(안전한 길은 늘 있다).
 ## - 플레이어가 밟으면(몬스터는 밟아도 꺼지지 않는다) 두 쪽 문이 아래로 벌어지며 꺼진다(소리).
 ##   발이 바닥 아래(FALL_LINE)로 내려가면 그 자리에서 문이 다시 닫혀 갇히고 곧바로 쓰러진다(기존 사망·부활 흐름).
 ##   구덩이는 깊고 벽으로 막혀 있어 나올 수 없다.
@@ -23,6 +26,12 @@ const RESET_TIME := 2.0
 ## 함정 판의 색 = 둘레 바닥의 기본색 × 이 배율(채널마다). 밝기(휘도)는 거의 같고 빛깔만 아주 조금 따뜻하다
 ## (sRGB 0~1에서 채널마다 0.015 안쪽: 8비트로 1~4단계). 시간에 따라 바뀌지 않는다(깜빡임 없음).
 const LOOK_TINT := Vector3(1.04, 0.985, 0.957)
+## 빨간 반짝임: 주기(초)와 한 번 번쩍이는 시간(초). 박자 어긋남은 판 자리로 정한다(sparkle_offset_for).
+const SPARKLE_PERIOD := 1.5
+const SPARKLE_TIME := 0.25
+const SPARKLE_COLOR := Color(1.0, 0.1, 0.06)
+## 판 위에 떠오르는 작은 빛알 수
+const SPARKLE_DOTS := 5
 
 var tile := Vector2i.ZERO
 var armed: bool = true
@@ -42,6 +51,13 @@ var _reset_timer: float = -1.0
 var _victim: Player = null
 ## 이 판의 정점 색(테스트용: 둘레 바닥과 아주 미세하게 다르다)
 var look_color := Color.WHITE
+## 빨간 반짝임의 박자 어긋남(초, 0 이상 SPARKLE_PERIOD 미만)과 흐른 시간
+var sparkle_offset: float = 0.0
+var _sparkle_clock: float = 0.0
+## 반짝임(붉은 빛무리 + 빛알). 반짝이는 동안만 보인다.
+var _sparkle: Node3D
+var _dots: Array[MeshInstance3D] = []
+static var _dot_tex: GradientTexture2D = null
 
 
 ## 둘레 바닥의 기본색으로 함정 판의 색을 정한다(아주 미세하게 다르다, LOOK_TINT).
@@ -56,7 +72,107 @@ func setup(t: Vector2i, floor_mat: Material, floor_color: Color) -> void:
 	var c := CitadelLayout.tile_center(t)
 	position = Vector3(c.x, 0.0, c.y)
 	look_color = look_color_for(floor_color)
+	sparkle_offset = sparkle_offset_for(t)
 	_build(floor_mat, look_color)
+	_build_sparkle()
+
+
+## 판 자리로 정한 반짝임 박자 어긋남(이웃한 판끼리 겹치지 않게 흩어 놓는다).
+static func sparkle_offset_for(t: Vector2i) -> float:
+	return fposmod(float(t.x) * 0.53 + float(t.y) * 0.31, SPARKLE_PERIOD)
+
+
+## 지금 반짝임 주기의 어디쯤인지(0 이상 SPARKLE_PERIOD 미만). 0~SPARKLE_TIME 사이가 반짝이는 때다.
+func sparkle_phase() -> float:
+	return fposmod(_sparkle_clock + sparkle_offset, SPARKLE_PERIOD)
+
+
+## 지금 빨간 반짝임이 보이는지
+func is_sparkling() -> bool:
+	return _sparkle != null and _sparkle.visible
+
+
+## 붉은 빛알의 부드러운 둥근 무늬(가운데가 밝고 가장자리로 갈수록 투명). 모든 판이 함께 쓴다.
+static func _sparkle_texture() -> GradientTexture2D:
+	if _dot_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.25, Color(1, 1, 1, 0.85))
+		_dot_tex = GradientTexture2D.new()
+		_dot_tex.gradient = g
+		_dot_tex.fill = GradientTexture2D.FILL_RADIAL
+		_dot_tex.fill_from = Vector2(0.5, 0.5)
+		_dot_tex.fill_to = Vector2(0.5, 0.0)
+		_dot_tex.width = 64
+		_dot_tex.height = 64
+	return _dot_tex
+
+
+static func _sparkle_material(billboard: bool) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = SPARKLE_COLOR
+	m.albedo_texture = _sparkle_texture()
+	m.disable_receive_shadows = true
+	m.disable_fog = true
+	if billboard:
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	return m
+
+
+## 빨간 반짝임: 판 위에 깔린 붉은 빛무리(판의 3/4 크기)와 판 위로 떠오르는 작은 빛알 SPARKLE_DOTS개.
+func _build_sparkle() -> void:
+	_sparkle = Node3D.new()
+	_sparkle.name = "FallSparkle"
+	_sparkle.visible = false
+	add_child(_sparkle)
+	var glow := MeshInstance3D.new()
+	glow.name = "SparkleGlow"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(SIZE * 0.75, SIZE * 0.75)
+	glow.mesh = plane
+	glow.material_override = _sparkle_material(false)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glow.position = Vector3(0, 0.03, 0)
+	_sparkle.add_child(glow)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(tile) + 991
+	var dot_mat := _sparkle_material(true)
+	for i in SPARKLE_DOTS:
+		var dot := MeshInstance3D.new()
+		dot.name = "SparkleDot%d" % i
+		var q := QuadMesh.new()
+		var s := rng.randf_range(0.26, 0.42)
+		q.size = Vector2(s, s)
+		dot.mesh = q
+		dot.material_override = dot_mat
+		dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dot.position = Vector3(rng.randf_range(-0.8, 0.8), rng.randf_range(0.12, 0.3), rng.randf_range(-0.8, 0.8))
+		_sparkle.add_child(dot)
+		_dots.append(dot)
+
+
+## 반짝임을 시간에 맞춰 켜고 끈다. 닫힌 함정 판일 때만 반짝인다(꺼진 동안·갇힌 사람이 있는 동안은 끈다).
+func _update_sparkle(delta: float) -> void:
+	_sparkle_clock += delta
+	if _sparkle == null:
+		return
+	var ph := sparkle_phase()
+	var on := armed and shows_closed_slab() and ph < SPARKLE_TIME
+	if _sparkle.visible != on:
+		_sparkle.visible = on
+	if not on:
+		return
+	# 번쩍: 빠르게 커졌다가 스르르 작아진다. 빛알은 조금씩 떠오른다.
+	var k := ph / SPARKLE_TIME
+	var env := sin(PI * minf(k * 1.6, 1.0)) if k < 0.3125 else 1.0 - (k - 0.3125) / 0.6875
+	env = clampf(env, 0.0, 1.0)
+	_sparkle.scale = Vector3.ONE * (0.6 + 0.6 * env)
+	for i in _dots.size():
+		_dots[i].position.y = 0.12 + 0.05 * float(i % 3) + k * 0.25
 
 
 func _build(floor_mat: Material, tile_color: Color) -> void:
@@ -192,6 +308,10 @@ func collapse(_p: Player = null) -> void:
 	Sfx.play_at(&"wall_crash", global_position, 2.0, 1.4)
 	Sfx.play_at(&"anvil_strike", global_position, -2.0, 0.6)
 	triggered.emit()
+
+
+func _process(delta: float) -> void:
+	_update_sparkle(delta)
 
 
 func _physics_process(delta: float) -> void:

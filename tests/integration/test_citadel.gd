@@ -185,17 +185,20 @@ func test_collapsing_floor_traps_and_kills() -> void:
 	assert_false(hit.is_empty(), "다시 바닥이 있다")
 
 
-## 사장님 결정: 꺼지는 바닥의 단서는 아주 약하게 — 둘레 바닥과 색이 아주 미세하게 다를 뿐이다(깜빡임·붉은 빛·짙은 틈 없음).
-func test_fall_trap_clue_is_only_a_tiny_color_difference() -> void:
+## 꺼지는 바닥의 판 자체는 둘레 바닥과 색이 아주 미세하게 다를 뿐이다(짙은 틈·불빛 없음).
+## 단서로는 그 위에 1.5초마다 빨간 반짝임이 있다(test_fall_trap_sparkles_red_every_1_5_seconds).
+func test_fall_trap_slab_differs_only_by_a_tiny_color() -> void:
 	await _start()
 	var cd := game.citadel
 	var floor_col := Color(CitadelWorld.FLOOR_COL, 1.0)
 	for trap: FallTrap in cd.fall_traps:
-		# 빛·틈·깜빡이는 재질이 없다: 보이는 것은 바닥과 같은 재질의 판뿐(구덩이는 판 아래).
+		# 틈·불빛이 없다: 판은 바닥과 같은 재질이다(구덩이는 판 아래, 반짝임은 따로).
 		assert_eq(trap.find_children("*", "Light3D", true, false).size(), 0, "불빛 없음")
 		assert_null(trap.find_child("Seam", true, false), "짙은 틈 없음")
 		for n in trap.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
+			if mi.get_parent().name == "FallSparkle":
+				continue
 			if mi.name == "Pit":
 				var top := mi.get_aabb().end.y + mi.position.y
 				assert_lt(top, -0.3, "구덩이는 판 아래에 숨어 있다")
@@ -235,21 +238,61 @@ func test_fall_trap_clue_is_only_a_tiny_color_difference() -> void:
 	var size := slab.get_aabb().size
 	assert_near(size.x, FallTrap.SIZE - 0.02, 0.01, "둘레 판과 같은 크기")
 	assert_near(size.z, FallTrap.SIZE - 0.02, 0.01)
-	# 깜빡임 없음: 8초(예전 단서의 주기보다 길게) 동안 보이는 것이 하나도 바뀌지 않는다.
-	var snap := func() -> String:
-		var parts: Array[String] = []
-		for n in trap0.find_children("*", "GeometryInstance3D", true, false):
-			var g := n as GeometryInstance3D
-			parts.append("%s:%s:%s:%s" % [g.name, g.is_visible_in_tree(), g.material_override, g.transparency])
-		return "|".join(parts)
-	var before: String = snap.call()
-	var mat_before := cd._floor_mat.albedo_color
-	for i in 480:
-		await wait_physics_frames(1)
-		assert_eq(snap.call(), before, "보이는 것이 바뀌지 않는다(깜빡임 없음)")
-		if snap.call() != before:
+
+
+## 사장님 결정(2026-12, "진짜 1도 안 보여서"): 꺼지는 바닥마다 1.5초에 한 번씩 빨간 반짝임이 짧게 번쩍인다.
+## 안전한 바닥에는 반짝임이 없다. 빛을 받지 않는 재질이라 어두운 곳·밤·화질 낮음에서도 보인다.
+func test_fall_trap_sparkles_red_every_1_5_seconds() -> void:
+	await _start()
+	var cd := game.citadel
+	assert_eq(FallTrap.SPARKLE_PERIOD, 1.5, "주기는 1.5초(상수)")
+	assert_true(FallTrap.SPARKLE_TIME >= 0.2 and FallTrap.SPARKLE_TIME <= 0.3, "0.2~0.3초 동안 반짝인다")
+	# 반짝임은 꺼지는 바닥에만, 판마다 하나씩 있다(안전한 바닥에는 없다).
+	var sparkles := cd.find_children("FallSparkle", "", true, false)
+	assert_eq(sparkles.size(), cd.fall_traps.size(), "꺼지는 바닥마다 반짝임 하나")
+	for n in sparkles:
+		assert_true(n.get_parent() is FallTrap, "반짝임은 꺼지는 바닥에만 있다(안전한 바닥에는 없다)")
+	# 박자는 판마다 조금씩 어긋난다.
+	var offsets := {}
+	for trap: FallTrap in cd.fall_traps:
+		offsets[snappedf(trap.sparkle_offset, 0.01)] = true
+	assert_gt(offsets.size(), 1, "판마다 박자가 조금씩 다르다")
+	# 빛을 받지 않는 붉은 재질(어두운 성 안·밤·화질 낮음에서도 같다)
+	var trap: FallTrap = cd.fall_traps[0]
+	var meshes := trap.find_child("FallSparkle", false, false).find_children("*", "MeshInstance3D", true, false)
+	assert_gt(meshes.size(), 1, "붉은 빛무리와 빛알")
+	for n in meshes:
+		var m := (n as MeshInstance3D).material_override as StandardMaterial3D
+		assert_not_null(m)
+		assert_eq(m.shading_mode, BaseMaterial3D.SHADING_MODE_UNSHADED, "빛을 받지 않는다")
+		assert_true(m.albedo_color.r > 0.9 and m.albedo_color.g < 0.3 and m.albedo_color.b < 0.3, "빨간색 %s" % m.albedo_color)
+	# 주기: 켜지는 순간 사이가 정확히 1.5초, 한 번 켜져 있는 시간은 SPARKLE_TIME.
+	var rises: Array[float] = []
+	var ons: Array[float] = []
+	var was := trap.is_sparkling()
+	var rose_at := -1.0
+	for i in 60 * 5:
+		await wait_frames(1)
+		var now := trap.is_sparkling()
+		if now and not was:
+			rises.append(trap._sparkle_clock)
+			rose_at = trap._sparkle_clock
+		elif was and not now and rose_at >= 0.0:
+			ons.append(trap._sparkle_clock - rose_at)
+		was = now
+	assert_ge(rises.size(), 3, "5초 동안 세 번 넘게 반짝인다(%d번)" % rises.size())
+	for i in range(1, rises.size()):
+		assert_near(rises[i] - rises[i - 1], FallTrap.SPARKLE_PERIOD, 0.04, "반짝임 사이 %.3f초" % (rises[i] - rises[i - 1]))
+	assert_gt(ons.size(), 0)
+	for d in ons:
+		assert_near(d, FallTrap.SPARKLE_TIME, 0.04, "한 번 반짝이는 시간 %.3f초" % d)
+	# 꺼진(열린) 판은 반짝이지 않는다.
+	trap.collapse()
+	for i in 100:
+		await wait_frames(1)
+		assert_false(trap.is_sparkling(), "꺼진 동안은 반짝이지 않는다")
+		if trap.is_sparkling():
 			break
-	assert_eq(cd._floor_mat.albedo_color, mat_before, "재질 색도 그대로")
 
 
 ## 몬스터는 밟아도 꺼지지 않는다(플레이어만).
