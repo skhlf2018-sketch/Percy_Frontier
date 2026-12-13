@@ -32,6 +32,8 @@ var environment: Environment
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var sky_material: ShaderMaterial
+## 화면 마무리(비네트·그레인)
+var finish: ScreenFinish
 
 var _phase: int = -1
 var _last_hour_int: int = -1
@@ -52,16 +54,22 @@ func _ready() -> void:
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.tonemap_exposure = 1.0
+	# AgX 기본은 물이 빠진 듯 밋밋하다: 대비를 올리고 흰 점을 낮춰 햇빛 받은 면이 또렷하게 선다.
+	environment.tonemap_agx_contrast = 1.42
+	environment.tonemap_agx_white = 11.0
 	environment.glow_enabled = true
-	environment.glow_intensity = 0.55
-	environment.glow_bloom = 0.04
-	environment.glow_hdr_threshold = 1.1
+	environment.glow_intensity = 0.5
+	environment.glow_strength = 1.05
+	environment.glow_bloom = 0.035
+	environment.glow_hdr_threshold = 1.0
 	environment.ssao_enabled = true
 	environment.ssao_radius = 1.2
 	environment.ssao_intensity = 1.6
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	environment.fog_sky_affect = 0.35
+	environment.fog_sky_affect = 0.18
+	# 먼 경치는 하늘빛에 묻힌다(대기 원근): 안개 색을 그 방향 하늘색으로 섞는다.
+	environment.fog_aerial_perspective = 0.45
 	environment.fog_height = 4.0
 	environment.fog_height_density = 0.0
 	environment.adjustment_enabled = true
@@ -79,6 +87,8 @@ func _ready() -> void:
 	moon.light_color = Color(0.62, 0.72, 1.0)
 	moon.shadow_enabled = false
 	add_child(moon)
+	finish = ScreenFinish.new()
+	add_child(finish)
 	_apply_quality()
 	Settings.changed.connect(func(key: StringName) -> void:
 		if key == &"graphics_quality":
@@ -183,7 +193,8 @@ func _apply() -> void:
 	# 햇빛: 낮게 뜰수록 따뜻한 색
 	var warm := clampf(1.0 - sh * 2.2, 0.0, 1.0)
 	sun.light_color = Color(1.0, 0.96, 0.9).lerp(Color(1.0, 0.62, 0.36), warm)
-	sun.light_energy = day * 1.25 * (1.0 - shade * 0.45) * (1.0 - eerie * 0.6)
+	# 햇빛과 그늘의 비가 커야 한낮이 쨍하다(주변광은 아래에서 그만큼 낮춘다).
+	sun.light_energy = day * 1.75 * (1.0 - shade * 0.45) * (1.0 - eerie * 0.6)
 	sun.visible = sun.light_energy > 0.01
 	moon.light_energy = clampf(mh * 3.0, 0.0, 1.0) * night * 0.5 * (1.0 - eerie * 0.8)
 	moon.visible = moon.light_energy > 0.01
@@ -191,8 +202,8 @@ func _apply() -> void:
 	sun.shadow_enabled = day > 0.15
 	moon.shadow_enabled = not sun.shadow_enabled and moon.visible
 
-	var top := Color(0.26, 0.48, 0.84).lerp(Color(0.025, 0.04, 0.1), night)
-	var horizon := Color(0.72, 0.82, 0.92).lerp(Color(0.08, 0.11, 0.19), night)
+	var top := Color(0.17, 0.4, 0.8).lerp(Color(0.02, 0.035, 0.09), night)
+	var horizon := Color(0.7, 0.81, 0.93).lerp(Color(0.08, 0.11, 0.19), night)
 	horizon = horizon.lerp(Color(0.95, 0.62, 0.42), dusk * 0.55)
 	sky_material.set_shader_parameter("top_color", top)
 	sky_material.set_shader_parameter("horizon_color", horizon)
@@ -212,10 +223,12 @@ func _apply() -> void:
 	environment.ambient_light_color = ambient
 	# 전역 조명(SDFGI)이 켜져 있으면 되튄 빛이 주변광 몫을 맡으므로 고정 주변광을 줄인다.
 	var gi := environment.sdfgi_enabled
-	environment.ambient_light_energy = (lerpf(0.62, 0.62, night) * (1.0 - shade * 0.35) * (1.0 - eerie * 0.35) \
+	environment.ambient_light_energy = (lerpf(0.42, 0.62, night) * (1.0 - shade * 0.35) * (1.0 - eerie * 0.35) \
 		+ night * night_vision * 0.35) * (0.8 if gi else 1.0)
 	var fog_col := horizon.lerp(Color(0.1, 0.13, 0.12), shade * 0.7)
 	environment.fog_light_color = fog_col
+	# 해 쪽을 볼 때 안개가 햇빛에 물든다(아침·저녁에 더 짙게).
+	environment.fog_sun_scatter = 0.1 * day + 0.28 * dusk
 	var vol := environment.volumetric_fog_enabled
 	# 볼륨 안개가 켜져 있으면 햇살 줄기와 숲 안개를 볼륨 안개가 맡고, 거리 안개는 옅게 한다.
 	environment.fog_density = (lerpf(0.0022, 0.0055, night) + shade * 0.012 + eerie * 0.012) * (0.6 if vol else 1.0)

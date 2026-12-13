@@ -41,13 +41,18 @@ void fragment() {
 	// 밑동은 그 자리 땅색을 조금 어둡게, 끝은 밝게(풀밭이 땅과 따로 놀지 않게)
 	vec3 base = srgb_to_linear(COLOR.rgb);
 	base = mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, 0.86) * blade_gain;
-	vec3 col = base * mix(0.5, 1.1, smoothstep(0.0, 0.9, t));
+	// 묶음마다 조금씩 다른 초록(노랑 쪽·푸른 쪽), 밑동은 그늘져 짙고 끝은 밝다.
+	float hue = fract(tip_dry * 7.31);
+	base *= mix(vec3(0.92, 1.0, 1.08), vec3(1.1, 1.04, 0.78), hue) * (0.88 + 0.24 * fract(tip_dry * 3.7));
+	vec3 col = base * mix(0.42, 1.18, smoothstep(0.0, 0.9, t));
 	// 볕에 바랜 잎 끝(군데군데)
 	col = mix(col, col * vec3(1.2, 1.05, 0.62), smoothstep(0.6, 1.0, t) * smoothstep(0.55, 0.95, tip_dry) * 0.6);
 	ALBEDO = col;
-	ROUGHNESS = 0.82;
-	SPECULAR = 0.25;
-	AO = mix(0.55, 1.0, smoothstep(0.0, 0.6, t));
-	AO_LIGHT_AFFECT = 0.4;
-	BACKLIGHT = base * 0.35 * t;
+	// 잎의 윗면은 조금 매끈해 비스듬한 햇빛에 은은히 반짝인다.
+	ROUGHNESS = mix(0.85, 0.62, t);
+	SPECULAR = 0.32;
+	AO = mix(0.42, 1.0, smoothstep(0.0, 0.7, t));
+	AO_LIGHT_AFFECT = 0.5;
+	// 해를 등진 잎은 빛이 비쳐 노랗게 밝다.
+	BACKLIGHT = base * vec3(0.55, 0.62, 0.3) * t;
 }

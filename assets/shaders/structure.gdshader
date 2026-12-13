@@ -79,10 +79,15 @@ void fragment() {
 		col = mix(col, sand_color * (0.85 + 0.25 * h), sd);
 	}
 
+	// 모서리 닳음: 면이 꺾이는 곳(법선이 화소 사이에서 크게 바뀌는 곳)은 닳아 밝고 매끈하다.
+	float curv = length(fwidth(wnrm)) / max(length(fwidth(wpos)), 0.0005);
+	float wear = smoothstep(1.5, 6.0, curv) * (1.0 - g) * (1.0 - m) * (1.0 - sd) * 0.45;
+	col = mix(col, col * 1.35 + vec3(0.015), wear);
+
 	ALBEDO = col;
 	NORMAL_MAP = t.rgb;
 	NORMAL_MAP_DEPTH = normal_depth;
-	ROUGHNESS = clamp(roughness_base + (1.0 - h) * 0.1 + g * 0.05 - m * 0.05 + sd * 0.08, 0.0, 1.0);
+	ROUGHNESS = clamp(roughness_base + (1.0 - h) * 0.1 + g * 0.05 - m * 0.05 + sd * 0.08 - wear * 0.2, 0.0, 1.0);
 	METALLIC = metallic_base * (1.0 - g * 0.6);
 	SPECULAR = 0.4;
 	AO = mix(0.55, 1.0, h);

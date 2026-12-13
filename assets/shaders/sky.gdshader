@@ -48,7 +48,9 @@ void sky() {
 	float h = dir.y;
 	vec3 col;
 	if (h >= 0.0) {
-		col = mix(horizon_color, top_color, pow(h, 0.55));
+		// 하늘 꼭대기는 짙고 지평선으로 갈수록 빠르게 옅어진다(대기층이 두꺼워지는 만큼). 지평선 바로 위는 한 번 더 밝은 띠.
+		col = mix(horizon_color, top_color, pow(h, 0.42));
+		col += horizon_color * 0.12 * exp(-h * 18.0);
 	} else {
 		col = mix(horizon_color, ground_color, clamp(-h * 5.0, 0.0, 1.0));
 	}
@@ -66,10 +68,14 @@ void sky() {
 		float twinkle = 0.65 + 0.35 * sin(TIME * 1.7 + rnd * 60.0);
 		col += vec3(0.88, 0.92, 1.0) * star * twinkle * star_amount * 1.6 * smoothstep(0.0, 0.2, h);
 	}
-	// 해
+	// 해: 가장자리가 조금 어두운 원반(주연 감광) + 둘레의 눈부신 빛무리 + 넓게 퍼진 대기 산란(미 산란, 지평선 가까이 짙다)
 	float sd = dot(dir, sun_dir);
-	col += vec3(1.0, 0.92, 0.75) * smoothstep(0.9994, 0.99975, sd) * 8.0 * sun_visible;
-	col += vec3(1.0, 0.8, 0.55) * pow(max(sd, 0.0), 180.0) * 0.6 * sun_visible;
+	float disc_t = smoothstep(0.9994, 0.99975, sd);
+	float limb = sqrt(clamp((sd - 0.9994) / (1.0 - 0.9994), 0.0, 1.0));
+	col += vec3(1.0, 0.92, 0.75) * disc_t * (5.5 + 4.0 * limb) * sun_visible;
+	col += vec3(1.0, 0.8, 0.55) * pow(max(sd, 0.0), 180.0) * 0.7 * sun_visible;
+	float mie = pow(max(sd, 0.0), 10.0) * 0.22 + pow(max(sd, 0.0), 60.0) * 0.35;
+	col += mix(vec3(1.0, 0.9, 0.75), glow_color, glow_amount * 0.7) * mie * sun_visible * (0.55 + 0.45 * exp(-max(h, 0.0) * 4.0));
 	// 달
 	float md = dot(dir, moon_dir);
 	float disc = smoothstep(0.99925, 0.9996, md);
@@ -94,6 +100,9 @@ void sky() {
 		// 해 둘레 구름 가장자리가 은빛으로 빛난다.
 		float edge = cover * (1.0 - thick);
 		ccol += vec3(1.0, 0.9, 0.75) * pow(max(sd, 0.0), 12.0) * edge * 1.4 * sun_visible;
+		// 해 쪽 구름은 빛이 비쳐 밝고(전방 산란), 해를 등진 구름 아랫면은 하늘빛을 받아 푸르스름하다.
+		ccol *= 1.0 + 0.3 * pow(max(sd, 0.0), 4.0) * sun_visible;
+		ccol = mix(ccol, ccol * vec3(0.86, 0.9, 1.04), thick * (1.0 - max(sd, 0.0)) * 0.5);
 		// 지평선 쪽 구름은 대기에 묻혀 옅다.
 		float fade = smoothstep(0.02, 0.22, h);
 		col = mix(col, ccol, cover * fade * 0.9);

@@ -208,3 +208,14 @@ common/physics_interpolation=true
 [rendering]
 
 anti_aliasing/quality/screen_space_aa=1
+
+[shader_globals]
+
+gfx_quality={
+"type": "float",
+"value": 2.0
+}
+night_vision_amount={
+"type": "float",
+"value": 0.0
+}

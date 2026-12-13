@@ -7,6 +7,11 @@ uniform vec3 deep_color : source_color = vec3(0.08, 0.2, 0.24);
 uniform float depth_range = 1.4;
 uniform float foam_range = 0.22;
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
+// 화질 단계(0~3, RenderQuality가 넣는다). 높음 이상에서 물 밑이 일렁여 보이는 굴절을 쓴다.
+global uniform float gfx_quality;
+// 야간투시 세기(NightVision이 넣는다). 물은 야간투시 화면 뒤에 그려지므로 켜져 있으면 물을 비치게 해 초록 화면이 보이게 한다.
+global uniform float night_vision_amount;
 // 늪(연못과 늪턱 구렁): 흐린 녹갈색 물과 물 위에 뜬 조류. xy = 중심(x, z), z = 반지름
 uniform vec4 murk_a = vec4(-150.0, 172.0, 40.0, 0.0);
 uniform vec4 murk_b = vec4(-196.0, 208.0, 34.0, 0.0);
@@ -82,4 +87,33 @@ void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	ALBEDO *= 1.0 - fres * 0.5;
 	ALPHA = mix(ALPHA, 1.0, fres * 0.7);
+	// 굴절(높음 이상): 물결 기울기만큼 물 밑 화면을 비틀어 읽고, 깊이에 따라 물빛으로 흡수시킨 뒤 불투명하게 그린다.
+	// 물 위에 있는 것(물보다 가까운 것)은 비틀지 않는다(가장자리 번짐 방지).
+	if (gfx_quality >= 2.0) {
+		vec2 off = g * 0.045 * (1.0 - smoothstep(4.0, 80.0, dist)) * clamp(water_depth * 2.0, 0.0, 1.0);
+		vec2 ruv = SCREEN_UV + off;
+		float rd = texture(depth_texture, ruv).r;
+		vec4 rv = INV_PROJECTION_MATRIX * vec4(ruv * 2.0 - 1.0, rd, 1.0);
+		rv.xyz /= rv.w;
+		if (rv.z > VERTEX.z) {
+			ruv = SCREEN_UV;
+		}
+		vec3 under = textureLod(screen_texture, ruv, 0.0).rgb;
+		// 빛 흡수(비어-람베르트): 깊을수록 빨강부터 사라져 물빛이 된다. 늪은 흐려 빨리 막힌다.
+		vec3 absorb = mix(vec3(0.9, 0.32, 0.22), vec3(1.6, 1.2, 0.9), murk);
+		vec3 trans = exp(-absorb * water_depth * 1.3);
+		// 물 밑 화면은 이미 빛을 받은 색이라 빛(EMISSION)으로 내보내고, 물 자체(흐린 물빛·거품·조류)만 빛을 받는다.
+		float cover = clamp(foam * 0.7 + algae * 0.8, 0.0, 1.0);
+		vec3 body = col * (1.0 - trans);
+		vec3 cover_col = mix(vec3(0.85, 0.9, 0.9), vec3(0.3, 0.4, 0.13), step(foam * 0.7, algae * 0.8));
+		ALBEDO = mix(body, cover_col, cover) * (1.0 - fres * 0.5);
+		EMISSION = under * trans * (1.0 - cover) * (1.0 - fres * 0.6);
+		ALPHA = 1.0;
+	}
+	// 야간투시: 물 밑 초록 화면이 비쳐 보이게 물을 옅게 하고, 물결 반짝임만 초록으로 남긴다.
+	if (night_vision_amount > 0.001) {
+		EMISSION *= 1.0 - night_vision_amount;
+		ALPHA = mix(ALPHA, 0.3 + 0.25 * fres, night_vision_amount);
+		EMISSION += vec3(0.12, 0.3, 0.1) * night_vision_amount * (0.15 + 0.35 * ripple + fres * 0.5);
+	}
 }

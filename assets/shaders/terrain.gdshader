@@ -21,6 +21,8 @@ uniform float rock_end = 0.52;
 uniform float normal_strength = 1.1;
 // 풀밭 바탕색의 밝기
 uniform float grass_gain = 1.3;
+// 화질 단계(0~3, RenderQuality가 넣는다)
+global uniform float gfx_quality;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -107,17 +109,29 @@ void fragment() {
 	vec3 base = srgb_to_linear(COLOR.rgb);
 	// 들풀은 잔디처럼 새파랗지 않다: 채도를 조금 누른다.
 	base = mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, 0.86);
-	vec3 col = base * grass_gain * (0.66 + 0.55 * g.w) * (0.88 + 0.24 * macro);
+	// 풀밭은 잎 사이 그늘 때문에 생각보다 어둡다(밝은 융단처럼 뜨지 않게, 결의 낮은 곳일수록 더 어둡게).
+	vec3 col = base * grass_gain * 0.8 * (0.58 + 0.62 * g.w) * (0.86 + 0.28 * macro);
+	// 짙고 촉촉한 풀 덩이(수 미터)와 토끼풀 같은 잔 얼룩(수십 cm): 풀밭이 한 가지 초록 융단처럼 보이지 않게
+	float lush = smoothstep(0.42, 0.78, vnoise(xz * 0.055 + vec2(3.1, 7.7)) * 0.65 + vnoise(xz * 0.21 + vec2(9.0, 1.0)) * 0.35);
+	col = mix(col, col * vec3(0.7, 0.84, 0.6), lush * 0.5);
+	col *= 0.9 + 0.2 * vnoise(xz * 0.9 + vec2(5.0, 2.0));
 	// 볕에 마른 풀 얼룩: 넓게 누렇게 바랜 곳이 섞여야 잔디밭처럼 고르게 보이지 않는다.
 	float dry = smoothstep(0.42, 0.8, vnoise(xz * 0.021 + vec2(17.3, 5.1)) * 0.7 + vnoise(xz * 0.09) * 0.3);
-	col = mix(col, col * vec3(1.25, 1.02, 0.58), dry * 0.7);
+	col = mix(col, col * vec3(1.22, 1.02, 0.62), dry * 0.5);
 	col = mix(col, col * vec3(1.1, 1.04, 0.78), smoothstep(0.55, 0.92, g.w) * 0.45);
 	vec3 n = g.xyz;
 	float h = g.w;
 	float rough = 0.93;
 
-	float wr = layer(ground.r, d.w, h, 0.2);
-	col = mix(col, dirt_color * (0.62 + 0.58 * d.w) * (0.9 + 0.2 * macro), wr);
+	// 흙길 가장자리: 잡음으로 들쭉날쭉하게(풀이 길 안으로 파고들고 흙이 풀밭으로 번진다).
+	float edge_n = vnoise(xz * 1.4) * 0.6 + vnoise(xz * 4.3 + vec2(2.0, 9.0)) * 0.4;
+	float road = clamp(ground.r + (edge_n - 0.5) * 1.6 * ground.r * (1.0 - ground.r), 0.0, 1.0);
+	float wr = layer(road, d.w, h, 0.2);
+	vec3 dirt_c = dirt_color * (0.62 + 0.58 * d.w) * (0.9 + 0.2 * macro);
+	// 밟혀 다져진 바퀴 자국(길 가운데 두 줄이 조금 짙다)과 길가의 젖어 짙은 흙
+	dirt_c *= 1.0 - 0.1 * smoothstep(0.75, 0.95, road) * (0.5 + 0.5 * sin(dot(xz, vec2(0.9, 0.4)) * 2.2));
+	dirt_c *= 1.0 - 0.22 * wr * (1.0 - wr) * 4.0;
+	col = mix(col, dirt_c, wr);
 	n = normalize(mix(n, d.xyz, wr));
 	h = mix(h, d.w, wr);
 	rough = mix(rough, 0.96, wr);
@@ -196,10 +210,20 @@ void fragment() {
 		rough = mix(rough, 0.95, far_t * 0.5);
 	}
 
+	// 가까운 곳(높음 이상): 잔결을 한 겹 더 겹쳐 발밑 땅이 뭉개지지 않게
+	if (gfx_quality >= 2.0 && dist < 14.0) {
+		vec4 fine = texture(tex_dirt, xz * 2.3 + vec2(0.13, 0.57));
+		float near_t = 1.0 - smoothstep(6.0, 14.0, dist);
+		final_n = normalize(final_n + vec3(fine.x * 2.0 - 1.0, 0.0, fine.y * 2.0 - 1.0) * 0.35 * near_t * (1.0 - rock_amt));
+		col *= mix(1.0, 0.85 + 0.3 * fine.a, near_t * 0.6);
+	}
+	// 촉촉한 풀 덩이는 조금 매끈하다(비스듬히 보면 은은하게 반짝인다).
+	rough -= 0.08 * lush * (1.0 - wr) * (1.0 - rock_amt);
+
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = 0.25;
-	AO = mix(mix(mix(0.72, 1.0, h), mix(0.62, 1.0, rh), rock_amt), 1.0, far_t);
+	AO = mix(mix(mix(0.6, 1.0, h), mix(0.55, 1.0, rh), rock_amt), 1.0, far_t);
 	AO_LIGHT_AFFECT = 0.3;
 	NORMAL = normalize((VIEW_MATRIX * vec4(final_n, 0.0)).xyz);
 }

@@ -49,6 +49,10 @@ void fragment() {
 	if (kind < 0.5) {
 		vec4 b = texture(bark_tex, UV);
 		ALBEDO = srgb_to_linear(COLOR.rgb) * bark_gain * (0.5 + 0.7 * b.a);
+		// 줄기의 위를 보는 면·밑동에 낀 이끼(껍질 골에 먼저 낀다)
+		float wy = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+		float moss = smoothstep(0.15, 0.7, wy) * smoothstep(0.75, 0.35, b.a) * 0.55;
+		ALBEDO = mix(ALBEDO, vec3(0.06, 0.09, 0.03) * bark_gain, moss);
 		NORMAL_MAP = b.rgb;
 		NORMAL_MAP_DEPTH = 1.3;
 		ROUGHNESS = 0.92;
@@ -61,14 +65,17 @@ void fragment() {
 		ALPHA = t.a;
 		ALPHA_SCISSOR_THRESHOLD = mix(alpha_cut, alpha_cut_far, smoothstep(15.0, 110.0, dist));
 		vec3 tint = srgb_to_linear(COLOR.rgb) * (0.86 + 0.28 * rnd);
+		// 가지마다 조금 다른 잎 색(새순은 노랗게, 묵은 잎은 푸르게)
+		tint *= mix(vec3(0.9, 1.0, 1.1), vec3(1.12, 1.06, 0.74), fract(rnd * 5.17));
 		vec3 col = t.rgb * tint * leaf_gain;
 		ALBEDO = col;
-		ROUGHNESS = 0.72;
-		SPECULAR = 0.32;
-		// 잎은 빛을 조금 통과시킨다(역광에서 밝게 빛난다).
-		BACKLIGHT = col * 0.45;
+		// 잎 앞면은 매끈해 햇빛을 받으면 반짝이고, 잎맥 결(질감 어두운 곳)은 거칠다.
+		ROUGHNESS = mix(0.78, 0.55, clamp(dot(t.rgb, vec3(0.33)) * 2.0, 0.0, 1.0));
+		SPECULAR = 0.36;
+		// 잎은 빛을 통과시킨다(역광에서 노랗게 빛난다).
+		BACKLIGHT = col * vec3(0.7, 0.78, 0.45);
 		// 수관 안쪽(아래를 향한 면)은 어둡게
-		AO = mix(0.68, 1.0, clamp(dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * 0.5 + 0.6, 0.0, 1.0));
+		AO = mix(0.55, 1.0, clamp(dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * 0.5 + 0.6, 0.0, 1.0));
 		AO_LIGHT_AFFECT = 0.5;
 	}
 }

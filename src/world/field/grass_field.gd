@@ -86,7 +86,7 @@ func _build_chunk(key: Vector2i) -> MultiMeshInstance3D:
 	rng.seed = hash(key) ^ FieldLayout.SEED
 	var x0 := -FieldLayout.HALF_SIZE + key.x * CHUNK
 	var z0 := -FieldLayout.HALF_SIZE + key.y * CHUNK
-	var candidates := int(CHUNK * CHUNK * MAX_DENSITY)
+	var candidates := int(CHUNK * CHUNK * MAX_DENSITY * density_scale())
 	var xforms: Array[Transform3D] = []
 	var colors: Array[Color] = []
 	for i in candidates:
@@ -100,7 +100,10 @@ func _build_chunk(key: Vector2i) -> MultiMeshInstance3D:
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.2), s))
 		xforms.append(Transform3D(basis, Vector3(x, h - 0.03, z)))
 		var ground := layout.ground_color(p, h)
-		colors.append(ground.lightened(0.08).lerp(Color(0.5, 0.6, 0.28), 0.2))
+		# 묶음마다 밝기·누른 정도가 조금씩 다르다(한 가지 초록으로 깔리지 않게).
+		var c := ground.lightened(0.08).lerp(Color(0.5, 0.6, 0.28), 0.2)
+		c = c.lerp(Color(0.62, 0.6, 0.3), rng.randf() * 0.22) * rng.randf_range(0.9, 1.08)
+		colors.append(c)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -117,6 +120,12 @@ func _build_chunk(key: Vector2i) -> MultiMeshInstance3D:
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
 	return mmi
+
+
+## 화질에 따른 풀 밀도 배율(낮음 0.7 · 보통 1 · 높음 1.25 · 최고 1.45). 새로 까는 구역부터 적용된다.
+static func density_scale() -> float:
+	var table: Array[float] = [0.7, 1.0, 1.25, 1.45]
+	return table[clampi(RenderQuality.level(), 0, 3)]
 
 
 func chunk_count() -> int:

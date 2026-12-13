@@ -83,6 +83,8 @@ func _set_active(want: bool) -> void:
 func _apply() -> void:
 	var eff := maxf(amount, clampf(scope_amount, 0.0, 1.0))
 	var on := eff > 0.001
+	# 물(water.gdshader)은 야간투시 사각형보다 뒤에 그려지므로 이 값을 읽고 스스로 비쳐 보이게 한다.
+	RenderingServer.global_shader_parameter_set(&"night_vision_amount", smoothstep(0.0, 1.0, eff))
 	quad.visible = on
 	if on:
 		# 켜질 때 살짝 늦게 밝아지게(눈부심 없이) 부드러운 곡선을 쓴다.

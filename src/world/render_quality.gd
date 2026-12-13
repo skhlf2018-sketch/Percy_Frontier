@@ -5,6 +5,8 @@ extends RefCounted
 ##  보통: + 화면 공간 차폐(SSAO)·반사광(SSIL), 그림자 4단 110m, SMAA, 이방성 거르기 4배
 ##  높음: + 전역 조명(SDFGI), 볼륨 안개(햇살 줄기, 구렁의 안개), 짐승 털 표현, 그림자 150m
 ##  최고: + 화면 공간 반사(SSR), 그림자 220m·큰 그림자 지도·고품질 부드러운 그림자, 전역 조명 고품질
+## 모든 단계: 색 보정표(LUT, GradeLut)·AgX 대비. 보통 이상: 비네트(ScreenFinish). 높음 이상: 해 그림자 반그림자(크기 있는 해),
+## 아주 약한 필름 그레인, 물의 굴절. 셰이더는 전역 값 gfx_quality(0~3)로 무거운 세부를 단계별로 켠다.
 
 const SHADOW_DISTANCE: Array[float] = [70.0, 110.0, 150.0, 220.0]
 const SHADOW_ATLAS: Array[int] = [2048, 4096, 4096, 8192]
@@ -22,8 +24,12 @@ static func apply_environment(env: Environment, q: int = -1) -> void:
 		q = level()
 	env.ssao_enabled = q >= Settings.Quality.MEDIUM
 	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.6
-	env.ssao_detail = 0.6
+	env.ssao_intensity = 1.9
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.7
+	# 햇빛 아래에서도 틈·밑동이 조금 어두워 물체가 땅에 붙어 보인다(접촉 그림자 느낌).
+	env.ssao_light_affect = 0.18
+	env.ssao_ao_channel_affect = 0.5
 	env.ssil_enabled = q >= Settings.Quality.MEDIUM
 	env.ssil_radius = 4.0
 	env.ssil_intensity = 0.9
@@ -45,6 +51,9 @@ static func apply_environment(env: Environment, q: int = -1) -> void:
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
 	env.glow_enabled = true
+	# 색 보정표: 아주 약한 S자 대비, 그늘은 살짝 푸르게·밝은 곳은 살짝 따뜻하게, 옅은 색만 조금 더 선명하게.
+	env.adjustment_enabled = true
+	env.adjustment_color_correction = GradeLut.texture()
 
 
 ## 해·달(방향광)의 그림자 품질
@@ -59,6 +68,8 @@ static func apply_sun(light: DirectionalLight3D, q: int = -1) -> void:
 	light.directional_shadow_blend_splits = q >= Settings.Quality.HIGH
 	light.shadow_blur = 1.0 if q >= Settings.Quality.HIGH else 1.2
 	light.light_volumetric_fog_energy = 1.4
+	# 해는 점이 아니라 크기가 있다: 그림자가 물체에서 멀수록 부드럽게 번진다(높음 이상, 부드러운 그림자 거르기와 함께).
+	light.light_angular_distance = 0.55 if q >= Settings.Quality.HIGH else 0.0
 
 
 ## 렌더링 서버 전체 설정(그림자 지도 크기, 부드러운 그림자, 화면 공간 효과의 품질)
@@ -82,6 +93,8 @@ static func apply_global(q: int = -1) -> void:
 	RenderingServer.environment_set_sdfgi_ray_count(rays[lvl])
 	RenderingServer.environment_set_volumetric_fog_volume_size(96 if lvl >= 3 else 64, 96 if lvl >= 3 else 64)
 	RenderingServer.environment_set_volumetric_fog_filter_active(lvl >= 3)
+	# 셰이더가 읽는 화질 단계(물 굴절, 지면 세부 같은 무거운 것을 나눈다)
+	RenderingServer.global_shader_parameter_set(&"gfx_quality", float(lvl))
 
 
 ## 화면의 계단 현상 줄이기: 낮음은 FXAA, 보통 이상은 더 또렷한 SMAA, 높음 이상은 MSAA를 더한다
