@@ -18,6 +18,11 @@ func _ready() -> void:
 	environment.background_color = Color(0.012, 0.014, 0.022)
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	environment.fog_sky_affect = 0.0
+	# 사장님 "좀 밝게": 화면 전체의 대비·비네트가 세진 만큼 세비는 어두운 쪽을 덜 누르고 조금 더 노출한다.
+	environment.tonemap_agx_contrast = 1.2
+	environment.tonemap_exposure = 1.1
+	if finish:
+		finish.vignette = 0.12
 	_apply()
 
 
