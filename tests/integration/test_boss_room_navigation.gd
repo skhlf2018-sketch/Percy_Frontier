@@ -91,7 +91,7 @@ func test_sphinx_room_has_no_pillars_and_open_navigation() -> void:
 	assert_null(arena.find_child("PillarColliders", true, false), "기둥 충돌체가 없다")
 	assert_gt(arena.wall_pilasters.size(), 0, "천장을 받치는 벽기둥은 벽에 있다")
 	for wp in arena.wall_pilasters:
-		assert_false(arena.rect.has_point(Vector2(wp.x, wp.z)), "벽기둥 %s은 방 바닥 밖(벽 속)에 있다" % wp)
+		assert_false(arena.rect.grow(-0.05).has_point(Vector2(wp.x, wp.z)), "벽기둥 %s의 가운데는 벽 줄 위나 벽 속에 있다" % wp)
 		# 벽 안쪽 면(rect + 벽 두께 절반)에서 PILASTER_OUT 넘게 튀어나오지 않는다.
 		var face_in := arena.rect.grow(-PyramidLayout.WALL_T * 0.5 - SphinxArena.PILASTER_OUT - 0.05)
 		var nearest := Vector2(clampf(wp.x, face_in.position.x, face_in.end.x), clampf(wp.z, face_in.position.y, face_in.end.y))

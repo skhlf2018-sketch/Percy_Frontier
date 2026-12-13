@@ -87,6 +87,13 @@ static func run(tour: Variant) -> void:
 		await tour._shot("162_arrow_volley")
 	var pit := CitadelLayout.world_rect(CitadelLayout.PIT_HALL)
 	await _cview(tour, "163_pit_hall_looks_safe", Vector3(pit.get_center().x, 0, pit.end.y + 2.0), Vector3(pit.get_center().x, 0.0, pit.position.y), -14.0)
+	# 꺼지는 바닥의 빨간 반짝임(1.5초마다): 모두 반짝이는 순간 / 모두 꺼진 순간
+	if _want(tour, "163_"):
+		_freeze_sparkles(cd, 0.06)
+		await _cview(tour, "163_pit_hall_sparkle_on", Vector3(pit.get_center().x, 0, pit.end.y + 2.0), Vector3(pit.get_center().x, 0.0, pit.position.y), -14.0)
+		_freeze_sparkles(cd, 0.9)
+		await _cview(tour, "163_pit_hall_sparkle_off", Vector3(pit.get_center().x, 0, pit.end.y + 2.0), Vector3(pit.get_center().x, 0.0, pit.position.y), -14.0)
+		_freeze_sparkles(cd, -1.0)
 	if _want(tour, "164_"):
 		# 꺼지는 바닥의 방의 함정 하나. 둘레의 로봇은 치운다(방패가 화면을 가리지 않게).
 		var ft: FallTrap = cd.fall_traps[0]
@@ -112,6 +119,14 @@ static func run(tour: Variant) -> void:
 		pl.pitch = deg_to_rad(-35.0)
 		pl.reset_physics_interpolation()
 		await tour._frames(6)
+		# 가까이에서: 반짝이는 순간과 아닌 순간
+		_freeze_sparkles(cd, 0.06)
+		await tour._frames(3)
+		await tour._shot("164_trap_sparkle_on")
+		_freeze_sparkles(cd, 0.9)
+		await tour._frames(3)
+		await tour._shot("164_trap_sparkle_off")
+		_freeze_sparkles(cd, -1.0)
 		ft.collapse()
 		# 느린 화면(소프트웨어 렌더러)에서는 한 장 그리는 사이 물리가 여러 번 돌아 2초 뒤 문이 다시 닫힌다: 찍는 동안은 열어 둔다.
 		ft._reset_timer = 99.0
@@ -139,6 +154,15 @@ static func run(tour: Variant) -> void:
 		await tour._frames(8)
 		await tour._shot("166_ruined_robot_summons")
 		arena.reset_fight()
+
+
+## 꺼지는 바닥의 빨간 반짝임을 주기의 phase초 자리에 멈춘다(찍는 동안 시간이 흘러 바뀌지 않게). phase < 0이면 다시 흐르게 한다.
+static func _freeze_sparkles(cd: CitadelWorld, phase: float) -> void:
+	for f: FallTrap in cd.fall_traps:
+		f.set_process(phase < 0.0)
+		if phase >= 0.0:
+			f._sparkle_clock = phase - f.sparkle_offset
+			f._update_sparkle(0.0)
 
 
 static func _want(tour: Variant, prefix: String) -> bool:
