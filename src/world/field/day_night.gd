@@ -55,7 +55,7 @@ func _ready() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.tonemap_exposure = 1.0
 	# AgX 기본은 물이 빠진 듯 밋밋하다: 대비를 올리고 흰 점을 낮춰 햇빛 받은 면이 또렷하게 선다.
-	environment.tonemap_agx_contrast = 1.42
+	environment.tonemap_agx_contrast = 1.32
 	environment.tonemap_agx_white = 11.0
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.5
@@ -223,7 +223,7 @@ func _apply() -> void:
 	environment.ambient_light_color = ambient
 	# 전역 조명(SDFGI)이 켜져 있으면 되튄 빛이 주변광 몫을 맡으므로 고정 주변광을 줄인다.
 	var gi := environment.sdfgi_enabled
-	environment.ambient_light_energy = (lerpf(0.42, 0.62, night) * (1.0 - shade * 0.35) * (1.0 - eerie * 0.35) \
+	environment.ambient_light_energy = (lerpf(0.46, 0.62, night) * (1.0 - shade * 0.2) * (1.0 - eerie * 0.35) \
 		+ night * night_vision * 0.35) * (0.8 if gi else 1.0)
 	var fog_col := horizon.lerp(Color(0.1, 0.13, 0.12), shade * 0.7)
 	environment.fog_light_color = fog_col

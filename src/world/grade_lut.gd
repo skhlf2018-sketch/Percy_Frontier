@@ -11,7 +11,7 @@ const SIZE := 17
 ## S자 대비 세기(0 = 그대로)
 const CONTRAST := 0.22
 ## 그늘·밝은 곳 색조
-const SHADOW_TINT := Vector3(-0.012, 0.0, 0.018)
+const SHADOW_TINT := Vector3(-0.006, 0.0, 0.01)
 const HIGHLIGHT_TINT := Vector3(0.018, 0.008, -0.014)
 ## 옅은 색 선명하게
 const VIBRANCE := 0.14
@@ -31,8 +31,8 @@ static func clear_cache() -> void:
 
 ## 한 색에 보정을 적용한다(시험에서도 쓴다).
 static func grade(c: Vector3) -> Vector3:
-	var s := Vector3(_curve(c.x), _curve(c.y), _curve(c.z))
-	var out := c.lerp(s, CONTRAST)
+	# 어두운 쪽(0.35 아래)은 S자를 줄여 그늘 속이 뭉개지지 않게 한다(숲·밤·세비에서 길과 물건이 보이게).
+	var out := Vector3(_contrast(c.x), _contrast(c.y), _contrast(c.z))
 	var l := out.dot(Vector3(0.2126, 0.7152, 0.0722))
 	out += SHADOW_TINT * pow(1.0 - l, 2.0) + HIGHLIGHT_TINT * l * l
 	# 채도: 가장 진한 채널과 가장 옅은 채널의 차이로 잰다.
@@ -43,6 +43,11 @@ static func grade(c: Vector3) -> Vector3:
 	var gray := Vector3(l, l, l)
 	out = gray + (out - gray) * (1.0 + gain)
 	return out.clamp(Vector3.ZERO, Vector3.ONE)
+
+
+static func _contrast(x: float) -> float:
+	var k := CONTRAST * smoothstep(0.0, 0.35, x)
+	return lerpf(x, _curve(x), k)
 
 
 static func _curve(x: float) -> float:
