@@ -48,7 +48,8 @@ func _apply() -> void:
 	# 햇빛: 더 세고 하얗게 따뜻하다. 해가 낮을수록 주황빛.
 	var warm := clampf(1.0 - sh * 2.0, 0.0, 1.0)
 	sun.light_color = Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.56, 0.3), warm)
-	sun.light_energy *= 1.3
+	# 기본 햇빛이 세진 만큼(DayNight) 모래가 하얗게 타지 않게 덜 곱한다(예전 1.25×1.3과 비슷한 밝기).
+	sun.light_energy *= 1.0
 	moon.light_energy *= 0.95
 	moon.light_color = Color(0.6, 0.72, 1.0)
 	# 주변광: 낮의 그늘은 하늘빛(푸르스름)과 모래가 되비추는 빛이 섞인다. 밤은 푸른 달빛.
