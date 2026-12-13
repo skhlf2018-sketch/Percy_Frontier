@@ -286,7 +286,7 @@ func _build_cells() -> void:
 	_mesh(bars, "CellBars")
 
 
-## 식당 탁자·배식대, 작업장 기계·상자, 마당 상자, 광장 기둥, 은신처 매트(엄폐물과 볼거리)
+## 식당 탁자·배식대, 작업장 기계·상자, 마당 상자, 은신처 매트(엄폐물과 볼거리). 광장(보스방)에는 기둥을 두지 않는다.
 func _build_rooms() -> void:
 	var b := MeshKit.Builder.new()
 	# 식당: 긴 탁자 셋과 긴 의자
@@ -320,13 +320,8 @@ func _build_rooms() -> void:
 		var size: Vector3 = s[1]
 		b.box(Vector3(at.x, size.y * 0.5, at.y), size, Color(0.4, 0.3, 0.2).darkened(_rng.randf() * 0.2))
 		_shape(_body, Vector3(at.x, size.y * 0.5, at.y), size)
-	# 광장: 콘크리트 기둥 넷(탐조등을 가리는 엄폐물)
-	var r := PrisonLayout.arena_rect()
-	for q: Vector2 in [Vector2(0.25, 0.35), Vector2(0.75, 0.35), Vector2(0.25, 0.75), Vector2(0.75, 0.75)]:
-		var at := r.position + r.size * q
-		b.box(Vector3(at.x, 3.0, at.y), Vector3(1.8, 6.0, 1.8), OUTER_WALL.lightened(0.05))
-		b.box(Vector3(at.x, 6.1, at.y), Vector3(2.2, 0.2, 2.2), IRON)
-		_shape(_body, Vector3(at.x, 3.0, at.y), Vector3(1.8, 6.0, 1.8))
+	# 광장(보스방)에는 기둥이 없다(사장님 결정 2026-12: 보스는 부딪혀서 기절하지 않고, 보스방의 기둥도 없앤다).
+	# 예전의 콘크리트 기둥 넷(탐조등을 가리던 엄폐물)을 없앴다. 탐조등은 달리거나 굴러서 피한다(WardenBoss).
 	# 은신처: 매트·상자·낡은 담요
 	var hc := PrisonLayout.HIDEOUT_CENTER
 	var k := PrisonLayout.SCALE
@@ -334,6 +329,18 @@ func _build_rooms() -> void:
 	b.box(Vector3(hc.x + 6.5 * k, 0.5, hc.y + 4.5 * k), Vector3(1.2, 1.0, 1.2), WOOD)
 	_shape(_body, Vector3(hc.x + 6.5 * k, 0.5, hc.y + 4.5 * k), Vector3(1.2, 1.0, 1.2))
 	_mesh(b, "Props")
+
+
+## 광장 담에 붙인 투광등 자리: [담 안쪽 면 위의 점(높이 6.6m), 광장 안쪽을 보는 방향]. 북쪽 담 둘, 동서 담 하나씩.
+static func arena_wall_lamps() -> Array:
+	var r := PrisonLayout.arena_rect()
+	var h := 6.6
+	return [
+		[Vector3(r.position.x + r.size.x * 0.25, h, r.position.y), Vector3.BACK],
+		[Vector3(r.position.x + r.size.x * 0.75, h, r.position.y), Vector3.BACK],
+		[Vector3(r.position.x, h, r.position.y + r.size.y * 0.7), Vector3.RIGHT],
+		[Vector3(r.end.x, h, r.position.y + r.size.y * 0.7), Vector3.LEFT],
+	]
 
 
 ## 사물함: 벽에 붙은 커다란 쇠 옷장(앞이 열려 있다). 등판·옆판·지붕만 충돌이 있어 안에 들어갈 수 있다.
@@ -477,18 +484,19 @@ func _build_lamps() -> void:
 			l.position = Vector3(p.x, PrisonLayout.INDOOR_H - 0.5, p.y)
 			add_child(l)
 			fixtures.box(Vector3(p.x, PrisonLayout.INDOOR_H - 0.3, p.y), Vector3(1.6, 0.08, 0.3), Color(0.95, 0.98, 1.0))
-	# 정문 앞 광장: 기둥 위 투광등(보스전은 너무 어둡지 않게)
-	var ar := PrisonLayout.arena_rect()
-	for q: Vector2 in [Vector2(0.25, 0.35), Vector2(0.75, 0.35), Vector2(0.25, 0.75), Vector2(0.75, 0.75)]:
-		var at := ar.position + ar.size * q
+	# 정문 앞 광장: 담에 붙인 투광등(보스전은 너무 어둡지 않게). 예전에는 광장 기둥 위에 있었다(기둥을 없앴다).
+	for lamp: Array in arena_wall_lamps():
+		var at: Vector3 = lamp[0]
+		var out: Vector3 = lamp[1]
 		var fl := OmniLight3D.new()
 		fl.light_color = Color(0.85, 0.9, 1.0)
-		fl.light_energy = 2.4
-		fl.omni_range = 20.0
+		fl.light_energy = 2.6
+		fl.omni_range = 24.0
 		fl.shadow_enabled = false
-		fl.position = Vector3(at.x, 6.6, at.y)
+		fl.position = at + out * 0.6
 		add_child(fl)
-		fixtures.box(Vector3(at.x, 6.35, at.y), Vector3(0.7, 0.3, 0.7), Color(0.95, 0.97, 1.0))
+		fixtures.box(at + out * 0.35, Vector3(0.7, 0.3, 0.7), Color(0.95, 0.97, 1.0))
+		fixtures.box(at + out * 0.1 + Vector3.UP * 0.25, Vector3(0.24, 0.24, 0.24) + out.abs() * 0.3, IRON)
 	# 희미한 보조 등(들키는 밝은 곳은 아니다): 길과 물건이 보이게
 	for fc: Vector2i in PrisonLayout.FILL_LAMPS:
 		if not PrisonLayout.is_floor(fc):

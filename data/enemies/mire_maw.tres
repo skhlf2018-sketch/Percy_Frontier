@@ -35,7 +35,6 @@ reach = 4.4
 hit_angle_deg = 60
 move_speed = 19
 knockback = 10
-wall_stun = 2.6
 
 [sub_resource type="Resource" id="Atk_2"]
 script = ExtResource("1_atk")
@@ -122,7 +121,6 @@ reach = 4.0
 hit_angle_deg = 70
 move_speed = 16
 knockback = 12
-wall_stun = 2.8
 
 [resource]
 script = ExtResource("2_data")
@@ -131,7 +129,7 @@ display_name = "늪턱 구렁"
 family = "파충류"
 threat_tier = 4
 combat_role = "보스"
-description = "남서쪽 늪 깊은 구렁에 사는 포식자. 악어의 머리와 뱀의 긴 몸을 가졌다. 정해진 순서 없이 무엇을 할지 모른다: 턱을 내리꽂고, 옆이나 뒤로 돌면 꼬리로 휩쓸고, 크게 뛰어들어 물고, 진흙을 뱉고, 진흙 속으로 숨어 발밑에서 솟구치고, 몸을 굴리며 돌진한다. 전조가 짧고 한 방 한 방이 아프다. 뛰어들거나 구르다 돌기둥에 부딪히면 정신을 잃는다. 목 아래의 붉은 턱살이 약점이다."
+description = "남서쪽 늪 깊은 구렁에 사는 포식자. 악어의 머리와 뱀의 긴 몸을 가졌다. 정해진 순서 없이 무엇을 할지 모른다: 턱을 내리꽂고, 옆이나 뒤로 돌면 꼬리로 휩쓸고, 크게 뛰어들어 물고, 진흙을 뱉고, 진흙 속으로 숨어 발밑에서 솟구치고, 몸을 굴리며 돌진한다. 전조가 짧고 한 방 한 방이 아프다. 벽에 부딪혀도 정신을 잃지 않는다. 목 아래의 붉은 턱살이 약점이다."
 model_id = &"mire_maw"
 max_hp = 18000
 defense = 0.15

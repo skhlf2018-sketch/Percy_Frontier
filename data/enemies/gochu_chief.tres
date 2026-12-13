@@ -35,7 +35,6 @@ reach = 1.8
 hit_angle_deg = 60
 move_speed = 14
 knockback = 10
-wall_stun = 2.0
 
 [sub_resource type="Resource" id="Atk_2"]
 script = ExtResource("1_atk")

@@ -148,10 +148,11 @@ SPECIES: list[dict] = [
                 active_time=0.3, recovery=0.9, cooldown=6.0, damage=380, token_group=TOKEN_NONE),
             atk("warden_charge", "대표 돌진", CHARGE, parryable=False, min_range=4.0, max_range=16.0, windup=1.0,
                 active_time=1.0, recovery=0.9, cooldown=5.0, damage=500, reach=2.2, hit_angle_deg=60, move_speed=14,
-                knockback=11, wall_stun=2.0),
+                knockback=11),
             atk("whistle_call", "호루라기", SPECIAL, parryable=False, min_range=0.0, max_range=70.0, windup=1.0,
                 active_time=0.3, recovery=0.6, cooldown=22.0, damage=0, weight=0.8, token_group=TOKEN_NONE),
-            atk("searchlight", "탐조등 비추기", SPECIAL, parryable=False, min_range=0.0, max_range=40.0, windup=0.8,
+            # 전조 0.8 → 1.1초(수석, 2026-12): 광장 기둥(엄폐물)을 없앤 만큼 빛 자리를 미리 보고 달아날 틈을 조금 더 준다.
+            atk("searchlight", "탐조등 비추기", SPECIAL, parryable=False, min_range=0.0, max_range=40.0, windup=1.1,
                 active_time=2.6, recovery=0.6, cooldown=12.0, damage=420, weight=0.8, token_group=TOKEN_NONE),
         ],
         xp_reward=420000, resonance_on_kill=90, ammo_drop_chance=1.0, heal_drop_chance=1.0,

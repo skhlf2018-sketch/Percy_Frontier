@@ -287,17 +287,18 @@ func _carpet() -> void:
 				Vector3(1.58, 0.1, 1.58), col)
 
 
-## 안뜰 네 귀퉁이의 블록 등불: 검은 1×1 기둥 셋 위에 빛나는 노란 블록과 불빛
+## 안뜰 네 귀퉁이의 블록 등불: 성벽 귀퉁이에 붙인 검은 받침 위에 빛나는 노란 블록과 불빛.
+## 사장님 결정(2026-12): 보스방(안뜰) 안에는 기둥이 없다. 예전의 등불 기둥(검은 1×1 기둥 셋)을 없애고 등불을 벽 귀퉁이에 붙였다
+## (머리 위 높이라 충돌은 두지 않는다).
 func _lamps() -> void:
-	var r := ParegoLayout.COURTYARD.grow(-3.2)
+	var r := ParegoLayout.COURTYARD.grow(-U * 0.8)
 	for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
-		var x := snappedf(corner.x, U) + U * 0.5
-		var z := snappedf(corner.y, U) + U * 0.5
-		for k in 3:
-			_bricks.box(Vector3(x, _ground + (k + 0.5) * BH, z), Vector3(U - 0.02, BH - 0.02, U - 0.02), ParegoKit.BLACK)
+		var x := corner.x
+		var z := corner.y
+		var into := Vector3(signf(x - ParegoLayout.COURTYARD.get_center().x), 0.0, signf(z - ParegoLayout.COURTYARD.get_center().y))
+		_bricks.box(Vector3(x, _ground + 3.0 * BH - 0.08, z) + into * U * 0.2, Vector3(U * 1.6, 0.16, U * 1.6), ParegoKit.BLACK)
 		_glow.box(Vector3(x, _ground + 3.5 * BH, z), Vector3(U * 1.4, BH, U * 1.4), Color(1.0, 0.85, 0.45))
-		_bricks.box(Vector3(x, _ground + 4.0 * BH + 0.08, z), Vector3(U * 1.6, 0.16, U * 1.6), ParegoKit.BLACK)
-		_shape(Vector3(x, _ground + BH * 2.0, z), Vector3(U * 1.4, BH * 4.0, U * 1.4))
+		_bricks.box(Vector3(x, _ground + 4.0 * BH + 0.08, z) + into * U * 0.2, Vector3(U * 1.6, 0.16, U * 1.6), ParegoKit.BLACK)
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.82, 0.55)
 		l.light_energy = 1.4

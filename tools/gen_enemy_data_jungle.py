@@ -193,7 +193,7 @@ SPECIES: list[dict] = [
         "부른 것이 하나라도 남아 있으면 「백성의 방패」(방벽)가 모든 공격을 막는다. 2단계에는 정예 근위대 다섯을, "
         "3단계에는 분신 셋을 만들고 분신이 다 쓰러지면 정글 고블린 열을 부른다. 방벽이 풀리면 왕국이 흔들려 "
         "가슴의 「왕국의 심장」(약점)이 드러난다. 왕과 왕이 부르는 것은 모두 Lv 50이다. "
-        "부위마다 공격이 다르다: 사자 발톱, 철갑충 뿔 돌진(돌 석상에 부딪히면 기절), 뒤쪽을 노리는 뱀 꼬리 독, "
+        "부위마다 공격이 다르다: 사자 발톱, 철갑충 뿔 돌진, 뒤쪽을 노리는 뱀 꼬리 독, "
         "날개 돌풍과 왕부리 씨앗 세례(2단계), 등딱지 지진(3단계).",
         # 체력 5,200 × 3(보스 체력 3배, 사장님 결정 2026-12). 단계 문턱(%)·부르는 것(분신 포함)의 체력은 그대로다.
         level=50, max_hp=53000, defense=0.2, walk_speed=2.8, run_speed=7.0, turn_speed_deg=110, poise=420,
@@ -204,7 +204,7 @@ SPECIES: list[dict] = [
                 damage=120, reach=4.8, hit_angle_deg=100, knockback=6, bleed_buildup=20),
             atk("horn_charge", "철갑충 뿔 돌진", CHARGE, parryable=False, min_range=6.0, max_range=18.5, windup=1.1,
                 active_time=0.9, recovery=1.3, cooldown=5.5, damage=150, reach=3.6, hit_angle_deg=60, move_speed=17,
-                knockback=12, wall_stun=3.6),
+                knockback=12),
             atk("serpent_tail", "뱀 꼬리 독", STRIKE, parryable=False, max_range=7.5, windup=0.85, active_time=0.3,
                 recovery=1.0, cooldown=4.0, damage=100, reach=7.5, hit_angle_deg=360, knockback=6, weight=1.2,
                 poison_buildup=45),

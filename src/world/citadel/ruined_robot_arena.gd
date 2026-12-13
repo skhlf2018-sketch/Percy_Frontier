@@ -297,9 +297,24 @@ func _grant_first_kill() -> void:
 	Sfx.play_ui(&"unlock")
 
 
+## 톱니바퀴 벽기둥 자리(밑면 가운데). 모두 방 바닥 밖(동서 벽 속)에 있다. 문과 겹치는 것은 뺀다.
+func wall_pilasters() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var inset := CitadelLayout.WALL_T * 0.5 + 0.5 - 1.1
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [0.32, 0.78]:
+			var p := Vector3(center.x + sx * (rect.size.x * 0.5 - inset), 0.0, rect.position.y + rect.size.y * sz)
+			if door_center != Vector3.INF and Vector2(p.x - door_center.x, p.z - door_center.z).length() < 3.5:
+				continue
+			out.append(p)
+	return out
+
+
 # --- 무대 ---
 
-## 무너진 왕좌(계단 셋과 높은 등받이, 금 간 붉은 등), 방 둘레의 거대한 톱니바퀴 기둥 넷
+## 무너진 왕좌(계단 셋과 높은 등받이, 금 간 붉은 등), 동서 벽에 반쯤 묻은 거대한 톱니바퀴 벽기둥 넷.
+## 사장님 결정(2026-12): 보스방 안에는 기둥이 없다. 예전에 벽에서 4m 떨어져 서 있던 톱니바퀴 기둥을 벽 속으로 옮겼다
+## (방으로 0.5m만 튀어나온다, wall_pilasters).
 func _build_throne() -> void:
 	var body := StaticBody3D.new()
 	body.name = "ThroneColliders"
@@ -321,18 +336,17 @@ func _build_throne() -> void:
 	neon.box(back + Vector3(-1.4, 7.5, 1.02), Vector3(1.6, 0.15, 0.05), Color(1.0, 0.15, 0.1), Basis(Vector3.BACK, 0.6))
 	_shape(body, back + Vector3(0, 0.75, 2.0), Vector3(12.0, 1.5, 3.0))
 	_shape(body, back + Vector3(0, 5.5, 0.4), Vector3(7.0, 11.0, 1.2))
-	# 거대한 톱니바퀴 기둥 넷(멈춰 있다)
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [0.32, 0.78]:
-			var p := Vector3(center.x + sx * (rect.size.x * 0.5 - 4.0), 0.0, rect.position.y + rect.size.y * sz)
-			b.frustum(p, p + Vector3.UP * 14.0, 1.1, 1.1, 12, steel.darkened(0.1))
-			_cyl(body, p + Vector3.UP * 7.0, 1.2, 14.0)
-			var g := p + Vector3(-sx * 1.2, 6.0, 0)
-			b.frustum(g - Vector3(0.25, 0, 0), g + Vector3(0.25, 0, 0), 3.2, 3.2, 20, steel.lightened(0.06))
-			for t in 14:
-				var a := TAU * float(t) / 14.0
-				b.box(g + Vector3(0, cos(a) * 3.4, sin(a) * 3.4), Vector3(0.5, 0.5, 0.6), steel.lightened(0.06), Basis(Vector3.RIGHT, a))
-			neon.frustum(p + Vector3.UP * 12.5, p + Vector3.UP * 12.8, 1.15, 1.15, 12, Color(1.0, 0.2, 0.15))
+	# 거대한 톱니바퀴 벽기둥 넷(멈춰 있다): 벽 속에 반쯤 묻혀 방으로 0.5m만 튀어나온다.
+	for p in wall_pilasters():
+		var sx := signf(p.x - center.x)
+		b.frustum(p, p + Vector3.UP * 14.0, 1.1, 1.1, 12, steel.darkened(0.1))
+		_cyl(body, p + Vector3.UP * 7.0, 1.2, 14.0)
+		var g := p + Vector3(-sx * 1.2, 6.0, 0)
+		b.frustum(g - Vector3(0.25, 0, 0), g + Vector3(0.25, 0, 0), 3.2, 3.2, 20, steel.lightened(0.06))
+		for t in 14:
+			var a := TAU * float(t) / 14.0
+			b.box(g + Vector3(0, cos(a) * 3.4, sin(a) * 3.4), Vector3(0.5, 0.5, 0.6), steel.lightened(0.06), Basis(Vector3.RIGHT, a))
+		neon.frustum(p + Vector3.UP * 12.5, p + Vector3.UP * 12.8, 1.15, 1.15, 12, Color(1.0, 0.2, 0.15))
 	var mi := MeshInstance3D.new()
 	mi.name = "Throne"
 	mi.mesh = b.commit()

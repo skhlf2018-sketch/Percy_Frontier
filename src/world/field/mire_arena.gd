@@ -2,7 +2,8 @@ class_name MireArena
 extends Node3D
 ## 1지역 보스 전장 「늪턱 구렁」(기획서 §16). 남서 늪 끝, 얕은 물이 고인 둥근 구덩이.
 ## - 가운데 진흙 속에 늪턱 구렁이 잠들어 있고 수면에 거품이 오른다. 구덩이 안으로 들어서면 솟아올라 싸움이 시작된다.
-## - 돌기둥 넷: 뛰어들어 물기·몸 굴리기를 여기에 부딪히게 하면 보스가 한참 정신을 잃는다(핵심 질문: 지형 활용).
+## - 싸움터 안에는 기둥이 없다(사장님 결정 2026-12: 보스는 부딪혀서 기절하지 않고, 보스방의 기둥도 없앤다).
+##   탁 트인 진흙 바닥에서 전조를 보고 구르거나 비켜 피한다.
 ## - 구렁 동쪽 둔덕에 보스전 직전 거점(휴식·보급·부활, §16.2 재도전 거점과 최소 보급, §19.2)이 있다.
 ## - 상대가 싸움터를 떠나거나 쓰러지면 싸움이 처음으로 돌아간다. 처치 기록은 저장되고 다시 나타나지 않는다(§19.3).
 ## - 처음 쓰러뜨리면 전용 보상(유니크 대검 「늪턱 이빨」은 공방 창고로, 핵, 칭호)을 확정으로 주고,
@@ -24,15 +25,11 @@ const LEAVE_RADIUS := 44.0
 const LEAVE_TIME := 6.0
 ## 보스가 움직이는 바닥 반경(물에 잠긴 평지)
 const FLOOR_RADIUS := 17.0
-const PILLAR_RING := 11.0
-const PILLAR_RADIUS := 1.5
-## 돌기둥 자리(가운데에서 본 각도, 도). 연못 쪽 입구(북동)는 비워 둔다.
-const PILLAR_ANGLES: Array[float] = [150.0, 215.0, 285.0, 20.0]
 ## 보스전 직전 거점(구렁 동쪽 둔덕)
 const REST_SPOT := FieldLayout.MAW_REST
 ## 최초 처치 은화(표: docs/design/아이템_등급_화폐_시장가치.md)
 const FIRST_KILL_SILVER := 1500
-## 세디아 포탈 자리(구렁 가운데에서 본 각도·거리): 돌기둥 사이 남쪽, 입구(북동)에서 들어오면 정면에 보인다.
+## 세디아 포탈 자리(구렁 가운데에서 본 각도·거리): 남쪽, 입구(북동)에서 들어오면 정면에 보인다.
 const PORTAL_ANGLE_DEG := 80.0
 const PORTAL_DISTANCE := 7.0
 
@@ -40,6 +37,7 @@ var field: FieldWorld
 var player: Player
 var boss: MireMaw
 var center := Vector3.ZERO
+## 싸움터 안의 기둥 자리. 기둥을 없애 늘 비어 있다(테스트가 이것으로 "기둥이 없다"를 확인한다).
 var pillars: Array[Vector3] = []
 var fighting: bool = false
 var supply: SupplyPoint
@@ -59,7 +57,6 @@ func setup(f: FieldWorld) -> void:
 func _ready() -> void:
 	if field == null:
 		return
-	_build_pillars()
 	_build_decor()
 	_build_mist()
 	_place_supply()
@@ -78,7 +75,7 @@ func spawn_boss() -> void:
 	boss = EnemyBody.create(BOSS_ID) as MireMaw
 	if boss == null:
 		return
-	boss.set_arena(center, FLOOR_RADIUS, FIGHT_RADIUS, pillars, PILLAR_RADIUS)
+	boss.set_arena(center, FLOOR_RADIUS, FIGHT_RADIUS, pillars, 0.0)
 	add_child(boss)
 	# 머리는 입구(북동, 연못 쪽)를 향한다.
 	var to_gate := Vector2(1.0, -0.8).normalized()
@@ -165,7 +162,7 @@ func _on_boss_awakened() -> void:
 	_leave_timer = 0.0
 	GameState.record_boss(BOSS_ID, "attempts")
 	var first_sight := GameState.record_boss(BOSS_ID, "seen")
-	var sub := "정해진 순서 없이 덮친다 — 전조를 보고 피하라 · 돌진을 돌기둥에 부딪히게 하면 목 아래 붉은 턱살이 드러난다" \
+	var sub := "정해진 순서 없이 덮친다 — 전조를 보고 구르거나 비켜라 · 솟구친 뒤 진흙에 박히면 목 아래 붉은 턱살이 드러난다" \
 		if first_sight else "퍼시 외곽권 보스"
 	GameEvents.announce("보스 · %s" % boss.data.display_name, sub, GameEvents.AnnounceKind.SYSTEM)
 	Sfx.play_ui(&"boss_sting")
@@ -234,33 +231,6 @@ func _grant_first_kill() -> void:
 
 func _ground(p: Vector2) -> Vector3:
 	return field.terrain.point_at(p)
-
-
-func _build_pillars() -> void:
-	var body := StaticBody3D.new()
-	body.name = "PillarColliders"
-	body.collision_layer = CombatLayers.WORLD
-	body.collision_mask = 0
-	add_child(body)
-	for i in PILLAR_ANGLES.size():
-		var a := deg_to_rad(PILLAR_ANGLES[i])
-		var p2 := FieldLayout.MAW_CENTER + Vector2(cos(a), sin(a)) * PILLAR_RING
-		var base := _ground(p2)
-		var height := 6.5 + float(i % 2) * 1.6
-		var mi := MeshInstance3D.new()
-		mi.name = "Pillar%d" % i
-		mi.mesh = RockKit.pillar(700 + i * 13, height, PILLAR_RADIUS)
-		mi.position = base
-		mi.rotation.y = float(i) * 1.7
-		add_child(mi)
-		var cs := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = PILLAR_RADIUS
-		cyl.height = height + 1.5
-		cs.shape = cyl
-		cs.position = base + Vector3.UP * (height * 0.5 - 0.5)
-		body.add_child(cs)
-		pillars.append(base)
 
 
 func _build_decor() -> void:

@@ -406,7 +406,7 @@ SPECIES += [
         id="mire_maw", display_name="늪턱 구렁", family="파충류", threat_tier=BOSS, combat_role="보스",
         description="남서쪽 늪 깊은 구렁에 사는 포식자. 악어의 머리와 뱀의 긴 몸을 가졌다. 정해진 순서 없이 무엇을 할지 모른다: "
         "턱을 내리꽂고, 옆이나 뒤로 돌면 꼬리로 휩쓸고, 크게 뛰어들어 물고, 진흙을 뱉고, 진흙 속으로 숨어 발밑에서 솟구치고, "
-        "몸을 굴리며 돌진한다. 전조가 짧고 한 방 한 방이 아프다. 뛰어들거나 구르다 돌기둥에 부딪히면 정신을 잃는다. "
+        "몸을 굴리며 돌진한다. 전조가 짧고 한 방 한 방이 아프다. 벽에 부딪혀도 정신을 잃지 않는다. "
         "목 아래의 붉은 턱살이 약점이다.",
         # 사장님 결정(2026-12): 「겁나 어렵게, 패턴 없이」. 처음부터 모든 공격을 무작위로 고르고(MireMaw._try_start_attack),
         # 전조·쉬는 틈(회복·재사용)을 줄이고 피해를 올렸다. 패링할 수 없는 공격의 전조는 0.8초까지만 줄였다
@@ -420,7 +420,7 @@ SPECIES += [
                 damage=55, reach=4.4, hit_angle_deg=70, knockback=6),
             atk("lunge_bite", "뛰어들어 물기", CHARGE, parryable=False, min_range=3.5, max_range=15.0, windup=0.8,
                 active_time=0.75, recovery=0.7, cooldown=3.0, damage=80, reach=4.4, hit_angle_deg=60, move_speed=19,
-                knockback=10, wall_stun=2.6),
+                knockback=10),
             atk("tail_sweep", "꼬리 휩쓸기", STRIKE, parryable=False, max_range=8.5, windup=0.8, active_time=0.3,
                 recovery=0.5, cooldown=2.6, damage=50, reach=8.5, hit_angle_deg=360, knockback=9, weight=1.4),
             atk("mud_spit", "진흙 뱉기", PROJECTILE, parryable=False, min_range=4.0, max_range=28.0, windup=0.8,
@@ -433,7 +433,7 @@ SPECIES += [
                 recovery=0.5, cooldown=99.0, weight=0.0, token_group=TOKEN_NONE),
             atk("death_roll", "몸 굴려 돌진", CHARGE, parryable=False, min_range=3.0, max_range=18.0, windup=0.8,
                 active_time=1.2, recovery=0.8, cooldown=4.5, damage=85, reach=4.0, hit_angle_deg=70, move_speed=16,
-                knockback=12, wall_stun=2.8),
+                knockback=12),
         ],
         burn_mult=0.9, chill_mult=1.1, shock_mult=1.2, bleed_mult=0.8, xp_reward=4860, resonance_on_kill=40,
         ammo_drop_chance=1.0, heal_drop_chance=1.0, model_id="mire_maw",
@@ -599,7 +599,7 @@ SPECIES += [
         description="세디아 북쪽 끝 대피라미드 안, 미로 끝 「스핑크스의 방」에 잠든 사자 몸의 수호자. 사람의 얼굴에 "
         "줄무늬 머릿수건을 쓰고, 등에 금빛 날개를 접고 있다. 깨어나면 미라와 사막 고블린을 불러내고 금빛 결계 안에 숨는다. "
         "소환수를 모두 쓰러뜨려야 결계가 깨져 잠깐 공격할 수 있다. 싸우는 동안 30초마다 「퀴즈타임」을 열어 수학 문제를 낸다. "
-        "맞히면 크게 흔들리며 이마의 보석이 드러나고, 틀리면 모래 번개를 내린다. 덮치다 돌기둥에 부딪히면 정신을 잃는다. "
+        "맞히면 크게 흔들리며 이마의 보석이 드러나고, 틀리면 모래 번개를 내린다. 덮치기는 옆으로 굴러 피한다. "
         "다치면 날갯바람과 모래 구슬을, 크게 다치면 이마의 보석에서 햇빛 광선을 쏜다.",
         # 체력 3,600 × 3(보스 체력 3배, 사장님 결정 2026-12). 단계 문턱(%)·소환수 체력은 그대로다.
         level=40, max_hp=30000, defense=0.18, walk_speed=2.6, run_speed=6.5, turn_speed_deg=120, poise=380,
@@ -609,8 +609,7 @@ SPECIES += [
             atk("claw_swipe", "앞발 할퀴기", STRIKE, max_range=4.6, windup=0.75, active_time=0.2, recovery=0.9,
                 cooldown=2.2, damage=60, reach=4.6, hit_angle_deg=100, knockback=6),
             atk("pounce", "덮치기", CHARGE, parryable=False, min_range=6.0, max_range=18.0, windup=1.1, active_time=0.8,
-                recovery=1.3, cooldown=5.5, damage=100, reach=3.6, hit_angle_deg=60, move_speed=18, knockback=11,
-                wall_stun=3.4),
+                recovery=1.3, cooldown=5.5, damage=100, reach=3.6, hit_angle_deg=60, move_speed=18, knockback=11),
             atk("tail_whip", "꼬리 채찍", STRIKE, parryable=False, max_range=7.0, windup=0.9, active_time=0.3,
                 recovery=1.0, cooldown=4.0, damage=55, reach=7.0, hit_angle_deg=360, knockback=9, weight=1.2),
             atk("sand_orbs", "모래 구슬", PROJECTILE, parryable=False, min_range=6.0, max_range=34.0, windup=1.0,

@@ -439,10 +439,15 @@ func _on_body_built(_rig_node: CreatureRig) -> void:
 
 
 ## 돌진(벽 충돌 기절이 있는 공격) 중 벽에 부딪히면 스스로 기절한다.
+## 보스는 부딪혀도 기절하지 않는다(사장님 결정 2026-12): 돌진이 벽·바위에 막히면 그 자리에 멈추고
+## 평소의 회복 동작으로 넘어간다(벽에 끼어 계속 밀지 않게). 데이터의 wall_stun이 남아 있어도 보스는 기절하지 않는다.
 func _check_charge_crash() -> void:
 	if state != State.ATTACK or _attack == null or _attack.kind != EnemyAttackData.Kind.CHARGE:
 		return
-	if _attack_phase != AttackPhase.ACTIVE or _attack.wall_stun <= 0.0:
+	if _attack_phase != AttackPhase.ACTIVE:
+		return
+	var boss := is_boss()
+	if _attack.wall_stun <= 0.0 and not boss:
 		return
 	for i in get_slide_collision_count():
 		var col := get_slide_collision(i)
@@ -450,8 +455,21 @@ func _check_charge_crash() -> void:
 		if other is Enemy or other is Player:
 			continue
 		if col.get_normal().dot(_attack_dir) < -0.6 and _attack.move_speed >= 6.0:
-			_crash(_attack.wall_stun)
+			if boss:
+				_bump_wall()
+			else:
+				_crash(_attack.wall_stun)
 			return
+
+
+## 보스의 돌진이 벽에 막혔다: 기절하지 않고 멈춰 회복 동작으로 넘어간다(맞히기 판정도 끝난다).
+func _bump_wall() -> void:
+	Sfx.play_at(&"wall_crash", global_position + Vector3.UP * eye_height, -4.0, 0.8)
+	velocity.x = 0.0
+	velocity.z = 0.0
+	_attack_hit_done = true
+	_attack_phase = AttackPhase.RECOVERY
+	_attack_timer = _attack.recovery
 
 
 func _crash(stun_time: float) -> void:

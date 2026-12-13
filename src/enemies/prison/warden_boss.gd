@@ -5,7 +5,9 @@ extends Enemy
 ##  - 광장 가운데에서 등을 돌리고 서서 기다린다(dormant). 광장 안으로 들어서면 돌아서며 싸움이 시작된다.
 ##  - 수갑 던지기: 전조 동안 붉은 줄로 겨누다 던진다. 줄 위에 있으면 맞아 끌려온다(막을 수 없다 — 옆으로 비켜라).
 ##  - 탐조등 비추기: 어깨의 탐조등이 광장 바닥을 비추며 천천히 쫓아온다. 빛 안에 CAUGHT_TIME초 머물면 수갑이 날아와 맞고 끌려온다.
-##    기둥 뒤에 숨거나(빛이 가린다) 계속 달려 빛 밖으로 나가라.
+##    빛 밖으로 달려 나가거나(달리기 8.2m/s가 빛 5.5m/s보다 빠르다) 구르기로 빛 밖으로 빠져나가라(구르는 동안은 붙잡히지 않는다).
+##    사장님 결정(2026-12): 광장의 기둥을 없앴다(보스방에 기둥 없음). 그래서 전조(데이터 windup) 동안 빛이 켜질 자리를
+##    희미하게 미리 보여 주고(is_light_warning), 구르기 무적 중에는 붙잡히는 시간이 쌓이지 않는다.
 ##  - 호루라기: 교도관 둘을 광장으로 부른다(살아 있는 것은 MAX_SUMMONS까지). 남아 있어도 대표를 때릴 수 있다.
 ##  - 체력 절반: 「비상 사태」— 사이렌이 울리고 더 세게(공격력 ×ENRAGE_MULT), 더 빨리 쫓는다.
 ## 보스 규칙상 패리는 통하지 않는다. 광장 밖에서 한 공격은 무효(BossRoom).
@@ -133,6 +135,18 @@ func marker_position() -> Vector3:
 
 func is_lighting() -> bool:
 	return state == State.ATTACK and _attack != null and _attack.id == LIGHT_ID and _attack_phase == AttackPhase.ACTIVE
+
+
+## 탐조등 전조 중인지: 빛이 켜질 자리(light_at)에 희미한 원이 깜빡인다(아직 붙잡히지 않는다).
+func is_light_warning() -> bool:
+	return state == State.ATTACK and _attack != null and _attack.id == LIGHT_ID and _attack_phase == AttackPhase.WINDUP
+
+
+func _show_light_warning() -> void:
+	if _disk == null:
+		return
+	_disk.visible = fmod(_clock, 0.3) < 0.2
+	_disk.global_position = light_at + Vector3.UP * 0.05
 
 
 func summons_alive() -> int:
@@ -285,6 +299,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_lighting():
 		_update_light(delta)
+	elif is_light_warning():
+		_show_light_warning()
 	elif _disk and _disk.visible:
 		_disk.visible = false
 		_spot.light_energy = 0.0
@@ -362,7 +378,7 @@ func _on_attack_active(a: EnemyAttackData) -> void:
 			_blow_whistle()
 		LIGHT_ID:
 			_caught = 0.0
-			GameEvents.notify("탐조등이 광장을 비춘다 — 빛 밖으로 달아나거나 기둥 뒤에 숨어라!", GameEvents.NoticeKind.WARNING)
+			GameEvents.notify("탐조등이 광장을 비춘다 — 달려서 빛 밖으로 달아나거나 굴러서 빠져나가라!", GameEvents.NoticeKind.WARNING)
 
 
 func _process_attack(delta: float) -> void:
@@ -462,6 +478,9 @@ func _update_light(delta: float) -> void:
 	var inside := Vector2(p.global_position.x - light_at.x, p.global_position.z - light_at.z).length() <= LIGHT_RADIUS
 	if inside and not CombatQuery.has_line_of_sight(get_world_3d(), lamp, p.get_chest_position()):
 		inside = false
+	# 구르는 동안(구르기 무적)은 붙잡히는 시간이 쌓이지 않는다(기둥이 없으니 구르기로 빠져나갈 수 있게).
+	if inside and p.is_invulnerable():
+		return
 	if inside:
 		_caught += delta
 		if _caught >= CAUGHT_TIME:

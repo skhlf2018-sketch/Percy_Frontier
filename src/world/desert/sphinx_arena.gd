@@ -5,7 +5,8 @@ extends Node3D
 ## - 방 북쪽에 스핑크스가 석상처럼 엎드려 잠들어 있다. 방 안으로 들어서면 깨어나 싸움이 시작된다(보스 체력바).
 ## - 깨어나자마자 미라 3마리와 사막 고블린 5마리를 불러낸다. 소환수가 남아 있는 동안 스핑크스는 금빛 결계 안에서
 ##   맞지 않는다. 소환수를 다 쓰러뜨리면 결계가 깨져 잠깐(12초) 공격할 수 있고, 그 뒤 다시 불러낸다(Sphinx).
-## - 돌기둥 넷: 덮치기가 여기(또는 벽)에 부딪히면 스핑크스가 한참 정신을 잃는다.
+## - 방 안에는 기둥이 없다(사장님 결정 2026-12: 보스는 부딪혀서 기절하지 않고, 보스방의 기둥도 없앤다).
+##   천장을 받치던 돌기둥 넷은 남북 벽에 반쯤 묻힌 벽기둥(wall_pilasters)으로 바꿨다. 바닥 한가운데는 탁 트였다.
 ## - 방 규칙(사장님 결정):
 ##   · 방 밖(문 밖 통로)에서 한 공격은 무효다(피해 0, "무효" 표시). 싸우는 중이어도 방 밖이면 무효(Sphinx.room_rect).
 ##   · 방 안으로 들어서면(문턱을 INSIDE_INSET 넘어서면) 깨어나 싸움이 시작되고, 들어온 문이 철창으로 잠긴다(IronGate).
@@ -32,7 +33,9 @@ const LEAVE_MARGIN := 4.0
 const LEAVE_TIME := 6.0
 ## 바깥 거점·출입구가 싸움터에서 떨어져 있어야 하는 거리(예전 원형 뜰의 싸움 반경)
 const FIGHT_RADIUS := 26.0
-const PILLAR_RADIUS := 1.3
+## 벽기둥: 굵기와 벽 안쪽 면에서 방으로 튀어나온 만큼(나머지는 벽 속에 묻힌다)
+const PILASTER_RADIUS := 0.9
+const PILASTER_OUT := 0.5
 const FIRST_KILL_SILVER := 2250
 const K := CreatureMaterials.Kind
 
@@ -44,7 +47,10 @@ var rect := Rect2()
 var center := Vector3.ZERO
 ## 스핑크스가 엎드린 자리
 var lair := Vector3.ZERO
+## 방 안(바닥)의 기둥 자리. 기둥을 없애 늘 비어 있다(테스트가 이것으로 "기둥이 없다"를 확인한다).
 var pillars: Array[Vector3] = []
+## 벽기둥 자리(밑면 가운데). 모두 방 바닥 밖(벽 속)에 있다.
+var wall_pilasters: Array[Vector3] = []
 ## 소환수가 나오는 자리(미라는 석관, 고블린은 방 앞쪽)
 var mummy_points: Array[Vector3] = []
 var goblin_points: Array[Vector3] = []
@@ -68,9 +74,14 @@ func setup_chamber(w: RegionWorld, chamber: Rect2, door_at := Vector3.INF, door_
 	door_normal = door_out.normalized()
 	center = Vector3(rect.get_center().x, 0.0, rect.get_center().y)
 	lair = Vector3(center.x, 0.0, rect.position.y + 7.0)
+	# 벽기둥: 북쪽 벽(해 문장 날개 바깥)과 남쪽 벽(문 양옆)에 둘씩. 문과 겹치는 것은 뺀다.
+	var inset := PyramidLayout.WALL_T * 0.5 + PILASTER_OUT - PILASTER_RADIUS
 	for s: float in [-1.0, 1.0]:
-		pillars.append(Vector3(center.x + s * 11.0, 0.0, rect.position.y + 11.0))
-		pillars.append(Vector3(center.x + s * 11.0, 0.0, rect.end.y - 8.0))
+		for at: Vector3 in [Vector3(center.x + s * 14.0, 0.0, rect.position.y + inset),
+				Vector3(center.x + s * 11.0, 0.0, rect.end.y - inset)]:
+			if door_center != Vector3.INF and Vector2(at.x - door_center.x, at.z - door_center.z).length() < 3.5:
+				continue
+			wall_pilasters.append(at)
 	mummy_points = [Vector3(rect.position.x + 2.2, 0.0, rect.position.y + 9.0),
 		Vector3(rect.end.x - 2.2, 0.0, rect.position.y + 9.0), Vector3(center.x, 0.0, rect.position.y + 2.4)]
 	for k in 5:
@@ -82,7 +93,7 @@ func _ready() -> void:
 	if world == null:
 		return
 	_stone = DesertDecor.stone_material(Color(0.8, 0.68, 0.5))
-	_build_pillars()
+	_build_wall_pilasters()
 	_build_decor()
 	if door_center != Vector3.INF:
 		gate = IronGate.new()
@@ -289,27 +300,29 @@ func _grant_first_kill() -> void:
 
 # --- 무대 ---
 
-## 돌기둥 넷(덮치기가 부딪히면 기절): 천장까지 닿는 연꽃 머리 기둥
-func _build_pillars() -> void:
+## 벽기둥: 천장까지 닿는 연꽃 머리 기둥을 벽에 반쯤 묻었다(방으로 PILASTER_OUT만 튀어나온다).
+func _build_wall_pilasters() -> void:
+	if wall_pilasters.is_empty():
+		return
 	var body := StaticBody3D.new()
-	body.name = "PillarColliders"
+	body.name = "WallPilasterColliders"
 	body.collision_layer = CombatLayers.WORLD
 	body.collision_mask = 0
 	add_child(body)
 	var b := DesertProps._builder()
 	b.default_bevel = 0.05
 	var k := 0
-	for p in pillars:
-		papyrus_column(b, p, 12.0, PILLAR_RADIUS, 7700 + k)
+	for p in wall_pilasters:
+		papyrus_column(b, p, 12.0, PILASTER_RADIUS, 7700 + k)
 		k += 1
 		var cs := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
-		cyl.radius = PILLAR_RADIUS
+		cyl.radius = PILASTER_RADIUS
 		cyl.height = 12.0
 		cs.shape = cyl
 		cs.position = p + Vector3.UP * 6.0
 		body.add_child(cs)
-	DesertProps.emit(b, &"carved", self, Transform3D.IDENTITY, 0.0, "Pillars")
+	DesertProps.emit(b, &"carved", self, Transform3D.IDENTITY, 0.0, "WallPilasters")
 
 
 ## 파피루스 다발 기둥(원점 = 밑면 가운데, 높이 height): 두 단 받침돌, 여덟 줄기를 묶은 볼록한 골(아래가 살짝 오므라든다),

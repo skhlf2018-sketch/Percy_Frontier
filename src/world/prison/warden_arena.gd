@@ -151,7 +151,7 @@ func boss_bar_state() -> Dictionary:
 	if not shows_boss_bar():
 		return {}
 	var b := active_boss()
-	var hint := "수갑 던지기는 붉은 줄을 보고 옆으로 · 탐조등이 비추면 빛 밖으로 달아나거나 기둥 뒤에 숨어라 · 가슴의 호루라기가 약점"
+	var hint := "수갑 던지기는 붉은 줄을 보고 옆으로 · 탐조등이 비추면 달려서 빛 밖으로 달아나거나 굴러서 빠져나가라 · 가슴의 호루라기가 약점"
 	var left := b.summons_alive()
 	if left > 0:
 		hint = "호루라기로 부른 교도관 %d명 — 대표를 계속 때릴 수 있다 · %s" % [left, hint]

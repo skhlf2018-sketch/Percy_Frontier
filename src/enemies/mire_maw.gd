@@ -1,8 +1,9 @@
 class_name MireMaw
 extends Enemy
 ## 늪턱 구렁(퍼시 외곽권 보스, 기획서 §16.1 "뱀과 악어의 특징을 가진 하이브리드 포식자").
-## 핵심 질문(§16.2): 지형 활용. 뛰어들어 물기와 몸 굴리기 돌진이 돌기둥이나 구렁 벽에 부딪히면 정신을 잃고,
-## 그동안 목 아래 붉은 턱살(큰 약점)이 드러난다. 포효할 때, 경직됐을 때, 진흙에서 솟구친 뒤 박혀 있을 때도 드러난다.
+## 목 아래 붉은 턱살(큰 약점)은 포효할 때, 경직됐을 때, 진흙에서 솟구친 뒤 박혀 있을 때 드러난다.
+## 사장님 결정(2026-12): 보스는 부딪혀서 기절하지 않는다(싸움터의 돌기둥도 없앴다). 뛰어들어 물기·몸 굴려 돌진이
+## 구렁 벽에 막히면 그 자리에 멈추고 평소의 회복 동작으로 넘어간다(Enemy._bump_wall).
 ## 사장님 결정(2026-12): "패턴 없고 겁나 어렵게". 정해진 차례도, 단계마다 늘어나는 공격도 없다:
 ## - 처음부터 여섯 공격(턱 내리꽂기·뛰어들어 물기·꼬리 휩쓸기·진흙 뱉기·진흙 속으로·몸 굴려 돌진)을 모두 쓰고,
 ##   그때 쓸 수 있는 것 가운데 무작위로 고른다(pick_attack). 바로 앞에 쓴 공격은 다른 것이 있으면 고르지 않고,
@@ -12,7 +13,7 @@ extends Enemy
 ##   턱 내리꽂기는 막기로 크게 줄이고(보스라 스킬 「패리」는 통하지 않는다), 나머지는 회피·옆으로 비키기·머리 쪽으로 붙기(꼬리)·붉은 고리 밖으로 나가기(솟구치기)로 피한다.
 ##   가장 센 공격(솟구치기)도 보스 도전 레벨(Lv 18, HP 202)의 절반을 넘지 않는다(한 방에 죽지 않는다).
 ## - 한 방에 다음 단계 문턱 아래로 내려가지 않는다(예전 규칙 그대로).
-## 총(드러난 턱살과 눈 저격), 근접(기절한 틈의 강공격, 등 골판 부수기), 스킬(냉기 둔화, 감전 기절) 모두 통한다.
+## 총(드러난 턱살과 눈 저격), 근접(솟구친 뒤 박힌 틈·경직된 틈의 강공격, 등 골판 부수기), 스킬(냉기 둔화, 감전 기절) 모두 통한다.
 ## 싸움터 밖으로 나간 상대는 쫓지 않는다. 대신 진흙 속에 숨어 상처를 아물린다(밖에서 쏘기만 하는 공략 방지).
 
 signal phase_changed(phase: int)
@@ -49,7 +50,7 @@ var recent_attacks: Array[StringName] = []
 var arena_center := Vector3.ZERO
 var arena_radius: float = 17.0
 var fight_radius: float = 26.0
-## 돌기둥 자리(솟구칠 자리가 기둥과 겹치지 않게 한다)
+## 솟구칠 자리가 겹치면 안 되는 장애물 자리(지금 싸움터에는 없다 — 돌기둥을 없앴다)
 var obstacles: Array[Vector3] = []
 var obstacle_radius: float = 1.6
 
@@ -66,7 +67,6 @@ var _sink: float = 1.0
 var _sweep_side: float = 1.0
 var _bubbles: CPUParticles3D = null
 var _dead_time: float = 0.0
-var _crash_told: bool = false
 var _arena_set: bool = false
 ## 상대가 싸움터 밖에 머문 시간(잠깐 벗어난 것으로는 숨지 않는다)
 var _outside_time: float = 0.0
@@ -99,7 +99,7 @@ func set_arena(center: Vector3, floor_radius: float, fight_r: float, pillars: Ar
 
 
 func _on_body_built(rig_node: CreatureRig) -> void:
-	# 몸통 충돌체는 어깨에 있으므로, 앞으로 뻗은 목과 머리에도 충돌체를 붙인다(돌기둥에 머리가 박히도록).
+	# 몸통 충돌체는 어깨에 있으므로, 앞으로 뻗은 목과 머리에도 충돌체를 붙인다(머리가 구렁 벽을 뚫고 들어가지 않게).
 	var cs := CollisionShape3D.new()
 	cs.name = "HeadCollision"
 	var cap := CapsuleShape3D.new()
@@ -623,7 +623,7 @@ func _process_burrow(delta: float) -> void:
 		_burst()
 
 
-## 솟구칠 자리: 싸움터 바닥 안, 돌기둥과 겹치지 않는 곳
+## 솟구칠 자리: 싸움터 바닥 안, 장애물과 겹치지 않는 곳
 func _safe_burst_point(aim: Vector3) -> Vector3:
 	var p := _clamp_to_floor(aim, 2.5)
 	for o in obstacles:
@@ -705,20 +705,6 @@ func _hide_burst_ring() -> void:
 	if _burst_ring and is_instance_valid(_burst_ring):
 		_burst_ring.queue_free()
 	_burst_ring = null
-
-
-# --- 부딪혀 기절 ---
-
-func _crash(stun_time: float) -> void:
-	super._crash(stun_time)
-	_splash(global_position - global_basis.z * 3.0, 2.0)
-	var p := _find_player()
-	if p and p.global_position.distance_to(global_position) < 20.0:
-		p.camera_rig.add_trauma(0.3)
-	if not _crash_told:
-		_crash_told = true
-		GameEvents.notify("%s이(가) 부딪혀 정신을 잃었다 — 목 아래 붉은 턱살을 노려라" % data.display_name,
-			GameEvents.NoticeKind.INFO)
 
 
 # --- 동작 ---

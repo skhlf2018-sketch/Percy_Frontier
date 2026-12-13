@@ -5,7 +5,8 @@ extends Node3D
 ## - 광장 북쪽 왕좌 앞에 「동물의 왕-국」(Lv 50)이 웅크려 잠들어 있다. 광장 안으로 들어서면 깨어나 싸움이 시작된다(보스 체력바).
 ##   왕이 부른 것이 남아 있으면 방벽이 모든 공격을 막는다(1단계 밀림의 생물, 2단계 정예 근위대, 3단계 분신 → 정글 고블린).
 ##   광장은 야외라 스핑크스의 방처럼 문이 잠기거나 밖에서 쏜 공격이 무효가 되지는 않는다.
-## - 광장 둘레의 짐승 석상 넷: 뿔 돌진이 여기에 부딪히면 보스가 한참 정신을 잃는다(가슴의 「왕국의 심장」이 드러난다).
+## - 광장 안에는 기둥·석상이 없다(사장님 결정 2026-12: 보스는 부딪혀서 기절하지 않고, 보스방의 기둥도 없앤다).
+##   예전의 짐승 석상 넷을 없애 판석 바닥이 탁 트였다. 뿔 돌진은 전조를 보고 옆으로 구르거나 비켜 피한다.
 ## - 광장 남쪽에 보스전 직전 거점(휴식·보급·부활). 상대가 광장을 떠나 6초가 지나거나 쓰러지면 싸움이 처음으로 돌아간다
 ##   (불러낸 것도 모두 사라진다). 처치 기록은 저장되고 다시 나타나지 않는다.
 ## - 처음 쓰러뜨리면 전용 보상(유니크 대도 「짐승왕의 송곳니」는 공방 창고로, 핵, 칭호)을 확정으로 주고,
@@ -21,10 +22,6 @@ const FLOOR_RADIUS := 22.0
 const FIGHT_RADIUS := 30.0
 const LEAVE_RADIUS := 44.0
 const LEAVE_TIME := 6.0
-const STATUE_RING := 15.0
-const STATUE_RADIUS := 1.4
-## 석상 자리(광장 가운데에서 본 각도, 도). 남쪽 입구(90도)는 비워 둔다.
-const STATUE_ANGLES: Array[float] = [20.0, 160.0, 230.0, 310.0]
 ## 첫 처치 은화(스핑크스 2,250보다 높게)
 const FIRST_KILL_SILVER := 3500
 const TITLE := &"kingdom_breaker"
@@ -33,6 +30,7 @@ var world: JungleWorld
 var player: Player
 var boss: BeastKingdom
 var center := Vector3.ZERO
+## 광장 안의 석상(기둥) 자리. 석상을 없애 늘 비어 있다(테스트가 이것으로 "기둥이 없다"를 확인한다).
 var statues: Array[Vector3] = []
 var fighting: bool = false
 var supply: SupplyPoint
@@ -44,10 +42,6 @@ func setup(w: JungleWorld) -> void:
 	world = w
 	name = "BeastKingArena"
 	center = w.terrain.point_at(JungleLayout.PLAZA)
-	for deg in STATUE_ANGLES:
-		var a := deg_to_rad(deg)
-		var p := JungleLayout.PLAZA + Vector2(cos(a), sin(a)) * STATUE_RING
-		statues.append(w.terrain.point_at(p))
 
 
 func _ready() -> void:
@@ -131,7 +125,7 @@ func _on_boss_awakened() -> void:
 	_leave_timer = 0.0
 	GameState.record_boss(BOSS_ID, "attempts")
 	var first_sight := GameState.record_boss(BOSS_ID, "seen")
-	var sub := "왕이 부른 것을 모두 쓰러뜨려야 방벽이 풀린다 · 뿔 돌진을 석상에 부딪히게 하라" if first_sight \
+	var sub := "왕이 부른 것을 모두 쓰러뜨려야 방벽이 풀린다 · 뿔 돌진은 전조를 보고 옆으로 굴러라" if first_sight \
 		else "%s 보스 · Lv %d" % [RegionDB.region_name(RegionDB.JUNGLE), BeastKingdom.FIXED_LEVEL]
 	GameEvents.announce("보스 · %s" % boss.data.display_name, sub, GameEvents.AnnounceKind.SYSTEM)
 	Sfx.play_ui(&"boss_sting")
@@ -192,7 +186,7 @@ func _grant_first_kill() -> void:
 
 # --- 무대 ---
 
-## 광장: 이끼 낀 판석 바닥, 둘레의 돌 턱, 짐승 석상 넷(충돌, 뿔 돌진 기절), 북쪽의 왕좌, 늘어진 덩굴과 횃불
+## 광장: 이끼 낀 판석 바닥, 둘레의 돌 턱, 북쪽의 왕좌, 늘어진 덩굴과 횃불(광장 안에 기둥·석상은 없다)
 func _build_plaza() -> void:
 	var body := StaticBody3D.new()
 	body.name = "PlazaColliders"
@@ -222,32 +216,6 @@ func _build_plaza() -> void:
 		var p := Vector3(center.x + cos(a) * (JungleLayout.PLAZA_RADIUS + 1.0), 0.0, center.z + sin(a) * (JungleLayout.PLAZA_RADIUS + 1.0))
 		p.y = world.terrain.height_at(p.x, p.z) + 0.3
 		set.of(&"stone").box(p, Vector3(4.4, 0.8, 0.9), stone.darkened(0.1), Basis(Vector3.UP, -a + PI * 0.5))
-	# 짐승 석상: 받침 위에 앉은 짐승(사자·뱀·새·거북 머리 모양의 돌 덩이). 뿔 돌진이 부딪히면 기절한다.
-	for i in statues.size():
-		var s := statues[i]
-		set.of(&"stone").box(s + Vector3(0, 0.6, 0), Vector3(2.8, 1.2, 2.8), stone.darkened(0.12))
-		set.of(&"stone").frustum(s + Vector3(0, 1.2, 0), s + Vector3(0, 4.2, 0), STATUE_RADIUS, STATUE_RADIUS * 0.8, 10, stone)
-		var head_at := s + Vector3(0, 4.9, 0)
-		match i % 4:
-			0:
-				set.of(&"stone").box(head_at, Vector3(1.6, 1.4, 1.8), stone.lightened(0.05))
-				set.of(&"stone").box(head_at + Vector3(0, -0.2, -1.1), Vector3(0.9, 0.7, 0.6), stone)
-			1:
-				set.of(&"stone").frustum(head_at - Vector3(0, 0.6, 0), head_at + Vector3(0, 1.2, 0), 0.6, 0.3, 8, stone.lightened(0.05))
-				set.of(&"stone").box(head_at + Vector3(0, 1.3, -0.4), Vector3(0.7, 0.4, 1.1), stone)
-			2:
-				set.of(&"stone").box(head_at, Vector3(1.0, 1.0, 1.0), stone.lightened(0.05))
-				set.of(&"stone").frustum(head_at + Vector3(0, 0.1, -0.5), head_at + Vector3(0, -0.3, -1.6), 0.35, 0.05, 6, stone)
-			_:
-				set.of(&"stone").box(head_at - Vector3(0, 0.3, 0), Vector3(2.0, 0.9, 2.2), stone.lightened(0.05))
-				set.of(&"stone").box(head_at + Vector3(0, 0.2, -1.2), Vector3(0.6, 0.5, 0.6), stone)
-		var cs := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = STATUE_RADIUS + 0.2
-		cyl.height = 6.0
-		cs.shape = cyl
-		cs.position = s + Vector3.UP * 3.0
-		body.add_child(cs)
 	# 북쪽 왕좌: 계단 셋과 높은 등받이(뿌리와 덩굴이 감싼다)
 	var throne := center + Vector3(0, 0, -JungleLayout.PLAZA_RADIUS + 3.0)
 	throne.y = world.terrain.height_at(throne.x, throne.z)
@@ -268,11 +236,8 @@ func _build_plaza() -> void:
 	bcs.position = throne + Vector3(0, 4.0, -2.4)
 	body.add_child(bcs)
 	set.emit(self, "Plaza", floor_y)
-	# 석상과 왕좌를 감싼 덩굴
+	# 왕좌를 감싼 덩굴
 	var vines := TreeKit.new()
-	for s in statues:
-		for k in 4:
-			JungleTreeKit._liana(vines, rng, s + Vector3(rng.randf_range(-0.9, 0.9), 5.4, rng.randf_range(-0.9, 0.9)), rng.randf_range(2.0, 4.5))
 	for k in 8:
 		JungleTreeKit._liana(vines, rng, throne + Vector3(rng.randf_range(-3.0, 3.0), 8.0, -1.6), rng.randf_range(3.0, 7.0))
 	var vm := MeshInstance3D.new()
