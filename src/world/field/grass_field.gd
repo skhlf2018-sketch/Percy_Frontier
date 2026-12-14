@@ -96,6 +96,9 @@ func _update_lod(key: Vector2i, p: Vector3) -> void:
 	var c := Vector2(-FieldLayout.HALF_SIZE + (key.x + 0.5) * CHUNK, -FieldLayout.HALF_SIZE + (key.y + 0.5) * CHUNK)
 	var d := c.distance_to(Vector2(p.x, p.z))
 	var lod := 2 if d < NEAR_DISTANCE else (1 if d < MID_DISTANCE else 0)
+	# 낮은 화질: 가까운 곳도 두 마디 묶음으로(가볍게)
+	if lod == 2 and RenderQuality.level() <= 0:
+		lod = 1
 	if _lod.get(key, -1) == lod:
 		return
 	_lod[key] = lod
@@ -153,7 +156,9 @@ func _build_chunk(key: Vector2i) -> MultiMeshInstance3D:
 	mmi.material_override = MeshKit.grass_material()
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
-	_build_cover(mmi, rng, x0, z0)
+	# 낮은 화질에서는 키 작은 지피 식물을 깔지 않는다.
+	if RenderQuality.level() > 0:
+		_build_cover(mmi, rng, x0, z0)
 	return mmi
 
 
