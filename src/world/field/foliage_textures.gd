@@ -93,38 +93,43 @@ class Canvas:
 		return img
 
 
-## 잎가지 뭉치: 밑에서 부챗살처럼 뻗은 잔가지 다섯 개에 작은 잎이 빽빽이 달렸다(카드 넓이의 절반 가까이를 덮는다).
-## 뒤쪽 잎은 짙게 먼저 칠하고, 앞쪽 잎은 밝게 나중에 칠한다. 잎마다 밝기와 누런 기가 조금씩 다르다.
+## 잎가지 뭉치: 밑에서 부챗살처럼 뻗은 잔가지 일곱 개에 작은 잎이 빽빽이 달렸다(카드 넓이의 절반 넘게 덮는다).
+## 세 겹으로 칠한다: 맨 뒤는 그늘진 짙은 잎(수관 속 깊이), 가운데는 보통 잎, 맨 앞은 볕을 받은 밝은 잎.
+## 잎마다 밝기와 누런 기가 조금씩 다르다.
 static func _leaves() -> Image:
 	var c := Canvas.new(SIZE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7001
-	var twigs := 5
-	for layer in 2:
+	var twigs := 7
+	var len_k: Array[float] = [0.85, 0.95, 1.0]
+	var shade_k: Array[float] = [0.55, 0.8, 1.0]
+	for layer in 3:
 		for tw in twigs:
-			var base := Vector2(SIZE * 0.5 + rng.randf_range(-24.0, 24.0), SIZE * 0.98)
-			var ang := deg_to_rad(lerpf(-38.0, 38.0, float(tw) / float(twigs - 1)) + rng.randf_range(-9.0, 9.0))
+			var base := Vector2(SIZE * 0.5 + rng.randf_range(-30.0, 30.0), SIZE * 0.98)
+			var ang := deg_to_rad(lerpf(-44.0, 44.0, float(tw) / float(twigs - 1)) + rng.randf_range(-10.0, 10.0))
 			var dir := Vector2(sin(ang), -cos(ang))
-			var length := SIZE * rng.randf_range(0.66, 0.9) * (0.9 if layer == 0 else 1.0)
-			var bend := Vector2(-dir.y, dir.x) * rng.randf_range(-40.0, 40.0)
+			var length := SIZE * rng.randf_range(0.62, 0.9) * len_k[layer]
+			var bend := Vector2(-dir.y, dir.x) * rng.randf_range(-44.0, 44.0)
 			var mid := base + dir * length * 0.5 + bend * 0.5
 			var tip := base + dir * length + bend
-			if layer == 1:
-				c.line(base, mid, 2.2, Color(0.34, 0.28, 0.19), Color(0.36, 0.33, 0.21))
-				c.line(mid, tip, 1.6, Color(0.36, 0.33, 0.21), Color(0.4, 0.42, 0.24))
-			var count := 15
+			if layer == 2:
+				c.line(base, mid, 2.0, Color(0.34, 0.28, 0.19), Color(0.36, 0.33, 0.21))
+				c.line(mid, tip, 1.4, Color(0.36, 0.33, 0.21), Color(0.4, 0.42, 0.24))
+			var count := 20
 			for i in count:
-				var t := lerpf(0.18, 1.0, float(i) / float(count - 1))
+				var t := lerpf(0.16, 1.0, float(i) / float(count - 1))
 				var at := base.lerp(mid, minf(t * 2.0, 1.0)) if t < 0.5 else mid.lerp(tip, (t - 0.5) * 2.0)
 				var twig_dir := (mid - base).normalized() if t < 0.5 else (tip - mid).normalized()
 				var side := -1.0 if i % 2 == 0 else 1.0
-				var la := atan2(twig_dir.x, -twig_dir.y) + deg_to_rad(rng.randf_range(38.0, 70.0)) * side
+				var la := atan2(twig_dir.x, -twig_dir.y) + deg_to_rad(rng.randf_range(34.0, 72.0)) * side
 				var ld := Vector2(sin(la), -cos(la))
-				var ll := lerpf(82.0, 52.0, t) * rng.randf_range(0.85, 1.12)
-				var shade := rng.randf_range(0.8, 1.08) * (0.72 if layer == 0 else 1.0)
-				var yellow := rng.randf_range(0.0, 0.22)
-				var leaf := Color(0.58, 0.74, 0.4).lerp(Color(0.78, 0.76, 0.38), yellow) * shade
-				_leaf(c, at, ld, ll, ll * rng.randf_range(0.4, 0.5), leaf)
+				var ll := lerpf(66.0, 40.0, t) * rng.randf_range(0.85, 1.15)
+				var shade := rng.randf_range(0.82, 1.08) * shade_k[layer]
+				var yellow := rng.randf_range(0.0, 0.25) * (1.0 if layer == 2 else 0.4)
+				var leaf := Color(0.58, 0.74, 0.4).lerp(Color(0.8, 0.78, 0.4), yellow) * shade
+				if layer == 0:
+					leaf = leaf.lerp(Color(0.3, 0.42, 0.3), 0.3)
+				_leaf(c, at, ld, ll, ll * rng.randf_range(0.4, 0.52), leaf)
 	return c.to_image()
 
 
@@ -154,26 +159,48 @@ static func _leaf(c: Canvas, base: Vector2, dir: Vector2, length: float, width: 
 			c.put(x, y, cov, Color(colp.r, colp.g, colp.b))
 
 
-## 솔잎 가지: 가운데 잔가지 양쪽으로 가는 솔잎이 비스듬히 빽빽하다. 끝으로 갈수록 짧아진다.
+## 솔잎 가지(2판): 가운데 잔가지에서 곁가지 여러 개가 비스듬히 갈라지고, 가지마다 가는 솔잎이 빽빽하다.
+## 카드 넓이를 고루 덮어 가지 하나가 깃털 한 장처럼 보이지 않는다. 뒤쪽 솔잎은 짙고(그늘), 앞쪽은 밝다.
 static func _needles() -> Image:
 	var c := Canvas.new(SIZE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7101
 	var stem0 := Vector2(SIZE * 0.5, SIZE * 0.99)
-	var stem1 := Vector2(SIZE * 0.5, SIZE * 0.03)
-	for layer in 2:
-		var count := 64
-		for i in count:
-			var t := lerpf(0.02, 0.98, float(i) / float(count - 1)) + rng.randf_range(-0.006, 0.006)
-			var base := stem0.lerp(stem1, t)
-			for side: float in [-1.0, 1.0]:
-				var ang := deg_to_rad(rng.randf_range(42.0, 66.0) + layer * 10.0) * side
-				var length := lerpf(120.0, 60.0, t) * rng.randf_range(0.8, 1.15) * (0.85 if layer == 1 else 1.0)
-				var dir := Vector2(sin(ang), -cos(ang))
-				var shade := rng.randf_range(0.75, 1.1) * (0.85 if layer == 0 else 1.0)
-				var col := Color(0.42, 0.6, 0.42) * shade
-				c.line(base, base + dir * length, 1.6, col.darkened(0.2), col.lightened(0.1))
-	c.line(stem0, stem1, 3.0, Color(0.33, 0.25, 0.17), Color(0.38, 0.32, 0.2))
+	var stem1 := Vector2(SIZE * 0.5 + rng.randf_range(-12.0, 12.0), SIZE * 0.04)
+	# 곁가지: (시작 비율, 방향 각도, 길이)
+	var shoots: Array = []
+	for i in 9:
+		var t := lerpf(0.12, 0.8, float(i) / 8.0) + rng.randf_range(-0.03, 0.03)
+		var side := -1.0 if i % 2 == 0 else 1.0
+		shoots.append([t, deg_to_rad(rng.randf_range(32.0, 50.0)) * side, SIZE * lerpf(0.42, 0.2, t) * rng.randf_range(0.85, 1.1)])
+	for layer in 3:
+		var shade_l: float = [0.55, 0.8, 1.0][layer]
+		var axes: Array = [[stem0, stem1, 1.0]]
+		for sh: Array in shoots:
+			var b0 := stem0.lerp(stem1, float(sh[0]))
+			var ang: float = sh[1]
+			axes.append([b0, b0 + Vector2(sin(ang), -cos(ang)) * float(sh[2]), 0.7])
+		for ax: Array in axes:
+			var p0: Vector2 = ax[0]
+			var p1: Vector2 = ax[1]
+			var sz: float = ax[2]
+			var d := (p1 - p0).normalized()
+			var n := int(p0.distance_to(p1) / 5.0)
+			for i in n:
+				var t := float(i) / float(maxi(n - 1, 1)) + rng.randf_range(-0.01, 0.01)
+				var base := p0.lerp(p1, t)
+				for side: float in [-1.0, 1.0]:
+					var ang := atan2(d.x, -d.y) + deg_to_rad(rng.randf_range(30.0, 58.0) + layer * 6.0) * side
+					var length := lerpf(58.0, 34.0, t) * sz * rng.randf_range(0.8, 1.15)
+					var dir := Vector2(sin(ang), -cos(ang))
+					var shade := rng.randf_range(0.78, 1.1) * shade_l
+					var col := Color(0.42, 0.6, 0.42) * shade
+					if layer == 0:
+						col = col.lerp(Color(0.2, 0.32, 0.26), 0.3)
+					c.line(base, base + dir * length, 1.3, col.darkened(0.2), col.lightened(0.12))
+		if layer == 2:
+			for ax: Array in axes:
+				c.line(ax[0], ax[1], 2.4 * float(ax[2]), Color(0.33, 0.25, 0.17), Color(0.38, 0.32, 0.2))
 	return c.to_image()
 
 

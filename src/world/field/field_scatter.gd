@@ -6,7 +6,7 @@ extends Node3D
 ## - 나무 밑동과 큰 바위의 충돌체는 노드 없이 물리 서버에 직접 넣는다(192m 큰 구역마다 정적 몸체 하나).
 ## - 그리기는 거리별 3단계: 가까운 모델(64m 구역, 플레이어 둘레에만 만든다) → 먼 모델(64m 구역, 둘레 420m 안에만 만든다)
 ##   → 아주 먼 모델(192m 큰 구역 하나로 묶은 것, 늘 있다). 아주 먼 모델이 가까워지면 숨고 그 구역의 먼 모델이
-##   대신 보인다(visibility_parent, 계층 LOD).
+##   대신 보인다(visibility_parent, 계층 LOD). 바위는 가까운 구역에서 잘게 나눈 모델, 먼 구역에서 성긴 모델(300m까지).
 ## - 들꽃은 플레이어 둘레 80m 안의 32m 구역에만 그때그때 만든다.
 
 const CHUNK := 64.0
@@ -17,6 +17,8 @@ const FAR_BEGIN := 70.0
 const SUPER_BEGIN := 230.0
 const BUSH_FAR_END := 190.0
 const ROCK_END := 300.0
+## 바위: 잘게 나눈 가까운 모델이 보이는 거리(그 밖은 성긴 모델)
+const ROCK_NEAR_END := 45.0
 ## 가까운 모델·먼 모델 구역을 만들어 두는 거리(구역 가운데까지)
 const NEAR_STREAM := 150.0
 const FAR_STREAM := 420.0
@@ -79,7 +81,6 @@ func build(field_terrain: FieldTerrain, field_layout: FieldLayout) -> void:
 			bush_positions.append(b)
 	_build_colliders()
 	_build_super_models()
-	_build_rocks()
 
 
 static func clear_cache() -> void:
@@ -121,7 +122,7 @@ static func _meshes(kind: int, far: bool) -> Array:
 				list.append(TreeKit.bush(71 + i, 0) if far else TreeKit.bush(71 + i))
 		Kind.ROCK:
 			for i in 4:
-				list.append(RockKit.boulder(91 + i, 0.5 + 0.15 * float(i)))
+				list.append(RockKit.boulder(91 + i, 0.5 + 0.15 * float(i), 0 if far else 1))
 		Kind.FLOWER:
 			list = [
 				MeshKit.flower_tuft(111, Color(0.95, 0.93, 0.85)),
@@ -485,27 +486,6 @@ func _build_super_models() -> void:
 				_super_nodes["%d:%d" % [sz * _super_n + sx, kind]] = mmi
 
 
-## 바위: 큰 구역마다 모양별로 하나(300m까지 보인다)
-func _build_rocks() -> void:
-	for sz in _super_n:
-		for sx in _super_n:
-			var per_variant := {}
-			for ci in _chunks_of_super(sx, sz):
-				var c: Dictionary = _chunks[ci]
-				for v in int(VARIANTS[Kind.ROCK]):
-					var key := "%d:%d" % [Kind.ROCK, v]
-					if c.has(key):
-						var arr: PackedFloat32Array = per_variant.get(v, PackedFloat32Array())
-						arr.append_array(c[key])
-						per_variant[v] = arr
-			for v: int in per_variant:
-				var mmi := _multimesh(_meshes(Kind.ROCK, false)[v], per_variant[v], "Rocks_%d_%d_%d" % [sx, sz, v])
-				mmi.visibility_range_end = ROCK_END
-				mmi.visibility_range_end_margin = 20.0
-				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-				add_child(mmi)
-
-
 func _build_near(ci: int) -> void:
 	var nodes: Array = []
 	var c: Dictionary = _chunks[ci]
@@ -513,12 +493,11 @@ func _build_near(ci: int) -> void:
 		if not key.contains(":"):
 			continue
 		var kind := _kind_of(key)
-		if kind == Kind.ROCK:
-			continue
 		var variant := int(key.get_slice(":", 1))
 		var mmi := _multimesh(_meshes(kind, false)[variant], c[key], "Near_%d_%s" % [ci, key.replace(":", "_")])
-		mmi.material_override = TreeKit.material()
-		mmi.visibility_range_end = NEAR_END
+		if kind != Kind.ROCK:
+			mmi.material_override = TreeKit.material()
+		mmi.visibility_range_end = ROCK_NEAR_END if kind == Kind.ROCK else NEAR_END
 		mmi.visibility_range_end_margin = 10.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(mmi)
@@ -534,19 +513,18 @@ func _build_far(ci: int) -> void:
 		if not key.contains(":"):
 			continue
 		var kind := _kind_of(key)
-		if kind == Kind.ROCK:
-			continue
 		var variant := int(key.get_slice(":", 1))
 		var mmi := _multimesh(_meshes(kind, true)[variant], c[key], "Far_%d_%s" % [ci, key.replace(":", "_")])
-		mmi.material_override = TreeKit.material()
-		mmi.visibility_range_begin = FAR_BEGIN
+		if kind != Kind.ROCK:
+			mmi.material_override = TreeKit.material()
+		mmi.visibility_range_begin = ROCK_NEAR_END if kind == Kind.ROCK else FAR_BEGIN
 		mmi.visibility_range_begin_margin = 10.0
-		mmi.visibility_range_end = BUSH_FAR_END if kind == Kind.BUSH else 0.0
+		mmi.visibility_range_end = BUSH_FAR_END if kind == Kind.BUSH else (ROCK_END if kind == Kind.ROCK else 0.0)
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if kind == Kind.BUSH:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
-		var parent: MultiMeshInstance3D = _super_nodes.get("%d:%d" % [super_i, kind])
+		var parent: MultiMeshInstance3D = null if kind == Kind.ROCK else _super_nodes.get("%d:%d" % [super_i, kind])
 		if parent:
 			mmi.visibility_parent = mmi.get_path_to(parent)
 		nodes.append(mmi)
