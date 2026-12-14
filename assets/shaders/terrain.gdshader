@@ -258,20 +258,23 @@ void fragment() {
 		col *= mix(1.0, 0.9 + 0.2 * mid_relief.z, mid_t * 0.6);
 	}
 	// 가까운 곳(보통 이상): 자갈과 잔돌. 흙길 가장자리·자갈밭·바위 밑에 많고, 풀밭에도 드문드문 보인다.
-	if (gfx_quality >= 1.0 && dist < 24.0) {
-		float near_p = 1.0 - smoothstep(14.0, 24.0, dist);
-		float grav = clamp(wr * 0.45 + ws * 0.3 + rock_amt * 0.15 + wl * 0.1 + (1.0 - wr) * 0.01, 0.0, 0.7);
-		vec4 pb = grav > 0.03 ? pebbles(xz * 4.6, grav) : vec4(0.0);
+	if (gfx_quality >= 1.0 && dist < 22.0) {
+		float near_p = 1.0 - smoothstep(12.0, 22.0, dist);
+		// 흙길은 가장자리와 바퀴 자국 사이(길 한가운데가 아닌 곳)에 자갈이 몰리고, 군데군데 덩이로만 깔린다.
+		float patch = smoothstep(0.35, 0.75, vnoise(xz * 0.35 + vec2(4.0, 9.0)));
+		float edge_band = wr * (1.0 - wr) * 4.0;
+		float grav = clamp((edge_band * 0.35 + wr * 0.08 + ws * 0.25 + rock_amt * 0.12 + wl * 0.06) * patch, 0.0, 0.5);
+		vec4 pb = grav > 0.03 ? pebbles(xz * 5.2, grav) : vec4(0.0);
 		// 높음 이상: 큰 돌을 한 겹 더
-		if (gfx_quality >= 2.0) {
-			vec4 pb2 = pebbles(xz * 2.1 + vec2(7.0, 3.0), grav * 0.35);
+		if (gfx_quality >= 2.0 && grav > 0.03) {
+			vec4 pb2 = pebbles(xz * 2.4 + vec2(7.0, 3.0), grav * 0.3);
 			if (pb2.x > pb.x) {
 				pb = pb2;
 			}
 		}
 		float pc = pb.x * near_p;
 		// 돌은 바위색(희끗한 회색~누런 회색), 돌마다 밝기가 다르다.
-		vec3 stone = mix(rock_color * vec3(1.12, 1.1, 1.08), dirt_color * 1.2, fract(pb.w * 5.3) * 0.3) * (0.72 + 0.45 * pb.w);
+		vec3 stone = mix(dirt_color * 1.25, rock_color * 1.05, 0.35 + fract(pb.w * 5.3) * 0.4) * (0.7 + 0.4 * pb.w);
 		col = mix(col, stone, pc);
 		final_n = normalize(mix(final_n, normalize(wn + vec3(-pb.y, 0.0, -pb.z) * 0.8), pc));
 		rough = mix(rough, 0.66, pc);

@@ -197,7 +197,7 @@ static func _needles() -> Image:
 					var col := Color(0.42, 0.6, 0.42) * shade
 					if layer == 0:
 						col = col.lerp(Color(0.2, 0.32, 0.26), 0.3)
-					c.line(base, base + dir * length, 1.3, col.darkened(0.2), col.lightened(0.12))
+					c.line(base, base + dir * length, 0.95, col.darkened(0.2), col.lightened(0.12))
 		if layer == 2:
 			for ax: Array in axes:
 				c.line(ax[0], ax[1], 2.4 * float(ax[2]), Color(0.33, 0.25, 0.17), Color(0.38, 0.32, 0.2))
