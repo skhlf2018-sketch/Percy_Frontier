@@ -6,15 +6,18 @@ extends RefCounted
 
 const FOLIAGE_SHADER := preload("res://assets/shaders/foliage.gdshader")
 const GRASS_SHADER := preload("res://assets/shaders/grass.gdshader")
+const COVER_SHADER := preload("res://assets/shaders/ground_cover.gdshader")
 
 static var _foliage_material: ShaderMaterial
 static var _grass_material: ShaderMaterial
+static var _cover_material: ShaderMaterial
 static var _solid_material: StandardMaterial3D
 
 
 ## 정적 캐시를 비운다(종료할 때 렌더링 서버가 내려가기 전에 자원을 놓는다).
 static func clear_cache() -> void:
 	StructureKit.clear_cache()
+	RockKit.clear_cache()
 	HumanoidModel.clear_cache()
 	# 세디아(사막)의 결 텍스처·구조물 재질·선인장 얼굴 재질
 	DesertTextures.clear_cache()
@@ -25,6 +28,7 @@ static func clear_cache() -> void:
 	SikDecor.clear_cache()
 	_foliage_material = null
 	_grass_material = null
+	_cover_material = null
 	_solid_material = null
 	_grime = null
 
@@ -41,6 +45,14 @@ static func grass_material() -> ShaderMaterial:
 		_grass_material = ShaderMaterial.new()
 		_grass_material.shader = GRASS_SHADER
 	return _grass_material
+
+
+## 땅을 덮는 키 작은 식물(고사리·넓은 잎 풀·들꽃)
+static func cover_material() -> ShaderMaterial:
+	if _cover_material == null:
+		_cover_material = ShaderMaterial.new()
+		_cover_material.shader = COVER_SHADER
+	return _cover_material
 
 
 ## 흔들리지 않는 물체(건물, 다리, 잔해)용 정점 색 재질. 세계 좌표 삼면 투영으로 풍화된 결(법선)과
@@ -348,50 +360,165 @@ static func icosphere() -> Icosphere:
 # --- 식생(풀·들꽃). 나무·덤불은 TreeKit, 바위는 RockKit이 만든다. ---
 
 
-## 풀잎 묶음. 알파 = 흔들림(밑동 0, 끝 1). 법선은 잎이 바라보는 수평 방향(셰이더가 위쪽 법선과 섞는다).
-## detailed: 가까이서 쓰는 모델(가늘고 휜 잎, 두 마디). 아니면 먼 곳용(잎 하나가 삼각형 하나).
-static func grass_tuft(seed_value: int, blades: int = 7, detailed: bool = false) -> ArrayMesh:
+## 풀잎 묶음(2판). 알파 = 흔들림(밑동 0, 끝 1). 법선은 잎이 휜 방향을 따라 마디마다 다르다(셰이더가 위쪽 법선과 섞는다).
+## detail 2: 가까이서 쓰는 모델(가늘고 휜 잎, 네 마디), 1: 중간(두 마디), 0: 먼 곳(잎 하나가 삼각형 하나).
+## 키는 고르지 않다: 대부분은 낮고 군데군데 높이 솟은 가는 줄기가 섞인다.
+## 예전처럼 bool을 넘기면 true = 2, false = 0으로 친다.
+static func grass_tuft(seed_value: int, blades: int = 7, detailed: Variant = false) -> ArrayMesh:
+	var detail := 0
+	if detailed is bool:
+		detail = 2 if detailed else 0
+	elif detailed is int:
+		detail = int(detailed)
+	var segs: int = [1, 2, 4][clampi(detail, 0, 2)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in blades:
 		var a := rng.randf() * TAU
-		var r := sqrt(rng.randf()) * 0.3
+		var r := sqrt(rng.randf()) * 0.32
 		var base := Vector3(cos(a) * r, 0.0, sin(a) * r)
 		var facing := rng.randf() * TAU
 		var side_dir := Vector3(cos(facing), 0.0, sin(facing))
-		var face_n := Vector3(-side_dir.z, 0.0, side_dir.x)
-		var half := rng.randf_range(0.007, 0.013) if detailed else rng.randf_range(0.013, 0.022)
-		var h := rng.randf_range(0.16, 0.44)
-		var lean := Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(0.03, 0.16)
+		var half := rng.randf_range(0.006, 0.012) if detail == 2 else (rng.randf_range(0.009, 0.016) if detail == 1 \
+			else rng.randf_range(0.013, 0.022))
+		# 키: 낮은 잎이 많고, 드물게 높이 솟은 줄기
+		var tall := rng.randf() < 0.12
+		var h := rng.randf_range(0.38, 0.58) if tall else lerpf(0.12, 0.4, pow(rng.randf(), 1.3))
+		if tall:
+			half *= 0.7
+		# 휘는 방향: 묶음 바깥쪽 + 아무 쪽, 휘는 정도는 키가 클수록 크다.
+		var bend_dir := (Vector3(cos(a), 0.0, sin(a)) * 0.6 + Vector3(cos(facing + 1.57), 0.0, sin(facing + 1.57)) * 0.4).normalized()
+		var bend := rng.randf_range(0.12, 0.55) * (1.2 if tall else 1.0)
 		# 색은 풀밭 배치에서 구역 색으로 곱해지므로 여기서는 밝기와 마른 정도만 준다.
-		var tint := rng.randf_range(0.82, 1.12)
-		var dry := rng.randf() < 0.12
-		var col := Color(0.95 * tint, tint, 0.9 * tint) if not dry else Color(1.15 * tint, 1.02 * tint, 0.62 * tint)
-		if detailed:
-			# 두 마디: 밑동(넓다) → 가운데(휘기 시작) → 끝(뾰족). 휘는 정도는 높이의 제곱으로 늘어난다.
-			var mid := base + Vector3(0, h * 0.55, 0) + lean * 0.3
-			var tip := base + Vector3(0, h, 0) + lean
-			var s0 := side_dir * half
-			var s1 := side_dir * half * 0.75
-			var verts: Array = [
-				[base - s0, 0.0], [base + s0, 0.0], [mid + s1, 0.35],
-				[base - s0, 0.0], [mid + s1, 0.35], [mid - s1, 0.35],
-				[mid - s1, 0.35], [mid + s1, 0.35], [tip, 1.0],
-			]
+		var tint := rng.randf_range(0.8, 1.14)
+		var roll := rng.randf()
+		var col := Color(0.95 * tint, tint, 0.9 * tint)
+		if roll < 0.12 or tall and roll < 0.4:
+			col = Color(1.15 * tint, 1.02 * tint, 0.62 * tint)   # 마른 잎
+		elif roll > 0.9:
+			col = Color(0.78 * tint, 0.92 * tint, 0.8 * tint)    # 짙고 푸른 잎
+		# 마디 점(밑동 → 끝): 휨은 높이의 제곱으로 는다.
+		var pts: Array[Vector3] = []
+		for k in segs + 1:
+			var t := float(k) / float(segs)
+			pts.append(base + Vector3(0, h * t * (1.0 - bend * 0.35 * t * t), 0) + bend_dir * h * bend * t * t)
+		for k in segs:
+			var t0 := float(k) / float(segs)
+			var t1 := float(k + 1) / float(segs)
+			var w0 := half * (1.0 - t0 * 0.85)
+			var w1 := half * (1.0 - t1 * 0.85)
+			var along0 := (pts[k + 1] - pts[k]).normalized()
+			var n0 := side_dir.cross(along0).normalized()
+			var p0a := pts[k] - side_dir * w0
+			var p0b := pts[k] + side_dir * w0
+			var tip := k == segs - 1
+			var p1a := pts[k + 1] - side_dir * w1
+			var p1b := pts[k + 1] + side_dir * w1
+			var s0 := t0 * t0 * 0.6 + t0 * 0.4
+			var s1 := t1 * t1 * 0.6 + t1 * 0.4
+			var verts: Array = [[p0a, s0], [p0b, s0], [pts[k + 1] if tip else p1b, s1]]
+			if not tip:
+				verts.append_array([[p0a, s0], [p1b, s1], [p1a, s1]])
 			for v: Array in verts:
 				st.set_color(Color(col, v[1]))
-				st.set_normal(face_n)
-				st.add_vertex(v[0])
-		else:
-			var tip := base + Vector3(0, h, 0) + lean
-			var s0 := side_dir * half
-			for v: Array in [[base - s0, 0.0], [base + s0, 0.0], [tip, 1.0]]:
-				st.set_color(Color(col, v[1]))
-				st.set_normal(face_n)
+				st.set_normal(n0)
 				st.add_vertex(v[0])
 	return st.commit()
+
+
+## 땅을 덮는 키 작은 식물(2판): kind 0 = 고사리(깃꼴 잎이 둥글게 휘어 펼쳐진다), 1 = 넓은 잎 풀(질경이·토끼풀처럼 땅에 붙은 잎),
+## 2 = 들꽃(가는 줄기 끝에 위를 보는 꽃잎). 잎 모양은 셰이더(ground_cover)가 UV로 오려 낸다(UV2.x = 모양 0 깃꼴 잎, 1 넓은 잎, 2 꽃,
+## 3 오리지 않는 줄기).
+## 정점 색: RGB = 밝기·바탕(구역 색이 곱해진다), A = 흔들림.
+static func ground_cover(kind: int, seed_value: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match kind:
+		0:
+			var fronds := rng.randi_range(5, 7)
+			for i in fronds:
+				var a := TAU * float(i) / float(fronds) + rng.randf_range(-0.3, 0.3)
+				var out := Vector3(cos(a), 0.0, sin(a))
+				var length := rng.randf_range(0.55, 0.95)
+				var rise := rng.randf_range(0.5, 0.9)
+				_frond(st, Vector3.ZERO, out, length, rise, length * 0.32, 0.0, 4, Color(1.0, 1.0, 1.0) * rng.randf_range(0.85, 1.1))
+		1:
+			var leaves := rng.randi_range(6, 9)
+			for i in leaves:
+				var a := TAU * float(i) / float(leaves) + rng.randf_range(-0.3, 0.3)
+				var out := Vector3(cos(a), 0.0, sin(a))
+				var length := rng.randf_range(0.14, 0.26)
+				_frond(st, Vector3(0, 0.01, 0), out, length, rng.randf_range(0.15, 0.5), length * 0.55, 1.0, 2,
+					Color(1.0, 1.0, 1.0) * rng.randf_range(0.85, 1.12))
+		_:
+			var stems := rng.randi_range(4, 7)
+			var petal := [Color(0.98, 0.96, 0.9), Color(1.0, 0.84, 0.3), Color(0.74, 0.58, 0.95), Color(0.98, 0.6, 0.72)][seed_value % 4] as Color
+			for i in stems:
+				var a := rng.randf() * TAU
+				var base := Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(0.0, 0.22)
+				var h := rng.randf_range(0.2, 0.42)
+				var lean := Vector3(rng.randf_range(-0.05, 0.05), 0.0, rng.randf_range(-0.05, 0.05))
+				var top := base + Vector3(0, h, 0) + lean
+				var side := Vector3(cos(a + 1.57), 0.0, sin(a + 1.57)) * 0.006
+				var stem_c := Color(0.42, 0.62, 0.32, 0.0)
+				for v: Array in [[base - side, 0.0], [base + side, 0.0], [top, 0.9]]:
+					st.set_color(Color(stem_c, v[1]))
+					st.set_uv(Vector2(0.5, 0.5))
+					st.set_uv2(Vector2(3.0, 0.0))
+					st.set_normal(side.normalized().cross(Vector3.UP))
+					st.add_vertex(v[0])
+				# 꽃: 위를 보는 작은 판(꽃잎 모양은 셰이더가 오린다)
+				var s := rng.randf_range(0.035, 0.06)
+				var tilt := Basis(Vector3(cos(a), 0, sin(a)), rng.randf_range(-0.4, 0.4))
+				var ex := tilt * Vector3(s, 0, 0)
+				var ez := tilt * Vector3(0, 0, s)
+				var nn := tilt * Vector3.UP
+				var pc := petal * rng.randf_range(0.9, 1.08)
+				var quad: Array = [[top - ex - ez, Vector2(0, 0)], [top + ex - ez, Vector2(1, 0)], [top + ex + ez, Vector2(1, 1)],
+					[top - ex - ez, Vector2(0, 0)], [top + ex + ez, Vector2(1, 1)], [top - ex + ez, Vector2(0, 1)]]
+				for v: Array in quad:
+					st.set_color(Color(pc, 1.0))
+					st.set_uv(v[1])
+					st.set_uv2(Vector2(2.0, fposmod(float(i) * 0.37, 1.0)))
+					st.set_normal(nn)
+					st.add_vertex(v[0])
+	return st.commit()
+
+
+## 휘어 펼쳐진 잎 띠 하나(고사리 잎, 넓은 잎): base에서 out 쪽으로 length만큼, 처음엔 rise만큼 오르다 끝이 처진다.
+static func _frond(st: SurfaceTool, base: Vector3, out: Vector3, length: float, rise: float, width: float, shape: float,
+		segs: int, col: Color) -> void:
+	var side := out.cross(Vector3.UP).normalized()
+	var pts: Array[Vector3] = []
+	for k in segs + 1:
+		var t := float(k) / float(segs)
+		# 오르다가 처지는 활 모양
+		var y := length * (rise * t - (rise + 0.25) * t * t * 0.9)
+		pts.append(base + out * length * t + Vector3(0, maxf(y, -0.02) + 0.02 * t, 0))
+	for k in segs:
+		var t0 := float(k) / float(segs)
+		var t1 := float(k + 1) / float(segs)
+		var along := (pts[k + 1] - pts[k]).normalized()
+		var nrm := along.cross(side).normalized()
+		if nrm.y < 0.0:
+			nrm = -nrm
+		var corners: Array = [
+			[pts[k] - side * width * 0.5, Vector2(0, t0)], [pts[k] + side * width * 0.5, Vector2(1, t0)],
+			[pts[k + 1] + side * width * 0.5, Vector2(1, t1)], [pts[k + 1] - side * width * 0.5, Vector2(0, t1)],
+		]
+		var idx: Array[int] = [0, 1, 2, 0, 2, 3]
+		for j in idx:
+			var c: Array = corners[j]
+			var t: float = (c[1] as Vector2).y
+			st.set_color(Color(col, t * t * 0.8 + 0.1))
+			st.set_uv(c[1])
+			st.set_uv2(Vector2(shape, 0.0))
+			st.set_normal((nrm + Vector3.UP * 0.4).normalized())
+			st.add_vertex(c[0])
 
 
 ## 들꽃 묶음

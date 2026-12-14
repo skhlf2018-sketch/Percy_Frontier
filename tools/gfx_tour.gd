@@ -24,6 +24,7 @@ static func run(tour: Variant) -> void:
 	await tour._view("g11_maw_arena", c + Vector2(20, -12), c, 16.0, -4.0)
 	await tour._view("g12_old_tree", FieldLayout.OLD_TREE + Vector2(0, 26), FieldLayout.OLD_TREE, 9.5, 12.0)
 	await tour._view("g13_grass_close", start + Vector2(12, 4), start + Vector2(40, 10), 16.5, -12.0)
+	await _vegetation_shots(tour)
 	# 다른 지역: 도착한 자리에서 앞과 옆
 	var regions: Array = [
 		["g20_sedia", RegionDB.SEDIA, 11.0],
@@ -55,3 +56,56 @@ static func run(tour: Variant) -> void:
 			game.region.fill_surroundings()
 			await tour._frames(14)
 			await tour._shot("%s%s" % [prefix, "a" if k == 0 else "b"])
+
+
+## 나무·풀·바위 가까이(같은 자리를 늘 같게 고른다: 정해 둔 곳에서 가장 가까운 그 종류의 나무·바위)
+static func _vegetation_shots(tour: Variant) -> void:
+	var game: Game = tour.game
+	var sc := game.field.scatter
+	var shade := FieldLayout.SHADE_CENTER
+	var meadow := FieldLayout.MEADOW_CENTER
+	# 활엽수 가까이: 들판 가장자리의 활엽수를 7m 앞에서 올려다본다.
+	var bl := _nearest(sc, FieldScatter.Kind.BROADLEAF, FieldLayout.DROP_SITE + Vector2(60, -40))
+	await tour._view("t01_broadleaf_close", bl + Vector2(6.0, 3.5), bl, 10.5, 14.0)
+	var pn := _nearest(sc, FieldScatter.Kind.PINE, shade + Vector2(140, 60))
+	await tour._view("t02_pine_close", pn + Vector2(5.5, 4.0), pn, 13.0, 16.0)
+	await tour._view("t03_forest_inside", shade + Vector2(10, 12), shade + Vector2(-30, -10), 11.0, 3.0)
+	await tour._view("t04_forest_far", meadow + Vector2(-150, -40), shade, 15.5, 0.0, 1.0)
+	var dd := _nearest(sc, FieldScatter.Kind.DEAD, shade + Vector2(40, 20))
+	await tour._view("t05_dead_close", dd + Vector2(6.0, 3.0), dd, 16.0, 8.0)
+	var bu := _nearest(sc, FieldScatter.Kind.BUSH, FieldLayout.DROP_SITE + Vector2(40, 30))
+	await tour._view("t06_bush_close", bu + Vector2(3.0, 2.0), bu, 10.0, -14.0)
+	# 풀: 발밑과 들판
+	await tour._view("p01_grass_feet", meadow + Vector2(-30, 40), meadow + Vector2(0, 20), 9.5, -24.0)
+	await tour._view("p02_meadow_wide", meadow + Vector2(-60, 30), meadow + Vector2(20, 0), 16.0, -3.0)
+	await tour._view("p03_grass_backlit", meadow + Vector2(-20, 10), meadow + Vector2(-60, 0), 18.3, -6.0)
+	# 바위: 흰돌 구릉
+	var rk := _nearest(sc, FieldScatter.Kind.ROCK, FieldLayout.STONE_HILLS + Vector2(-20, 10), 1.3)
+	await tour._view("r01_rock_close", rk + Vector2(4.0, 2.5), rk, 11.0, -12.0)
+	await tour._view("r02_rock_field", FieldLayout.STONE_HILLS + Vector2(-90, 20), FieldLayout.STONE_HILLS, 14.5, -4.0)
+	await tour._view("r03_ground_close", start_ground(game), start_ground(game) + Vector2(10, 2), 12.0, -40.0)
+
+
+static func start_ground(game: Game) -> Vector2:
+	var t := game.field.landmarks.spots["new_game"] as Transform3D
+	return Vector2(t.origin.x, t.origin.z) + Vector2(4, -6)
+
+
+## kind 종류 가운데 p에 가장 가까운 것의 자리(x, z). min_scale보다 작은 것은 건너뛴다.
+static func _nearest(sc: FieldScatter, kind: int, p: Vector2, min_scale: float = 0.0) -> Vector2:
+	var best := p
+	var best_d := INF
+	for c: Dictionary in sc._chunks:
+		for key: String in c:
+			if not key.contains(":") or int(key.get_slice(":", 0)) != kind:
+				continue
+			var data: PackedFloat32Array = c[key]
+			for i in data.size() / 12:
+				var k := i * 12
+				var q := Vector2(data[k + 3], data[k + 11])
+				var s := Vector3(data[k], data[k + 4], data[k + 8]).length()
+				var d := q.distance_squared_to(p)
+				if s >= min_scale and d < best_d:
+					best_d = d
+					best = q
+	return best

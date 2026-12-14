@@ -73,6 +73,45 @@ vec3 fbm_d(vec2 p, float freq) {
 	return sum;
 }
 
+vec2 hash2(vec2 p) {
+	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+// 자갈: 칸마다 둥근 돌 하나(칸 안에서 자리·크기·납작함이 다르다). density는 돌이 놓일 확률.
+// 반환 x = 돌이 덮은 정도, yz = 돌 표면의 기울기(위쪽 투영 법선 xy), w = 돌마다 다른 밝기 난수
+vec4 pebbles(vec2 p, float density) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float best = 9.0;
+	vec2 best_r = vec2(0.0);
+	float best_rad = 1.0;
+	float best_id = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 h = hash2(i + g);
+			if (fract(h.x * 7.13 + h.y * 3.7) > density) {
+				continue;
+			}
+			vec2 r = g + 0.15 + h * 0.7 - f;
+			// 납작하고 비스듬히 놓인 돌
+			float ang = h.y * 6.2831;
+			vec2 rr = vec2(r.x * cos(ang) - r.y * sin(ang), r.x * sin(ang) + r.y * cos(ang)) * vec2(1.0, 1.0 + h.x * 0.7);
+			float rad = 0.26 + 0.18 * h.x;
+			float d = length(rr) / rad;
+			if (d < best) {
+				best = d;
+				best_r = r / rad;
+				best_rad = rad;
+				best_id = h.y;
+			}
+		}
+	}
+	float cov = 1.0 - smoothstep(0.78, 1.0, best);
+	vec2 slope = best_r * cov * 1.5;
+	return vec4(cov, slope, best_id);
+}
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -210,6 +249,37 @@ void fragment() {
 		rough = mix(rough, 0.95, far_t * 0.5);
 	}
 
+	// 큰 굴곡 음영(가깝고 중간 거리): 수 미터 크기의 둔덕·골을 법선으로 아주 조금 낸다(평평한 판처럼 보이지 않게).
+	if (gfx_quality >= 1.0) {
+		vec3 mid_relief = vnoise_d(xz * 0.16 + vec2(11.0, 3.0));
+		mid_relief.xy *= 0.16;
+		float mid_t = (1.0 - far_t) * (1.0 - rock_amt * 0.6);
+		final_n = normalize(final_n - vec3(mid_relief.x, 0.0, mid_relief.y) * 0.22 * mid_t);
+		col *= mix(1.0, 0.9 + 0.2 * mid_relief.z, mid_t * 0.6);
+	}
+	// 가까운 곳(보통 이상): 자갈과 잔돌. 흙길 가장자리·자갈밭·바위 밑에 많고, 풀밭에도 드문드문 보인다.
+	if (gfx_quality >= 1.0 && dist < 22.0) {
+		float near_p = 1.0 - smoothstep(12.0, 22.0, dist);
+		// 흙길은 가장자리와 바퀴 자국 사이(길 한가운데가 아닌 곳)에 자갈이 몰리고, 군데군데 덩이로만 깔린다.
+		float patch = smoothstep(0.35, 0.75, vnoise(xz * 0.35 + vec2(4.0, 9.0)));
+		float edge_band = wr * (1.0 - wr) * 4.0;
+		float grav = clamp((edge_band * 0.35 + wr * 0.08 + ws * 0.25 + rock_amt * 0.12 + wl * 0.06) * patch, 0.0, 0.5);
+		vec4 pb = grav > 0.03 ? pebbles(xz * 5.2, grav) : vec4(0.0);
+		// 높음 이상: 큰 돌을 한 겹 더
+		if (gfx_quality >= 2.0 && grav > 0.03) {
+			vec4 pb2 = pebbles(xz * 2.4 + vec2(7.0, 3.0), grav * 0.3);
+			if (pb2.x > pb.x) {
+				pb = pb2;
+			}
+		}
+		float pc = pb.x * near_p;
+		// 돌은 바위색(희끗한 회색~누런 회색), 돌마다 밝기가 다르다.
+		vec3 stone = mix(dirt_color * 1.25, rock_color * 1.05, 0.35 + fract(pb.w * 5.3) * 0.4) * (0.7 + 0.4 * pb.w);
+		col = mix(col, stone, pc);
+		final_n = normalize(mix(final_n, normalize(wn + vec3(-pb.y, 0.0, -pb.z) * 0.8), pc));
+		rough = mix(rough, 0.66, pc);
+		h = mix(h, 0.9, pc);
+	}
 	// 가까운 곳(높음 이상): 잔결을 한 겹 더 겹쳐 발밑 땅이 뭉개지지 않게
 	if (gfx_quality >= 2.0 && dist < 14.0) {
 		vec4 fine = texture(tex_dirt, xz * 2.3 + vec2(0.13, 0.57));
