@@ -17,6 +17,7 @@ static var _solid_material: StandardMaterial3D
 ## 정적 캐시를 비운다(종료할 때 렌더링 서버가 내려가기 전에 자원을 놓는다).
 static func clear_cache() -> void:
 	StructureKit.clear_cache()
+	RockKit.clear_cache()
 	HumanoidModel.clear_cache()
 	# 세디아(사막)의 결 텍스처·구조물 재질·선인장 얼굴 재질
 	DesertTextures.clear_cache()

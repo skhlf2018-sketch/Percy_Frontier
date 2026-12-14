@@ -84,7 +84,7 @@ void fragment() {
 		float ridge = texture(bark_tex, UV * vec2(0.37, 0.11) + tree_rnd).a;
 		float cav = smoothstep(0.75, 0.25, b.a) * 0.6 + smoothstep(0.45, 0.2, ridge) * 0.4;
 		vec3 base = srgb_to_linear(COLOR.rgb) * bark_gain;
-		base *= 0.6 + 0.55 * b.a + 0.2 * (ridge - 0.5);
+		base *= 0.72 + 0.55 * b.a + 0.2 * (ridge - 0.5);
 		// 지의류(희끄무레한 얼룩)와 이끼: 줄기의 위를 보는 면·밑동·골에 먼저 낀다(잡음 하나로 함께 정한다).
 		float wy = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 		float blot = vnoise(obj_pos.xz * 3.0 + obj_pos.y * 1.7 + tree_rnd * 13.0);
@@ -93,7 +93,7 @@ void fragment() {
 		float low = 1.0 - smoothstep(0.2, 1.6, obj_pos.y);
 		float moss = clamp(smoothstep(0.15, 0.7, wy) * 0.6 + low * 0.55, 0.0, 1.0) * smoothstep(0.8, 0.3, b.a);
 		moss *= 0.4 + 0.6 * (1.0 - blot);
-		base = mix(base, vec3(0.07, 0.1, 0.035) * bark_gain, moss * 0.8);
+		base = mix(base, vec3(0.08, 0.11, 0.04) * bark_gain, moss * 0.65);
 		ALBEDO = base;
 		NORMAL_MAP = b.rgb;
 		NORMAL_MAP_DEPTH = 1.8;
@@ -122,7 +122,7 @@ void fragment() {
 		BACKLIGHT = col * vec3(0.85, 0.95, 0.45) * mix(0.35, 1.0, ao);
 		// 수관 안쪽(구운 차폐)과 아래를 향한 면은 어둡다.
 		float down = clamp(dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * 0.5 + 0.6, 0.0, 1.0);
-		AO = clamp(mix(0.65, 1.0, down) * mix(0.45, 1.0, ao), 0.0, 1.0);
+		AO = clamp(mix(0.7, 1.0, down) * mix(0.55, 1.0, ao), 0.0, 1.0);
 		AO_LIGHT_AFFECT = 0.25;
 	}
 }
