@@ -63,6 +63,8 @@ var _compare_text: RichTextLabel
 var _compare_tier: int = -1
 ## 보스 체력바(보스와 싸우는 동안)
 var _boss_bar: BossBar
+## 8지역 보스 「오류」가 훔쳐 간 버튼(아이콘·남은 시간)과 훔치기 전조 막대
+var _stolen_hud: StolenButtonsHud
 ## 퀴즈 창(습힝킁승·스핑크스가 문제를 내면 뜬다)
 var quiz_panel: QuizPanel
 
@@ -189,10 +191,10 @@ func _build() -> void:
 	_save_label.add_theme_color_override("font_color", Color(0.55, 0.92, 1.0))
 	_place(_save_label, Vector2(1, 1), Vector2(-420, -30), Vector2(400, 24))
 
-	# 오른쪽 위: 알림
+	# 오른쪽 위: 알림(나침반·지역 줄 아래에서 시작하고, 가운데 알림 띠와 덜 겹치게 폭을 줄인다)
 	_notices = NoticeFeed.new()
 	_notices.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_place(_notices, Vector2(1, 0), Vector2(-760, 30), Vector2(730, 300))
+	_place(_notices, Vector2(1, 0), Vector2(-436, 104), Vector2(412, 330))
 
 	var mark := _label("%s · 개발 빌드 v%s · ESC 메뉴 · Tab 공명 장치 · M 지도 · J 의뢰" % [GameState.GAME_NAME,
 		ProjectSettings.get_setting("application/config/version", "0")],
@@ -229,6 +231,9 @@ func _build() -> void:
 	_boss_bar = BossBar.new()
 	_boss_bar.visible = false
 	_place(_boss_bar, Vector2(0.5, 1), Vector2(-430, -262), Vector2(860, 84))
+	_stolen_hud = StolenButtonsHud.new()
+	_stolen_hud.visible = false
+	_full(_stolen_hud)
 
 	# 오른쪽 가운데: 무기 비교
 	_compare = PanelContainer.new()
@@ -670,6 +675,8 @@ func _update_field(delta: float) -> void:
 ## 보스와 싸우는 동안 보스 체력바를 보인다(지역이 상태를 알려 준다). 약점이 드러나면 알린다.
 func _update_boss_bar() -> void:
 	var st := _region.boss_bar_state()
+	if player and is_instance_valid(player):
+		_stolen_hud.set_state(player.stolen_buttons, bool(st.get("steal_fight", false)), float(st.get("reach", -1.0)))
 	if st.is_empty():
 		_boss_bar.visible = false
 		return
@@ -678,6 +685,7 @@ func _update_boss_bar() -> void:
 	_boss_bar.visible = true
 	_boss_bar.set_state(String(st.name), float(st.ratio), int(st.phase), thresholds, String(st.get("hint", "")),
 		bool(st.get("hot", false)))
+	_boss_bar.set_lie_state(st)
 
 
 # --- 무기 비교 ---

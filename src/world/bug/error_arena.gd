@@ -128,7 +128,7 @@ func boss_bar_state() -> Dictionary:
 	if boss.is_truthful():
 		hint = "【정직】 지금 체력바는 진짜다 · "
 	else:
-		hint = "체력바가 거짓말을 한다(%s) — 몸 둘레 깨진 조각 %d/%d개가 진짜 체력 · " % [LyingBar.mode_name(boss.fight_time),
+		hint = "거짓말 중(%s) — 진짜 체력은 몸 둘레 깨진 조각 %d/%d개 · " % [LyingBar.mode_name(boss.fight_time),
 			boss.shards_shown(), LyingBar.SHARDS]
 	var p := player if player and is_instance_valid(player) else null
 	if p:
@@ -136,15 +136,18 @@ func boss_bar_state() -> Dictionary:
 		for b in p.stolen_buttons.stolen():
 			parts.append("%s %d초" % [StolenButtons.button_name(b), ceili(p.stolen_buttons.time_left(b))])
 		if not parts.is_empty():
-			hint += "도둑맞은 버튼: %s(근접·구르기는 그대로) · " % ", ".join(PackedStringArray(parts))
-	if boss.is_reaching():
-		hint += "손을 뻗는다 — 굴러서 버튼을 지켜라 · "
-	elif boss.is_warp_warning():
+			hint += "도둑맞은 버튼: %s · " % ", ".join(PackedStringArray(parts))
+	if boss.is_warp_warning():
 		hint += "회색 네모 밖으로! · "
-	hint += "가슴의 깨진 핵이 약점"
+	hint += "약점: 가슴의 깨진 핵"
+	# 화면(BossBar·StolenButtonsHud)이 쓰는 값: 정직한 순간이 얼마나 남았는지(0..1), 버튼 훔치기 전조가 얼마나 찼는지(-1 없음)
+	var truth_left := 0.0
+	if boss.is_truthful():
+		truth_left = 1.0 - fmod(maxf(boss.fight_time, 0.0), LyingBar.PERIOD) / LyingBar.TRUTH_TIME
 	return {"name": boss.shown_name(), "ratio": boss.shown_ratio(), "true_ratio": boss.health_ratio(), "lying": not boss.is_truthful(),
 		"phase": 2 if boss.enraged else 1, "thresholds": [ErrorBoss.ENRAGE_RATIO] as Array[float], "hint": hint,
-		"hot": boss.enraged}
+		"hot": boss.enraged, "truth_left": truth_left, "lie_cycle": LyingBar.cycle_of(boss.fight_time),
+		"reach": boss.reach_progress(), "steal_fight": true}
 
 
 func _process(delta: float) -> void:

@@ -1537,6 +1537,7 @@ func _tick_stolen_buttons(delta: float) -> void:
 		var names: Array[String] = []
 		for b in back:
 			names.append("「%s」" % StolenButtons.button_name(b))
+		Sfx.play(&"bug_return", -3.0)
 		GameEvents.notify("%s 버튼이 돌아왔다" % ", ".join(PackedStringArray(names)), GameEvents.NoticeKind.INFO)
 
 

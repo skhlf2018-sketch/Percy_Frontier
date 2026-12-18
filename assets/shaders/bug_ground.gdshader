@@ -1,11 +1,23 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-// 8지역 「에#$이21^티*&!」의 땅: 땅이 TILE m 네모 판으로 깨져 있다(판마다 밝기가 조금씩 다르고 판 사이에 짙은 틈).
-// 바탕색은 정점 색(sRGB: 회색 판·텅 빈 검은 판·마을 풀빛·오류의 방 바닥)이고, 판의 밝기와 틈은 자리로 정해 경계가 또렷하다.
-// 텅 빈 판(아주 어두운 색)에는 희미한 격자선이 비친다(그림이 없는 땅). 깜빡이거나 움직이지 않는다.
+// 8지역 「에#$이21^티*&!」의 땅: 땅이 TILE m 네모 판으로 깨져 있다. 깜빡이거나 움직이지 않는다.
+//  - 판 종류는 판마다 한 칸인 tile_map(R: 1 텅 빈 판, 0.5 회색 판, 0 그 밖 — 마을·오류의 방은 정점 색)에서 읽는다.
+//    그래서 텅 빈 판의 경계가 판 가장자리에 딱 맞는다(예전에는 정점 색이 2m 격자 한 칸만큼 번졌다).
+//  - 회색 판: 그림이 덜 입혀진 편집기 바닥처럼 1m 격자가 희미하게 보이고, 판마다 격자가 조금씩 어긋나 있다(어긋난 네모).
+//    드물게 그림이 한쪽으로 늘어난 판(줄무늬)이 섞인다.
+//  - 텅 빈 판: 거의 검은 바탕에 푸르스름한 1m 격자(그림이 없는 땅). 밤에는 격자선이 은은하게 빛나 길이 보인다.
+//  - 판 사이 틈은 좁고 또렷하다(한쪽은 짙은 틈, 반대쪽은 얇은 밝은 모서리).
+// 색은 sRGB로 받아 선형으로 바꿔 쓴다(CLAUDE.md 규칙).
 
 uniform float tile = 8.0;
-uniform float seam = 0.06;
+uniform float seam = 0.11;
+uniform sampler2D tile_map : filter_nearest, repeat_disable;
+uniform float map_tiles = 80.0;
+uniform vec3 grey_col : source_color = vec3(0.54, 0.55, 0.58);
+uniform vec3 void_col : source_color = vec3(0.03, 0.03, 0.045);
+uniform vec3 void_line : source_color = vec3(0.22, 0.3, 0.46);
+// 0 낮 .. 1 밤(BugWorld가 넣는다)
+uniform float night = 0.0;
 
 varying vec3 world_pos;
 
@@ -17,6 +29,15 @@ float hash1(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+// 선 하나의 굵기(m)를 화면 크기에 맞춰 부드럽게 그린다(멀리서 자글거리지 않게, 너무 멀면 옅어진다).
+float grid_line(vec2 p, float width) {
+	vec2 g = abs(fract(p - 0.5) - 0.5);
+	vec2 fw = max(fwidth(p), vec2(1e-4));
+	vec2 l = 1.0 - smoothstep(vec2(width) * 0.5, vec2(width) * 0.5 + fw * 1.2, g);
+	float fade = 1.0 - smoothstep(0.15, 0.45, max(fw.x, fw.y));
+	return max(l.x, l.y) * fade;
+}
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -24,21 +45,54 @@ void vertex() {
 void fragment() {
 	vec2 cell = floor(world_pos.xz / tile);
 	vec2 f = fract(world_pos.xz / tile);
-	vec3 base = srgb_to_linear(COLOR.rgb);
 	float h = hash1(cell);
-	// 판마다 밝기가 다르다(회색 판은 0.8~1.15배)
-	float shade = mix(0.8, 1.15, h);
-	// 판 사이 틈
-	float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-	float gap = 1.0 - smoothstep(seam * 0.5, seam, edge);
-	vec3 col = base * shade;
-	// 텅 빈 판: 희미한 격자선(1m 간격)
-	float dark = 1.0 - smoothstep(0.02, 0.06, dot(base, vec3(0.333)));
-	vec2 g = fract(world_pos.xz);
-	float grid = 1.0 - smoothstep(0.0, 0.04, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
-	col += vec3(0.05, 0.05, 0.07) * grid * dark;
-	col = mix(col, col * 0.35, gap);
+	float cls = texture(tile_map, (cell + map_tiles * 0.5 + 0.5) / map_tiles).r;
+	bool is_void = cls > 0.75;
+	bool is_grey = cls > 0.25 && !is_void;
+	vec3 base = srgb_to_linear(COLOR.rgb);
+	if (is_void) {
+		base = srgb_to_linear(void_col);
+	} else if (is_grey) {
+		base = srgb_to_linear(grey_col);
+	}
+	vec3 col = base;
+	vec3 glow = vec3(0.0);
+	float rough = 0.85;
+	if (is_void) {
+		// 텅 빈 판: 1m 격자(판마다 같은 자리), 판 둘레는 조금 더 굵게
+		float g1 = grid_line(world_pos.xz, 0.035);
+		float g8 = grid_line(world_pos.xz / tile, 0.012);
+		vec3 lc = srgb_to_linear(void_line);
+		col = mix(col, lc, clamp(g1 * 0.55 + g8 * 0.8, 0.0, 1.0));
+		glow = lc * (g1 * 0.35 + g8 * 0.6) * (0.15 + night * 0.85);
+		rough = 0.55;
+	} else if (is_grey) {
+		// 회색 판: 판마다 밝기가 조금씩 다르고(0.85~1.1배), 1m 격자가 판마다 어긋나 있다.
+		col *= mix(0.85, 1.1, h);
+		vec2 shift = vec2(hash1(cell + 3.1), hash1(cell + 7.7)) - 0.5;
+		float g1 = grid_line(world_pos.xz + shift * 0.6, 0.03);
+		col = mix(col, col * 0.62, g1 * 0.5);
+		// 밤에는 회색 판의 격자선도 아주 옅게 빛나 판의 모양이 보인다
+		glow = srgb_to_linear(void_line) * g1 * 0.16 * night;
+		// 드물게 그림이 한쪽으로 늘어난 판(같은 색 줄무늬)
+		if (h > 0.93) {
+			float axis = step(0.5, hash1(cell + 1.9));
+			float band = floor(mix(f.x, f.y, axis) * 12.0);
+			col *= mix(0.8, 1.12, hash1(cell + band * 0.37 + 5.0));
+		}
+	}
+	if (is_void || is_grey) {
+		// 판 사이 틈: 좁고 또렷한 짙은 틈 + 반대쪽 가장자리의 얇은 밝은 모서리
+		float edge_m = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * tile;
+		float fw = max(fwidth(edge_m), 1e-4);
+		float gap = 1.0 - smoothstep(seam * 0.5, seam * 0.5 + fw, edge_m);
+		float lip = (1.0 - smoothstep(seam * 0.5 + 0.04, seam * 0.5 + 0.04 + fw, min(f.x, f.y) * tile)) * (1.0 - gap);
+		col = mix(col, col * 0.18, gap);
+		col += vec3(0.05) * lip * (is_void ? 0.4 : 1.0);
+		glow += srgb_to_linear(void_line) * lip * 0.3 * night;
+	}
 	ALBEDO = col;
-	ROUGHNESS = mix(0.85, 0.6, dark);
+	EMISSION = glow;
+	ROUGHNESS = rough;
 	SPECULAR = 0.3;
 }

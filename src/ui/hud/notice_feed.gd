@@ -3,7 +3,7 @@ extends VBoxContainer
 ## 알림 목록(분석도, 스킬 해금, 회수, 경고). 잠시 뒤 사라진다.
 
 const LIFE := 4.5
-const MAX_ITEMS := 6
+const MAX_ITEMS := 5
 const COLORS := {
 	GameEvents.NoticeKind.INFO: Color(0.92, 0.95, 0.97),
 	GameEvents.NoticeKind.ANALYSIS: Color(0.5, 0.88, 1.0),
@@ -22,11 +22,13 @@ func push(text: String, kind: int) -> void:
 			return
 	var l := Label.new()
 	l.theme_type_variation = &"HudLabel"
-	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_font_size_override("font_size", 19)
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# 긴 알림(단서 내용 등)은 줄을 바꾸고 더 오래 보여 준다.
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# 줄 바꿈 높이를 처음부터 알맞게 재도록 폭을 정해 둔다(긴 알림끼리 겹치지 않게).
+	l.custom_minimum_size = Vector2(maxf(size.x, 200.0), 0)
 	l.add_theme_color_override("font_color", COLORS.get(kind, Color.WHITE))
 	l.set_meta("t", 0.0)
 	l.set_meta("life", minf(LIFE + text.length() * 0.04, 10.0))

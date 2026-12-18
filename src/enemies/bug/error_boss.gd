@@ -28,9 +28,9 @@ const CHARGE_ID := &"null_charge"
 const STEAL_SECONDS := 9.0
 const STEAL_SECONDS_ENRAGED := 12.0
 const WARP_RADIUS := 3.5
-## 몸 둘레 조각이 도는 반지름·높이
-const SHARD_RADIUS := 2.3
-const SHARD_HEIGHT := 2.3
+## 몸 둘레 조각이 도는 반지름·높이: 머리 위에 깨진 고리처럼 떠서 몸을 가리지 않고 세기 쉽다(선임)
+const SHARD_RADIUS := 1.9
+const SHARD_HEIGHT := 4.15
 
 var dormant: bool = true
 var enraged: bool = false
@@ -51,8 +51,14 @@ var _base_damage_mult: float = 1.0
 var _void_notice: float = 0.0
 var _dead_time: float = 0.0
 var _shards: Array[MeshInstance3D] = []
+## 잃은 조각 자리(희미한 빈 틀 — 몇 개가 빠졌는지 세기 쉽게)
+var _slots: Array[MeshInstance3D] = []
 var _shard_root: Node3D
 var _warp_mark: MeshInstance3D
+## 몸 둘레를 천천히 도는 깨진 글자 띠
+var _glyph_band: Node3D
+## 거짓 체력바 소리: 지난 프레임에 정직했는지
+var _was_truthful: bool = true
 
 
 func _on_ready() -> void:
@@ -60,15 +66,27 @@ func _on_ready() -> void:
 	_shard_root = Node3D.new()
 	_shard_root.name = "Shards"
 	add_child(_shard_root)
+	# 조각(진짜 체력)은 크고 은은하게 빛나는 체크무늬 상자, 잃은 자리는 희미한 빈 틀로 남는다(깜빡이지 않는다).
+	var shard_mesh := BoxMesh.new()
+	shard_mesh.size = Vector3.ONE * 0.42
+	var slot_mesh := BoxMesh.new()
+	slot_mesh.size = Vector3.ONE * 0.26
 	for i in LyingBar.SHARDS:
 		var m := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3.ONE * 0.34
-		m.mesh = bm
-		m.material_override = BugModels.material(BugModels.Look.CHECKER)
+		m.mesh = shard_mesh
+		m.material_override = BugModels.shard_material()
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_shard_root.add_child(m)
 		_shards.append(m)
+		var slot := MeshInstance3D.new()
+		slot.mesh = slot_mesh
+		slot.material_override = BugModels.slot_material()
+		slot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		slot.visible = false
+		_shard_root.add_child(slot)
+		_slots.append(slot)
+	_glyph_band = BugModels.glyph_band(1.45, 1.55)
+	add_child(_glyph_band)
 	_warp_mark = MeshInstance3D.new()
 	var plane := BoxMesh.new()
 	plane.size = Vector3(WARP_RADIUS * 2.0, 0.04, WARP_RADIUS * 2.0)
@@ -76,7 +94,9 @@ func _on_ready() -> void:
 	var wm := StandardMaterial3D.new()
 	wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wm.albedo_color = Color(0.7, 0.7, 0.72, 0.35)
+	wm.albedo_color = Color(0.78, 0.78, 0.82, 0.4)
+	wm.albedo_texture = BugModels.warp_mark_texture()
+	wm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_warp_mark.material_override = wm
 	_warp_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_warp_mark.top_level = true
@@ -128,6 +148,13 @@ func is_reaching() -> bool:
 	return state == State.ATTACK and _attack != null and _attack.id == STEAL_ID and _attack_phase == AttackPhase.WINDUP
 
 
+## 버튼 훔치기 전조가 얼마나 찼는지(0..1, 전조가 아니면 -1) — 화면의 「구르면 지킨다」 막대
+func reach_progress() -> float:
+	if not is_reaching():
+		return -1.0
+	return clampf(1.0 - _attack_timer / maxf(_attack.windup, 0.01), 0.0, 1.0)
+
+
 # --- 깨어나기·처음으로 ---
 
 func awaken(p: Player) -> void:
@@ -176,6 +203,7 @@ func release_buttons(notify: bool = true) -> int:
 		return 0
 	var back := p.stolen_buttons.clear()
 	if notify and not back.is_empty():
+		Sfx.play(&"bug_return", -3.0)
 		GameEvents.notify("훔쳐 간 버튼을 모두 되찾았다", GameEvents.NoticeKind.INFO)
 	return back.size()
 
@@ -267,6 +295,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if not dormant:
 		fight_time += delta
+		var truthful := is_truthful()
+		if truthful != _was_truthful:
+			Sfx.play(&"bug_bar_truth" if truthful else &"bug_bar_lie", -9.0)
+		_was_truthful = truthful
+	else:
+		_was_truthful = true
 	_update_shards(delta)
 	if _warp_mark:
 		_warp_mark.visible = is_warp_warning()
@@ -283,8 +317,15 @@ func _update_shards(_delta: float) -> void:
 		var s := _shards[i]
 		s.visible = i < left
 		var a := TAU * float(i) / float(_shards.size()) + _clock * 0.5
-		s.position = Vector3(cos(a) * SHARD_RADIUS, SHARD_HEIGHT + 0.35 * sin(a * 2.0 + _clock), sin(a) * SHARD_RADIUS)
+		s.position = Vector3(cos(a) * SHARD_RADIUS, SHARD_HEIGHT + 0.12 * sin(a * 2.0 + _clock), sin(a) * SHARD_RADIUS)
 		s.rotation = Vector3(_clock * 0.7 + i, _clock * 0.5, 0)
+		if i < _slots.size():
+			_slots[i].visible = not s.visible and state != State.DEAD
+			_slots[i].position = s.position
+			_slots[i].rotation = s.rotation
+	if _glyph_band:
+		_glyph_band.visible = state != State.DEAD
+		_glyph_band.rotation.y = -_clock * 0.35
 
 
 func _process_idle(delta: float) -> void:
@@ -340,12 +381,12 @@ func _on_attack_windup(a: EnemyAttackData) -> void:
 	var at := global_position + Vector3.UP * eye_height
 	match a.id:
 		STEAL_ID:
-			Sfx.play_at(&"tele_heavy", at, 2.0, 1.4)
+			Sfx.play_at(&"bug_reach", at, 2.0)
 			CombatFx.float_text(self, at + Vector3.UP * 0.6, "버튼을 노린다! — 굴러라", Color(1.0, 0.85, 0.3), 1.2)
 		WARP_ID:
 			warp_at = Vector3(target.global_position.x, global_position.y, target.global_position.z) if target else global_position
 			warp_at = _clamp_to_room(warp_at, 1.5)
-			Sfx.play_at(&"anvil_strike", at, 0.0, 1.4)
+			Sfx.play_at(&"anvil_strike", at, -2.0, 1.4)
 		CHARGE_ID:
 			Sfx.play_at(&"charger_roar", at, 2.0, 0.7)
 
@@ -380,11 +421,11 @@ func try_steal(p: Player, button: StringName = &"") -> StringName:
 	if not p.stolen_buttons.steal(button, secs):
 		return &""
 	steals += 1
-	Sfx.play_at(&"cell_clang", p.global_position + Vector3.UP, 2.0, 1.6)
+	Sfx.play(&"bug_steal", -2.0)
 	CombatFx.float_text(self, p.global_position + Vector3.UP * 2.0, "「%s」 도둑맞음!" % StolenButtons.button_name(button),
 		BugModels.MAGENTA)
-	GameEvents.notify("%s이(가) 「%s」 버튼을 훔쳐 갔다! (%d초) — 움직이기·구르기·근접 공격은 그대로 된다" % [data.display_name,
-		StolenButtons.button_name(button), int(secs)], GameEvents.NoticeKind.WARNING)
+	GameEvents.notify("「%s」 버튼을 도둑맞았다(%d초) — 근접 공격·구르기는 된다" % [StolenButtons.button_name(button), int(secs)],
+		GameEvents.NoticeKind.WARNING)
 	button_stolen.emit(button)
 	return button
 
@@ -392,6 +433,7 @@ func try_steal(p: Player, button: StringName = &"") -> StringName:
 ## 좌표 오류: 표시한 자리로 순간이동해 내려찍는다. 네모(WARP_RADIUS) 안이면 맞는다. 맞혔으면 true.
 func warp_slam(a: EnemyAttackData) -> bool:
 	CombatFx.impact(self, global_position + Vector3.UP * 1.5, Color(0.6, 0.6, 0.65), 1.0, 0.5)
+	Sfx.play_at(&"bug_warp", global_position + Vector3.UP * 1.5, 2.0)
 	global_position = Vector3(warp_at.x, global_position.y, warp_at.z)
 	reset_physics_interpolation()
 	CombatFx.impact(self, global_position + Vector3.UP * 0.5, Color(0.6, 0.6, 0.65), 1.4, 0.6)

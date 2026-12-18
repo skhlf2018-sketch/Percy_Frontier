@@ -26,8 +26,13 @@ static func run(tour: Variant) -> void:
 	await _view(tour, "301_save_village", BugLayout.VILLAGE + Vector2(0, 22), BugLayout.VILLAGE + Vector2(0, -10), 10.5, 4.0)
 	game.hud.visible = false
 	await _view(tour, "302_broken_plain", BugLayout.PLAINS + Vector2(-20, 60), BugLayout.PLAINS + Vector2(10, -20), 15.0, -6.0)
+	await _view(tour, "312_broken_plain_night", BugLayout.PLAINS + Vector2(-20, 60), BugLayout.PLAINS + Vector2(10, -20), 23.5, -6.0)
+	if _want(tour, "313_"):
+		await _void_edge(tour, game)
 	if _want(tour, "303_"):
-		await _lineup(tour, game)
+		await _lineup(tour, game, "303_grey_monsters", 13.0)
+	if _want(tour, "314_"):
+		await _lineup(tour, game, "314_grey_monsters_night", 23.5)
 	await _view(tour, "304_glyph_falls", BugLayout.GLYPH_FALLS + Vector2(-30, 16), BugLayout.GLYPH_FALLS + Vector2(5, 8), 16.5, 4.0)
 	await _view(tour, "305_clip_maze", Vector2(-174, -146), Vector2(-178, -200), 13.0, -2.0)
 	await _view(tour, "306_hop_pads", Vector2(118, -150), Vector2(150, -182), 12.0, 8.0)
@@ -60,18 +65,19 @@ static func _view(tour: Variant, shot_name: String, p: Vector2, target: Vector2,
 
 
 ## 몬스터 일곱 종을 한 줄로 세워 찍는다(가만히 서 있게 깨우지 않는다).
-static func _lineup(tour: Variant, game: Game) -> void:
+static func _lineup(tour: Variant, game: Game, shot_name: String, hour: float) -> void:
 	var bw := game.bugworld
 	var pl := game.player
 	for n in tour.get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
 		if not (n is ErrorBoss):
 			(n as Node).queue_free()
 	await tour._frames(2)
-	bw.day_night.advance_to(13.0)
+	bw.day_night.advance_to(hour)
+	bw._update_night()
 	var base := Vector2(60, 150)
 	var ids: Array[StringName] = [&"grey_wolf", &"tpose_dummy", &"missing_cube", &"clone_goblin", &"lag_spider", &"lod_mammoth",
 		&"wire_ghost"]
-	var x := -15.0
+	var x := -13.5
 	for id in ids:
 		var e := EnemyBody.create(id)
 		bw.add_child(e)
@@ -80,8 +86,8 @@ static func _lineup(tour: Variant, game: Game) -> void:
 		e.rotation.y = 0.0
 		e.home_position = e.global_position
 		e.process_mode = Node.PROCESS_MODE_DISABLED
-		x += 5.0 if id != &"missing_cube" else 6.0
-	pl.global_position = bw.ground_point(base + Vector2(0, 2)) + Vector3.UP * 0.05
+		x += 4.2 if id != &"missing_cube" and id != &"lag_spider" else 5.6
+	pl.global_position = bw.ground_point(base + Vector2(0, 3)) + Vector3.UP * 0.05
 	pl.yaw = 0.0
 	pl.pitch = deg_to_rad(2.0)
 	pl.reset_physics_interpolation()
@@ -97,7 +103,7 @@ static func _lineup(tour: Variant, game: Game) -> void:
 			if vis:
 				vis.visible = true
 	await tour._frames(4)
-	await tour._shot("303_grey_monsters")
+	await tour._shot(shot_name)
 
 
 static func _boss(tour: Variant, game: Game) -> void:
@@ -127,3 +133,62 @@ static func _boss(tour: Variant, game: Game) -> void:
 	game.hud.visible = true
 	await tour._frames(16)
 	await tour._shot("307_error_boss_lying_bar")
+	if boss == null:
+		return
+	# 정직한 2초 + 훔친 버튼 둘(총 쏘기·정조준)
+	boss.process_mode = Node.PROCESS_MODE_INHERIT
+	boss.fight_time = LyingBar.PERIOD * 2.0 + 0.6
+	boss.try_steal(pl, StolenButtons.AIM)
+	if boss._attack:
+		boss._end_attack(false)
+	boss._clear_overlay()
+	boss.process_mode = Node.PROCESS_MODE_DISABLED
+	await tour._frames(8)
+	await tour._shot("308_error_boss_truthful_bar")
+	# 버튼 훔치기 전조(1.1초): 손을 뻗는다 — 구르면 지킨다
+	boss.process_mode = Node.PROCESS_MODE_INHERIT
+	boss.fight_time = LyingBar.PERIOD * 3.0 + 3.0
+	for a: EnemyAttackData in boss.data.attacks:
+		if a.id == ErrorBoss.STEAL_ID:
+			boss._start_attack(a)
+	await tour._frames(36)
+	boss.process_mode = Node.PROCESS_MODE_DISABLED
+	await tour._shot("309_error_boss_steal_telegraph")
+	# 보스 모습(앞에서, 화면 표시 없이)
+	game.hud.visible = false
+	pl.stolen_buttons.clear()
+	boss.process_mode = Node.PROCESS_MODE_INHERIT
+	if boss._attack:
+		boss._end_attack(false)
+	boss._clear_overlay()
+	boss.global_position = boss.home_position
+	boss.rotation.y = PI
+	boss._update_shards(0.0)
+	boss.process_mode = Node.PROCESS_MODE_DISABLED
+	pl.global_position = boss.global_position + Vector3(2.5, 0, 8.5)
+	var tb := boss.global_position + Vector3.UP * 2.2 - (pl.global_position + Vector3.UP * 1.6)
+	pl.yaw = atan2(-tb.x, -tb.z)
+	pl.pitch = atan2(tb.y, Vector2(tb.x, tb.z).length())
+	pl.reset_physics_interpolation()
+	await tour._frames(10)
+	await tour._shot("310_error_boss_model")
+
+
+## 텅 빈 판의 경계(2m 번짐이 없는지)를 가까이서 내려다본다.
+static func _void_edge(tour: Variant, game: Game) -> void:
+	var bw := game.bugworld
+	var found := Vector2.INF
+	for r in range(0, 60):
+		for k in 24:
+			var a := TAU * float(k) / 24.0
+			var q := BugLayout.PLAINS + Vector2(cos(a), sin(a)) * float(r) * 2.0
+			var t := BugLayout.tile_of(q)
+			var c := (Vector2(t) + Vector2(0.5, 0.5)) * BugLayout.TILE
+			if BugLayout.is_void_tile(c) and not BugLayout.is_void_tile(c + Vector2(BugLayout.TILE, 0)):
+				found = c
+				break
+		if found != Vector2.INF:
+			break
+	if found == Vector2.INF:
+		return
+	await _view(tour, "313_void_edge", found + Vector2(BugLayout.TILE * 1.2, 7.0), found + Vector2(BugLayout.TILE * 0.5, 0), 12.0, -38.0)

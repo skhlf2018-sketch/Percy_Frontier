@@ -453,6 +453,7 @@ func open_pause() -> void:
 	if player and is_instance_valid(player):
 		var back := player.stolen_buttons.on_menu_opened()
 		if not back.is_empty():
+			Sfx.play_ui(&"bug_return", -4.0)
 			GameEvents.notify("ESC — 훔쳐 간 버튼이 다시 된다%s" % ("(게임으로 돌아가면 남은 시간만큼 다시 막힌다)"
 				if player.stolen_buttons.resume_keeps else ""), GameEvents.NoticeKind.INFO)
 	var reason := save_block_reason()

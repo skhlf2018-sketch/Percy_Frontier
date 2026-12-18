@@ -211,6 +211,8 @@ func check_device_rewards(player: Player) -> int:
 func _update_night() -> void:
 	if day_night is BugDayNight and save_village:
 		save_village.set_night((day_night as BugDayNight).night_amount())
+	if day_night is BugDayNight and terrain:
+		terrain.set_night((day_night as BugDayNight).night_amount())
 
 
 func area_at(p: Vector2) -> StringName:
