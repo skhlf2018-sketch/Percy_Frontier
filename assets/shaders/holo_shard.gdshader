@@ -9,6 +9,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform float strength = 1.0;
 // 모서리 선 두께(한 변 1 기준, 0~0.5)
 uniform float edge_width = 0.09;
+// 1이면 8지역 방식: 그림이 빠진 보라·검정 체크무늬 정육면체(불투명에 가깝게)
+uniform float checker = 0.0;
 
 varying vec3 wpos;
 varying vec3 lpos;
@@ -45,4 +47,14 @@ void fragment() {
 	// 모서리는 분홍빛으로 밝게, 속은 진한 빨강
 	ALBEDO = mix(col * (0.75 + 0.25 * scan), vec3(1.0, 0.55, 0.6), edge * 0.55) * 1.3;
 	ALPHA = clamp(a, 0.0, 1.0);
+	if (checker > 0.5) {
+		// 면마다 2x2 체크무늬(보라·검정). 가끔 무늬가 한 칸 옆으로 어긋난다(느리게, 번쩍이지 않게).
+		vec3 q = floor((lpos + 0.5) * 2.0 - 0.001);
+		float slip = step(0.7, hash(floor(TIME * 1.5) + seed));
+		float ck = mod(q.x + q.y + q.z + slip, 2.0);
+		vec3 purple = srgb_to_linear(vec3(0.78, 0.12, 0.92));
+		vec3 black = vec3(0.012, 0.0, 0.02);
+		ALBEDO = mix(black, purple, ck);
+		ALPHA = clamp(inst.x * strength * 1.15, 0.0, 1.0);
+	}
 }

@@ -67,18 +67,29 @@ void fragment() {
 		glow = lc * (g1 * 0.35 + g8 * 0.6) * (0.15 + night * 0.85);
 		rough = 0.55;
 	} else if (is_grey) {
-		// 회색 판: 판마다 밝기가 조금씩 다르고(0.85~1.1배), 1m 격자가 판마다 어긋나 있다.
-		col *= mix(0.85, 1.1, h);
-		vec2 shift = vec2(hash1(cell + 3.1), hash1(cell + 7.7)) - 0.5;
-		float g1 = grid_line(world_pos.xz + shift * 0.6, 0.03);
-		col = mix(col, col * 0.62, g1 * 0.5);
-		// 밤에는 회색 판의 격자선도 아주 옅게 빛나 판의 모양이 보인다
-		glow = srgb_to_linear(void_line) * g1 * 0.16 * night;
-		// 드물게 그림이 한쪽으로 늘어난 판(같은 색 줄무늬)
+		// 그림이 빠진 판(사장님 결정): 보라·검정 1m 체크무늬. 판마다 무늬가 조금씩 어긋나 있다.
+		vec2 shift = floor((vec2(hash1(cell + 3.1), hash1(cell + 7.7)) - 0.5) * 4.0) * 0.25;
+		vec2 p = world_pos.xz + shift;
+		// 글리치: 몇 초에 한 번, 판의 가로 띠 하나가 옆으로 반 칸 밀려 그려진다(느리게 바뀌고 번쩍이지 않는다).
+		float tick = floor(TIME * 0.4 + h * 7.0);
+		float band_row = floor(hash1(cell + tick * 0.13) * 8.0);
+		float in_band = step(abs(floor(f.y * 8.0) - band_row), 0.5) * step(0.55, hash1(cell + tick * 0.71));
+		p.x += in_band * 0.5;
+		vec2 q = floor(p);
+		float ck = mod(q.x + q.y, 2.0);
+		vec2 fwq = fwidth(p);
+		float far = smoothstep(0.35, 0.9, max(fwq.x, fwq.y));
+		vec3 purple = srgb_to_linear(vec3(0.50, 0.08, 0.68));
+		vec3 black = vec3(0.012, 0.004, 0.02);
+		col = mix(mix(black, purple, ck), mix(black, purple, 0.5), far) * mix(0.8, 1.05, h);
+		// 밤에도 길이 보이게 보라 칸이 아주 옅게 빛난다
+		glow = purple * ck * (1.0 - far) * (0.04 + 0.22 * night);
+		rough = 0.7;
+		// 드물게 그림이 한쪽으로 늘어난 판(줄무늬)
 		if (h > 0.93) {
 			float axis = step(0.5, hash1(cell + 1.9));
 			float band = floor(mix(f.x, f.y, axis) * 12.0);
-			col *= mix(0.8, 1.12, hash1(cell + band * 0.37 + 5.0));
+			col = mix(black, purple, hash1(cell + band * 0.37 + 5.0));
 		}
 	}
 	if (is_void || is_grey) {

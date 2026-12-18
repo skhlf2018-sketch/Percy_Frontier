@@ -35,6 +35,14 @@ var _map_texture: ImageTexture
 var _night_timer: float = 0.0
 
 
+func _enter_tree() -> void:
+	HoloShards.checker_region = true
+
+
+func _exit_tree() -> void:
+	HoloShards.checker_region = false
+
+
 func _ready() -> void:
 	layout = BugLayout.new()
 	terrain = BugTerrain.new()

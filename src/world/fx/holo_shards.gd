@@ -37,6 +37,9 @@ var _color: Array[Color] = []
 var _n: int = 0
 var _cursor: int = 0
 var _buf := PackedFloat32Array()
+## 8지역에서는 빨간 홀로그램 대신 보라·검정 체크무늬 정육면체가 튄다(사장님 결정). BugWorld가 켜고 끈다.
+static var checker_region: bool = false
+
 ## 지금까지 낸 조각 수(테스트·성능 확인용)
 var spawned_total: int = 0
 
@@ -123,6 +126,9 @@ static func burst(ctx: Node, at: Vector3, dir: Vector3, count: int, size: float 
 
 func emit_shards(at: Vector3, dir: Vector3, count: int, size: float, speed: float, spread: float,
 		color: Color) -> int:
+	var shard_mat := (multimesh.mesh as BoxMesh).material as ShaderMaterial
+	if shard_mat:
+		shard_mat.set_shader_parameter(&"checker", 1.0 if checker_region else 0.0)
 	var floor_y := _floor_below(at)
 	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector3.UP
 	for i in count:
