@@ -152,6 +152,8 @@ var sliding: bool = false
 var _slide_left: float = 0.0
 var _slide_dir := Vector3.ZERO
 var _dodge_started: float = -100.0
+## 지금까지 구르기를 시작한 횟수(8지역 보스 「오류」의 훔치기 전조가 시작된 뒤 굴렀는지 센다)
+var dodge_count: int = 0
 var _counter_until: float = -100.0
 
 var _mantling: bool = false
@@ -773,6 +775,7 @@ func try_dodge() -> bool:
 		_end_slide()
 	start_forced_motion(dir * (DODGE_DISTANCE * _dodge_mult / DODGE_TIME), DODGE_TIME, DODGE_IFRAMES)
 	_dodge_started = _clock
+	dodge_count += 1
 	_dodge_cooldown = DODGE_COOLDOWN + DODGE_TIME
 	cancel_sprint()
 	apply_action_bleed()

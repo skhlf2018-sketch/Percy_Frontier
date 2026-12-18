@@ -2,7 +2,14 @@ class_name HopPad
 extends StaticBody3D
 ## 8지역 「좌표가 튀는 발판」의 발판 하나: 두 자리(A·B) 사이를 BugLayout.HOP_PERIOD초마다 한 번에 튄다(미끄러지지 않고 좌표가 바뀐다).
 ## 공정하게: 튀기 BugLayout.HOP_PREVIEW초 전부터 다음 자리에 희미한 윤곽이 보이고(깜빡이지 않는다), 모든 발판이 같은 박자다.
-## 발판이 튀어 떠나면 위에 선 사람은 떨어진다(바닥이라 다치지 않는다).
+## 서 있는 발판은 한 박자 더 남는다(수석: 완벽한 입력이 아니면 꼭대기에 못 오르던 것을 고침): 박자가 바뀔 때 사람이 위에 있으면
+## 그 발판만 이번 한 번은 튀지 않고 기다린다(그때는 윤곽도 안 보인다 — 윤곽은 진짜로 튈 때만 보인다). 다음 박자에 다른 발판이
+## 돌아오면 다시 같은 박자가 되고, 그 사람이 계속 서 있으면 그다음 박자에는 튄다(내려섰다 다시 올라서면 다시 한 박자를 기다려 준다).
+## 사람이 내려서면 기다리던 발판은 곧바로 같은 박자 자리로 돌아간다. 발판이 튀어 떠나면 위에 선 사람은 떨어진다(바닥이라 다치지 않는다).
+
+## 위에 선 사람으로 치는 높이(발판 윗면 위로 이만큼까지 — 제자리에서 뛰어도 서 있는 것으로 본다)와 가장자리 여유(몸 반지름)
+const RIDE_HEIGHT := 2.6
+const RIDE_MARGIN := 0.35
 
 var spot_a := Vector3.ZERO
 var spot_b := Vector3.ZERO
@@ -10,9 +17,15 @@ var spot_b := Vector3.ZERO
 var at_b: bool = false
 ## 박자 시계(지역이 넘겨준다 — 모든 발판이 같은 시계를 쓴다)
 var clock: float = 0.0
+## 사람이 위에 있어 박자를 한 번 건너뛰고 기다리는 중인지
+var held: bool = false
 
 var _mesh: MeshInstance3D
 var _ghost: MeshInstance3D
+## 박자가 말하는 자리(지난번에 본 것)
+var _beat_b: bool = false
+## 이번에 올라선 사람에게 한 박자를 더 기다려 줄 수 있는지(기다려 주면 쓰고, 내려서면 다시 생긴다)
+var _grace: bool = true
 
 
 func setup(a: Vector3, b: Vector3) -> HopPad:
@@ -49,20 +62,64 @@ func setup(a: Vector3, b: Vector3) -> HopPad:
 	return self
 
 
-## 박자 시계로 자리를 정한다. 자리가 바뀌었으면 true.
-func update_clock(t: float) -> bool:
+## 박자 시계가 말하는 자리(B면 true)
+static func beat_says_b(t: float) -> bool:
+	return int(floor(t / BugLayout.HOP_PERIOD)) % 2 == 1
+
+
+## 지금 자리(지역 좌표 — 발판을 담은 노드는 원점에 있다)
+func spot() -> Vector3:
+	return spot_b if at_b else spot_a
+
+
+## rider(발 위치)가 이 발판 위에 서 있는지(제자리에서 뛰는 중도 포함)
+func carries(rider: Node3D) -> bool:
+	if rider == null or not is_instance_valid(rider) or not rider.is_inside_tree():
+		return false
+	if rider is Player and not (rider as Player).alive:
+		return false
+	var here := spot()
+	var feet := rider.global_position
+	var half := BugLayout.HOP_PAD_SIZE * 0.5 + RIDE_MARGIN
+	if absf(feet.x - here.x) > half or absf(feet.z - here.z) > half:
+		return false
+	return feet.y >= here.y - 0.25 and feet.y <= here.y + RIDE_HEIGHT
+
+
+## 박자 시계로 자리를 정한다. rider가 위에 서 있으면 한 박자 더 기다려 준다. 자리가 바뀌었으면 true.
+func update_clock(t: float, rider: Node3D = null) -> bool:
 	clock = t
-	var want_b := int(floor(t / BugLayout.HOP_PERIOD)) % 2 == 1
-	var changed := want_b != at_b
-	if changed:
-		at_b = want_b
-		position = spot_b if at_b else spot_a
+	var beat_b := beat_says_b(t)
+	var flipped := beat_b != _beat_b
+	_beat_b = beat_b
+	var riding := carries(rider)
+	var changed := false
+	if at_b == beat_b:
+		held = false
+	elif flipped and riding and _grace and not held:
+		# 박자가 바뀌는 순간 사람이 위에 있다: 이번 한 번은 튀지 않고 기다린다.
+		_grace = false
+		held = true
+	elif not held or not riding:
+		at_b = beat_b
+		held = false
+		position = spot()
+		changed = true
+	if not riding:
+		_grace = true
 	if _ghost and is_inside_tree():
 		var left := BugLayout.HOP_PERIOD - fmod(t, BugLayout.HOP_PERIOD)
-		_ghost.visible = left <= BugLayout.HOP_PREVIEW
+		_ghost.visible = left <= BugLayout.HOP_PREVIEW and will_hop_next(riding)
 		# 자리(spot)는 지역 좌표다(발판을 담은 노드는 원점에 있다).
 		_ghost.global_position = (spot_a if at_b else spot_b) + Vector3(0, -0.2, 0)
 	return changed
+
+
+## 다음 박자에 진짜로 튀는지: 같은 박자에 있고, 위에 선 사람을 기다려 주지 않을 때(기다려 줄 때는 윤곽을 보이지 않는다).
+func will_hop_next(riding: bool) -> bool:
+	if at_b != _beat_b:
+		return false
+	return not (riding and _grace)
 
 
 ## 다음 자리 윤곽이 보이는지(시험용)

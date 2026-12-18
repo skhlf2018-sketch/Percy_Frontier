@@ -3,10 +3,12 @@ extends TestCase
 ##  - 훔치는 것은 총 쏘기·정조준·가방 열기뿐, 근접·구르기·ESC·움직이기는 절대 안 막힌다.
 ##  - ESC 메뉴가 열린 동안은 다 되고, 게임으로 돌아오면 남은 시간만큼 다시 막힌다.
 ##  - 쓰러짐·부활·저장 불러오기 뒤나 보스전 밖으로 막힘이 새지 않는다.
-## 주임이 찾은 고장은 아래 시험이 일부러 실패한다(고치면 통과한다):
-##  1. test_clone_goblin_copies_vanish_when_the_group_resets — 복제본이 무리에 안 묶여 휴식·되돌림마다 쌓인다
-##  2. test_steal_telegraph_roll_timing_matches_what_the_screen_says — 구르기는 전조 마지막 0.22초만 지킨다(화면은 언제든 구르면 지킨다고 말한다)
-##  3. test_region_change_while_stolen_does_not_carry_over — 지역을 옮겨도 도둑맞은 버튼이 남는다(보스전 중에는 닿기 어려운 잠복 고장)
+## 주임이 찾은 고장(수석이 고쳐 지금은 통과한다):
+##  1. test_clone_goblin_copies_vanish_when_the_group_resets — 복제본이 무리에 안 묶여 휴식·되돌림마다 쌓였다(EncounterGroup.adopt)
+##  2. test_steal_telegraph_roll_timing_matches_what_the_screen_says — 구르기는 전조 마지막 0.22초만 지켰다
+##     (이제 전조가 시작된 뒤 한 번이라도 구르면 지킨다 — ErrorBoss.rolled_since_reach)
+##  3. test_region_change_while_stolen_does_not_carry_over — 지역을 옮겨도 도둑맞은 버튼이 남았다(Game.change_region에서 비운다)
+##  4. test_esc_close_blocks_again_without_a_free_frame — ESC 메뉴를 닫은 뒤 한 물리 프레임 동안 막힌 버튼이 됐다(MenuLayer.resumed)
 
 const GAME := preload("res://src/main/game.tscn")
 const TEST_DIR := "user://test_saves_bug8_qa"
@@ -181,6 +183,34 @@ func test_esc_spam_never_refunds_or_leaks() -> void:
 	var left1 := p.stolen_buttons.time_left(StolenButtons.SHOOT)
 	assert_near(left0 - left1, float(frames) / 60.0, 0.12, "ESC를 눌러도 시간은 돌아온 뒤 흐른 만큼만 줄어든다(%.2f → %.2f)" % [left0, left1])
 	assert_gt(left1, 0.0)
+
+
+## ESC 메뉴를 닫은 바로 그 순간(물리 프레임을 한 번도 기다리지 않고)부터 다시 막힌다(수석이 고침: 예전에는 다음 물리
+## 프레임에 tick이 돌 때까지 한 프레임 동안 막힌 버튼이 됐다). 닫는 길 셋(계속하기 버튼·ESC로 닫기·모두 닫기)을 다 본다.
+func test_esc_close_blocks_again_without_a_free_frame() -> void:
+	var st := await _fight_ready()
+	var boss: ErrorBoss = st[1]
+	var p := game.player
+	boss.try_steal(p, StolenButtons.SHOOT)
+	boss.try_steal(p, StolenButtons.BAG)
+	var ways: Array[Callable] = [
+		func() -> void: game.menus.pause_menu.resume_requested.emit(),
+		func() -> void: game.menus.pause_menu.close(),
+		func() -> void: game.menus.close_all(),
+	]
+	for i in ways.size():
+		game.open_pause()
+		assert_false(p.stolen_buttons.is_blocked(StolenButtons.SHOOT), "메뉴가 열린 동안은 된다 (%d)" % i)
+		await wait_frames(2)
+		ways[i].call()
+		assert_false(game.menus.is_open(), "메뉴가 닫혔다 (%d)" % i)
+		assert_false(tree().paused, "게임이 다시 돈다 (%d)" % i)
+		# 같은 프레임 — 물리 프레임을 기다리지 않는다
+		assert_true(p.stolen_buttons.is_blocked(StolenButtons.SHOOT), "닫은 바로 그 순간부터 총 쏘기가 막힌다 (%d)" % i)
+		assert_true(p.stolen_buttons.is_action_blocked(&"fire"), "fire 입력도 막힌다 (%d)" % i)
+		assert_true(p.stolen_buttons.is_action_blocked(&"status_window"), "가방(Tab)도 막힌다 (%d)" % i)
+		assert_false(p.stolen_buttons.menu_open, "(%d)" % i)
+		await wait_physics_frames(2)
 
 
 func test_esc_in_real_event_path_and_resume_by_key() -> void:
@@ -387,6 +417,39 @@ func test_steal_telegraph_roll_timing_matches_what_the_screen_says() -> void:
 	print("[훔치기 전조 구르기] 구르기 무적 %.2f초 / 전조 %.1f초\n  %s" % [Player.DODGE_IFRAMES, _steal_attack(boss).windup, "\n  ".join(rows)])
 	# 화면 문구 「오류가 버튼을 노린다 — 구르면 지킨다」는 전조 중 언제 굴러도 지킨다고 읽힌다.
 	assert_true(early_guarded, "전조 앞쪽 60% 안에 구르면 지킨다(화면은 끝까지 차기 전에 구르면 지킨다고 말한다)")
+	for r: String in rows:
+		assert_true(r.ends_with("지킴"), "전조 중 언제 굴러도 지킨다: " + r)
+
+
+## 전조가 시작되기 전에 미리 굴러 둔 것은 치지 않는다(전조가 시작된 뒤 구르기를 시작해야 지킨다). 구르지 않으면 훔친다.
+func test_steal_roll_before_telegraph_does_not_count() -> void:
+	var st := await _fight_ready()
+	var boss: ErrorBoss = st[1]
+	var p := game.player
+	_put(p, Vector2(boss.global_position.x, boss.global_position.z) + Vector2(0, 9), 0.0)
+	await wait_physics_frames(20)
+	# 구르지 않으면 훔친다
+	var stolen_idle: bool = await _steal_trial(boss, -1.0)
+	assert_true(stolen_idle, "구르지 않으면 버튼을 도둑맞는다")
+	boss._spawn_grace = 9999.0
+	# 굴러 둔 직후(무적이 아직 남은 때) 전조가 시작되면, 그 구르기로는 못 지킨다
+	_put(p,Vector2(boss.global_position.x, boss.global_position.z) + Vector2(0, 9), 0.0)
+	await wait_physics_frames(40)
+	p.stolen_buttons.clear()
+	p.stats.stamina = p.stats.max_stamina
+	assert_true(p.try_dodge(), "구른다")
+	await wait_physics_frames(2)
+	assert_true(p.is_invulnerable(), "아직 구르는 중")
+	boss._cooldowns.clear()
+	boss._spawn_grace = 0.0
+	boss.target = p
+	boss._sees_target = true
+	boss._start_attack(_steal_attack(boss))
+	assert_false(boss.rolled_since_reach(p), "전조 전에 구른 것은 치지 않는다")
+	await wait_seconds(1.6)
+	assert_false(p.stolen_buttons.stolen().is_empty(), "전조 전에 미리 굴러 둔 것으로는 못 지킨다")
+	boss._end_attack(false)
+	boss._set_state(Enemy.State.IDLE)
 
 
 # --- 숫자: Lv 230 안팎 캐릭터(전설 무기)로 보스가 몇 분 걸리고 몇 대 맞으면 쓰러지는가 ---

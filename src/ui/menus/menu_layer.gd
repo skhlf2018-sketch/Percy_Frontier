@@ -4,6 +4,8 @@ extends CanvasLayer
 ## 메뉴가 열려 있는 동안 게임을 멈추고 마우스 커서를 보이게 한다.
 
 signal title_requested
+## 메뉴가 모두 닫혀 게임이 다시 돈다(멈춤이 풀린 바로 그때 — 다음 물리 프레임을 기다리지 않는다)
+signal resumed
 
 var pause_menu := PauseMenu.new()
 var settings_menu := SettingsMenu.new()
@@ -79,6 +81,8 @@ func _on_menu_closed(menu: MenuPanel) -> void:
 
 func _set_paused(paused: bool) -> void:
 	get_tree().paused = paused
+	if not paused:
+		resumed.emit()
 	if DisplayServer.get_name() == "headless":
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED

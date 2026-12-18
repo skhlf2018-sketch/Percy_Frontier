@@ -5,8 +5,9 @@ extends Enemy
 ## 북쪽 「오류의 방」(ErrorArena)에서 기다린다. 사장님 결정: 체력바가 거짓말을 하고, 플레이어의 버튼을 훔쳐 간다.
 ##  - 거짓 체력바(LyingBar): 보이는 수치만 틀리고 실제 체력(hp)은 정직하게 깎인다. 단서: 거짓말이 바뀔 때마다 2초 동안 정직한
 ##    순간(이름이 깨지지 않는다), 진짜 체력으로 넘어가는 단계(50%), 몸 둘레의 깨진 조각 수(조각 하나 = 체력 1/12).
-##  - 버튼 훔치기(button_steal): 전조(1.1초) 동안 손을 뻗고(「버튼을 노린다!」), 끝나는 순간 구르고 있지 않으면(구르기 무적)
-##    총 쏘기·정조준·가방 열기 가운데 아직 안 훔친 것 하나를 STEAL_SECONDS초 훔친다(StolenButtons, 덜 중요한 것만 —
+##  - 버튼 훔치기(button_steal): 전조(1.1초) 동안 손을 뻗고(「버튼을 노린다!」 — 화면: 「구르면 지킨다」), 전조가 시작된 뒤
+##    한 번이라도 구르기를 시작했으면(또는 끝나는 순간 무적이면) 지킨다. 전조 전에 미리 굴러 둔 것은 치지 않는다(Player.dodge_count).
+##    못 지키면 총 쏘기·정조준·가방 열기 가운데 아직 안 훔친 것 하나를 STEAL_SECONDS초 훔친다(StolenButtons, 덜 중요한 것만 —
 ##    움직이기·구르기·점프·ESC·근접 공격은 절대 못 훔친다). 싸움이 끝나거나 처음으로 돌아가거나 쓰러지면 모두 돌려준다.
 ##  - 좌표 오류(coord_warp): 전조 동안 플레이어가 선 자리에 회색 네모(반지름 WARP_RADIUS)를 그리고, 끝나면 그 자리로 순간이동해
 ##    내려찍는다(네모 밖이면 안 맞는다). 깜빡임 없이 조각으로 흩어졌다 모인다.
@@ -59,6 +60,9 @@ var _warp_mark: MeshInstance3D
 var _glyph_band: Node3D
 ## 거짓 체력바 소리: 지난 프레임에 정직했는지
 var _was_truthful: bool = true
+## 훔치기 전조가 시작될 때 상대가 굴렀던 횟수(Player.dodge_count). 그 뒤로 늘었으면 전조 중에 구른 것이다(-1: 전조 아님).
+var _reach_dodges: int = -1
+var _reach_player: Player = null
 
 
 func _on_ready() -> void:
@@ -153,6 +157,15 @@ func reach_progress() -> float:
 	if not is_reaching():
 		return -1.0
 	return clampf(1.0 - _attack_timer / maxf(_attack.windup, 0.01), 0.0, 1.0)
+
+
+## 이번 훔치기 전조가 시작된 뒤 p가 구르기를 시작했는지(그러면 이 훔치기는 지킨다). 훔치기 공격 중이 아니면 false.
+func rolled_since_reach(p: Player) -> bool:
+	if p == null or _reach_dodges < 0 or p != _reach_player:
+		return false
+	if state != State.ATTACK or _attack == null or _attack.id != STEAL_ID:
+		return false
+	return p.dodge_count > _reach_dodges
 
 
 # --- 깨어나기·처음으로 ---
@@ -381,6 +394,9 @@ func _on_attack_windup(a: EnemyAttackData) -> void:
 	var at := global_position + Vector3.UP * eye_height
 	match a.id:
 		STEAL_ID:
+			# 전조가 시작된 지금의 구르기 횟수를 적어 둔다(이 뒤로 구르면 지킨다. 미리 굴러 둔 것은 치지 않는다).
+			_reach_player = target if target else _find_player()
+			_reach_dodges = _reach_player.dodge_count if _reach_player else -1
 			Sfx.play_at(&"bug_reach", at, 2.0)
 			CombatFx.float_text(self, at + Vector3.UP * 0.6, "버튼을 노린다! — 굴러라", Color(1.0, 0.85, 0.3), 1.2)
 		WARP_ID:
@@ -395,6 +411,8 @@ func _on_attack_active(a: EnemyAttackData) -> void:
 	match a.id:
 		STEAL_ID:
 			try_steal(target if target else _find_player())
+			_reach_dodges = -1
+			_reach_player = null
 		WARP_ID:
 			warp_slam(a)
 		CUBES_ID:
@@ -402,11 +420,12 @@ func _on_attack_active(a: EnemyAttackData) -> void:
 			_fire_projectile_fan(a, 2, 26.0)
 
 
-## 버튼을 훔친다: 상대가 구르는 중(무적)이면 피한다. 훔친 버튼(없으면 &"")을 돌려준다. button을 주면 그것을 노린다(시험용).
+## 버튼을 훔친다: 전조가 시작된 뒤 구르기를 시작했거나(rolled_since_reach) 지금 무적이면 지킨다.
+## 훔친 버튼(없으면 &"")을 돌려준다. button을 주면 그것을 노린다(시험용).
 func try_steal(p: Player, button: StringName = &"") -> StringName:
 	if p == null or not p.alive:
 		return &""
-	if p.is_invulnerable():
+	if p.is_invulnerable() or rolled_since_reach(p):
 		steal_dodged += 1
 		CombatFx.float_text(self, p.global_position + Vector3.UP * 2.0, "버튼을 지켰다!", Color(0.7, 1.0, 0.7))
 		return &""

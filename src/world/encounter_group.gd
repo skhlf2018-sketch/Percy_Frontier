@@ -235,6 +235,15 @@ func spawn_all() -> void:
 		members.append(e)
 
 
+## 싸우는 도중 생긴 몬스터(복제된 고블린의 복제본 같은 것)를 이 무리에 넣는다. 무리를 처음으로 되돌리거나(reset·spawn_all)
+## 치우면(despawn_all) 함께 사라지고, 다 쓰러졌는지 셀 때도 함께 센다.
+func adopt(e: Enemy) -> void:
+	if e == null or members.has(e):
+		return
+	e.encounter = self
+	members.append(e)
+
+
 func despawn_all() -> void:
 	for e in members:
 		if is_instance_valid(e):
