@@ -5,6 +5,7 @@ extends StaticBody3D
 ## 서 있는 발판은 한 박자 더 남는다(수석: 완벽한 입력이 아니면 꼭대기에 못 오르던 것을 고침): 박자가 바뀔 때 사람이 위에 있으면
 ## 그 발판만 이번 한 번은 튀지 않고 기다린다(그때는 윤곽도 안 보인다 — 윤곽은 진짜로 튈 때만 보인다). 다음 박자에 다른 발판이
 ## 돌아오면 다시 같은 박자가 되고, 그 사람이 계속 서 있으면 그다음 박자에는 튄다(내려섰다 다시 올라서면 다시 한 박자를 기다려 준다).
+## 기다려 주는 동안에는 발판 윗면 둘레에 초록 틀과 「한 박자 기다림」 글씨가 보인다(선임 — 깜빡이지 않고 켜졌다 꺼질 뿐).
 ## 사람이 내려서면 기다리던 발판은 곧바로 같은 박자 자리로 돌아간다. 발판이 튀어 떠나면 위에 선 사람은 떨어진다(바닥이라 다치지 않는다).
 
 ## 위에 선 사람으로 치는 높이(발판 윗면 위로 이만큼까지 — 제자리에서 뛰어도 서 있는 것으로 본다)와 가장자리 여유(몸 반지름)
@@ -22,6 +23,8 @@ var held: bool = false
 
 var _mesh: MeshInstance3D
 var _ghost: MeshInstance3D
+## 기다려 주는 중 표시(윗면 둘레 초록 틀 + 글씨)
+var _wait_mark: Node3D
 ## 박자가 말하는 자리(지난번에 본 것)
 var _beat_b: bool = false
 ## 이번에 올라선 사람에게 한 박자를 더 기다려 줄 수 있는지(기다려 주면 쓰고, 내려서면 다시 생긴다)
@@ -58,8 +61,48 @@ func setup(a: Vector3, b: Vector3) -> HopPad:
 	_ghost.top_level = true
 	_ghost.visible = false
 	add_child(_ghost)
+	_build_wait_mark()
 	position = a
 	return self
+
+
+## 기다려 주는 중 표시: 발판 윗면 둘레의 초록 틀(살짝 떠 있다)과 그 위의 짧은 글씨
+func _build_wait_mark() -> void:
+	_wait_mark = Node3D.new()
+	_wait_mark.name = "WaitMark"
+	_wait_mark.visible = false
+	add_child(_wait_mark)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.45, 1.0, 0.55)
+	var s := BugLayout.HOP_PAD_SIZE
+	var t := 0.1
+	for i in 4:
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(s, 0.05, t) if i < 2 else Vector3(t, 0.05, s)
+		m.mesh = bm
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sgn := -1.0 if i % 2 == 0 else 1.0
+		m.position = Vector3(0, 0.03, sgn * (s - t) * 0.5) if i < 2 else Vector3(sgn * (s - t) * 0.5, 0.03, 0)
+		_wait_mark.add_child(m)
+	var l := Label3D.new()
+	l.text = "한 박자 기다림"
+	l.font_size = 40
+	l.pixel_size = 0.0028
+	l.outline_size = 8
+	l.modulate = Color(0.55, 1.0, 0.62)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	# 발밑 앞쪽 가장자리 위에 작게(위에 선 사람의 시야를 가리지 않게)
+	l.position = Vector3(0, 0.3, -s * 0.5 + 0.2)
+	_wait_mark.add_child(l)
+
+
+## 기다려 주는 중 표시가 보이는지(시험용)
+func wait_mark_shown() -> bool:
+	return _wait_mark != null and _wait_mark.visible
 
 
 ## 박자 시계가 말하는 자리(B면 true)
@@ -107,6 +150,8 @@ func update_clock(t: float, rider: Node3D = null) -> bool:
 		changed = true
 	if not riding:
 		_grace = true
+	if _wait_mark:
+		_wait_mark.visible = held
 	if _ghost and is_inside_tree():
 		var left := BugLayout.HOP_PERIOD - fmod(t, BugLayout.HOP_PERIOD)
 		_ghost.visible = left <= BugLayout.HOP_PREVIEW and will_hop_next(riding)

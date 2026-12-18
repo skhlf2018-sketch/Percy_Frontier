@@ -33,9 +33,13 @@ static func run(tour: Variant) -> void:
 		await _lineup(tour, game, "303_grey_monsters", 13.0)
 	if _want(tour, "314_"):
 		await _lineup(tour, game, "314_grey_monsters_night", 23.5)
+	if _want(tour, "315_"):
+		await _hit_cubes(tour, game)
 	await _view(tour, "304_glyph_falls", BugLayout.GLYPH_FALLS + Vector2(-30, 16), BugLayout.GLYPH_FALLS + Vector2(5, 8), 16.5, 4.0)
 	await _view(tour, "305_clip_maze", Vector2(-174, -146), Vector2(-178, -200), 13.0, -2.0)
 	await _view(tour, "306_hop_pads", Vector2(118, -150), Vector2(150, -182), 12.0, 8.0)
+	if _want(tour, "317_"):
+		await _hop_wait(tour, game)
 	if _want(tour, "307_"):
 		await _boss(tour, game)
 
@@ -61,7 +65,18 @@ static func _view(tour: Variant, shot_name: String, p: Vector2, target: Vector2,
 	bw._update_night()
 	bw.fill_surroundings()
 	await tour._frames(14)
+	await _glitch_shot(tour, bw, shot_name)
+
+
+## 글리치를 몇 개 한꺼번에 띄워 놓고 찍는다(평소에는 1초에 한두 번, 0.12~0.26초씩 — 사진 한 장에 보이게 모아 띄운다).
+static func _glitch_shot(tour: Variant, bw: BugWorld, shot_name: String, count: int = 4) -> void:
+	if bw.glitch:
+		bw.glitch.clear_all()
+		bw.glitch.debug_force(count)
+	await tour._frames(2)
 	await tour._shot(shot_name)
+	if bw.glitch:
+		bw.glitch.clear_all()
 
 
 ## 몬스터 일곱 종을 한 줄로 세워 찍는다(가만히 서 있게 깨우지 않는다).
@@ -103,7 +118,8 @@ static func _lineup(tour: Variant, game: Game, shot_name: String, hour: float) -
 			if vis:
 				vis.visible = true
 	await tour._frames(4)
-	await tour._shot(shot_name)
+	if shot_name != "":
+		await _glitch_shot(tour, bw, shot_name)
 
 
 static func _boss(tour: Variant, game: Game) -> void:
@@ -132,7 +148,7 @@ static func _boss(tour: Variant, game: Game) -> void:
 		pl.reset_physics_interpolation()
 	game.hud.visible = true
 	await tour._frames(16)
-	await tour._shot("307_error_boss_lying_bar")
+	await _glitch_shot(tour, bw, "307_error_boss_lying_bar", 3)
 	if boss == null:
 		return
 	# 정직한 2초 + 훔친 버튼 둘(총 쏘기·정조준)
@@ -151,9 +167,15 @@ static func _boss(tour: Variant, game: Game) -> void:
 	for a: EnemyAttackData in boss.data.attacks:
 		if a.id == ErrorBoss.STEAL_ID:
 			boss._start_attack(a)
-	await tour._frames(36)
+	# 렌더가 느려 프레임마다 시간이 많이 흐르므로 몇 프레임만 돌리고 멈춘다(전조가 끝나기 전에 찍는다).
+	await tour._frames(3)
 	boss.process_mode = Node.PROCESS_MODE_DISABLED
+	await tour._frames(3)
 	await tour._shot("309_error_boss_steal_telegraph")
+	# 전조 중에 굴렀다: 그 순간 「지켰다!」로 바뀐다(ErrorBoss.rolled_since_reach)
+	pl.dodge_count += 1
+	await tour._frames(3)
+	await tour._shot("316_error_boss_steal_guarded")
 	# 보스 모습(앞에서, 화면 표시 없이)
 	game.hud.visible = false
 	pl.stolen_buttons.clear()
@@ -172,6 +194,62 @@ static func _boss(tour: Variant, game: Game) -> void:
 	pl.reset_physics_interpolation()
 	await tour._frames(10)
 	await tour._shot("310_error_boss_model")
+
+
+## 타격 정육면체(8지역은 보라·검정): 앞의 회색 몬스터를 실제로 때려 조각이 튀고(처치 한 번 포함),
+## 내가 맞을 때 화면 가장자리 조각도 함께 찍는다. 315_ 바로 뒤(314_)의 줄 세운 몬스터를 그대로 쓴다.
+static func _hit_cubes(tour: Variant, game: Game) -> void:
+	var bw := game.bugworld
+	var pl := game.player
+	if not _want(tour, "314_"):
+		await _lineup(tour, game, "", 13.0)
+	bw.day_night.advance_to(13.0)
+	bw._update_night()
+	# 가운데 몬스터들 앞 6m쯤으로 다가선다.
+	pl.global_position = bw.ground_point(Vector2(60, 150) + Vector2(-1.0, -8.0)) + Vector3.UP * 0.05
+	pl.yaw = 0.0
+	pl.pitch = deg_to_rad(-4.0)
+	pl.reset_physics_interpolation()
+	await tour._frames(3)
+	var targets: Array[BugMonster] = []
+	for e in tour.get_tree().get_nodes_in_group(Hearing.ENEMY_GROUP):
+		if e is BugMonster:
+			targets.append(e as BugMonster)
+	targets.sort_custom(func(a: BugMonster, b: BugMonster) -> bool:
+		return a.global_position.distance_to(pl.global_position) < b.global_position.distance_to(pl.global_position))
+	game.hud.visible = true
+	for i in mini(3, targets.size()):
+		var t := targets[i]
+		var at := t.global_position + Vector3.UP * t.eye_height * 0.6
+		var dir := (at - pl.get_eye_position()).normalized()
+		var side := dir.cross(Vector3.UP).normalized()
+		HoloShards.burst(t, at, (dir * 0.45 + side * 0.8 + Vector3.UP * 0.25).normalized(), 7, 0.15, 4.0, 0.45)
+		HoloShards.burst(t, at, (dir * 0.45 - side * 0.8 + Vector3.UP * 0.25).normalized(), 7, 0.15, 4.0, 0.45)
+		if i == 0:
+			HoloShards.burst(t, at, dir * 0.6 + Vector3.UP * 0.4, 18, 0.13, 3.6, 1.0)
+	game.hud._hit_shards.add(pl.global_position + Vector3(-6, 0, 0), 60.0)
+	await tour._frames(5)
+	await _glitch_shot(tour, bw, "315_hit_cubes", 2)
+	game.hud.visible = false
+
+
+## 기다려 주는 발판: 발판 위에 선 채 박자가 바뀌면 초록 틀과 「한 박자 기다림」이 보인다(내려다본다).
+static func _hop_wait(tour: Variant, game: Game) -> void:
+	var bw := game.bugworld
+	var pl := game.player
+	bw.day_night.advance_to(12.0)
+	bw._update_night()
+	var pad: HopPad = bw.decor.hop_pads[0]
+	var p := BugLayout.HOP_PERIOD
+	bw.hop_clock = (floorf(bw.hop_clock / p) + 1.0) * p - 0.25
+	await tour._frames(2)
+	pl.global_position = pad.global_position + Vector3(0.0, 0.05, 0.6)
+	pl.velocity = Vector3.ZERO
+	pl.yaw = 0.0
+	pl.pitch = deg_to_rad(-42.0)
+	pl.reset_physics_interpolation()
+	await tour._frames(30)
+	await tour._shot("317_hop_pad_waiting")
 
 
 ## 텅 빈 판의 경계(2m 번짐이 없는지)를 가까이서 내려다본다.

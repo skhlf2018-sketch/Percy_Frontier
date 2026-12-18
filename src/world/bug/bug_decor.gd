@@ -20,6 +20,11 @@ var structures: StaticBody3D
 var solid_walls: Array[CollisionShape3D] = []
 var pass_walls: Array[MeshInstance3D] = []
 var late_pillars: Array[MeshInstance3D] = []
+## 늦게 그려지는 기둥의 바닥 점선(단서 — 글리치를 붙이지 않는다)
+var pillar_marks: Array[Node] = []
+## 미로 벽(뚫리는 벽·안 뚫리는 벽)과 그 이음매(뚫리는 벽 단서 — 글리치는 벽 윗부분에만, 이음매에는 안 붙인다)
+var maze_walls: Array[Node] = []
+var maze_seams: Array[Node] = []
 var signs: Array[Label3D] = []
 var hop_pads: Array[HopPad] = []
 var hop_top: StaticBody3D
@@ -194,10 +199,11 @@ func _wall_line(a: Vector2, b: Vector2, passable: bool) -> void:
 	var size := Vector3(length, MAZE_WALL_H, MAZE_WALL_T)
 	var xf := Transform3D(basis, g + Vector3.UP * MAZE_WALL_H * 0.5)
 	var m := _box(size, xf, _mat_wall, not passable)
+	maze_walls.append(m)
 	# 이음매: 뚫리는 벽은 가운데 줄이 위아래로 어긋나 있다(단서).
 	var seam_off := 0.6 if passable else 0.0
-	_box(Vector3(0.12, MAZE_WALL_H * 0.5, MAZE_WALL_T + 0.04), Transform3D(basis, g + Vector3.UP * (MAZE_WALL_H * 0.25 + seam_off)),
-		_mat(Color(0.3, 0.3, 0.33), 0.9), not passable)
+	maze_seams.append(_box(Vector3(0.12, MAZE_WALL_H * 0.5, MAZE_WALL_T + 0.04), Transform3D(basis, g + Vector3.UP * (MAZE_WALL_H * 0.25 + seam_off)),
+		_mat(Color(0.3, 0.3, 0.33), 0.9), not passable))
 	if passable:
 		pass_walls.append(m)
 	else:

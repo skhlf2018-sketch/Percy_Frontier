@@ -23,6 +23,8 @@ var decor: BugDecor
 var save_village: BugVillage
 var encounters_node: BugEncounters
 var arena: ErrorArena
+## 이 지역의 글리치(물체·화면 — 땅·하늘은 셰이더가 같은 세기로)
+var glitch: BugGlitch
 ## 세비로 돌아가는 포탈(「교도관 대표」를 쓰러뜨린 캐릭터에게만 보인다)
 var return_portal: RegionPortal
 var gate_supply: SupplyPoint
@@ -75,7 +77,22 @@ func _ready() -> void:
 	add_child(encounters_node)
 	encounters_node.build(self)
 	_update_night()
+	_build_glitch()
 	register_contents()
+
+
+## 글리치(사장님 결정: 이 지역의 모든 것에 조금씩). 단서·전조는 빼고 담는다(BugGlitch 머리말).
+func _build_glitch() -> void:
+	glitch = BugGlitch.new()
+	glitch.setup(self)
+	add_child(glitch)
+	var skip: Array[Node] = []
+	skip.append_array(decor.hop_pads)
+	skip.append_array(decor.maze_seams)
+	skip.append_array(decor.pillar_marks)
+	skip.append(save_village.supply)
+	glitch.register_static(decor, skip, decor.maze_walls)
+	glitch.register_static(save_village, skip)
 
 
 ## 저장 마을 남쪽 끝의 포탈(세비 정문 앞 광장으로 돌아간다). 마을 가운데(북쪽)를 본다.

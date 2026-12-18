@@ -676,7 +676,8 @@ func _update_field(delta: float) -> void:
 func _update_boss_bar() -> void:
 	var st := _region.boss_bar_state()
 	if player and is_instance_valid(player):
-		_stolen_hud.set_state(player.stolen_buttons, bool(st.get("steal_fight", false)), float(st.get("reach", -1.0)))
+		_stolen_hud.set_state(player.stolen_buttons, bool(st.get("steal_fight", false)), float(st.get("reach", -1.0)),
+			bool(st.get("reach_guarded", false)))
 	if st.is_empty():
 		_boss_bar.visible = false
 		return

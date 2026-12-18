@@ -18,6 +18,8 @@ uniform vec3 void_col : source_color = vec3(0.03, 0.03, 0.045);
 uniform vec3 void_line : source_color = vec3(0.22, 0.3, 0.46);
 // 0 낮 .. 1 밤(BugWorld가 넣는다)
 uniform float night = 0.0;
+// 글리치 세기(0 끔 .. 1, BugGlitch가 설정·화질에 맞춰 넣는다)
+uniform float glitch = 1.0;
 
 varying vec3 world_pos;
 
@@ -60,7 +62,11 @@ void fragment() {
 	float rough = 0.85;
 	if (is_void) {
 		// 텅 빈 판: 1m 격자(판마다 같은 자리), 판 둘레는 조금 더 굵게
-		float g1 = grid_line(world_pos.xz, 0.035);
+		// 글리치: 같은 박자로 드물게(세기 1에서 15%) 격자의 가로 띠 하나가 옆으로 반 칸 밀린다.
+		float vtick = floor(TIME * 0.4 + h * 7.0);
+		float vrow = floor(hash1(cell + vtick * 0.29) * 8.0);
+		float vband = step(abs(floor(f.y * 8.0) - vrow), 0.5) * step(1.0 - 0.15 * glitch, hash1(cell + vtick * 0.53));
+		float g1 = grid_line(world_pos.xz + vec2(vband * 0.5, 0.0), 0.035);
 		float g8 = grid_line(world_pos.xz / tile, 0.012);
 		vec3 lc = srgb_to_linear(void_line);
 		col = mix(col, lc, clamp(g1 * 0.55 + g8 * 0.8, 0.0, 1.0));
@@ -70,20 +76,23 @@ void fragment() {
 		// 그림이 빠진 판(사장님 결정): 보라·검정 1m 체크무늬. 판마다 무늬가 조금씩 어긋나 있다.
 		vec2 shift = floor((vec2(hash1(cell + 3.1), hash1(cell + 7.7)) - 0.5) * 4.0) * 0.25;
 		vec2 p = world_pos.xz + shift;
-		// 글리치: 몇 초에 한 번, 판의 가로 띠 하나가 옆으로 반 칸 밀려 그려진다(느리게 바뀌고 번쩍이지 않는다).
+		// 글리치: 판마다 2.5초에 한 번 바뀌는 박자로, 그 박자의 22%(세기 1)만 판의 가로 띠 하나가 옆으로 반 칸 밀려 그려진다.
+		// 판마다 박자가 어긋나 있어 화면 전체가 한꺼번에 바뀌지 않는다(번쩍이지 않는다 — 무늬 자리만 옮긴다).
 		float tick = floor(TIME * 0.4 + h * 7.0);
 		float band_row = floor(hash1(cell + tick * 0.13) * 8.0);
-		float in_band = step(abs(floor(f.y * 8.0) - band_row), 0.5) * step(0.55, hash1(cell + tick * 0.71));
+		float in_band = step(abs(floor(f.y * 8.0) - band_row), 0.5) * step(1.0 - 0.22 * glitch, hash1(cell + tick * 0.71));
 		p.x += in_band * 0.5;
 		vec2 q = floor(p);
 		float ck = mod(q.x + q.y, 2.0);
+		// 멀리서 칸이 화소보다 작아지면 자글거리지 않게 두 색의 가운데로 미리 섞는다(비탈·언덕은 더 일찍).
 		vec2 fwq = fwidth(p);
-		float far = smoothstep(0.35, 0.9, max(fwq.x, fwq.y));
-		vec3 purple = srgb_to_linear(vec3(0.50, 0.08, 0.68));
-		vec3 black = vec3(0.012, 0.004, 0.02);
-		col = mix(mix(black, purple, ck), mix(black, purple, 0.5), far) * mix(0.8, 1.05, h);
-		// 밤에도 길이 보이게 보라 칸이 아주 옅게 빛난다
-		glow = purple * ck * (1.0 - far) * (0.04 + 0.22 * night);
+		float far = smoothstep(0.2, 0.6, max(fwq.x, fwq.y));
+		// 눈이 아프지 않게 보라는 채도와 밝기를 한 단계 눅이고, 검정은 아주 조금 띄운다(대비를 줄인다).
+		vec3 purple = srgb_to_linear(vec3(0.43, 0.11, 0.6));
+		vec3 black = srgb_to_linear(vec3(0.11, 0.06, 0.15));
+		col = mix(mix(black, purple, ck), mix(black, purple, 0.5), far) * mix(0.85, 1.05, h);
+		// 밤에도 길이 보이게 보라 칸이 아주 옅게 빛난다(밤에 혼자 밝게 튀지 않을 만큼만).
+		glow = purple * ck * (1.0 - far) * (0.03 + 0.1 * night);
 		rough = 0.7;
 		// 드물게 그림이 한쪽으로 늘어난 판(줄무늬)
 		if (h > 0.93) {

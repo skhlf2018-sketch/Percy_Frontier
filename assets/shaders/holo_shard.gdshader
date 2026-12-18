@@ -54,7 +54,8 @@ void fragment() {
 		float ck = mod(q.x + q.y + q.z + slip, 2.0);
 		vec3 purple = srgb_to_linear(vec3(0.78, 0.12, 0.92));
 		vec3 black = vec3(0.012, 0.0, 0.02);
-		ALBEDO = mix(black, purple, ck);
+		// 보라·검정 바닥 위에서도 묻히지 않게 모서리에 밝은 연보라 선을 두른다(깜빡이지 않는다).
+		ALBEDO = mix(mix(black, purple, ck), srgb_to_linear(vec3(0.96, 0.7, 1.0)), edge * 0.85);
 		ALPHA = clamp(inst.x * strength * 1.15, 0.0, 1.0);
 	}
 }

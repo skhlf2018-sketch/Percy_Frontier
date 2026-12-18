@@ -17,6 +17,9 @@ uniform float cloud_coverage = 0.42;
 uniform vec3 cloud_color : source_color = vec3(1.0, 1.0, 1.0);
 uniform vec2 cloud_offset = vec2(0.0);
 uniform float darkness = 0.0;
+// 글리치 세기(0 끔 .. 1, BugGlitch가 넣는다): 3초에 한 번 바뀌는 박자로 가끔 하늘의 가는 가로 띠 하나에서 구름이 옆으로 밀리고,
+// 빈 칸 안 격자가 반 칸 어긋난다. 밝기가 비슷한 것끼리 옮겨 그려 번쩍이지 않는다.
+uniform float glitch = 1.0;
 // 그려지지 않은 하늘 칸의 비율(0..1)과 격자선 색, 밤의 정도(격자선이 은은히 빛난다)
 uniform float hole_amount = 0.1;
 uniform vec3 hole_line : source_color = vec3(0.22, 0.3, 0.46);
@@ -93,6 +96,11 @@ void sky() {
 	// 하늘빛을 구할 때(큐브맵)는 구름을 줄여 계산을 아낀다.
 	if (h > 0.02) {
 		vec2 uv = dir.xz / (h + 0.12) * 1.6 + cloud_offset;
+		// 글리치: 가는 가로 띠 하나에서 구름이 옆으로 밀린다(띠는 박자마다 다른 높이, 세기 1에서 박자의 30%).
+		float tear_tick = floor(TIME * 0.33);
+		float tear_on = step(1.0 - 0.3 * glitch, hash(vec2(tear_tick, 7.0)));
+		float tear_y = mix(0.18, 0.6, hash(vec2(tear_tick, 13.0)));
+		uv.x += tear_on * step(abs(h - tear_y), 0.01 + 0.02 * hash(vec2(tear_tick, 3.0))) * 0.4;
 		vec2 warp = vec2(fbm(uv * 0.6 + vec2(1.7, 9.2)), fbm(uv * 0.6 + vec2(8.3, 2.8))) - 0.5;
 		vec2 cu = uv + warp * 0.9;
 		float c = fbm(cu) * 0.75 + fbm(cu * 3.1 + 4.0) * 0.25;
@@ -131,7 +139,9 @@ void sky() {
 		float sub_pick = hash(sub + vec2(5.0, 11.0));
 		float hole = step(1.0 - hole_amount, pick) * step(0.18, sub_pick);
 		if (hole > 0.5) {
-			vec2 g = abs(fract(cell_uv * 6.0) - 0.5);
+			// 글리치: 칸마다 2초 박자로 가끔(세기 1에서 25%) 격자가 반 칸 어긋난다.
+			float slip = step(1.0 - 0.25 * glitch, hash(c0 + floor(TIME * 0.5) * 1.7)) * 0.5;
+			vec2 g = abs(fract(cell_uv * 6.0 + vec2(slip, 0.0)) - 0.5);
 			vec2 fw = max(fwidth(cell_uv * 6.0), vec2(1e-4));
 			float line = max(1.0 - smoothstep(0.0, fw.x * 1.5, 0.5 - g.x), 1.0 - smoothstep(0.0, fw.y * 1.5, 0.5 - g.y));
 			vec3 hc = vec3(0.012, 0.012, 0.02) + hole_line * line * (0.35 + 0.65 * night);

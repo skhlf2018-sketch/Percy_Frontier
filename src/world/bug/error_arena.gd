@@ -140,14 +140,15 @@ func boss_bar_state() -> Dictionary:
 	if boss.is_warp_warning():
 		hint += "회색 네모 밖으로! · "
 	hint += "약점: 가슴의 깨진 핵"
-	# 화면(BossBar·StolenButtonsHud)이 쓰는 값: 정직한 순간이 얼마나 남았는지(0..1), 버튼 훔치기 전조가 얼마나 찼는지(-1 없음)
+	# 화면(BossBar·StolenButtonsHud)이 쓰는 값: 정직한 순간이 얼마나 남았는지(0..1), 버튼 훔치기 전조가 얼마나 찼는지(-1 없음),
+	# 이번 전조가 시작된 뒤 굴러서 지켰는지(reach_guarded — 화면이 그 순간 「지켰다!」로 바꾼다)
 	var truth_left := 0.0
 	if boss.is_truthful():
 		truth_left = 1.0 - fmod(maxf(boss.fight_time, 0.0), LyingBar.PERIOD) / LyingBar.TRUTH_TIME
 	return {"name": boss.shown_name(), "ratio": boss.shown_ratio(), "true_ratio": boss.health_ratio(), "lying": not boss.is_truthful(),
 		"phase": 2 if boss.enraged else 1, "thresholds": [ErrorBoss.ENRAGE_RATIO] as Array[float], "hint": hint,
 		"hot": boss.enraged, "truth_left": truth_left, "lie_cycle": LyingBar.cycle_of(boss.fight_time),
-		"reach": boss.reach_progress(), "steal_fight": true}
+		"reach": boss.reach_progress(), "reach_guarded": p != null and boss.rolled_since_reach(p), "steal_fight": true}
 
 
 func _process(delta: float) -> void:

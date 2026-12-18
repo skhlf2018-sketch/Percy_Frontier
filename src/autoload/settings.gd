@@ -74,6 +74,8 @@ const DEFAULTS := {
 	&"damage_numbers": true,
 	## 적이 맞으면 빨간 홀로그램 정육면체 조각이 튀어나와 떨어지다 사라진다(HoloShards).
 	&"hit_shards": true,
+	## 8지역 「에#$이21^티*&!」의 글리치 세기(0 끔 .. 1, BugGlitch — 화질이 낮으면 더 약해진다).
+	&"bug_glitch": 1.0,
 	&"telegraph_boost": false,
 	## 밤의 써디 정글·포르스 시티에서 야간투시를 저절로 켠다(NightVisionRule).
 	&"night_vision_auto": true,

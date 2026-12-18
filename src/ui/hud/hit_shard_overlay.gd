@@ -8,6 +8,9 @@ const MAX_SHARDS := 40
 ## 가장자리에서 안쪽으로 들어오는 최대 거리(화면 짧은 변 비율). 가운데는 비운다.
 const EDGE_DEPTH := 0.16
 const SHARD_COLOR := Color(1.0, 0.14, 0.2)
+## 8지역(HoloShards.checker_region): 보라·검정 체크무늬 조각(사장님 결정 — 오류 난 정육면체)
+const CHECK_PURPLE := Color(0.78, 0.12, 0.92)
+const CHECK_BLACK := Color(0.03, 0.0, 0.05)
 
 var player: Player
 var _shards: Array[Dictionary] = []
@@ -73,6 +76,23 @@ func _draw() -> void:
 		var pts := PackedVector2Array()
 		for j in 4:
 			pts.append(p + Vector2(half, 0.0).rotated(r + j * PI * 0.5 + PI * 0.25) * 1.414)
+		if HoloShards.checker_region:
+			_draw_checker(p, half, r, fade)
+			continue
 		draw_colored_polygon(pts, Color(SHARD_COLOR, 0.22 * fade))
 		pts.append(pts[0])
 		draw_polyline(pts, Color(1.0, 0.45, 0.5, 0.85 * fade), maxf(1.5, half * 0.22))
+
+
+## 보라·검정 2x2 체크무늬 네모(검은 칸이 밝은 바탕에서도 보이게 보라 테두리를 두른다)
+func _draw_checker(p: Vector2, half: float, r: float, fade: float) -> void:
+	var ax := Vector2(half, 0.0).rotated(r)
+	var ay := Vector2(0.0, half).rotated(r)
+	for j in 2:
+		for i in 2:
+			var o := p + ax * (float(i) - 1.0) + ay * (float(j) - 1.0)
+			var quad := PackedVector2Array([o, o + ax, o + ax + ay, o + ay])
+			var col := CHECK_PURPLE if (i + j) % 2 == 0 else CHECK_BLACK
+			draw_colored_polygon(quad, Color(col, 0.8 * fade))
+	var outline := PackedVector2Array([p - ax - ay, p + ax - ay, p + ax + ay, p - ax + ay, p - ax - ay])
+	draw_polyline(outline, Color(CHECK_PURPLE, 0.9 * fade), maxf(1.5, half * 0.18))

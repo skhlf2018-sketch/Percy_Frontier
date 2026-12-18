@@ -4,6 +4,7 @@ extends Control
 ##  - 오류와 싸우는 동안(또는 버튼을 하나라도 도둑맞았으면) 훔칠 수 있는 버튼 셋(총 쏘기·정조준·가방 열기)을 늘 보여 준다.
 ##    멀쩡한 버튼은 옅은 버튼 모양, 도둑맞은 버튼은 금 간 버튼 모양 + 줄어드는 둘레 + 남은 초.
 ##  - 버튼 훔치기 전조(1.1초)에는 화면 가운데 조준점 아래에 「구르면 지킨다」 막대가 차오른다(깜빡이지 않고 차오르기만 한다).
+##    전조 중에 구르면 그 순간 막대가 초록 「지켰다!」로 바뀌고, 전조가 끝난 뒤에도 GUARD_HOLD초 남는다(ErrorBoss.rolled_since_reach).
 ##  - ESC 메뉴가 열려 있으면(그동안은 전부 된다) 「ESC 중 — 된다」로 보여 준다.
 ## 화면 전체를 덮는 컨트롤이고 마우스는 막지 않는다. 그리는 것만 하고 규칙은 StolenButtons가 맡는다.
 
@@ -15,6 +16,9 @@ const ROW_BOTTOM_FROM_SCREEN := 236.0
 const STOLEN := Color(0.95, 0.32, 0.88)
 const SAFE := Color(0.82, 0.88, 0.9)
 const WARN := Color(1.0, 0.78, 0.3)
+const GUARD := Color(0.45, 1.0, 0.55)
+## 「지켰다!」를 전조가 끝난 뒤에도 보여 주는 시간(초)
+const GUARD_HOLD := 0.8
 ## 새로 도둑맞은 버튼이 살짝 커졌다 돌아오는 시간(번쩍임 없이 크기만)
 const POP_TIME := 0.35
 
@@ -23,6 +27,10 @@ var stolen: StolenButtons
 var in_fight: bool = false
 ## 훔치기 전조가 얼마나 찼는지(0..1, 없으면 -1)
 var reach: float = -1.0
+## 이번 훔치기 전조가 시작된 뒤 굴러서 지켰는지
+var guarded: bool = false
+
+var _guard_left: float = 0.0
 
 ## 버튼마다 도둑맞았을 때의 처음 시간(둘레가 줄어드는 비율의 기준)
 var _total: Dictionary = {}
@@ -33,12 +41,15 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func set_state(p_stolen: StolenButtons, p_in_fight: bool, p_reach: float) -> void:
+func set_state(p_stolen: StolenButtons, p_in_fight: bool, p_reach: float, p_guarded: bool = false) -> void:
 	stolen = p_stolen
 	in_fight = p_in_fight
 	reach = p_reach
+	guarded = p_guarded and reach >= 0.0
+	if guarded:
+		_guard_left = GUARD_HOLD
 	var any := stolen != null and not stolen.stolen().is_empty()
-	visible = in_fight or any or reach >= 0.0
+	visible = in_fight or any or reach >= 0.0 or _guard_left > 0.0
 	if stolen:
 		for b: StringName in StolenButtons.STEALABLE:
 			if stolen.is_stolen(b):
@@ -54,6 +65,8 @@ func set_state(p_stolen: StolenButtons, p_in_fight: bool, p_reach: float) -> voi
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if _guard_left > 0.0 and not guarded:
+		_guard_left -= delta
 	for b: StringName in _pop.keys():
 		_pop[b] = float(_pop[b]) - delta
 		if float(_pop[b]) <= 0.0:
@@ -94,7 +107,9 @@ func _draw() -> void:
 	draw_string_outline(font, origin + Vector2(0, -8), head, HORIZONTAL_ALIGNMENT_CENTER, row_w, 18, 4, Color(0, 0, 0, 0.8))
 	draw_string(font, origin + Vector2(0, -8), head, HORIZONTAL_ALIGNMENT_CENTER, row_w, 18,
 		Color(STOLEN, 0.95) if any else Color(SAFE, 0.7))
-	if reach >= 0.0:
+	if guarded or (reach < 0.0 and _guard_left > 0.0):
+		_draw_guarded(font)
+	elif reach >= 0.0:
 		_draw_reach(font)
 
 
@@ -175,3 +190,17 @@ func _draw_reach(font: Font) -> void:
 	draw_rect(bar, Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(reach, 0.0, 1.0), bar.size.y)), WARN)
 	draw_rect(bar, Color(WARN, 0.7), false, 1.0)
+
+
+## 전조 중에 굴러 지켰다: 같은 자리의 띠가 초록으로 바뀌고 막대가 꽉 찬다(번쩍이지 않고 색만 바뀐다).
+func _draw_guarded(font: Font) -> void:
+	var w := 470.0
+	var box := Rect2(Vector2((size.x - w) * 0.5, size.y * 0.5 + 92.0), Vector2(w, 58))
+	draw_rect(box, Color(0.02, 0.08, 0.03, 0.7))
+	draw_rect(box, GUARD, false, 2.5)
+	var text := "지켰다! — 이번에는 버튼을 못 훔친다"
+	draw_string_outline(font, box.position + Vector2(0, 26), text, HORIZONTAL_ALIGNMENT_CENTER, w, 20, 5, Color(0, 0, 0, 0.9))
+	draw_string(font, box.position + Vector2(0, 26), text, HORIZONTAL_ALIGNMENT_CENTER, w, 20, GUARD)
+	var bar := Rect2(box.position + Vector2(16, 38), Vector2(w - 32, 10))
+	draw_rect(bar, Color(GUARD, 0.85))
+	draw_rect(bar, Color(GUARD, 0.7), false, 1.0)
