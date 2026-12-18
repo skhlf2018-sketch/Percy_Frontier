@@ -26,7 +26,7 @@ const VILLAGES := {
 	# 죄수 은신처(7지역 세비(감옥)): 감옥에는 마을이 없어 환기구 너머 은신처를 마을로 친다(본부장 기본값). 가운데 남쪽에 거점.
 	RegionDB.PRISON: {"name": "죄수 은신처", "center": PrisonLayout.HIDEOUT_CENTER,
 		"npcs": {&"prison_smith": Vector2(4, -3), &"prison_changer": Vector2(-4, -3)}},
-	# 저장 마을(8지역 버그 세상, 이름은 임시): 마당 북쪽 양옆. 가운데에 거점, 남쪽 끝에 세비로 돌아가는 포탈(BugWorld).
+	# 저장 마을(8지역 「에#$이21^티*&!야」, 이름은 임시): 마당 북쪽 양옆. 가운데에 거점, 남쪽 끝에 세비로 돌아가는 포탈(BugWorld).
 	RegionDB.BUG: {"name": "저장 마을", "center": BugLayout.VILLAGE,
 		"npcs": {&"bug_smith": Vector2(10, -8), &"bug_changer": Vector2(-10, -8)}},
 }

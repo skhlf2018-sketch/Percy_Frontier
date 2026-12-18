@@ -1,7 +1,8 @@
 extends TestCase
 ## 8지역 보스 「오류」의 버튼 훔치기 규칙(StolenButtons, 사장님 결정):
 ## 훔칠 수 있는 것은 덜 중요한 것(총 쏘기·정조준·가방 열기)뿐이고, 진짜 중요한 것(움직이기·구르기·점프·ESC·근접 공격 등)은 못 훔친다.
-## ESC 메뉴를 열면 막힌 버튼이 무조건 다시 된다. 돌아간 뒤의 규칙은 상수 하나(RESUME_KEEPS_STEAL)로 두 방식을 고른다.
+## ESC 메뉴를 열면 막힌 버튼이 무조건 다시 된다. 돌아오면 다시 막힌다(사장님 확정, RESUME_KEEPS_STEAL = true).
+## 남겨 둔 다른 방식(false)도 시험한다.
 
 
 func test_only_minor_buttons_can_be_stolen() -> void:
@@ -57,7 +58,7 @@ func test_steal_expires_and_reports_returned() -> void:
 
 
 func test_default_esc_rule_is_resume_keeps_steal() -> void:
-	assert_true(StolenButtons.RESUME_KEEPS_STEAL, "본부장 기본값: 돌아가면 남은 시간만큼 다시 막힌다(사장님 확인 중)")
+	assert_true(StolenButtons.RESUME_KEEPS_STEAL, "사장님 확정: ESC 메뉴에서는 전부 되고, 돌아오면 다시 막힌다")
 	assert_eq(StolenButtons.new().resume_keeps, StolenButtons.RESUME_KEEPS_STEAL, "새로 만들면 상수를 따른다")
 
 

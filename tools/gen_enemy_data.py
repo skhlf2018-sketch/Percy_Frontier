@@ -838,7 +838,7 @@ SPECIES += __import__("gen_enemy_data_parego").SPECIES
 SPECIES += __import__("gen_enemy_data_sik").SPECIES
 # 7지역 세비(감옥)(교도관): 표는 tools/gen_enemy_data_prison.py에 따로 둔다.
 SPECIES += __import__("gen_enemy_data_prison").SPECIES
-# 8지역 버그 세상(이름은 임시): 표는 tools/gen_enemy_data_bug.py에 따로 둔다.
+# 8지역 「에#$이21^티*&!야」: 표는 tools/gen_enemy_data_bug.py에 따로 둔다.
 SPECIES += __import__("gen_enemy_data_bug").SPECIES
 
 DATA_FIELDS = [

@@ -1,6 +1,6 @@
 class_name BugWorld
 extends RegionWorld
-## 8지역 「버그 세상」(한 변 640m, 이름은 임시 — RegionDB의 name 한 곳만 바꾸면 된다). 사장님 결정: 고장 난 게임처럼 생긴 세상.
+## 8지역 「에#$이21^티*&!야」(한 변 640m, 이름은 임시 — RegionDB의 name 한 곳만 바꾸면 된다). 사장님 결정: 고장 난 게임처럼 생긴 세상.
 ## 7지역 보스 「교도관 대표」를 쓰러뜨린 캐릭터만 세비 정문 앞 광장의 포탈로 들어온다(RegionPortal.is_open_for).
 ## 땅이 네모 판으로 깨진 들판(BugTerrain), 회색 상자 나무·늦게 그려지는 기둥·깨진 글자판·뚫리는 벽 미로·좌표가 튀는 발판(BugDecor),
 ## 저장 마을(도착 지점·거점·대장간·금전점, BugVillage). 적은 그림이 안 입혀진 회색 몬스터와 이름이 깨진 몬스터(BugSpecies, Lv 185~215).
@@ -263,9 +263,9 @@ func fill_surroundings() -> void:
 	encounters_node.fill_now()
 
 
-# --- 세비 정문 앞 광장의 버그 세상 포탈 ---
+# --- 세비 정문 앞 광장의 「에#$이21^티*&!야」 포탈 ---
 
-## 세비 정문 앞 광장(교도관 대표의 광장) 북쪽, 식시티로 돌아가는 탈출 포탈 옆에 버그 세상으로 가는 포탈을 세운다.
+## 세비 정문 앞 광장(교도관 대표의 광장) 북쪽, 식시티로 돌아가는 탈출 포탈 옆에 「에#$이21^티*&!야」으로 가는 포탈을 세운다.
 ## 「교도관 대표」를 쓰러뜨린 캐릭터에게만 보이고 그 캐릭터만 탄다(RegionPortal.is_open_for). 쓰러뜨리는 순간 알림을 띄운다.
 static func place_entry_portal(arena: WardenArena) -> RegionPortal:
 	var portal := RegionPortal.new()

@@ -1,6 +1,6 @@
 class_name BugTerrain
 extends TerrainGrid
-## 8지역 「버그 세상」의 땅. BugLayout의 높이(네모 판마다 어긋난 턱)로 2m 격자를 만들고, 같은 격자로 메시(구역별 LOD)와 충돌체를
+## 8지역 「에#$이21^티*&!야」의 땅. BugLayout의 높이(네모 판마다 어긋난 턱)로 2m 격자를 만들고, 같은 격자로 메시(구역별 LOD)와 충돌체를
 ## 만든다(TerrainGrid, 결과는 WorldCache에 남는다). 판의 밝기·틈·텅 빈 판의 격자선은 땅 셰이더(bug_ground)가 자리로 그린다.
 ## 가장자리에는 보이지 않는 벽을 세운다(회색 언덕 뒤).
 

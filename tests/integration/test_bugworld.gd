@@ -1,6 +1,6 @@
 extends TestCase
-## 8지역 「버그 세상」(이름은 임시): 고장 난 게임처럼 생긴 세상. 몬스터 Lv 185~215, 보스 「오류」(이름 임시, Lv 230·체력 700,000·
-## 공격력 400~600 — 본부장 임시값). 「교도관 대표」를 쓰러뜨린 캐릭터에게만 세비 정문 앞 광장의 포탈이 열린다.
+## 8지역 「에#$이21^티*&!야」(사장님이 지은 이름): 고장 난 게임처럼 생긴 세상. 몬스터 Lv 185~215, 보스 「오류」(이름 임시, Lv 230).
+## 사장님 결정(이 지역만): 체력 2배(보스도), 몬스터 공격력 2배, 보스 공격력 1.5배 → 보스 체력 1,400,000 · 공격력 600~900. 「교도관 대표」를 쓰러뜨린 캐릭터에게만 세비 정문 앞 광장의 포탈이 열린다.
 ## 지역 등록·레벨, 포탈 조건, 저장·불러오기, 보스 흐름(문 잠김·방 밖 무효·거짓 체력바·버튼 훔치기·ESC 두 방식·처치 보상),
 ## 실제 입력 길(총 쏘기·정조준·가방 열기만 막히고 근접·구르기는 된다), 고장 장치(뚫리는 벽·튀는 발판·늦게 그려지는 기둥),
 ## 몬스터 고장(건너뛰기·복제·렉·늦게 그려짐)을 본다.
@@ -76,7 +76,7 @@ func _quiet() -> void:
 func test_region_registered_and_numbers() -> void:
 	assert_true(RegionDB.has_region(RegionDB.BUG))
 	assert_eq(RegionDB.region_number(RegionDB.BUG), 8)
-	assert_eq(RegionDB.region_name(RegionDB.BUG), "버그 세상", "임시 이름(사장님 확인 필요)")
+	assert_eq(RegionDB.region_name(RegionDB.BUG), "에#$이21^티*&!야", "사장님이 지은 이름(깨진 글자 그대로)")
 	assert_eq(RegionDB.unlock_boss(RegionDB.BUG), &"warden_chief", "열쇠는 교도관 대표")
 	assert_eq(RegionDB.boss_of(RegionDB.BUG), &"glitch_error")
 	assert_false(RegionDB.is_interior(RegionDB.BUG))
@@ -86,7 +86,7 @@ func test_region_registered_and_numbers() -> void:
 	assert_eq(TitleDB.title_name(&"bug_catcher"), "버그를 잡은 자")
 	assert_true(RegionVillage.has_village(RegionDB.BUG), "지역마다 마을 하나(대장간)")
 	assert_false(Forge.weapons_for(RegionDB.BUG).is_empty(), "저장 마을 대장간이 이 지역 무기를 만든다")
-	# 몬스터: Lv 185~215, 보스 Lv 230 · 체력 700,000 · 공격력 400~600(피해 없는 버튼 훔치기는 뺀다)
+	# 몬스터: Lv 185~215, 보스 Lv 230 · 체력 1,400,000 · 공격력 600~900(피해 없는 버튼 훔치기는 뺀다)
 	var lo := 999
 	var hi := 0
 	for id: StringName in BugSpecies.ALL:
@@ -101,7 +101,7 @@ func test_region_registered_and_numbers() -> void:
 	assert_eq(hi, 215)
 	var boss := GameDB.enemy(&"glitch_error")
 	assert_eq(boss.level, 230)
-	assert_eq(boss.max_hp, 700000.0)
+	assert_eq(boss.max_hp, 1400000.0, "보스 체력 2배(700,000 → 1,400,000)")
 	assert_eq(boss.threat_tier, EnemyData.ThreatTier.BOSS)
 	var dmg_lo := INF
 	var dmg_hi := 0.0
@@ -111,8 +111,14 @@ func test_region_registered_and_numbers() -> void:
 			continue
 		dmg_lo = minf(dmg_lo, a.damage)
 		dmg_hi = maxf(dmg_hi, a.damage)
-	assert_eq(dmg_lo, 400.0)
-	assert_eq(dmg_hi, 600.0)
+	assert_eq(dmg_lo, 600.0, "보스 공격력 1.5배(400 → 600)")
+	assert_eq(dmg_hi, 900.0, "보스 공격력 1.5배(600 → 900)")
+	# 일반·정예 몬스터는 앞 챕터 곡선 값의 체력 2배·공격력 2배(예: 회색 늑#대 3,000 → 6,000, 물기 54 → 108)
+	var wolf := GameDB.enemy(&"grey_wolf")
+	assert_eq(wolf.max_hp, 6000.0)
+	assert_eq(wolf.attacks[0].damage, 108.0)
+	assert_eq(GameDB.enemy(&"lod_mammoth").max_hp, 25000.0, "정예 12,500 → 25,000")
+	assert_eq(GameDB.enemy(&"warden_chief").max_hp, 500000.0, "다른 지역 숫자는 그대로")
 	assert_not_null(SpeciesModels.template(boss.model_id))
 	# 희귀는 밤에만
 	var night_only := false
@@ -154,7 +160,7 @@ func test_portal_only_after_warden_and_save_load() -> void:
 	assert_true(game.use_portal(game.player, portal))
 	await wait_physics_frames(10)
 	var bw := game.bugworld
-	assert_not_null(bw, "버그 세상으로 옮겼다")
+	assert_not_null(bw, "「에#$이21^티*&!야」으로 옮겼다")
 	assert_eq(GameState.current_region, RegionDB.BUG)
 	var at := Vector2(game.player.global_position.x, game.player.global_position.z)
 	assert_lt(at.distance_to(BugLayout.VILLAGE), 40.0, "저장 마을 앞에 선다")
@@ -169,23 +175,23 @@ func test_portal_only_after_warden_and_save_load() -> void:
 	await wait_seconds(Player.COMBAT_LINGER + 0.5)
 	_put(game.player, BugLayout.BEACONS[&"broken_plain"] + Vector2(3, 3))
 	await wait_physics_frames(4)
-	assert_true(game.save_to("1"), "버그 세상에서 저장 (%s)" % game.save_block_reason())
+	assert_true(game.save_to("1"), "「에#$이21^티*&!야」에서 저장 (%s)" % game.save_block_reason())
 	var doc := SaveSystem.read("1")
 	assert_eq(String(doc.game.region), String(RegionDB.BUG))
 	game.queue_free()
 	await wait_frames(2)
 	GameState.reset_session()
 	await _start(doc)
-	assert_not_null(game.bugworld, "불러오면 버그 세상에서 이어서 시작")
+	assert_not_null(game.bugworld, "불러오면 「에#$이21^티*&!야」에서 이어서 시작")
 	var p2 := Vector2(game.player.global_position.x, game.player.global_position.z)
 	assert_lt(p2.distance_to(BugLayout.BEACONS[&"broken_plain"]), 12.0, "저장한 자리 둘레에서")
-	# 돌아가는 포탈: 세비 광장의 버그 세상 포탈 앞에 선다
+	# 돌아가는 포탈: 세비 광장의 「에#$이21^티*&!야」 포탈 앞에 선다
 	assert_true(game.use_portal(game.player, game.bugworld.return_portal))
 	await wait_physics_frames(10)
 	assert_not_null(game.prison, "세비로 돌아왔다")
 	var back := Vector2(game.player.global_position.x, game.player.global_position.z)
 	var bp := game.prison.bug_portal.global_position
-	assert_lt(back.distance_to(Vector2(bp.x, bp.z)), 6.0, "광장의 버그 세상 포탈 앞(감방이 아니다)")
+	assert_lt(back.distance_to(Vector2(bp.x, bp.z)), 6.0, "광장의 「에#$이21^티*&!야」 포탈 앞(감방이 아니다)")
 
 
 # --- 보스 흐름 ---
@@ -557,3 +563,37 @@ func test_monster_glitches() -> void:
 	await wait_physics_frames(3)
 	assert_not_null(cube.rig())
 	assert_ne(GameDB.enemy(&"grey_wolf").model_id, GameDB.enemy(&"ash_wolf").model_id)
+
+
+## 실전: 오류가 깨어나 20초 동안 실제로 싸운다(플레이어는 버티게 체력을 채운다). 여러 공격이 오류 없이 돌고,
+## 버튼을 훔치면 덜 중요한 것만 막히며, 움직이기·구르기는 늘 된다.
+func test_error_boss_live_attacks_run() -> void:
+	await _start(doc_with(SEVEN, RegionDB.BUG, "Supply_error_front"))
+	await _quiet()
+	var ar := game.bugworld.arena
+	await _enter_arena(ar)
+	var boss := ar.active_boss()
+	assert_true(ar.fighting)
+	var p := game.player
+	# 처음 캐릭터는 한 방에 쓰러지므로 버티게 한다(쓰러지면 싸움이 처음으로 돌아간다).
+	p.stats.max_hp = 1000000.0
+	p.stats.hp = p.stats.max_hp
+	var seen := {}
+	var t := 0.0
+	while t < 20.0:
+		await wait_physics_frames(6)
+		t += 0.1
+		p.stats.max_hp = 1000000.0
+		p.stats.hp = p.stats.max_hp
+		if boss._attack:
+			seen[boss._attack.id] = true
+		# 늘 방 안에, 보스에게서 조금 떨어져 선다(좌표 오류·상자 던지기도 나오게)
+		if not ar.player_inside(p):
+			_put(p, Vector2(ar.center.x, ar.center.z) + Vector2(0, 10), PI)
+		for b in p.stolen_buttons.stolen():
+			assert_true(StolenButtons.can_steal(b), "훔친 것은 덜 중요한 버튼뿐")
+	print("    오류가 쓴 공격: %s, 훔친 횟수 %d, 좌표 오류 명중 %d" % [seen.keys(), boss.steals, boss.warp_hits])
+	assert_ge(seen.size(), 3, "여러 공격을 썼다: %s" % [seen.keys()])
+	assert_true(boss.is_alive(), "오류는 살아 있다")
+	assert_true(ar.fighting, "싸움이 이어진다(쓰러진 적 %s, 자리 %s, 방 안 %s)" % [not p.alive, p.global_position,
+		ar.player_inside(p)])

@@ -663,6 +663,7 @@ func _check_sikcity(game: Node) -> void:
 		print("식시티 점검: 식시티 포탈, 공명 장치 창, 움집 마을, 고인돌 제단(문 잠김), 고~추장 필살기 수치·문턱, 고추장 무기 → 꺼지는 바닥·유령,",
 			" 제단 밑 공룡 Lv 130~135, 둥지의 초~고추장 싸움(250,000)·유령의 되살리기(300,000·스포츠카 3대)·되돌리기")
 	await _check_prison(game, den)
+	await _check_bug(game)
 
 
 ## 7지역 세비(감옥): 「초~고추장」을 쓰러뜨린 캐릭터로 둥지의 감옥 포탈을 타고 건너가, 감방에서 눈을 뜨는지(도입),
@@ -780,6 +781,93 @@ func _check_prison(game: Node, den: Node) -> void:
 		_failures.append("광장 싸움이 처음으로 돌아가지 않았습니다(대표가 사라지고 철문이 열려야 합니다)")
 	else:
 		print("세비 점검: 둥지의 감옥 포탈, 감방 도입, 교도관 Lv 145~180, 손전등 시야, 경보·지원 상한, 곧은 정문 길 경보·전원 추격, 철문 연출 뒤 교도관 대표(500,000) 싸움·되돌리기")
+
+
+## 8지역 「에#$이21^티*&!야」(사장님이 지은 이름): 「교도관 대표」를 쓰러뜨린 캐릭터로 세비 광장의 포탈을 타고 건너가, 지역 이름이
+## 깨진 글자 그대로인지, 몬스터가 Lv 185~215인지, 「오류의 방」에서 보스 「오류」(Lv 230, 체력 1,400,000)와 싸움이 시작되고 철창이
+## 잠기는지, 거짓 체력바가 진짜와 다른 값을 보이는지, 버튼 훔치기가 덜 중요한 버튼만 막고 ESC 메뉴에서는 되며 돌아오면 다시 막히는지,
+## 싸움이 처음으로 돌아가면 버튼을 돌려주는지 본다.
+func _check_bug(game: Node) -> void:
+	var game_state: Node = get_node("/root/GameState")
+	game_state.record_boss(&"warden_chief", "defeated")
+	var pr: Node = game.get("prison")
+	var portal: Node = pr.get("bug_portal") if pr else null
+	await _frames(3)
+	if portal == null or not game.use_portal(game.player, portal):
+		_failures.append("세비 광장의 8지역 포탈을 탈 수 없습니다")
+		game.change_region(&"bugworld")
+	await _frames(30)
+	var bw: Node = game.get("bugworld")
+	if bw == null:
+		_failures.append("8지역으로 옮기지 못했습니다")
+		return
+	var p: Node3D = game.player
+	if bw.region_name() != "에#$이21^티*&!야":
+		_failures.append("8지역 이름이 사장님이 지은 「에#$이21^티*&!야」가 아닙니다(%s)" % bw.region_name())
+	for tab in 7:
+		game.menus.open_status(tab)
+		await _frames(2)
+	game.menus.close_all()
+	await _frames(20)
+	var monsters := 0
+	for e: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var d: Resource = e.get("data")
+		if d == null or d.id == &"glitch_error":
+			continue
+		monsters += 1
+		if d.level < 185 or d.level > 215:
+			_failures.append("8지역 몬스터 %s가 Lv 185~215가 아닙니다(Lv %d)" % [d.id, d.level])
+	if monsters < 3:
+		_failures.append("8지역 마을 둘레에 몬스터가 너무 적습니다(%d)" % monsters)
+	for e: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var d: Resource = e.get("data")
+		if d != null and d.id != &"glitch_error":
+			e.queue_free()
+	await _frames(3)
+	var arena: Node = bw.get("arena")
+	var boss: Node = arena.call("active_boss") if arena else null
+	if boss == null or int(boss.get("data").level) != 230 or absf(float(boss.get("data").max_hp) - 1400000.0) > 0.5:
+		_failures.append("오류의 방에 보스 「오류」(Lv 230, 체력 1,400,000)가 없습니다")
+		return
+	if bw.boss_marker() == Vector2.INF:
+		_failures.append("8지역에서 해골 표식이 오류의 방을 가리키지 않습니다")
+	p.global_position = arena.center + Vector3(0, 0.4, 10.0)
+	p.reset_physics_interpolation()
+	for i in 120:
+		await _frames(1)
+		p.stats.hp = p.stats.max_hp
+		if arena.fighting:
+			break
+	if not arena.fighting or not arena.is_gate_locked():
+		_failures.append("오류의 방에 들어가도 싸움이 시작되지 않았거나 철창이 잠기지 않았습니다")
+		return
+	boss.call("_apply_damage", float(boss.get("data").max_hp) * 0.3, null, 0)
+	boss.set("fight_time", 3.0)
+	var st: Dictionary = arena.boss_bar_state()
+	if not bool(st.get("lying", false)) or absf(float(st.get("ratio", 0.0)) - float(st.get("true_ratio", 0.0))) < 0.05:
+		_failures.append("오류의 체력바가 거짓말을 하지 않습니다(%s)" % st)
+	var sb: RefCounted = p.get("stolen_buttons")
+	if boss.call("try_steal", p, &"dodge") != &"" or boss.call("try_steal", p, &"move") != &"":
+		_failures.append("오류가 구르기·움직이기를 훔쳤습니다")
+	if boss.call("try_steal", p, &"shoot") != &"shoot" or not sb.call("is_blocked", &"shoot"):
+		_failures.append("오류가 총 쏘기 버튼을 훔치지 못했습니다")
+	game.open_pause()
+	if sb.call("is_blocked", &"shoot"):
+		_failures.append("ESC 메뉴를 열었는데 훔친 버튼이 다시 되지 않습니다")
+	game.menus.close_all()
+	await _frames(3)
+	if not sb.call("is_blocked", &"shoot"):
+		_failures.append("ESC 메뉴에서 게임으로 돌아왔는데 훔친 버튼이 다시 막히지 않습니다")
+	p.global_position = arena.center + Vector3(0, 0.4, 60.0)
+	p.reset_physics_interpolation()
+	await _frames(2)
+	arena.reset_fight()
+	await _frames(4)
+	if arena.fighting or arena.is_gate_locked() or not (sb.call("stolen") as Array).is_empty():
+		_failures.append("오류의 방 싸움이 처음으로 돌아가지 않았거나 훔친 버튼을 돌려주지 않았습니다")
+	else:
+		print("8지역 점검: 세비 광장 포탈, 이름 「에#$이21^티*&!야」, 몬스터 Lv 185~215, 오류(1,400,000) 싸움·철창, 거짓 체력바,",
+			" 버튼 훔치기(구르기·움직이기는 못 훔침)·ESC 메뉴에서는 됨·돌아오면 다시 막힘, 되돌리기")
 
 
 func _nearest_enemy(p: Node3D) -> Node3D:
