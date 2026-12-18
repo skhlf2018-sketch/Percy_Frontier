@@ -1605,7 +1605,7 @@ func _update_overlay() -> void:
 	var info := telegraph_info()
 	if not info.is_empty():
 		var c: Color = TELEGRAPH_PARRY_COLOR if info.parryable else TELEGRAPH_HEAVY_COLOR
-		var pulse := 0.35 + 0.35 * sin(_clock * 30.0)
+		var pulse := 0.35 + 0.35 * sin(_clock * 12.5)  # 1초에 2번쯤(빠른 깜빡임은 눈에 해로울 수 있어 3번 아래로 둔다)
 		color = Color(c, pulse + 0.2)
 	elif _hit_flash > 0.0:
 		color = Color(1, 1, 1, 0.55)
