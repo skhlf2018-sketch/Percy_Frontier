@@ -130,6 +130,7 @@ func _ready() -> void:
 	menus = MenuLayer.new()
 	add_child(menus)
 	menus.title_requested.connect(_go_to_title)
+	menus.resumed.connect(_on_menus_resumed)
 	menus.save_menu.save_requested.connect(_on_manual_save)
 	menus.save_menu.load_requested.connect(_on_load_slot)
 	menus.pause_menu.tutorial_requested.connect(_on_tutorial_requested)
@@ -273,6 +274,8 @@ func change_region(to: StringName) -> void:
 	var from := region.region_id()
 	var hour := region.day_night.hour if region.day_night else 9.0
 	player.cancel_quiz()
+	# 8지역 보스 「오류」가 훔쳐 간 버튼은 그 보스전에만 있다: 다른 지역으로 가면 모두 돌려준다(따라가지 않는다).
+	player.stolen_buttons.clear()
 	_respawn_timer = -1.0
 	_engaged_at_death.clear()
 	_autosave_pending = -1.0
@@ -460,6 +463,12 @@ func open_pause() -> void:
 	menus.pause_menu.set_save_state(region != null, reason == "", reason)
 	menus.pause_menu.set_tutorial_state(region != null and not is_intro_playing(), is_tutorial_running())
 	menus.open_pause()
+
+
+## 메뉴가 모두 닫혀 게임으로 돌아왔다: 훔쳐 간 버튼이 바로 이 순간부터 다시 막힌다(사장님 결정 — 다음 물리 프레임까지 틈이 없게).
+func _on_menus_resumed() -> void:
+	if player and is_instance_valid(player):
+		player.stolen_buttons.on_menu_closed()
 
 
 ## 저격 조준경 야간투시의 세기: 어두울 때(NightVisionRule.scope_wanted) 조준경을 들여다보는 정도.

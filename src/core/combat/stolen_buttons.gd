@@ -128,7 +128,8 @@ func on_menu_opened() -> Array[StringName]:
 	return was
 
 
-## 게임으로 돌아왔다(tick이 처음 불릴 때와 같다. 시험·명시적 호출용).
+## 게임으로 돌아왔다. 메뉴가 모두 닫힌 바로 그때 Game이 부른다(MenuLayer.resumed) — 다음 물리 프레임(tick)을 기다리면
+## 그 사이 한 프레임 동안 막힌 버튼이 되는 틈이 생긴다. tick이 처음 불릴 때도 같은 일을 한다(다른 길로 멈춤이 풀렸을 때를 위해).
 func on_menu_closed() -> void:
 	menu_open = false
 

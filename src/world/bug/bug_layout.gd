@@ -131,7 +131,8 @@ const MAZE_WALLS := [
 
 ## 좌표가 튀는 발판: HOP_COUNT개가 HOP_START에서 HOP_STEP씩 올라간다. 발판마다 두 자리(A·B = A + HOP_SWAP) 사이를
 ## HOP_PERIOD초마다 튄다(모든 발판이 같은 박자 — A끼리, B끼리 계단이 이어진다). 튀기 HOP_PREVIEW초 전부터 다음 자리 윤곽이 보인다.
-## 한 칸 오르는 높이는 점프(약 1.0m)와 매달려 오르기(1.4m까지)로 오를 수 있는 0.9m. 꼭대기(HOP_TOP)는 튀지 않는 판이다.
+## 한 칸 오르는 높이는 점프(약 1.0m)와 매달려 오르기(1.4m까지)로 오를 수 있는 0.9m. 꼭대기(HOP_TOP)는 튀지 않는 판이고 마지막 발판보다
+## 한 칸만 높다. 서 있는 발판은 한 박자 더 남는다(HopPad — 한 박자 안에 다섯 칸을 다 올라야 하던 것을, 한 칸씩 쉬며 오르게 고침).
 const HOP_COUNT := 5
 const HOP_START := Vector3(128, 0.9, -160)
 const HOP_STEP := Vector3(3.4, 0.9, -3.4)
@@ -149,9 +150,10 @@ static func hop_spots(i: int) -> Array[Vector3]:
 	return [a, a + HOP_SWAP]
 
 
-## 꼭대기 판(튀지 않는다)의 가운데
+## 꼭대기 판(튀지 않는다)의 가운데. 마지막 발판보다 한 칸(HOP_STEP.y)만 높다(수석: 예전에는 1.26m 높아 한 번 뛰어서는
+## 못 오르고 공중 도약·매달려 오르기를 정확히 써야 했다 — 다른 칸처럼 점프 한 번으로 오른다).
 static func hop_top() -> Vector3:
-	return HOP_START + HOP_STEP * float(HOP_COUNT) + HOP_STEP * 0.4
+	return HOP_START + HOP_STEP * float(HOP_COUNT) + Vector3(HOP_STEP.x, 0.0, HOP_STEP.z) * 0.4
 
 
 ## 땅 색(sRGB): 회색 판, 텅 빈 판(그림 없는 땅), 마을의 멀쩡한 풀빛, 오류의 방 바닥

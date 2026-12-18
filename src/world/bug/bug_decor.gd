@@ -247,10 +247,10 @@ func _build_hop_field() -> void:
 	add_child(hop_top)
 
 
-## 박자 시계로 모든 발판의 자리를 맞춘다.
-func update_hops(t: float) -> void:
+## 박자 시계로 모든 발판의 자리를 맞춘다. rider(플레이어)가 선 발판은 한 박자 더 기다려 준다(HopPad).
+func update_hops(t: float, rider: Node3D = null) -> void:
 	for pad in hop_pads:
-		pad.update_clock(t)
+		pad.update_clock(t, rider)
 
 
 # --- 오류의 방 벽 ---

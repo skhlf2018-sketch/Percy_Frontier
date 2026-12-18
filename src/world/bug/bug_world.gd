@@ -28,6 +28,8 @@ var return_portal: RegionPortal
 var gate_supply: SupplyPoint
 ## 좌표가 튀는 발판의 박자 시계
 var hop_clock: float = 0.0
+## 튀는 발판 위에 서는 사람(플레이어 — 서 있는 발판은 한 박자 더 기다려 준다)
+var _hop_rider: Player = null
 
 var _current_area: StringName = &""
 var _area_timer: float = 0.0
@@ -159,7 +161,7 @@ func reset_all_encounters() -> void:
 func _physics_process(delta: float) -> void:
 	hop_clock += delta
 	if decor:
-		decor.update_hops(hop_clock)
+		decor.update_hops(hop_clock, _hop_rider)
 
 
 func track_player(player: Player) -> void:
@@ -167,6 +169,7 @@ func track_player(player: Player) -> void:
 		return
 	encounters_node.focus = player
 	arena.player = player
+	_hop_rider = player
 	var dt := get_process_delta_time()
 	_night_timer -= dt
 	if _night_timer <= 0.0:

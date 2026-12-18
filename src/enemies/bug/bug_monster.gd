@@ -224,8 +224,9 @@ func split() -> BugMonster:
 	c.hp = hp
 	c.reset_physics_interpolation()
 	c._spawn_grace = maxf(c._spawn_grace, 0.8)
-	if encounter != null and encounter.has_method(&"adopt"):
-		encounter.call(&"adopt", c)
+	# 무리(EncounterGroup)에 넣는다: 무리를 처음으로 되돌리거나 치우면 복제본도 함께 사라진다(휴식·멀어짐마다 쌓이지 않게).
+	if encounter is EncounterGroup:
+		(encounter as EncounterGroup).adopt(c)
 	if target:
 		c.alert(target)
 	CombatFx.float_text(self, global_position + Vector3.UP * (eye_height + 0.6), "복제됨!", Color(0.8, 0.8, 0.85))

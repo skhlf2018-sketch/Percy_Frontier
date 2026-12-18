@@ -79,6 +79,9 @@ func test_bot_fights_for_a_while() -> void:
 	var ms_per_frame := float(Time.get_ticks_usec() - start_usec) / 1000.0 / float(frames)
 	print("    봇 %d초: 처치 %d, 사망 %d, 최대 적 수 %d, 프레임당 CPU %.2fms(렌더링 제외)" % [
 		int(SIM_SECONDS), kills[0], deaths, peak_enemies, ms_per_frame])
-	assert_gt(kills[0], 3, "봇이 적을 처치한다")
+	# 처치 수 기준은 몬스터 체력 배수에 맞춘다(사장님 결정: 모든 몬스터 체력 ×EnemyPower.HP_MULT — 같은 시간에 잡는 수가
+	# 그만큼 준다). 배수 전 기준 4마리(3 초과) → 지금 2마리. 배수 뒤 실제로는 3~12마리(봇 혼자 돌리면 8~11).
+	var need := ceili(4.0 / EnemyPower.HP_MULT)
+	assert_ge(float(kills[0]), float(need), "봇이 적을 처치한다(%d마리 이상, 체력 배수 %.1f)" % [need, EnemyPower.HP_MULT])
 	# 렌더링을 뺀 스크립트·물리 비용이 60fps 예산(16.6ms)의 절반을 넘지 않아야 한다.
 	assert_lt(ms_per_frame, 8.0, "CPU 시간 예산")
