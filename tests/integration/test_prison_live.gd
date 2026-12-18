@@ -252,6 +252,11 @@ func test_tower_gunner_shoots_from_the_wall_when_alarm_is_on() -> void:
 		for i in 60 * 7:
 			await wait_physics_frames(1)
 			pr.alarm.calm_left = PrisonAlarm.CALM_TIME
+			# 장소 발견 경험치로 레벨이 오르면 최대 체력이 다시 계산된다. 몬스터 공격력 2배(EnemyPower) 뒤로는 그 체력으로
+			# 두세 발이면 붙잡혀 감방으로 가(교도관이 처음으로 돌아가) 시험이 끊기므로 다시 넉넉히 둔다.
+			if game.player.stats.max_hp < 1000000.0:
+				_tough()
+				hp0 = game.player.stats.hp
 			if game.player.stats.hp < hp0 - 1.0:
 				shot = true
 				break

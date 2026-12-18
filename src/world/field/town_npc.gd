@@ -55,7 +55,7 @@ const VILLAGE_NPCS := {
 		"look": {"build": 2, "skin": 1, "hair_style": 0, "hair_color": 2, "outfit": 2, "accent": 3, "gear": 1}},
 	&"prison_changer": {"region": RegionDB.PRISON, "service": &"changer", "name": "동전쥐", "role": "금전점 · 돈 바꾸기",
 		"look": {"build": 0, "skin": 2, "hair_style": 2, "hair_color": 3, "outfit": 5, "accent": 1, "gear": 0}},
-	# 8지역 「에#$이21^티*&!야」의 저장 마을: 고장 난 세상에서도 멀쩡히 남은 두 사람(이름은 임시).
+	# 8지역 「에#$이21^티*&!」의 저장 마을: 고장 난 세상에서도 멀쩡히 남은 두 사람(이름은 임시).
 	&"bug_smith": {"region": RegionDB.BUG, "service": &"forge", "name": "고침이", "role": "대장장이 · 저장 마을 대장간",
 		"look": {"build": 2, "skin": 0, "hair_style": 1, "hair_color": 1, "outfit": 3, "accent": 2, "gear": 1}},
 	&"bug_changer": {"region": RegionDB.BUG, "service": &"changer", "name": "되돌이", "role": "금전점 · 돈 바꾸기",

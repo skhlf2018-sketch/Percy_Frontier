@@ -48,7 +48,7 @@ var sikcity: SikWorld
 var sikdeep: SikDeepWorld
 ## 7지역 세비(감옥)(RegionDB.PRISON)
 var prison: PrisonWorld
-## 8지역 「에#$이21^티*&!야」(RegionDB.BUG, 이름은 임시)
+## 8지역 「에#$이21^티*&!」(RegionDB.BUG, 이름은 임시)
 var bugworld: BugWorld
 ## 식시티 유령 연출(고추장 무기가 가방에 들어오면 바닥이 꺼진다). 없으면 null
 var ghost_fall: GochuGhostFall

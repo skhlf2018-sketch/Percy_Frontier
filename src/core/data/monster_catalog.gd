@@ -57,7 +57,7 @@ const SPECIES_REGION := {
 	# 7지역 세비(감옥)(이름은 임시): 교도관(전부 Lv 145~180)과 보스 「교도관 대표」
 	&"patrol_guard": &"prison", &"guard_dog": &"prison", &"shock_guard": &"prison", &"shield_guard": &"prison",
 	&"tower_gunner": &"prison", &"head_jailer": &"prison", &"warden_chief": &"prison",
-	# 8지역 「에#$이21^티*&!야」: 그림이 안 입혀진 회색 몬스터·이름이 깨진 몬스터(Lv 185~215)와 보스 「오류」(Lv 230)
+	# 8지역 「에#$이21^티*&!」: 그림이 안 입혀진 회색 몬스터·이름이 깨진 몬스터(Lv 185~215)와 보스 「오류」(Lv 230)
 	&"grey_wolf": &"bugworld", &"tpose_dummy": &"bugworld", &"missing_cube": &"bugworld", &"clone_goblin": &"bugworld",
 	&"lag_spider": &"bugworld", &"lod_mammoth": &"bugworld", &"wire_ghost": &"bugworld", &"glitch_error": &"bugworld",
 }

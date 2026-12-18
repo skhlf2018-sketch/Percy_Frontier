@@ -47,7 +47,7 @@ func test_no_unique_monsters_remain() -> void:
 	# + 6지역 식시티 13종(일반 6·강화 매머드·희귀 큰뿔사슴, 부하 보스 「추장추장 고~추장」은 일반으로, 보스 「고추장고추장 초~고추장」,
 	#   제단 밑 「식#@싯2347..?티」의 공룡 셋: 일반 2·강화 1)
 	# + 7지역 세비 7종(교도관 일반 5·정예 열쇠 든 간수장, 보스 「교도관 대표」)
-	# + 8지역 「에#$이21^티*&!야」 8종(일반 5·정예 매머드_저화질·희귀 와이어프레임, 보스 「오류」 — 이름은 임시)
+	# + 8지역 「에#$이21^티*&!」 8종(일반 5·정예 매머드_저화질·희귀 와이어프레임, 보스 「오류」 — 이름은 임시)
 	assert_eq(int(prog[&"normal"].made) + int(prog[&"rare"].made) + int(prog[&"boss"].made), 28 + 16 + 10 + 8 + 9 + 13 + 7 + 8,
 		"1지역 28종 + 2지역 16종 + 3지역 10종 + 4지역 8종 + 5지역 9종 + 6지역 13종 + 7지역 7종 + 8지역 8종")
 	assert_false(GameDB.enemy(&"beast_kingdom_clone").in_catalog, "왕의 분신은 보스의 일부라 세지 않는다")
@@ -105,7 +105,7 @@ func test_every_species_has_region_and_region_counts() -> void:
 	assert_eq(int(prison[&"normal"].made), 6, "7지역 일반 6(교도관 5·정예 열쇠 든 간수장, 목표 22)")
 	assert_eq(int(prison[&"rare"].made), 0, "7지역 희귀는 아직 없다")
 	assert_eq(int(prison[&"boss"].made), 1, "교도관 대표")
-	# 8지역 「에#$이21^티*&!야」: 회색·깨진 이름 몬스터 일반 5 + 정예 매머드_저화질, 희귀 와이어프레임, 보스 오류
+	# 8지역 「에#$이21^티*&!」: 회색·깨진 이름 몬스터 일반 5 + 정예 매머드_저화질, 희귀 와이어프레임, 보스 오류
 	var bug := MonsterCatalog.region_progress(RegionDB.BUG)
 	assert_eq(int(bug[&"normal"].made), 6, "8지역 일반 6(일반 5·정예 매머드_저화질, 목표 22)")
 	assert_eq(int(bug[&"rare"].made), 1, "8지역 희귀 1(와이어프레임, 밤에만)")

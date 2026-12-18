@@ -100,7 +100,8 @@ func test_registration_data_and_catalog() -> void:
 ## 몸통 한 방 피해로 쓰러뜨리는 데 드는 방 수(방어를 뺀 값)
 func _hits(id: StringName, one_hit: float, hp_mult: float = 1.0) -> float:
 	var d := GameDB.enemy(id)
-	return d.max_hp * hp_mult / (one_hit * (1.0 - d.defense))
+	# 기준 체력(사장님 배율 EnemyPower.HP_MULT를 곱하기 전)으로 본다 — 지역 체력 곡선 점검이고, 게임 안에서는 배율만큼(2배) 더 맞아야 한다.
+	return d.max_hp / EnemyPower.HP_MULT * hp_mult / (one_hit * (1.0 - d.defense))
 
 
 ## 체력은 여기 오는 플레이어가 들고 오는 무기(4지역 보스의 유니크 레일건, 앞 보스의 유니크 볼트 소총)를 생각해 정했다.

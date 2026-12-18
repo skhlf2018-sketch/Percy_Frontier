@@ -1,6 +1,6 @@
 extends TestCase
-## 8지역 「에#$이21^티*&!야」(사장님이 지은 이름): 고장 난 게임처럼 생긴 세상. 몬스터 Lv 185~215, 보스 「오류」(이름 임시, Lv 230).
-## 사장님 결정(이 지역만): 체력 2배(보스도), 몬스터 공격력 2배, 보스 공격력 1.5배 → 보스 체력 1,400,000 · 공격력 600~900. 「교도관 대표」를 쓰러뜨린 캐릭터에게만 세비 정문 앞 광장의 포탈이 열린다.
+## 8지역 「에#$이21^티*&!」(사장님이 지은 이름): 고장 난 게임처럼 생긴 세상. 몬스터 Lv 185~215, 보스 「오류」(이름 임시, Lv 230).
+## 사장님 결정(모든 지역, EnemyPower): 체력 2배(보스도), 몬스터 공격력 2배, 보스 공격력 1.5배 → 보스 체력 1,400,000 · 공격력 600~900. 「교도관 대표」를 쓰러뜨린 캐릭터에게만 세비 정문 앞 광장의 포탈이 열린다.
 ## 지역 등록·레벨, 포탈 조건, 저장·불러오기, 보스 흐름(문 잠김·방 밖 무효·거짓 체력바·버튼 훔치기·ESC 두 방식·처치 보상),
 ## 실제 입력 길(총 쏘기·정조준·가방 열기만 막히고 근접·구르기는 된다), 고장 장치(뚫리는 벽·튀는 발판·늦게 그려지는 기둥),
 ## 몬스터 고장(건너뛰기·복제·렉·늦게 그려짐)을 본다.
@@ -76,7 +76,7 @@ func _quiet() -> void:
 func test_region_registered_and_numbers() -> void:
 	assert_true(RegionDB.has_region(RegionDB.BUG))
 	assert_eq(RegionDB.region_number(RegionDB.BUG), 8)
-	assert_eq(RegionDB.region_name(RegionDB.BUG), "에#$이21^티*&!야", "사장님이 지은 이름(깨진 글자 그대로)")
+	assert_eq(RegionDB.region_name(RegionDB.BUG), "에#$이21^티*&!", "사장님이 지은 이름(깨진 글자 그대로)")
 	assert_eq(RegionDB.unlock_boss(RegionDB.BUG), &"warden_chief", "열쇠는 교도관 대표")
 	assert_eq(RegionDB.boss_of(RegionDB.BUG), &"glitch_error")
 	assert_false(RegionDB.is_interior(RegionDB.BUG))
@@ -118,7 +118,7 @@ func test_region_registered_and_numbers() -> void:
 	assert_eq(wolf.max_hp, 6000.0)
 	assert_eq(wolf.attacks[0].damage, 108.0)
 	assert_eq(GameDB.enemy(&"lod_mammoth").max_hp, 25000.0, "정예 12,500 → 25,000")
-	assert_eq(GameDB.enemy(&"warden_chief").max_hp, 500000.0, "다른 지역 숫자는 그대로")
+	assert_eq(GameDB.enemy(&"warden_chief").max_hp, 1000000.0, "모든 지역 같은 배율(교도관 대표 500,000 → 1,000,000)")
 	assert_not_null(SpeciesModels.template(boss.model_id))
 	# 희귀는 밤에만
 	var night_only := false
@@ -160,7 +160,7 @@ func test_portal_only_after_warden_and_save_load() -> void:
 	assert_true(game.use_portal(game.player, portal))
 	await wait_physics_frames(10)
 	var bw := game.bugworld
-	assert_not_null(bw, "「에#$이21^티*&!야」으로 옮겼다")
+	assert_not_null(bw, "「에#$이21^티*&!」으로 옮겼다")
 	assert_eq(GameState.current_region, RegionDB.BUG)
 	var at := Vector2(game.player.global_position.x, game.player.global_position.z)
 	assert_lt(at.distance_to(BugLayout.VILLAGE), 40.0, "저장 마을 앞에 선다")
@@ -175,23 +175,23 @@ func test_portal_only_after_warden_and_save_load() -> void:
 	await wait_seconds(Player.COMBAT_LINGER + 0.5)
 	_put(game.player, BugLayout.BEACONS[&"broken_plain"] + Vector2(3, 3))
 	await wait_physics_frames(4)
-	assert_true(game.save_to("1"), "「에#$이21^티*&!야」에서 저장 (%s)" % game.save_block_reason())
+	assert_true(game.save_to("1"), "「에#$이21^티*&!」에서 저장 (%s)" % game.save_block_reason())
 	var doc := SaveSystem.read("1")
 	assert_eq(String(doc.game.region), String(RegionDB.BUG))
 	game.queue_free()
 	await wait_frames(2)
 	GameState.reset_session()
 	await _start(doc)
-	assert_not_null(game.bugworld, "불러오면 「에#$이21^티*&!야」에서 이어서 시작")
+	assert_not_null(game.bugworld, "불러오면 「에#$이21^티*&!」에서 이어서 시작")
 	var p2 := Vector2(game.player.global_position.x, game.player.global_position.z)
 	assert_lt(p2.distance_to(BugLayout.BEACONS[&"broken_plain"]), 12.0, "저장한 자리 둘레에서")
-	# 돌아가는 포탈: 세비 광장의 「에#$이21^티*&!야」 포탈 앞에 선다
+	# 돌아가는 포탈: 세비 광장의 「에#$이21^티*&!」 포탈 앞에 선다
 	assert_true(game.use_portal(game.player, game.bugworld.return_portal))
 	await wait_physics_frames(10)
 	assert_not_null(game.prison, "세비로 돌아왔다")
 	var back := Vector2(game.player.global_position.x, game.player.global_position.z)
 	var bp := game.prison.bug_portal.global_position
-	assert_lt(back.distance_to(Vector2(bp.x, bp.z)), 6.0, "광장의 「에#$이21^티*&!야」 포탈 앞(감방이 아니다)")
+	assert_lt(back.distance_to(Vector2(bp.x, bp.z)), 6.0, "광장의 「에#$이21^티*&!」 포탈 앞(감방이 아니다)")
 
 
 # --- 보스 흐름 ---

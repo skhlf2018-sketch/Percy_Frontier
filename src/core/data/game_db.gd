@@ -126,6 +126,7 @@ static func skill(id: StringName) -> SkillData:
 
 
 static func enemy(id: StringName) -> EnemyData:
+	EnemyPower.ensure_all()
 	return _find(ENEMIES, id)
 
 

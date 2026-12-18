@@ -350,6 +350,8 @@ func test_sphinx_resummons_after_window() -> void:
 	sx._quiz_clock = 0.0
 	for i in int((Sphinx.VULNERABLE_TIME + 6.0) * 60.0):
 		await wait_physics_frames(1)
+		# 보스 공격력 1.5배(EnemyPower) 뒤로는 처음 캐릭터가 한 방에 쓰러질 수 있어 넉넉히 둔다(소환 흐름만 본다).
+		p.stats.max_hp = 100000.0
 		p.stats.hp = p.stats.max_hp
 		if p.is_answering_quiz():
 			p.answer_quiz(p.quiz.problem.answer_index)

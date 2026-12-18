@@ -458,7 +458,8 @@ static func create(species: StringName) -> Enemy:
 		return null
 	var script: Script = load(String(plan.script))
 	var e: Enemy = script.new()
-	e.data = load(String(plan.data))
+	EnemyPower.ensure_all()
+	e.data = EnemyPower.ensure(load(String(plan.data)) as EnemyData)
 	e.name = String(species)
 	e.eye_height = float(plan.get("eye", 1.0))
 	return e

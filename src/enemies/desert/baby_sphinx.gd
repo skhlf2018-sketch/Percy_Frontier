@@ -136,7 +136,7 @@ func _giggle_penalty() -> void:
 	if p == null or not p.alive:
 		return
 	CombatFx.explosion(self, p.global_position + Vector3.UP * 0.5, 1.6, Color(0.92, 0.8, 0.55))
-	var info := DamageInfo.create(PENALTY_DAMAGE, DamageInfo.Kind.ENEMY_PROJECTILE, self)
+	var info := DamageInfo.create(EnemyPower.monster_damage(PENALTY_DAMAGE), DamageInfo.Kind.ENEMY_PROJECTILE, self)
 	info.parryable = false
 	info.direction = (p.global_position - global_position).normalized()
 	info.hit_position = p.global_position

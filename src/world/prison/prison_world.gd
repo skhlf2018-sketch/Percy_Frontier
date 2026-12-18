@@ -43,7 +43,7 @@ var chase: PrisonChase
 var rush: PrisonRush
 var hints: PrisonHints
 var arena: WardenArena
-## 8지역 「에#$이21^티*&!야」으로 가는 포탈(정문 앞 광장 북쪽, 교도관 대표를 쓰러뜨린 캐릭터에게만 보인다)
+## 8지역 「에#$이21^티*&!」으로 가는 포탈(정문 앞 광장 북쪽, 교도관 대표를 쓰러뜨린 캐릭터에게만 보인다)
 var bug_portal: RegionPortal
 var cell_supply: SupplyPoint
 var hideout_supply: SupplyPoint
@@ -956,7 +956,7 @@ func default_respawn() -> Transform3D:
 
 ## 다른 지역(포탈)에서 오면: 처음 감방 가운데에서 북쪽(창살)을 보고 깨어난다. 처음이면 붙잡혀 깨어나는 도입을 보여 준다.
 func arrival_transform(from_region: StringName) -> Transform3D:
-	# 「에#$이21^티*&!야」(8지역)에서 돌아오면 정문 앞 광장의 「에#$이21^티*&!야」 포탈 앞에 선다(이미 탈옥한 캐릭터다).
+	# 「에#$이21^티*&!」(8지역)에서 돌아오면 정문 앞 광장의 「에#$이21^티*&!」 포탈 앞에 선다(이미 탈옥한 캐릭터다).
 	if from_region == RegionDB.BUG and bug_portal:
 		return bug_portal.exit_transform()
 	if from_region != RegionDB.PRISON and not GameState.story_flag(INTRO_FLAG):

@@ -7,7 +7,7 @@ extends Node3D
 ##    안에 있던 몬스터는 곧바로 흩어져 사라지고, 싸우는 동안 들어온 몬스터도 사라진다. 둥지 밖에서 한 공격은 무효다(BossRoom).
 ##  - 쓰러지거나 둥지를 떠나 LEAVE_TIME이 지나면 싸움이 처음으로 돌아간다(체력 가득, 빨간 얼굴도 되돌아간다).
 ##  - 되살아나기(사장님 결정): 아직 초~고추장을 깨지 못한 캐릭터가 처음 체력 250,000을 다 깎으면 죽지 않고, 고추장 무기를 훔쳐 갔던
-##    유령이 마법으로 되살린다(ChoRevive 연출 약 3.6초, 조작 막고 무적). 체력 REVIVE_HP(300,000)로 다시 일어나고, 스포츠카
+##    유령이 마법으로 되살린다(ChoRevive 연출 약 3.6초, 조작 막고 무적). 체력 revive_hp()(기준 300,000 × 보스 체력 배율 = 600,000)로 다시 일어나고, 스포츠카
 ##    CAR_COUNT(3)대가 둥지로 달려 들어온다(체력 5,000, 한 번에 30). 본부장 기본값(사장님 확인 필요): 되살아난 초~고추장은 필살기를
 ##    먹은 상태 그대로 싸운다 / 스포츠카는 되살아날 때 한 번만 나오고 남아 있어도 초~고추장을 때릴 수 있다 / 초~고추장이 쓰러지면
 ##    남은 스포츠카는 사라진다 / 싸움이 처음으로 돌아가면 다시 250,000부터이고 되살아나기도 다시 한다.
@@ -28,6 +28,7 @@ const FIRST_KILL_SILVER := 7000
 const TITLE := &"cho_emptier"
 const TITLE_DIPLOMA := &"chapter6_diploma"
 ## 되살아난 초~고추장의 체력과 같이 나오는 스포츠카 수(사장님 결정)
+## 되살아날 때 체력의 기준값(사장님 결정 300,000). 실제 값은 보스 체력 배율을 곱한 revive_hp()(EnemyPower).
 const REVIVE_HP := 300000.0
 const CAR_COUNT := 3
 const CAR_ID := &"sports_car"
@@ -183,7 +184,7 @@ func boss_bar_state() -> Dictionary:
 			"thresholds": [] as Array[float], "hint": "유령이 쓰러진 초~고추장에게 마법을 건다…!", "hot": true}
 	if b.revived:
 		var left := cars_alive()
-		hint = "유령의 마법으로 되살아났다! 체력 %s%s" % [_num(REVIVE_HP), " · 스포츠카 %d대가 달린다 — 들이받기를 비켜라" % left if left > 0 else ""]
+		hint = "유령의 마법으로 되살아났다! 체력 %s%s" % [_num(revive_hp()), " · 스포츠카 %d대가 달린다 — 들이받기를 비켜라" % left if left > 0 else ""]
 		return {"name": b.data.display_name, "ratio": b.health_ratio(), "phase": 3,
 			"thresholds": [] as Array[float], "hint": hint, "hot": true}
 	if b.enraged:
@@ -345,11 +346,11 @@ func revive_now() -> void:
 	if b == null or not b.reviving:
 		return
 	var left := ChoRevive.DURATION - ChoRevive.REVIVE_AT + 0.6
-	b.revive(REVIVE_HP, left)
+	b.revive(revive_hp(), left)
 	revive_count += 1
 	spawn_cars(left)
 	GameEvents.announce("되살아났다! · %s" % b.data.display_name,
-		"유령의 마법 · 체력 %s · 어디선가 스포츠카 %d대가 달려왔다!" % [_num(REVIVE_HP), CAR_COUNT], GameEvents.AnnounceKind.SYSTEM)
+		"유령의 마법 · 체력 %s · 어디선가 스포츠카 %d대가 달려왔다!" % [_num(revive_hp()), CAR_COUNT], GameEvents.AnnounceKind.SYSTEM)
 
 
 ## 스포츠카를 둥지 네 귀퉁이 쪽에서 가운데를 보게 세운다(레벨은 보스와 같은 150).
@@ -421,3 +422,8 @@ func _grant_first_kill() -> void:
 		"초~고추장의 핵 · 초고추장 3 · %s · 칭호 「%s」·「%s」" % [Money.text(FIRST_KILL_SILVER),
 			TitleDB.title_name(TITLE_DIPLOMA), TitleDB.title_name(TITLE)], GameEvents.AnnounceKind.DISCOVERY)
 	Sfx.play_ui(&"unlock")
+
+
+## 초~고추장이 되살아날 때의 체력: 기준 300,000에 보스 체력 배율(EnemyPower.HP_MULT)을 곱한 값(지금 600,000).
+static func revive_hp() -> float:
+	return EnemyPower.boss_hp(REVIVE_HP)

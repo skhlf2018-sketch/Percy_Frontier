@@ -227,6 +227,8 @@ func test_sphinx_quiz_time_every_30_seconds() -> void:
 	for i in int(36.0 * 60.0):
 		await wait_physics_frames(1)
 		clock[0] += 1.0 / 60.0
+		# 보스 공격력 1.5배(EnemyPower) 뒤로는 처음 캐릭터가 한 방에 쓰러질 수 있어 넉넉히 둔다(퀴즈 주기만 본다).
+		p.stats.max_hp = 100000.0
 		p.stats.hp = p.stats.max_hp
 		_clear_minions(sx)
 		if p.is_answering_quiz():
