@@ -426,10 +426,10 @@ const PLANS := {
 
 static func has_plan(species: StringName) -> bool:
 	return PLANS.has(species) or JungleSpecies.has_plan(species) or CitySpecies.has_plan(species) or ParegoSpecies.has_plan(species) \
-		or SikSpecies.has_plan(species) or PrisonSpecies.has_plan(species)
+		or SikSpecies.has_plan(species) or PrisonSpecies.has_plan(species) or BugSpecies.has_plan(species)
 
 
-## 종의 몸 설계(지역별 파일의 설계도 찾는다: 3지역 JungleSpecies, 4지역 CitySpecies, 5지역 ParegoSpecies, 6지역 SikSpecies, 7지역 PrisonSpecies)
+## 종의 몸 설계(지역별 파일의 설계도 찾는다: 3지역 JungleSpecies, 4지역 CitySpecies, 5지역 ParegoSpecies, 6지역 SikSpecies, 7지역 PrisonSpecies, 8지역 BugSpecies)
 static func plan_of(species: StringName) -> Dictionary:
 	if PLANS.has(species):
 		return PLANS[species]
@@ -441,6 +441,8 @@ static func plan_of(species: StringName) -> Dictionary:
 		return SikSpecies.plan(species)
 	if PrisonSpecies.has_plan(species):
 		return PrisonSpecies.plan(species)
+	if BugSpecies.has_plan(species):
+		return BugSpecies.plan(species)
 	return CitySpecies.plan(species)
 
 
@@ -456,7 +458,8 @@ static func create(species: StringName) -> Enemy:
 		return null
 	var script: Script = load(String(plan.script))
 	var e: Enemy = script.new()
-	e.data = load(String(plan.data))
+	EnemyPower.ensure_all()
+	e.data = EnemyPower.ensure(load(String(plan.data)) as EnemyData)
 	e.name = String(species)
 	e.eye_height = float(plan.get("eye", 1.0))
 	return e

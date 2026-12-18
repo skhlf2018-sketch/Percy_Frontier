@@ -218,14 +218,14 @@ const BASE_SILVER := {
 	&"snap_vine": [20, 35],
 }
 
-## 지역별 파일의 재료·드롭·은화를 합친 표(3지역 정글은 JungleItems, 4지역 포르스 시티는 CityItems, 5지역 파레고는 ParegoItems, 6지역 식시티는 SikItems, 7지역 감옥은 PrisonItems).
+## 지역별 파일의 재료·드롭·은화를 합친 표(3지역 정글은 JungleItems, 4지역 포르스 시티는 CityItems, 5지역 파레고는 ParegoItems, 6지역 식시티는 SikItems, 7지역 감옥은 PrisonItems, 8지역 「에#$이21^티*&!」는 BugItems).
 ## 다른 곳은 늘 이 세 표를 본다.
 static var ITEMS: Dictionary = BASE_ITEMS.merged(JungleItems.ITEMS).merged(CityItems.ITEMS).merged(ParegoItems.ITEMS)\
-	.merged(SikItems.ITEMS).merged(PrisonItems.ITEMS)
+	.merged(SikItems.ITEMS).merged(PrisonItems.ITEMS).merged(BugItems.ITEMS)
 static var DROPS: Dictionary = BASE_DROPS.merged(JungleItems.DROPS).merged(CityItems.DROPS).merged(ParegoItems.DROPS)\
-	.merged(SikItems.DROPS).merged(PrisonItems.DROPS)
+	.merged(SikItems.DROPS).merged(PrisonItems.DROPS).merged(BugItems.DROPS)
 static var SILVER: Dictionary = BASE_SILVER.merged(JungleItems.SILVER).merged(CityItems.SILVER).merged(ParegoItems.SILVER)\
-	.merged(SikItems.SILVER).merged(PrisonItems.SILVER)
+	.merged(SikItems.SILVER).merged(PrisonItems.SILVER).merged(BugItems.SILVER)
 
 
 static func has_item(id: StringName) -> bool:

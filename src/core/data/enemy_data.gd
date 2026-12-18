@@ -23,6 +23,8 @@ const TIER_NAMES := ["일반", "강화", "희귀", "정예", "보스"]
 
 @export_group("능력치")
 @export var max_hp: float = 100.0
+## 몬스터·보스 배율(EnemyPower)을 이미 곱했는지. 파일에는 남지 않고 복사하면 물려받는다(두 번 곱하지 않게).
+@export_storage var power_scaled: bool = false
 @export_range(0.0, 0.9) var defense: float = 0.0
 @export var walk_speed: float = 2.5
 @export var run_speed: float = 5.0

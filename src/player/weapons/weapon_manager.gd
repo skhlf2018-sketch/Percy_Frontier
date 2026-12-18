@@ -450,6 +450,10 @@ func _update_aim(delta: float) -> void:
 		return
 	var gun := current_gun()
 	var aiming := want and can
+	# 8지역 보스 「오류」가 정조준(조준경)을 훔쳐 갔으면 총은 겨누지 못한다(근접 방어는 위에서 그대로 된다).
+	if aiming and player.stolen_buttons.is_blocked(StolenButtons.AIM):
+		aiming = false
+		player.on_stolen_press(StolenButtons.AIM)
 	ads_blend = move_toward(ads_blend, 1.0 if aiming else 0.0, delta / maxf(gun.data.ads_time, 0.01))
 
 
@@ -462,6 +466,11 @@ func _update_gun() -> void:
 	var data := gun.data
 	var wants := _trigger_held and (data.fire_mode == WeaponData.FireMode.AUTO or _trigger_fresh)
 	if not wants:
+		return
+	# 8지역 보스 「오류」가 총 쏘기를 훔쳐 갔으면 총만 안 나간다(근접 휘두르기·빠른 근접은 그대로 된다).
+	if player.stolen_buttons.is_blocked(StolenButtons.SHOOT):
+		if _trigger_fresh:
+			player.on_stolen_press(StolenButtons.SHOOT)
 		return
 	if gun.reloading:
 		if gun.mag > 0 and _trigger_fresh:

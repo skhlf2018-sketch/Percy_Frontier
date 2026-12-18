@@ -125,14 +125,14 @@ func test_levels_and_boss_numbers() -> void:
 	assert_ge(PrisonSpecies.ALL.size(), 5, "교도관 5종 이상")
 	var boss := GameDB.enemy(&"warden_chief")
 	assert_eq(boss.threat_tier, EnemyData.ThreatTier.BOSS)
-	assert_eq(int(boss.max_hp), 500000, "사장님 결정: 체력 500,000")
+	assert_eq(int(boss.max_hp), int(500000 * EnemyPower.HP_MULT), "사장님 결정: 체력 500,000 × 체력 2배")
 	assert_eq(boss.level, 190)
 	var dmg: Array[float] = []
 	for a in boss.attacks:
 		if a.damage > 0.0:
 			dmg.append(a.damage)
-	assert_eq(dmg.min(), 350.0, "약한 공격 350")
-	assert_eq(dmg.max(), 500.0, "센 공격 500")
+	assert_eq(dmg.min(), 350.0 * EnemyPower.BOSS_DAMAGE_MULT, "약한 공격 350 × 1.5")
+	assert_eq(dmg.max(), 500.0 * EnemyPower.BOSS_DAMAGE_MULT, "센 공격 500 × 1.5")
 
 
 # --- 손전등 시야(화면 없이) ---

@@ -48,6 +48,8 @@ var sikcity: SikWorld
 var sikdeep: SikDeepWorld
 ## 7지역 세비(감옥)(RegionDB.PRISON)
 var prison: PrisonWorld
+## 8지역 「에#$이21^티*&!」(RegionDB.BUG, 이름은 임시)
+var bugworld: BugWorld
 ## 식시티 유령 연출(고추장 무기가 가방에 들어오면 바닥이 꺼진다). 없으면 null
 var ghost_fall: GochuGhostFall
 var player: Player
@@ -179,6 +181,7 @@ func _build_region(id: StringName) -> void:
 	sikcity = null
 	sikdeep = null
 	prison = null
+	bugworld = null
 	match id:
 		RegionDB.SEDIA:
 			desert = DesertWorld.new()
@@ -216,6 +219,10 @@ func _build_region(id: StringName) -> void:
 			prison = PrisonWorld.new()
 			prison.name = "Prison"
 			region = prison
+		RegionDB.BUG:
+			bugworld = BugWorld.new()
+			bugworld.name = "BugWorld"
+			region = bugworld
 		_:
 			field = FieldWorld.new()
 			field.name = "Field"
@@ -421,6 +428,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				[&"journal", StatusWindow.TAB_QUESTS]]:
 			if event.is_action_pressed(pair[0]):
 				get_viewport().set_input_as_handled()
+				# 8지역 보스 「오류」가 가방 열기를 훔쳐 갔으면 공명 장치 창(가방이 들어 있는 창)이 열리지 않는다.
+				if player.stolen_buttons.is_action_blocked(pair[0]):
+					player.on_stolen_press(StolenButtons.BAG)
+					return
 				menus.open_status(pair[1])
 				return
 	# 창 밖을 눌렀다가 돌아오면 클릭으로 마우스를 다시 잡는다(이 클릭은 사격으로 쓰지 않는다).
@@ -438,6 +449,12 @@ func _notification(what: int) -> void:
 
 
 func open_pause() -> void:
+	# ESC(멈춤 메뉴)를 열면 훔쳐 간 버튼이 무조건 다시 된다(사장님 결정, 돌아간 뒤의 규칙은 StolenButtons.RESUME_KEEPS_STEAL).
+	if player and is_instance_valid(player):
+		var back := player.stolen_buttons.on_menu_opened()
+		if not back.is_empty():
+			GameEvents.notify("ESC — 훔쳐 간 버튼이 다시 된다%s" % ("(게임으로 돌아가면 남은 시간만큼 다시 막힌다)"
+				if player.stolen_buttons.resume_keeps else ""), GameEvents.NoticeKind.INFO)
 	var reason := save_block_reason()
 	menus.pause_menu.set_save_state(region != null, reason == "", reason)
 	menus.pause_menu.set_tutorial_state(region != null and not is_intro_playing(), is_tutorial_running())

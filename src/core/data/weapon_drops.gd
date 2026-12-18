@@ -130,7 +130,7 @@ static func named_item(id: StringName, fixed_tier: int = -1) -> WeaponItem:
 ## 보스 보상 무기(전설~유니크 가운데 하나로 나온다)
 const BOSS_REWARDS: Array[StringName] = [&"maw_awl", &"maw_fang", &"riddle_eye", &"sand_king_claw", &"roar_of_all", &"beast_king_fang",
 	&"ruin_railgun", &"stopped_heart_blade", &"reko_stud_rifle", &"reko_brick_spear",
-	&"cho_chili_greatblade", &"warden_chain_sickle", &"kiramki", &"gate_key_shotgun"]
+	&"cho_chili_greatblade", &"warden_chain_sickle", &"kiramki", &"gate_key_shotgun", &"error_scope_rifle", &"null_pointer_dagger"]
 const BOSS_REWARD_TIERS: Array[int] = [ItemRarity.Tier.LEGENDARY, ItemRarity.Tier.MYTHIC, ItemRarity.Tier.UNIQUE]
 
 
@@ -149,6 +149,8 @@ static func named_def(id: StringName) -> Dictionary:
 		return SikDrops.NAMED[id]
 	if PrisonDrops.NAMED.has(id):
 		return PrisonDrops.NAMED[id]
+	if BugDrops.NAMED.has(id):
+		return BugDrops.NAMED[id]
 	return CityDrops.NAMED.get(id, {})
 
 
@@ -164,6 +166,8 @@ static func table_of(enemy_id: StringName) -> Array:
 		return SikDrops.TABLE[enemy_id]
 	if PrisonDrops.TABLE.has(enemy_id):
 		return PrisonDrops.TABLE[enemy_id]
+	if BugDrops.TABLE.has(enemy_id):
+		return BugDrops.TABLE[enemy_id]
 	return CityDrops.TABLE.get(enemy_id, [])
 
 
@@ -171,7 +175,7 @@ static func table_of(enemy_id: StringName) -> Array:
 static func boss_first_kill(boss_id: StringName) -> WeaponItem:
 	var id: StringName = BOSS_FIRST_KILL.get(boss_id, JungleDrops.BOSS_FIRST_KILL.get(boss_id,
 		CityDrops.BOSS_FIRST_KILL.get(boss_id, ParegoDrops.BOSS_FIRST_KILL.get(boss_id, SikDrops.BOSS_FIRST_KILL.get(boss_id,
-		PrisonDrops.BOSS_FIRST_KILL.get(boss_id, &""))))))
+		PrisonDrops.BOSS_FIRST_KILL.get(boss_id, BugDrops.BOSS_FIRST_KILL.get(boss_id, &"")))))))
 	return named_item(id)
 
 
@@ -276,7 +280,8 @@ static func sources_of(base_id: StringName) -> Array[StringName]:
 		return sources_of(MERGED_FROM[base_id])
 	var out: Array[StringName] = []
 	# 지역별 표(3지역 정글은 JungleDrops, 4지역 포르스 시티는 CityDrops, 5지역 파레고는 ParegoDrops)도 함께 본다.
-	for drops: Dictionary in [TABLE, JungleDrops.TABLE, CityDrops.TABLE, ParegoDrops.TABLE, SikDrops.TABLE, PrisonDrops.TABLE]:
+	for drops: Dictionary in [TABLE, JungleDrops.TABLE, CityDrops.TABLE, ParegoDrops.TABLE, SikDrops.TABLE, PrisonDrops.TABLE,
+			BugDrops.TABLE]:
 		for enemy_id: StringName in drops:
 			for entry: Dictionary in drops[enemy_id]:
 				var b: StringName = entry.get("base", &"")
@@ -286,7 +291,8 @@ static func sources_of(base_id: StringName) -> Array[StringName]:
 					out.append(enemy_id)
 	for table: Dictionary in [BOSS_FIRST_KILL, BOSS_STORED, JungleDrops.BOSS_FIRST_KILL, JungleDrops.BOSS_STORED,
 			CityDrops.BOSS_FIRST_KILL, CityDrops.BOSS_STORED, ParegoDrops.BOSS_FIRST_KILL, ParegoDrops.BOSS_STORED,
-			SikDrops.BOSS_FIRST_KILL, SikDrops.BOSS_STORED, PrisonDrops.BOSS_FIRST_KILL, PrisonDrops.BOSS_STORED]:
+			SikDrops.BOSS_FIRST_KILL, SikDrops.BOSS_STORED, PrisonDrops.BOSS_FIRST_KILL, PrisonDrops.BOSS_STORED,
+			BugDrops.BOSS_FIRST_KILL, BugDrops.BOSS_STORED]:
 		for boss_id: StringName in table:
 			var named := named_def(table[boss_id])
 			if named.get("base", &"") == base_id and not out.has(boss_id):

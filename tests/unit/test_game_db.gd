@@ -89,7 +89,8 @@ func test_boss_hp_and_attacks_set_by_owner() -> void:
 	# 사장님이 보스마다 직접 정한 체력과 공격력(2026-12). 식시티 두 보스는 test_sikcity_boss가 본다.
 	var hp := {&"mire_maw": 18000, &"sphinx": 30000, &"beast_kingdom": 53000, &"ruined_robot": 82000, &"giant_reko": 100500}
 	for id: StringName in hp:
-		assert_eq(GameDB.enemy(id).max_hp, float(int(hp[id])), "%s 체력" % id)
+		# 사장님 배율(EnemyPower, 모든 지역): 보스 체력 2배·보스 공격력 1.5배를 곱한 게임 안 값
+		assert_eq(GameDB.enemy(id).max_hp, float(int(hp[id])) * EnemyPower.HP_MULT, "%s 체력" % id)
 	# [가장 약한 공격, 가장 센 공격](포효처럼 피해가 없는 것은 뺀다)
 	var dmg := {&"sphinx": [50, 100], &"beast_kingdom": [100, 150], &"giant_reko": [200, 350]}
 	for id: StringName in dmg:
@@ -100,18 +101,18 @@ func test_boss_hp_and_attacks_set_by_owner() -> void:
 				continue
 			lo = minf(lo, a.damage)
 			hi = maxf(hi, a.damage)
-		assert_eq(lo, float(int(dmg[id][0])), "%s 약한 공격" % id)
-		assert_eq(hi, float(int(dmg[id][1])), "%s 센 공격" % id)
+		assert_eq(lo, float(int(dmg[id][0])) * EnemyPower.BOSS_DAMAGE_MULT, "%s 약한 공격" % id)
+		assert_eq(hi, float(int(dmg[id][1])) * EnemyPower.BOSS_DAMAGE_MULT, "%s 센 공격" % id)
 	var submerge := 0.0
 	for a in GameDB.enemy(&"mire_maw").attacks:
 		if a.id == &"submerge":
 			submerge = a.damage
-	assert_eq(submerge, 120.0, "늪턱 구렁의 가장 센 공격 「진흙 속으로」")
+	assert_eq(submerge, 120.0 * EnemyPower.BOSS_DAMAGE_MULT, "늪턱 구렁의 가장 센 공격 「진흙 속으로」(120 × 1.5)")
 	# 보스가 부르는 것: 미라·사막 고블린(스핑크스), 분신·정글 고블린(동물의 왕-국), 오류 로봇·로봇 거미·고철 거인(파멸된 로봇)
 	var summons := {&"bandage_mummy": 150, &"desert_goblin": 120, &"beast_kingdom_clone": 650, &"jungle_goblin": 170,
 		&"glitch_robot": 850, &"robot_spider": 600, &"scrap_golem": 4200}
 	for id: StringName in summons:
-		assert_eq(GameDB.enemy(id).max_hp, float(int(summons[id])), "%s(보스가 부르는 것)의 체력은 그대로" % id)
+		assert_eq(GameDB.enemy(id).max_hp, float(int(summons[id])) * EnemyPower.HP_MULT, "%s(보스가 부르는 것)는 몬스터로 센다(체력 2배)" % id)
 
 
 func test_moving_attacks_can_reach_their_max_range() -> void:

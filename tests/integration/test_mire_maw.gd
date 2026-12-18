@@ -189,7 +189,9 @@ func test_hard_but_fair_numbers() -> void:
 			continue
 		strongest = maxf(strongest, a.damage)
 		# 사장님 결정: 가장 센 「진흙 속으로」만 120(체력의 약 60%). 나머지는 절반보다 작다.
-		assert_lt(a.damage, hp * (0.6 if a.id == &"submerge" else 0.5), "%s 한 방(%d)이 너무 크지 않다" % [a.id, int(a.damage)])
+		# 사장님 배율(EnemyPower, 보스 공격력 1.5배)만큼 한도도 함께 늘린다(기준값으로는 예전과 같은 한도).
+		assert_lt(a.damage, hp * (0.6 if a.id == &"submerge" else 0.5) * EnemyPower.BOSS_DAMAGE_MULT,
+			"%s 한 방(%d)이 너무 크지 않다" % [a.id, int(a.damage)])
 		boss.phase = 3
 		assert_ge(boss.windup_time(a), MireMaw.MIN_TELEGRAPH, "%s: 3단계에서도 전조가 있다" % a.id)
 		boss.phase = 1
@@ -202,10 +204,10 @@ func test_hard_but_fair_numbers() -> void:
 		# 막거나 피하는 법: 막기(턱), 회피·옆으로 비키기, 꼬리는 머리 쪽, 솟구치기는 붉은 고리 밖(보스라 스킬 「패리」는 안 통한다)
 		assert_true(a.parryable or a.windup > 0.0, "%s: 막거나 피할 수 있다" % a.id)
 	assert_ge(strongest, hp * 0.4, "가장 센 공격이 체력의 40%% 이상(%d)" % int(strongest))
-	assert_eq(strongest, 120.0, "사장님 결정: 가장 센 공격 「진흙 속으로」 120")
+	assert_eq(strongest, 120.0 * EnemyPower.BOSS_DAMAGE_MULT, "사장님 결정: 가장 센 공격 「진흙 속으로」 120 × 보스 공격력 1.5배 = 180")
 	assert_true(_attack(boss, &"jaw_snap").parryable, "턱 내리꽂기는 가벼운 공격이라 막기로 크게 줄인다")
 	assert_false(boss.parry_skill_works(), "보스에게는 스킬 「패리」가 통하지 않는다")
-	assert_eq(boss.data.max_hp, 18000.0, "사장님 결정: 늪턱 구렁 체력 18,000")
+	assert_eq(boss.data.max_hp, 18000.0 * EnemyPower.HP_MULT, "사장님 결정: 늪턱 구렁 체력 18,000 × 체력 2배 = 36,000")
 	# 솟구치기 붉은 고리: 걸어서도(5.2m/s) 고리 밖으로 나갈 시간이 있다.
 	assert_gt(MireMaw.BURST_TELEGRAPH * Player.WALK_SPEED, MireMaw.BURST_RADIUS + Player.RADIUS, "붉은 고리를 보고 걸어 나갈 수 있다")
 

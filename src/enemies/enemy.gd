@@ -135,6 +135,9 @@ static var _overlay_cache: Dictionary = {}
 
 
 func _ready() -> void:
+	# 몬스터·보스 배율(사장님 결정, EnemyPower)을 데이터에 한 번 곱한다(이미 곱했으면 그대로).
+	EnemyPower.ensure_all()
+	EnemyPower.ensure(data)
 	add_to_group(Hearing.ENEMY_GROUP)
 	collision_layer = CombatLayers.ENEMY
 	collision_mask = CombatLayers.WORLD | CombatLayers.ENEMY

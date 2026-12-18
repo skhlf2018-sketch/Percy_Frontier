@@ -4,6 +4,7 @@ extends Node
 ##   3지역 써디 정글: --only=jungle (몇 장만: --only=jungle:121_,130_), 장면은 tools/jungle_tour.gd
 ##   4지역 포르스 시티와 기계성: --only=city (몇 장만: --only=city:141_,163_), 장면은 tools/city_tour.gd
 ##   5지역 파레고(블록 장난감 세상)와 보스: --only=parego (몇 장만: --only=parego:171_,182_), 장면은 tools/parego_tour.gd
+##   8지역 「에#$이21^티*&!」와 보스 「오류」: --only=bugworld (몇 장만: --only=bugworld:301_,305_), 장면은 tools/bug_tour.gd
 
 const GAME := preload("res://src/main/game.tscn")
 
@@ -119,6 +120,9 @@ func _run() -> void:
 		return
 	if only == "parego" or only.begins_with("parego:"):
 		await preload("res://tools/parego_tour.gd").run(self)
+		return
+	if only == "bugworld" or only.begins_with("bugworld:"):
+		await preload("res://tools/bug_tour.gd").run(self)
 		return
 	game = GAME.instantiate()
 	game.mode = Game.Mode.FIELD

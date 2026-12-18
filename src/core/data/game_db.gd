@@ -102,7 +102,8 @@ const ENEMIES := [
 	preload("res://data/enemies/mummy_priest.tres"),
 	preload("res://data/enemies/sand_lizard.tres"),
 	preload("res://data/enemies/dune_fox.tres"),
-] + JungleSpecies.ENEMIES + CitySpecies.ENEMIES + ParegoSpecies.ENEMIES + SikSpecies.ENEMIES + PrisonSpecies.ENEMIES
+] + JungleSpecies.ENEMIES + CitySpecies.ENEMIES + ParegoSpecies.ENEMIES + SikSpecies.ENEMIES + PrisonSpecies.ENEMIES\
+	+ BugSpecies.ENEMIES
 
 
 static func _find(list: Array, id: StringName) -> Resource:
@@ -125,6 +126,7 @@ static func skill(id: StringName) -> SkillData:
 
 
 static func enemy(id: StringName) -> EnemyData:
+	EnemyPower.ensure_all()
 	return _find(ENEMIES, id)
 
 

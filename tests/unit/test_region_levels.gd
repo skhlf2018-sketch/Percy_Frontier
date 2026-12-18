@@ -1,11 +1,11 @@
 extends TestCase
 ## 지역 레벨(사장님 결정): 퍼시 외곽권 몬스터 Lv 1~14·보스 20, 세디아 18~32·보스 40, 써디 정글 37~48·보스 50,
-## 포르스 시티 45~73·보스 80, 파레고 75~98·보스 109, 식시티 100~136·보스 150(부하 보스 고~추장 140), 세비(감옥) 교도관 145~180·보스 교도관 대표 190(임시). 챕터가 올라갈수록 지역의 가장 낮은 레벨·가장 높은 레벨·보스 레벨이
+## 포르스 시티 45~73·보스 80, 파레고 75~98·보스 109, 식시티 100~136·보스 150(부하 보스 고~추장 140), 세비(감옥) 교도관 145~180·보스 교도관 대표 190(임시), 「에#$이21^티*&!」 185~215·보스 오류 230(본부장 임시값). 챕터가 올라갈수록 지역의 가장 낮은 레벨·가장 높은 레벨·보스 레벨이
 ## 모두 앞 지역보다 높다(써디 정글과 포르스 시티처럼 범위가 조금 겹칠 수는 있다). 보스가 부르는 소환수는 보스와 같은 레벨이다.
 ## 대피라미드 안은 세디아, 기계성 안은 포르스 시티에 센다(MonsterCatalog.SPECIES_REGION).
 
 ## 몬스터가 사는 지역(지역 번호 차례)
-const REGIONS: Array[StringName] = [&"percy_outskirts", &"sedia", &"jungle", &"city", &"parego", &"sikcity", &"prison"]
+const REGIONS: Array[StringName] = [&"percy_outskirts", &"sedia", &"jungle", &"city", &"parego", &"sikcity", &"prison", &"bugworld"]
 ## 지역 → [가장 낮은 몬스터 레벨, 가장 높은 몬스터 레벨, 보스 레벨](사장님이 정한 숫자 그대로)
 const TABLE := {
 	&"percy_outskirts": [1, 14, 20],
@@ -15,6 +15,7 @@ const TABLE := {
 	&"parego": [75, 98, 109],
 	&"sikcity": [100, 136, 150],
 	&"prison": [145, 180, 190],
+	&"bugworld": [185, 215, 230],
 }
 
 
@@ -112,13 +113,15 @@ func test_enemy_level_scales_by_ratio() -> void:
 	assert_near(EnemyLevel.damage_scale(40, 80), pow(2.0, 0.75), 0.0001)
 	assert_near(EnemyLevel.hp_scale(50, 50), 1.0, 0.0001)
 	# 예전 값(괄호)과 비슷한지: 꼬마 블록이 Lv 109(516) · 파멸된 로봇의 로봇 거미(617)·오류 로봇(874) · 고철 거인 정예(4,536)
+	# 예전 값은 사장님 배율(EnemyPower: 몬스터 체력 2배) 전이라 그만큼 곱해 본다.
+	var k := EnemyPower.HP_MULT
 	var bit := GameDB.enemy(&"brick_bit")
-	assert_near(bit.max_hp * EnemyLevel.hp_scale(bit.level, GiantReko.FIXED_LEVEL) * GiantReko.MINION_HP_MULT, 516.0, 516.0 * 0.05)
+	assert_near(bit.max_hp * EnemyLevel.hp_scale(bit.level, GiantReko.FIXED_LEVEL) * GiantReko.MINION_HP_MULT, 516.0 * k, 516.0 * k * 0.05)
 	var spider := GameDB.enemy(&"robot_spider")
-	assert_near(spider.max_hp * EnemyLevel.hp_scale(spider.level, RuinedRobot.FIXED_LEVEL) * RuinedRobot.SUMMON_HP_MULT, 617.0,
-		617.0 * 0.08)
+	assert_near(spider.max_hp * EnemyLevel.hp_scale(spider.level, RuinedRobot.FIXED_LEVEL) * RuinedRobot.SUMMON_HP_MULT, 617.0 * k,
+		617.0 * k * 0.08)
 	var glitch := GameDB.enemy(&"glitch_robot")
-	assert_near(glitch.max_hp * EnemyLevel.hp_scale(glitch.level, RuinedRobot.FIXED_LEVEL) * RuinedRobot.SUMMON_HP_MULT, 874.0,
-		874.0 * 0.08)
+	assert_near(glitch.max_hp * EnemyLevel.hp_scale(glitch.level, RuinedRobot.FIXED_LEVEL) * RuinedRobot.SUMMON_HP_MULT, 874.0 * k,
+		874.0 * k * 0.08)
 	var golem := GameDB.enemy(RuinedRobot.ELITE_ID)
-	assert_near(golem.max_hp * EnemyLevel.hp_scale(golem.level, RuinedRobot.FIXED_LEVEL), 4536.0, 4536.0 * 0.05)
+	assert_near(golem.max_hp * EnemyLevel.hp_scale(golem.level, RuinedRobot.FIXED_LEVEL), 4536.0 * k, 4536.0 * k * 0.05)

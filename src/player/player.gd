@@ -108,6 +108,9 @@ var fp_body: FirstPersonBody
 var stats := PlayerStats.new()
 var status := StatusEffects.new()
 var ammo := AmmoInventory.new()
+## 8지역 보스 「오류」가 훔쳐 간 버튼(총 쏘기·정조준·가방 열기만, StolenButtons). 게임이 돌아가는 동안만 시간이 줄어든다.
+var stolen_buttons := StolenButtons.new()
+var _stolen_notice: float = 0.0
 
 var yaw: float = 0.0
 var pitch: float = 0.0
@@ -442,6 +445,7 @@ func mark_combat() -> void:
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
+	_tick_stolen_buttons(delta)
 	if not alive:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -1367,6 +1371,7 @@ func _prune_tokens() -> void:
 
 func _on_died() -> void:
 	alive = false
+	stolen_buttons.clear()
 	cancel_quiz()
 	_heals.clear()
 	status.clear_all()
@@ -1520,3 +1525,26 @@ func is_dodging() -> bool:
 ## 회피가 끝난 지 얼마나 됐는지(돌진 베기 입력 유예)
 func time_since_dodge() -> float:
 	return _clock - _dodge_started
+
+
+# --- 훔쳐 간 버튼(8지역 보스 「오류」) ---
+
+## 게임이 돌아가는 동안(멈춤 메뉴가 닫혀 있을 때만 물리 프레임이 돈다) 훔친 시간을 줄이고, 돌아온 버튼을 알린다.
+func _tick_stolen_buttons(delta: float) -> void:
+	_stolen_notice = maxf(0.0, _stolen_notice - delta)
+	var back := stolen_buttons.tick(delta)
+	if not back.is_empty():
+		var names: Array[String] = []
+		for b in back:
+			names.append("「%s」" % StolenButtons.button_name(b))
+		GameEvents.notify("%s 버튼이 돌아왔다" % ", ".join(PackedStringArray(names)), GameEvents.NoticeKind.INFO)
+
+
+## 훔쳐 간 버튼을 눌렀다: 안내를 띄운다(너무 자주 띄우지 않는다).
+func on_stolen_press(button: StringName) -> void:
+	if _stolen_notice > 0.0:
+		return
+	_stolen_notice = 1.5
+	if button == StolenButtons.SHOOT:
+		Sfx.play(&"dry_fire", -4.0)
+	GameEvents.notify(stolen_buttons.blocked_text(button), GameEvents.NoticeKind.WARNING)

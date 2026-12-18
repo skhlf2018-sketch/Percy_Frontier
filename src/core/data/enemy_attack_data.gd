@@ -22,6 +22,8 @@ enum Kind {
 }
 
 @export var id: StringName
+## 몬스터·보스 배율(EnemyPower)을 이미 곱했는지(두 번 곱하지 않게). 파일에는 남지 않는다.
+@export_storage var power_scaled: bool = false
 @export var display_name: String = ""
 @export var kind: Kind = Kind.STRIKE
 ## 가벼운 공격인지(막기로 잘 막힌다). false면 강한 공격: 막아도 조금만 줄고 전조가 0.8초 이상이다.

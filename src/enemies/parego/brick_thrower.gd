@@ -80,7 +80,7 @@ func drop_step_brick(at: Vector3, col: Color) -> StepBrick:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		point = hit.position
-	var sb := StepBrick.spawn(self, point, STEP_DAMAGE * damage_mult, col, self)
+	var sb := StepBrick.spawn(self, point, EnemyPower.monster_damage(STEP_DAMAGE) * damage_mult, col, self)
 	if sb:
 		var keep: Array[StepBrick] = []
 		for x in step_bricks:

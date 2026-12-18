@@ -15,6 +15,7 @@ const BOSSES := [
 	[&"gochu_chief", 250000, 150, 200, 140],
 	[&"cho_gochujang", 250000, 230, 300, 150],
 	[&"warden_chief", 500000, 350, 500, 190],
+	[&"glitch_error", 700000, 400, 600, 230],
 ]
 ## 필살기(공격력 증가) 배율: 고~추장 1.75, 초~고추장 2.25, 교도관 대표 비상 사태 1.25
 const BUFF := {&"gochu_chief": 1.75, &"cho_gochujang": 2.25, &"warden_chief": 1.25}
@@ -58,13 +59,14 @@ func test_boss_numbers_match_boss_owner_decisions() -> void:
 		assert_not_null(d, String(id))
 		if d == null:
 			continue
-		assert_eq(int(d.max_hp), int(spec[1]), "%s 체력" % id)
+		# 표는 사장님이 정한 기준값이고, 게임 안 값은 사장님 배율(EnemyPower: 보스 체력 2배·공격력 1.5배)을 곱한 것이다.
+		assert_eq(int(d.max_hp), int(float(spec[1]) * EnemyPower.HP_MULT), "%s 체력" % id)
 		var lo := 99999.0
 		var hi := 0.0
 		var texts: Array[String] = []
 		for a in d.attacks:
 			# 포효·퀴즈타임·호루라기처럼 피해가 아닌 표시용 공격(10 이하)은 센 공격·약한 공격에서 뺀다.
-			if a.damage > 10.0:
+			if a.damage > 10.0 * EnemyPower.BOSS_DAMAGE_MULT:
 				lo = minf(lo, a.damage)
 				hi = maxf(hi, a.damage)
 			texts.append("%s %d" % [a.display_name, int(a.damage)])
@@ -72,9 +74,9 @@ func test_boss_numbers_match_boss_owner_decisions() -> void:
 			assert_eq(hi, 0.0, "%s 공격 없음" % id)
 			lo = 0.0
 		else:
-			assert_eq(int(hi), int(spec[3]), "%s 가장 센 공격" % id)
+			assert_eq(int(hi), int(float(spec[3]) * EnemyPower.BOSS_DAMAGE_MULT), "%s 가장 센 공격" % id)
 			if int(spec[2]) > 0:
-				assert_eq(int(lo), int(spec[2]), "%s 가장 약한 공격" % id)
+				assert_eq(int(lo), int(float(spec[2]) * EnemyPower.BOSS_DAMAGE_MULT), "%s 가장 약한 공격" % id)
 		var lvl: int = spec[4]
 		var php := PlayerProgress.BASE_HP + float(lvl - 1) * PlayerProgress.HP_PER_LEVEL
 		var buff: float = BUFF.get(id, 1.0)
@@ -99,8 +101,9 @@ func test_boss_numbers_match_boss_owner_decisions() -> void:
 	var sph := GameDB.enemy(&"sphinx")
 	for a in sph.attacks:
 		if a.id == Sphinx.PENALTY_ATTACK:
-			assert_eq(int(a.damage), 100, "스핑크스 돌진 100")
-			assert_eq(int(a.damage * Sphinx.PENALTY_NORMAL_MULT), 200, "퀴즈 오답 200")
+			# 사장님 숫자(돌진 100, 오답 200)에 보스 공격력 1.5배(EnemyPower)
+			assert_eq(int(a.damage), int(100 * EnemyPower.BOSS_DAMAGE_MULT), "스핑크스 돌진 100 × 1.5")
+			assert_eq(int(a.damage * Sphinx.PENALTY_NORMAL_MULT), int(200 * EnemyPower.BOSS_DAMAGE_MULT), "퀴즈 오답 200 × 1.5 = 300")
 	assert_eq(Sphinx.POUNCE_STUN, 1.0, "돌진 기절 1초")
 	print("[QA-보스숫자]\n", "\n".join(lines))
 

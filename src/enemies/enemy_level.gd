@@ -42,7 +42,7 @@ static func xp_scale(from_level: int, to_level: int) -> float:
 static func apply(e: Enemy, level: int, elite: bool = false, hp_mult: float = 1.0, damage_mult: float = 1.0) -> void:
 	if e == null or e.data == null:
 		return
-	var src := e.data
+	var src := EnemyPower.ensure(e.data)
 	var d := src.duplicate() as EnemyData
 	var hp_k := hp_scale(src.level, level) * hp_mult
 	var dmg_k := damage_scale(src.level, level) * damage_mult
