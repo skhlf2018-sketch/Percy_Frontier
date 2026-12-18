@@ -122,6 +122,12 @@ static func template(model_id: StringName) -> RigTemplate:
 				b = SikModels.build(model_id)
 			elif PrisonModels.has_model(model_id):
 				b = PrisonModels.build(model_id)
+			elif BugModels.has_model(model_id):
+				# 8지역: 앞 지역 모델을 그림 없이(회색) 다시 쓴다 — 틀을 만든 뒤 재질만 바꾸므로 여기서 바로 돌려준다.
+				var bt := BugModels.template(model_id)
+				if bt:
+					_cache[model_id] = bt
+				return bt
 	if b == null:
 		return null
 	var t := b.build()

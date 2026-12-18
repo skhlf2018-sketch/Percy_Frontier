@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"tusk_swipe"
+display_name = "각진 상아 휘두르기"
+kind = 0
+max_range = 3.6
+windup = 0.65
+active_time = 0.2
+recovery = 0.8
+cooldown = 2.0
+damage = 70
+reach = 3.6
+hit_angle_deg = 110
+knockback = 6
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"polygon_stomp"
+display_name = "다각형 쿵"
+kind = 0
+parryable = false
+max_range = 4.0
+windup = 1.0
+active_time = 0.2
+recovery = 1.0
+cooldown = 4.5
+damage = 88
+reach = 4.0
+hit_angle_deg = 360
+knockback = 9
+
+[sub_resource type="Resource" id="Atk_2"]
+script = ExtResource("1_atk")
+id = &"lowpoly_charge"
+display_name = "저화질 돌진"
+kind = 2
+parryable = false
+min_range = 5.0
+max_range = 16.0
+windup = 1.1
+active_time = 1.1
+recovery = 1.0
+cooldown = 6.0
+damage = 82
+reach = 2.4
+hit_angle_deg = 60
+move_speed = 13
+knockback = 11
+wall_stun = 2.5
+
+[resource]
+script = ExtResource("2_data")
+id = &"lod_mammoth"
+display_name = "매머드_저화질"
+family = "버그"
+threat_tier = 3
+combat_role = "정예·각진 돌진"
+description = "면이 몇 개 없어 온몸이 각진 회색 매머드(저화질). 크고 무겁다. 곧게 돌진하고(막을 수 없다, 벽에 부딪히면 어지러워한다), 앞발로 땅을 쿵 찍어 둘레를 다 친다(막을 수 없다 — 전조 동안 앞발을 든다), 각진 상아를 휘두른다(막을 수 있다). 짧은 꼬리 밑이 약점이다."
+model_id = &"lod_mammoth"
+max_hp = 12500
+defense = 0.2
+walk_speed = 1.4
+run_speed = 5.0
+turn_speed_deg = 160
+poise = 420
+stagger_duration = 1.1
+mass_kg = 900
+sight_range = 28
+sight_fov_deg = 160
+proximity_sense = 3.5
+hearing_mult = 1.0
+leash_radius = 60
+level = 212
+xp_reward = 135000
+resonance_on_kill = 32
+ammo_drop_chance = 1.0
+heal_drop_chance = 0.5
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1"), SubResource("Atk_2")])

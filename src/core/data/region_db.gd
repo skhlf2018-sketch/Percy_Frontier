@@ -29,6 +29,10 @@ const SIK_DEEP := &"sikcity_deep"
 ## 초~고추장의 둥지 포탈로 들어온다(타면 붙잡혀 감방에서 눈을 뜬다). 보스 「교도관 대표」를 쓰러뜨려야 정문이 열리고 밖으로 나간다.
 ## 감옥 안은 실내지만 지역 하나로 다룬다(바깥 지역이 없다 — 들어가면 탈옥하기 전에는 나갈 수 없다).
 const PRISON := &"prison"
+## 8지역(챕터 8) 고장 난 게임처럼 생긴 세상(사장님 결정). 이름 「버그 세상」은 임시(본부장) — 사장님이 정하시면 REGIONS의 name 한 곳만 바꾼다.
+## 「교도관 대표」를 쓰러뜨린 캐릭터만 세비 정문 앞 광장의 포탈로 들어온다. 보스 「오류」(이름 임시)는 북쪽 「오류의 방」에 있다.
+## 땅이 네모로 깨져 있고 글자가 깨져 있다. 4지역의 깨진 이름 로봇과 식#@싯2347..?티의 깨진 이름은 여기서 새어 나간 것이다.
+const BUG := &"bugworld"
 
 ## id → {name, number(지역 번호), boss, unlock_boss(이 지역으로 가는 포탈을 여는 보스),
 ##   parent(실내 구역이면 바깥 지역), subtitle(처음 들어갈 때의 알림 아랫줄)}
@@ -51,14 +55,17 @@ const REGIONS := {
 		"subtitle": "식시티 · 땅 밑의 더더더 옛날 세상, 공룡이 산다"},
 	PRISON: {"name": "세비", "number": 7, "boss": &"warden_chief", "unlock_boss": &"cho_gochujang",
 		"subtitle": "7지역 · 감방에서 눈을 떴다 — 손전등을 피해 탈옥하라"},
+	BUG: {"name": "버그 세상", "number": 8, "boss": &"glitch_error", "unlock_boss": &"warden_chief",
+		"subtitle": "8지역 · 땅이 네모로 깨지고 글자가 깨진 세상"},
 }
 ## 지역 순서
-const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL, PAREGO, SIKCITY, SIK_DEEP, PRISON]
+const ORDER: Array[StringName] = [PERCY, SEDIA, PYRAMID, JUNGLE, CITY, CITADEL, PAREGO, SIKCITY, SIK_DEEP, PRISON, BUG]
 ## 지역의 경험치 배수: 지역 레벨을 넓힐 때(사장님 결정, 예전의 약 3배) 그 지역 몬스터 경험치를 예전 값에서 키운 배수.
 ## 몬스터 경험치는 데이터(.tres)에 이미 곱해져 있고, 여기 값은 장소·새 지역 발견 경험치에 곱한다(실내 구역은 바깥 지역 값).
 ## 6지역 식시티는 파레고(62)에서 지역 가운데 레벨이 오른 비율(Lv 86 → 118, ×1.37)만큼 올린 85.
 ## 7지역 감옥은 식시티(85)에서 지역 가운데 레벨이 오른 비율(Lv 118 → 163, ×1.38)만큼 올린 117.
-const XP_SCALE := {PERCY: 5.4, SEDIA: 16.0, JUNGLE: 17.0, CITY: 44.0, PAREGO: 62.0, SIKCITY: 85.0, PRISON: 117.0}
+## 8지역 버그 세상은 감옥(117)에서 지역 가운데 레벨이 오른 비율(Lv 163 → 200, ×1.23)만큼 올린 144.
+const XP_SCALE := {PERCY: 5.4, SEDIA: 16.0, JUNGLE: 17.0, CITY: 44.0, PAREGO: 62.0, SIKCITY: 85.0, PRISON: 117.0, BUG: 144.0}
 ## 지역 배치의 판: 1 = 0.5까지(작은 지도), 2 = 넓이 8배로 넓힌 지도. 저장에 남겨 예전 저장을 옮길 때 쓴다.
 const LAYOUT_VERSION := 2
 
@@ -90,6 +97,8 @@ static func half_extent(id: StringName) -> float:
 		PRISON:
 			var pr := PrisonLayout.half_extent()
 			return maxf(pr.x, pr.y)
+		BUG:
+			return BugLayout.HALF_SIZE
 	return 256.0
 
 
@@ -171,6 +180,8 @@ static func areas(id: StringName) -> Dictionary:
 			return SikDeepLayout.AREAS
 		PRISON:
 			return PrisonLayout.AREAS
+		BUG:
+			return BugLayout.AREAS
 	return {}
 
 

@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"cube_bolt"
+display_name = "체크무늬 상자 던지기"
+kind = 3
+parryable = false
+min_range = 3.0
+max_range = 22.0
+windup = 0.9
+active_time = 0.1
+recovery = 0.7
+cooldown = 2.6
+damage = 62
+knockback = 2
+token_group = 2
+projectile_speed = 26
+projectile_gravity = 1
+projectile_blast_radius = 0.8
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"cube_drop"
+display_name = "내려앉아 짓누르기"
+kind = 0
+parryable = false
+max_range = 2.6
+windup = 0.9
+active_time = 0.2
+recovery = 0.9
+cooldown = 3.0
+damage = 72
+reach = 2.6
+hit_angle_deg = 360
+knockback = 5
+
+[resource]
+script = ExtResource("2_data")
+id = &"missing_cube"
+display_name = "텍스처 없음"
+family = "버그"
+threat_tier = 0
+combat_role = "떠 있는 상자·원거리"
+description = "그림이 빠져 분홍·검정 체크무늬만 칠해진 커다란 상자. 땅 위에 둥둥 떠서 거리를 두고, 작은 체크무늬 상자를 던진다(막을 수 없다). 가까이 붙으면 그대로 내려앉아 짓누른다(막을 수 없다 — 내려앉기 전에 위로 조금 떠오른다). 가운데에서 빛나는 점이 약점이다. 모서리는 단단하다."
+model_id = &"missing_cube"
+max_hp = 3400
+defense = 0.15
+walk_speed = 1.6
+run_speed = 4.6
+turn_speed_deg = 200
+poise = 120
+stagger_duration = 0.8
+mass_kg = 200
+sight_range = 30
+sight_fov_deg = 360
+proximity_sense = 3.0
+hearing_mult = 0.8
+leash_radius = 60
+level = 195
+xp_reward = 55000
+resonance_on_kill = 14
+ammo_drop_chance = 0.5
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

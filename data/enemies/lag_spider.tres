@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"lag_bite"
+display_name = "렉 물기"
+kind = 0
+max_range = 2.0
+windup = 0.5
+active_time = 0.15
+recovery = 0.5
+cooldown = 1.3
+damage = 62
+reach = 2.0
+hit_angle_deg = 70
+knockback = 2
+bleed_buildup = 20
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"packet_spit"
+display_name = "독 패킷 뱉기"
+kind = 3
+parryable = false
+min_range = 3.0
+max_range = 16.0
+windup = 0.9
+active_time = 0.1
+recovery = 0.7
+cooldown = 3.4
+damage = 60
+knockback = 1
+token_group = 2
+projectile_speed = 24
+projectile_gravity = 4
+projectile_blast_radius = 1.0
+poison_buildup = 30
+
+[resource]
+script = ExtResource("2_data")
+id = &"lag_spider"
+display_name = "렉 걸린 거ㅁ1"
+family = "버그"
+threat_tier = 0
+combat_role = "멈칫 걸음·독 패킷"
+description = "렉이 걸린 회색 쇠거미. 걸음이 뚝뚝 끊긴다 — 잠깐 멈췄다가 몇 걸음을 한 번에 건너온다(멈춘 동안이 때릴 틈이다). 물고(막을 수 있다, 피를 흘린다), 독이 든 데이터 덩어리를 뱉는다(막을 수 없다, 독). 등에 붙은 멈춘 화면 조각이 약점이다."
+model_id = &"lag_spider"
+max_hp = 3300
+defense = 0.14
+walk_speed = 2.0
+run_speed = 7.5
+turn_speed_deg = 420
+poise = 60
+stagger_duration = 0.8
+mass_kg = 70
+sight_range = 26
+sight_fov_deg = 220
+proximity_sense = 3.0
+hearing_mult = 1.3
+leash_radius = 60
+level = 204
+xp_reward = 60000
+resonance_on_kill = 14
+ammo_drop_chance = 0.45
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/enemy_attack_data.gd" id="1_atk"]
+[ext_resource type="Script" path="res://src/core/data/enemy_data.gd" id="2_data"]
+
+[sub_resource type="Resource" id="Atk_0"]
+script = ExtResource("1_atk")
+id = &"copy_slash"
+display_name = "복사된 베기"
+kind = 0
+max_range = 2.2
+windup = 0.5
+active_time = 0.15
+recovery = 0.55
+cooldown = 1.4
+damage = 60
+reach = 2.2
+hit_angle_deg = 80
+knockback = 3
+
+[sub_resource type="Resource" id="Atk_1"]
+script = ExtResource("1_atk")
+id = &"copy_pounce"
+display_name = "복사된 뛰어들기"
+kind = 1
+parryable = false
+min_range = 3.0
+max_range = 7.0
+windup = 0.85
+active_time = 0.4
+recovery = 0.7
+cooldown = 4.0
+damage = 68
+reach = 1.4
+hit_angle_deg = 60
+move_speed = 14
+knockback = 6
+
+[resource]
+script = ExtResource("2_data")
+id = &"clone_goblin"
+display_name = "복제된 고블린 (2)"
+family = "버그"
+threat_tier = 0
+combat_role = "복제·뛰어들기"
+description = "잘못 복사된 회색 고블린. 체력이 절반 아래로 떨어지면 한 번 「복제된 고블린 (3)」으로 갈라진다 — 갈라질 때 몸이 둘로 겹쳐 보이다 떨어진다. 복제본은 남은 체력이 같지만 전리품을 떨어뜨리지 않는다. 베고(막을 수 있다), 뛰어든다(막을 수 없다). 머리가 약점이다."
+model_id = &"clone_goblin"
+max_hp = 3200
+defense = 0.1
+walk_speed = 1.8
+run_speed = 5.6
+turn_speed_deg = 360
+poise = 70
+stagger_duration = 0.9
+mass_kg = 60
+sight_range = 24
+sight_fov_deg = 140
+proximity_sense = 2.6
+hearing_mult = 1.3
+leash_radius = 60
+pack_alert_radius = 18
+level = 199
+xp_reward = 56000
+resonance_on_kill = 14
+ammo_drop_chance = 0.45
+heal_drop_chance = 0.15
+attacks = Array[ExtResource("1_atk")]([SubResource("Atk_0"), SubResource("Atk_1")])

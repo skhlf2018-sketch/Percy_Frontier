@@ -289,6 +289,9 @@ static func ro_particle(word: String) -> String:
 ## 목적지별 빛깔: 세비(감옥)은 차가운 손전등 빛, 세디아(대피라미드)는 모래빛 금색, 써디 정글은 짙은 풀빛, 포르스 시티는 네온 분홍, 파레고는 장난감 파랑, 식시티는 모닥불 주황,
 ## 퍼시 외곽권은 숲빛 청록
 static func portal_color(dest: StringName) -> Color:
+	# 8지역 버그 세상: 그림이 없을 때 칠하는 분홍 보라(텍스처 없음 무늬의 색)
+	if dest == RegionDB.BUG:
+		return Color(0.9, 0.35, 0.9)
 	if dest == RegionDB.PRISON:
 		return Color(0.62, 0.72, 0.95)
 	if dest == RegionDB.SIKCITY:
