@@ -558,6 +558,13 @@ func test_monster_glitches() -> void:
 			else:
 				moving_seen = true
 	assert_true(frozen_seen and moving_seen, "걸음이 끊긴다(멈춤 %s, 움직임 %s)" % [frozen_seen, moving_seen])
+	# T자 사람은 늘 두 팔을 옆으로 편다
+	var dummy := _spawn(&"tpose_dummy", base + Vector2(-12, -4))
+	await wait_physics_frames(6)
+	var rig := dummy.rig()
+	var arm := rig.bone_idx(&"arm_upper_l")
+	assert_ge(arm, 0)
+	assert_gt(rig.skeleton.get_bone_pose_rotation(arm).get_angle(), 1.2, "T자 자세(팔을 옆으로 편다)")
 	# 모든 종이 앞 지역 모델과 다른 모양이고, 체크무늬 상자는 상자 모양이다
 	var cube := _spawn(&"missing_cube", base + Vector2(10, 10))
 	await wait_physics_frames(3)
